@@ -77,12 +77,25 @@ impl Drop for Keys {
     }
 }
 
+/// For an exit that skips the guard.
+pub(super) fn restore_terminal() {
+    mode::restore();
+}
+
 #[cfg(unix)]
 mod mode {
     use rustix::termios::{LocalModes, OptionalActions, Termios, tcgetattr, tcsetattr};
-    use std::io::Read;
+    use std::{io::Read, sync::Mutex};
 
-    pub struct Guard(Termios);
+    static BEFORE: Mutex<Option<Termios>> = Mutex::new(None);
+    pub fn restore() {
+        let before = BEFORE.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(before) = before {
+            let _ = tcsetattr(std::io::stdin(), OptionalActions::Now, &before);
+        }
+    }
+
+    pub struct Guard;
     impl Guard {
         pub fn enter() -> anyhow::Result<Self> {
             let input = std::io::stdin();
@@ -92,12 +105,13 @@ mod mode {
             keys.local_modes
                 .remove(LocalModes::ICANON | LocalModes::ECHO);
             tcsetattr(&input, OptionalActions::Now, &keys)?;
-            Ok(Self(before))
+            *BEFORE.lock().unwrap_or_else(|e| e.into_inner()) = Some(before);
+            Ok(Self)
         }
     }
     impl Drop for Guard {
         fn drop(&mut self) {
-            let _ = tcsetattr(std::io::stdin(), OptionalActions::Now, &self.0);
+            restore();
         }
     }
     pub fn read() -> Option<char> {
@@ -113,6 +127,9 @@ mod mode {
         event::{Event, KeyCode, KeyEventKind, KeyModifiers, read as event},
         terminal,
     };
+    pub fn restore() {
+        let _ = terminal::disable_raw_mode();
+    }
     pub struct Guard;
     impl Guard {
         pub fn enter() -> anyhow::Result<Self> {
@@ -123,7 +140,7 @@ mod mode {
     }
     impl Drop for Guard {
         fn drop(&mut self) {
-            let _ = terminal::disable_raw_mode();
+            restore();
         }
     }
     pub fn read() -> Option<char> {

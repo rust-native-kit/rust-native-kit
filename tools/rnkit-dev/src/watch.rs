@@ -183,6 +183,10 @@ impl NativeInputs {
 }
 // The terminal has one Ctrl+C handler for the lifetime of this CLI.
 static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+/// End the session as Ctrl+C does.
+pub(super) fn interrupt() {
+    INTERRUPTED.store(true, Ordering::Release);
+}
 pub(super) fn interrupted() -> bool {
     INTERRUPTED.load(Ordering::Acquire)
 }

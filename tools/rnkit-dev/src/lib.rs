@@ -101,7 +101,7 @@ impl Launch {
         Project::read(&manifest)?.check(target)?;
         let mut host = host::Host::select(self, picker)?;
         let _claim = match host.device() {
-            Some(device) => session::claim(target, device, root)?,
+            Some(device) => session::claim(target, device)?,
             None => None,
         };
         let events = watch::Events::new(root, target, self.dev, &self.watch)?;

@@ -47,7 +47,7 @@ On a real iPhone the output needs the live connection that `rnkit dev` opens ove
 
 ## Choose a device
 
-`rnkit devices` lists the phones, simulators and emulators that are ready. An emulator that runs without a window is marked. Only one `rnkit dev` can use a device at a time.
+`rnkit devices` lists the phones, simulators and emulators that are ready. An emulator that runs without a window is marked. Only one session can use a device at a time. A new one takes the device over, and the older one ends by itself.
 
 In an interactive terminal, `rnkit dev ios` and `rnkit run ios` list paired iPhones, iPads and available simulators. Type a model, OS version or ID prefix to filter and press Enter to select. A real device needs Xcode pairing, Developer Mode and an Apple Development certificate. `rnkit doctor ios` checks all three. If no signing profile covers the app, the CLI offers to create one through Xcode. This registers the app and the device with your Apple account. With several teams, set `team` under [`[package.metadata.rnkit.ios]`](settings.md). The CLI signs a temporary copy. The iOS device service supports USB and Xcode-paired wireless devices.
 
