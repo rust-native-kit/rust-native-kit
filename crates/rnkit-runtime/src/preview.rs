@@ -10,6 +10,10 @@ pub trait Session {
         false
     }
     fn stage(&mut self, image: &[u8]) -> Result<(), String>;
+    /// The last staged code failed by itself, not because of this host.
+    fn stopped(&self) -> bool {
+        false
+    }
     fn properties(&mut self, _: &[u8]) -> Result<(), String> {
         Err("guest has no property transport".into())
     }
@@ -65,19 +69,20 @@ impl Preview {
         let ready = pending.clone();
         live.on_module(move |image| {
             let Some(s) = weak.upgrade() else {
-                return false;
+                return Err(rnkit_live::Refused::Unsupported);
             };
             let Ok(mut s) = s.try_borrow_mut() else {
-                return false;
+                return Err(rnkit_live::Refused::Unsupported);
             };
             match s.stage(image) {
                 Ok(()) => {
                     ready.set(true);
-                    true
+                    Ok(())
                 }
+                Err(_) if s.stopped() => Err(rnkit_live::Refused::Stopped),
                 Err(e) => {
-                    eprintln!("VM rejected update ({e})");
-                    false
+                    eprintln!("This host cannot run the update ({e})");
+                    Err(rnkit_live::Refused::Unsupported)
                 }
             }
         });
@@ -93,7 +98,7 @@ impl Preview {
     }
     pub fn event(&self, r: &mut dyn Renderer, event: Event) -> bool {
         if let Err(e) = self.session.borrow_mut().event(r, event) {
-            eprintln!("VM input failed ({e})");
+            eprintln!("Input failed: {e}");
             return false;
         }
         true

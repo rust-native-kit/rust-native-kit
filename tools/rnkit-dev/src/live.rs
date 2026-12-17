@@ -167,11 +167,23 @@ impl Edit {
         }
         Some(if receipt.accepted {
             Ok(receipt.mounted)
+        } else if receipt.stopped {
+            Err(Stopped.into())
         } else {
             Err(anyhow::anyhow!("host rejected the development update"))
         })
     }
 }
+
+/// The new code panicked while it started. Its message is in the app output.
+#[derive(Debug)]
+pub(super) struct Stopped;
+impl std::fmt::Display for Stopped {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("The new code stopped while starting")
+    }
+}
+impl std::error::Error for Stopped {}
 
 pub(super) fn read_reply<T>(
     file: &Path,

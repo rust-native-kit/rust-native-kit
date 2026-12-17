@@ -7,8 +7,12 @@ mod device_io;
 mod host;
 mod inspect;
 pub use inspect::Client as Inspector;
+mod keys;
 mod live;
+mod logs;
 mod mobile;
+mod session;
+mod terminal;
 mod vm;
 pub use vm::release_image;
 mod watch;
@@ -86,13 +90,24 @@ impl Launch {
         let manifest = manifest.canonicalize()?;
         let root = manifest.parent().context("missing project directory")?;
         let target = self.target;
+        terminal::project(root);
         Project::read(&manifest)?.check(target)?;
         let mut host = host::Host::select(self, picker)?;
+        let _claim = match host.device() {
+            Some(device) => session::claim(target, device, root)?,
+            None => None,
+        };
         let events = watch::Events::new(root, target, self.dev, &self.watch)?;
         let mut inspector = self
             .dev
             .then(|| inspect::Server::start(root, target, events.notifier()))
             .transpose()?;
+        let keys = if self.dev {
+            keys::Keys::start(events.notifier())?
+        } else {
+            None
+        };
+        let mut panel: Option<devtools::Served> = None;
         let mut embedded: Option<vm::Embedded> = None;
         let mut number = 0;
         let mut baseline: Option<live::Baseline> = None;
@@ -163,22 +178,30 @@ impl Launch {
                     if events.stopping() {
                         return Ok(());
                     }
+                    if prepared.is_some() && target != Target::Web {
+                        terminal::hold();
+                    }
                     host.launch(self, artifact, &stamp, active.as_deref())?;
                     embedded = None;
                     let mut candidate = candidate;
+                    let mut stopped = false;
                     if let Some((image, mut driver)) = prepared {
                         match driver.send(&host, &stamp, image, target) {
                             Ok(()) => embedded = Some(driver),
                             Err(e) => {
                                 candidate = None;
-                                eprintln!(
-                                    "VM installation could not be confirmed ({e:#}). Native host is still available."
-                                );
+                                stopped = true;
+                                terminal::release();
+                                eprintln!("Hot reload did not start ({e:#}).");
                             }
                         }
                     }
                     active = Some(stamp);
                     baseline = candidate.filter(|base| base.unchanged(root));
+                    if stopped {
+                        eprintln!("Save a change or press R to start the app again.");
+                        return Ok(());
+                    }
                     if self.dev && baseline.is_none() {
                         eprintln!(
                             "Source changed during compilation or was unavailable. The next edit will rebuild."
@@ -190,9 +213,13 @@ impl Launch {
                         target.name(),
                         started.elapsed().as_secs_f32()
                     );
+                    if keys.is_some() {
+                        println!("{}", terminal::dim(keys::SUMMARY));
+                    }
                     Ok(())
                 })();
                 if let Err(e) = result {
+                    terminal::release();
                     if !self.dev {
                         return Err(e);
                     }
@@ -206,7 +233,41 @@ impl Launch {
             if let Some(inspector) = &mut inspector {
                 inspector.process(&host, active.as_deref());
             }
-            rebuild = match events.next() {
+            host.poll();
+            terminal::release_late();
+            let event = match keys.as_ref().and_then(keys::Keys::next) {
+                None => events.next(),
+                Some(keys::Key::Quit) => return Ok(()),
+                Some(keys::Key::Help) => {
+                    println!("{}", keys::HELP);
+                    watch::EventReason::Idle
+                }
+                Some(keys::Key::DevTools) => {
+                    if panel.is_none() {
+                        match devtools::Served::start(&manifest, target, 0) {
+                            Ok(served) => panel = Some(served),
+                            Err(e) => eprintln!("Cannot open DevTools: {e:#}"),
+                        }
+                    }
+                    if let Some(panel) = &panel {
+                        panel.show(target, false);
+                    }
+                    watch::EventReason::Idle
+                }
+                Some(keys::Key::Reload) if embedded.is_some() => {
+                    println!("Reloading {}", target.name());
+                    // Send a whole guest, even when no source has changed.
+                    baseline = None;
+                    watch::EventReason::Sources(Default::default())
+                }
+                Some(keys::Key::Reload) => watch::EventReason::Rebuild,
+                Some(keys::Key::Restart) => {
+                    println!("Restarting {}", target.name());
+                    active = None;
+                    watch::EventReason::Rebuild
+                }
+            };
+            rebuild = match event {
                 watch::EventReason::Idle => false,
                 watch::EventReason::Stop => return Ok(()),
                 watch::EventReason::Rebuild => {
@@ -281,6 +342,13 @@ impl Launch {
                                         target.name(),
                                         started.elapsed().as_millis()
                                     );
+                                    rebuild = false;
+                                    continue;
+                                }
+                                Err(e) if e.is::<live::Stopped>() => {
+                                    host.failed();
+                                    host.poll();
+                                    eprintln!("{e}. Keeping the last working screen.");
                                     rebuild = false;
                                     continue;
                                 }

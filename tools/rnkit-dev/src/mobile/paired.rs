@@ -1,7 +1,7 @@
 //! The host only listens on the point-to-point CoreDevice tunnel during launch.
 //! No LAN discovery, pairing prompts, or listening socket in the application.
 use super::output;
-use rnkit_live_protocol::tunnel::{ADDRESS, Frames, HELLO, SECRET};
+use rnkit_live_protocol::tunnel::{ADDRESS, Frames, HELLO, OUTPUT, OUTPUT_LIMIT, SECRET};
 use std::{
     io,
     net::{IpAddr, Ipv6Addr, TcpListener, TcpStream, UdpSocket},
@@ -96,6 +96,7 @@ impl Pending {
                         frames,
                         socket,
                         previous: None,
+                        asked: false,
                     });
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
@@ -112,9 +113,40 @@ pub(super) struct Link {
     socket: TcpStream,
     frames: Frames,
     pub previous: Option<rnkit_live_protocol::module::ModuleEdit>,
+    /// A request for output without a reply yet. Frames alternate, so read
+    /// that reply before sending anything else.
+    asked: bool,
 }
 impl Link {
+    fn receive_output(&mut self) -> io::Result<()> {
+        if std::mem::take(&mut self.asked) {
+            let reply = self.frames.read(&mut self.socket, OUTPUT_LIMIT)?;
+            let text = reply
+                .strip_prefix(OUTPUT)
+                .ok_or(io::ErrorKind::InvalidData)?;
+            crate::terminal::app(&String::from_utf8_lossy(text));
+        }
+        Ok(())
+    }
+    /// Print what arrived and ask for more. A suspended app answers later.
+    pub fn poll(&mut self) -> io::Result<()> {
+        if self.asked {
+            self.socket.set_nonblocking(true)?;
+            let ready = self.socket.peek(&mut [0]);
+            self.socket.set_nonblocking(false)?;
+            match ready {
+                Ok(0) => return Err(io::ErrorKind::UnexpectedEof.into()),
+                Ok(_) => self.receive_output()?,
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => return Ok(()),
+                Err(e) => return Err(e),
+            }
+        }
+        self.frames.send(&mut self.socket, OUTPUT)?;
+        self.asked = true;
+        Ok(())
+    }
     pub fn apply(&mut self, body: &[u8]) -> io::Result<Vec<u8>> {
+        self.receive_output()?;
         self.frames.send(&mut self.socket, body)?;
         self.frames.read(&mut self.socket, 512)
     }

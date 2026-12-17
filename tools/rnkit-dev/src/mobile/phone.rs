@@ -60,8 +60,18 @@ impl Phone {
         {
             eprintln!("Could not transfer development state ({e:#}). Restarting with fresh state.");
         }
-        output(self.command(&["install","app"]).arg(&signed).args(["--timeout","90"]))
-            .context("Cannot install iOS app. Check pairing, Developer Mode, provisioning and the selected device.")?;
+        {
+            let _step =
+                crate::terminal::Progress::new(format!("Installing on {}", self.device.name));
+            output(
+                self.command(&["install", "app"])
+                    .arg(&signed)
+                    .args(["--timeout", "90"]),
+            )
+            .context(
+                "Cannot install the app. Unlock the device and check that Developer Mode is on.",
+            )?;
+        }
         let mut cmd = self.command(&["process", "launch"]);
         cmd.args(["--terminate-existing", "--timeout", "20"]);
         let mut pending = None;
@@ -148,6 +158,19 @@ impl Phone {
         bail!(
             "No matching response from the selected iOS device. Check that the app is in the foreground."
         )
+    }
+    /// Read the app's output over the live connection, when there is one.
+    pub fn poll(&self) {
+        let mut connection = self.link.borrow_mut();
+        if let Some(link) = connection.as_mut()
+            && link.poll().is_err()
+        {
+            connection.take();
+            eprintln!(
+                "{} closed the app or lost its connection. Press R to start the app again.",
+                self.device.name
+            );
+        }
     }
     fn direct(&self, edit: &Edit, body: &[u8]) -> Option<Result<usize>> {
         let mut connection = self.link.borrow_mut();

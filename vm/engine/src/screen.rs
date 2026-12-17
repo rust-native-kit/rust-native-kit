@@ -35,6 +35,20 @@ pub struct Screen<'a> {
     limits: Limits,
 }
 
+// The guest limits its own text. Never trust the length of a broken one.
+const MAX_OUTPUT: usize = 1024 * 1024;
+fn output(vm: &mut Instance<'_>) -> Vec<u8> {
+    let Ok(Some(Value::I64(word))) = vm.call("take_output", &[]) else {
+        return Vec::new();
+    };
+    let len = (word as u64 >> 32) as usize;
+    vm.memory()
+        .get(word as u32 as usize..)
+        .and_then(|m| m.get(..len.min(MAX_OUTPUT)))
+        .map(<[u8]>::to_vec)
+        .unwrap_or_default()
+}
+
 impl<'a> Screen<'a> {
     /// Start in isolation. The caller checks the initial command format
     /// before installing any native controls or side effects.
@@ -53,6 +67,18 @@ impl<'a> Screen<'a> {
         limits: Limits,
         state: &[u8],
         accept: impl FnOnce(&[u8]) -> bool,
+    ) -> Result<Self, Error> {
+        Self::resume_with(module, limits, state, accept, |_| {})
+    }
+
+    /// Like [`Self::resume`]. Also report what the guest printed, including a
+    /// panic message when its first render failed.
+    pub fn resume_with(
+        module: &'a Module,
+        limits: Limits,
+        state: &[u8],
+        accept: impl FnOnce(&[u8]) -> bool,
+        mut print: impl FnMut(&[u8]),
     ) -> Result<Self, Error> {
         let run = module.unary("run_event")?;
         let mut vm = module.instantiate(limits)?;
@@ -91,7 +117,9 @@ impl<'a> Screen<'a> {
                 .ok_or(Error::InvalidState)?
                 .copy_from_slice(state);
         }
-        let descriptor = run.call(&mut vm, 0)?;
+        let descriptor = run.call(&mut vm, 0);
+        print(&output(&mut vm));
+        let descriptor = descriptor?;
         let mut screen = Self {
             vm,
             run,
@@ -128,6 +156,12 @@ impl<'a> Screen<'a> {
             .and_then(|m| m.get(..len))
             .map(<[u8]>::to_vec)
             .ok_or(Error::InvalidState)
+    }
+
+    /// What the guest printed since the last call. A guest that trapped can
+    /// still hand over its panic message.
+    pub fn output(&mut self) -> Vec<u8> {
+        output(&mut self.vm)
     }
 
     /// Only commit a candidate after startup, first render and acceptance.

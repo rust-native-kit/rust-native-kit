@@ -31,6 +31,17 @@ pub(super) fn take(stamp: &str) -> Option<Snapshot> {
 
 impl Channel {
     pub(super) fn start(owner: &Rc<Client>, _: AnimationClock) -> Option<Self> {
+        // A panic in Wasm only reports an unreachable instruction. Print its
+        // message first, for the browser console and for rnkit dev.
+        #[cfg(debug_assertions)]
+        {
+            static HOOK: std::sync::Once = std::sync::Once::new();
+            HOOK.call_once(|| {
+                std::panic::set_hook(Box::new(|info| {
+                    web_sys::console::error_1(&info.to_string().into());
+                }));
+            });
+        }
         let root = Rc::downgrade(owner);
         let apply = Closure::wrap(Box::new(move |json: String| {
             let Some(client) = root.upgrade() else {

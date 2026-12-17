@@ -115,6 +115,10 @@ struct Guest {
     dir: tempfile::TempDir,
     cache: PathBuf,
     production: bool,
+    /// The compiler can hand over what the application prints.
+    output: bool,
+    /// The first build compiles every dependency. Show how far it is.
+    first: std::cell::Cell<bool>,
 }
 
 impl Guest {
@@ -130,6 +134,8 @@ impl Guest {
             dir,
             cache: base.join("build"),
             production: false,
+            output: false,
+            first: std::cell::Cell::new(true),
         })
     }
 
@@ -148,6 +154,7 @@ publish = false
 crate-type = ["cdylib"]
 [features]
 properties = ["rust-native-kit/guest-live"]
+output = []
 [dependencies]
 app = {{ package = {}, path = {}, features = {} }}
 rust-native-kit = {}
@@ -231,7 +238,19 @@ overflow-checks = true
         if !self.production {
             cmd.env("RNKIT_LIVE_ROOT", root)
                 .env("RNKIT_LIVE_BUILD", "vm-guest")
-                .args(["--features", "properties"]);
+                .args([
+                    "--features",
+                    if self.output {
+                        "properties,output"
+                    } else {
+                        "properties"
+                    },
+                ]);
+            if self.output {
+                // Only the generated wrapper may use the capture of std. No
+                // crate of the application sees an unstable feature.
+                cmd.env("RUSTC_BOOTSTRAP", GUEST);
+            }
         } else {
             cmd.env_remove("RNKIT_LIVE_ROOT")
                 .env_remove("RNKIT_LIVE_BUILD");
@@ -249,7 +268,12 @@ overflow-checks = true
             flags.push(" --cfg rnkit_vm_guest");
             cmd.env("RUSTFLAGS", flags);
         }
-        ensure!(cmd.status()?.success(), "guest build failed");
+        let label = self.first.replace(false).then_some(if self.production {
+            "Compiling the update"
+        } else {
+            "Compiling for hot reload"
+        });
+        ensure!(compile(&mut cmd, label)?, "guest build failed");
         let wasm = self
             .cache
             .join(TARGET)
@@ -268,6 +292,74 @@ overflow-checks = true
     }
 }
 
+const GUEST: &str = "rnkit_vm_guest";
+
+/// Run Cargo and print its messages. A label shows the crates as they finish.
+fn compile(cmd: &mut Command, label: Option<&str>) -> Result<bool> {
+    use std::io::{BufRead, BufReader, IsTerminal};
+    if std::io::stderr().is_terminal() && std::env::var_os("CARGO_TERM_COLOR").is_none() {
+        cmd.env("CARGO_TERM_COLOR", "always");
+    }
+    let mut child = cmd
+        .arg("--message-format=json-render-diagnostics")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context("cannot run cargo")?;
+    let errors = child.stderr.take().context("missing cargo messages")?;
+    let messages = std::thread::spawn(move || {
+        for line in BufReader::new(errors).split(b'\n').map_while(Result::ok) {
+            crate::terminal::tool(&String::from_utf8_lossy(&line));
+        }
+    });
+    let mut progress = label.map(crate::terminal::Progress::new);
+    let mut done = 0;
+    let artifacts = child.stdout.take().context("missing cargo output")?;
+    for line in BufReader::new(artifacts).split(b'\n').map_while(Result::ok) {
+        let Some(progress) = &mut progress else {
+            continue;
+        };
+        let Ok(message) = serde_json::from_slice::<Value>(&line) else {
+            continue;
+        };
+        if message["reason"] == "compiler-artifact" {
+            done += 1;
+            let name = message["target"]["name"].as_str().unwrap_or_default();
+            progress.update(&format!("{done} crates  {name}"));
+        }
+    }
+    let status = child.wait()?;
+    let _ = messages.join();
+    Ok(status.success())
+}
+
+/// Ask this compiler once per session. Without the capture an app still
+/// reloads and reports panics. Only its prints stay silent.
+fn captures_output(root: &Path) -> bool {
+    let probe = || -> Result<bool> {
+        let dir = tempfile::tempdir()?;
+        let file = dir.path().join("probe.rs");
+        fs::write(
+            &file,
+            "#![feature(internal_output_capture)]\n\
+             pub fn f(b: std::sync::Arc<std::sync::Mutex<Vec<u8>>>) { std::io::set_output_capture(Some(b)); }\n",
+        )?;
+        Ok(Command::new("rustc")
+            .current_dir(root)
+            .env("RUSTC_BOOTSTRAP", GUEST)
+            .args(["--crate-name", GUEST, "--crate-type", "lib"])
+            .args(["--edition", "2024", "--emit", "metadata", "--out-dir"])
+            .arg(dir.path())
+            .arg(&file)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()?
+            .success())
+    };
+    probe().unwrap_or(false)
+}
+
 /// The binary host is installed once. Only the app guest changes between
 /// source saves. Keep all compiler work on the development machine.
 pub(super) struct Embedded {
@@ -277,7 +369,8 @@ pub(super) struct Embedded {
 impl Embedded {
     pub fn prepare(launch: &Launch, manifest: &Path, root: &Path) -> Result<Self> {
         let source = Source::read(manifest)?;
-        let guest = Guest::new(root)?;
+        let mut guest = Guest::new(root)?;
+        guest.output = captures_output(root);
         guest.configure(root, &source, &launch.features)?;
         Ok(Self {
             guest,

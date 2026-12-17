@@ -5,6 +5,7 @@ mod paired;
 pub(crate) mod phone;
 pub(crate) mod simulator;
 use super::live::{Edit, Handoff};
+use super::terminal;
 use anyhow::{Context, Result, bail, ensure};
 use rnkit_build::{AndroidAbi, Target};
 use rnkit_live_protocol::{Receipt, restore::Capture};
@@ -179,8 +180,12 @@ pub(super) fn ios(
     app: &Path,
     dev: bool,
     handoff: Option<Handoff>,
+    output_to: Option<&super::logs::Files>,
 ) -> Result<Option<PathBuf>> {
-    let id = install_ios(device, app)?;
+    let id = {
+        let _step = terminal::Progress::new(format!("Installing on {}", device.name));
+        install_ios(device, app)?
+    };
     let mut launch = Command::new("xcrun");
     let mut endpoint = None;
     if dev {
@@ -203,13 +208,11 @@ pub(super) fn ios(
         launch.env("SIMCTL_CHILD_RNKIT_LIVE_FILE", &file);
         endpoint = Some(file);
     }
-    let result = output(launch.args([
-        "simctl",
-        "launch",
-        "--terminate-running-process",
-        &device.id,
-        &id,
-    ]))?;
+    launch.args(["simctl", "launch", "--terminate-running-process"]);
+    if let Some(files) = output_to {
+        launch.args(files.options());
+    }
+    let result = output(launch.args([&device.id, &id]))?;
     println!("Launched {result} on {} ({})", device.name, device.id);
     Ok(endpoint)
 }
@@ -255,7 +258,10 @@ pub fn install_android(device: &Device, apk: &Path, id: &str) -> Result<()> {
 
 pub fn android(device: &Device, apk: &Path, app_id: Option<&str>) -> Result<()> {
     let id = app_id.context("Gradle did not report an applicationId")?;
-    install_android(device, apk, id)?;
+    {
+        let _step = terminal::Progress::new(format!("Installing on {}", device.name));
+        install_android(device, apk, id)?;
+    }
     let adb = || {
         let mut cmd = Command::new(adb_path());
         cmd.args(["-s", &device.id]);
@@ -285,6 +291,29 @@ pub fn android(device: &Device, apk: &Path, app_id: Option<&str>) -> Result<()> 
     // reserved for the single JSON report consumed by the caller.
     eprintln!("Launched {id} on {} ({})", device.name, device.id);
     Ok(())
+}
+
+/// Call before the launch. The device's own clock selects what is new.
+pub(super) fn follow_android(device: &Device, id: &str) -> Result<super::logs::Logcat> {
+    ensure!(valid_id(id, false), "invalid Android applicationId");
+    let now = output(Command::new(adb_path()).args([
+        "-s",
+        &device.id,
+        "shell",
+        "date '+%m-%d %H:%M:%S.000'",
+    ]))?;
+    super::logs::Logcat::follow(&adb_path(), &device.id, id, &now)
+}
+
+/// The data folder of a simulator on this Mac.
+pub(super) fn simulator_folder(device: &Device) -> Result<PathBuf> {
+    let path = output(Command::new("xcrun").args([
+        "simctl",
+        "getenv",
+        &device.id,
+        "SIMULATOR_SHARED_RESOURCES_DIRECTORY",
+    ]))?;
+    Ok(path.into())
 }
 
 /// The debuggable app owns the files. The remote command uses fixed names

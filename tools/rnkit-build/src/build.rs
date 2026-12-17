@@ -97,6 +97,10 @@ fn swift_runtime(exe: &Path, contents: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Native build tools can work for minutes without printing anything.
+fn step(text: &str) {
+    eprintln!("{text}");
+}
 fn run(command: &mut Command) -> Result<()> {
     let tool = command.get_program().to_string_lossy().into_owned();
     // Keep stdout available for machine-readable CLI results.
@@ -575,6 +579,7 @@ impl HostBuild<'_> {
         let (library, _) = self.compile(&graph, None, Some("dll"))?;
         let kit = graph.stage_sdk(self.target, &self.generated)?;
         let dir = self.out.join("app");
+        step("Building the Windows app with .NET");
         let mut cmd = Command::new("dotnet");
         let action = if self.options.windows_portable {
             "publish"
@@ -642,9 +647,12 @@ impl HostBuild<'_> {
         } else {
             self.stage(&Plan::new(Target::Web))?;
         }
+        step("Building the web app with wasm-pack");
         let mut cmd = Command::new("wasm-pack");
         cmd.current_dir(&self.host)
             .env("CARGO_TARGET_DIR", self.root.join("target"))
+            // Its other messages describe publishing a package to npm.
+            .args(["--log-level", "warn"])
             .args(["build", ".", "--target", "web", "--out-dir"])
             .arg(site.join("pkg"))
             .args(["--out-name", "app", "--no-pack"]);
@@ -721,6 +729,7 @@ impl HostBuild<'_> {
         debug_assert_eq!(triple, self.triple);
         let (library, _) = self.compile(&self.graph()?, None, Some("a"))?;
         let products = self.out.join("products");
+        step("Building the iOS app with Xcode");
         let mut cmd = Command::new("xcodebuild");
         cmd.current_dir(&self.host)
             .args([
@@ -814,6 +823,7 @@ impl HostBuild<'_> {
             }
         }
         let gradle = crate::gradle_executable(&self.host);
+        step("Building the Android app with Gradle");
         let mut command = Command::new(gradle);
         let script = self.generated.join("extensions/extensions.gradle");
         if !plan.installed.is_empty() || android.configure_gradle() || self.project.images.any() {

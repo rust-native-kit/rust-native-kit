@@ -172,6 +172,9 @@ impl Site {
         if self.dev && request.url() == "/__rnkit/inspection" {
             return self.inspection(request, host);
         }
+        if self.dev && request.url() == "/__rnkit/output" {
+            return output(request, host);
+        }
         if !matches!(request.method(), Method::Get | Method::Head) {
             return empty(request, 405);
         }
@@ -267,6 +270,43 @@ struct Pending {
     reply: mpsc::SyncSender<Answer>,
     stale: Option<Answer>,
 }
+/// Only the previewed page may report to the developer session.
+fn same_page(request: &Request, host: &str) -> bool {
+    let origin = format!("http://{host}");
+    let header = |name: &'static str, value: &str| {
+        request
+            .headers()
+            .iter()
+            .any(|h| h.field.equiv(name) && h.value.as_str() == value)
+    };
+    request.method() == &Method::Post
+        && header("Origin", &origin)
+        && header("Content-Type", "application/json")
+}
+
+/// Console text from the page, as a list of entries.
+fn output(mut request: Request, host: &str) {
+    const LIMIT: usize = 256 * 1024;
+    if !same_page(&request, host) {
+        return empty(request, 403);
+    }
+    if request.body_length().is_none_or(|size| size > LIMIT) {
+        return empty(request, 413);
+    }
+    let mut body = Vec::new();
+    let read = request
+        .as_reader()
+        .take(LIMIT as u64)
+        .read_to_end(&mut body);
+    match (read, serde_json::from_slice::<Vec<String>>(&body)) {
+        (Ok(_), Ok(entries)) => {
+            entries.iter().for_each(|text| crate::terminal::app(text));
+            empty(request, 204);
+        }
+        _ => empty(request, 400),
+    }
+}
+
 impl Site {
     fn expire(&mut self) {
         if self
@@ -280,17 +320,7 @@ impl Site {
         }
     }
     fn inspection(&mut self, mut request: Request, host: &str) {
-        let origin = format!("http://{host}");
-        if request.method() != &Method::Post
-            || !request
-                .headers()
-                .iter()
-                .any(|h| h.field.equiv("Origin") && h.value.as_str() == origin)
-            || !request
-                .headers()
-                .iter()
-                .any(|h| h.field.equiv("Content-Type") && h.value.as_str() == "application/json")
-        {
+        if !same_page(&request, host) {
             return empty(request, 403);
         }
         if request.body_length().is_none_or(|v| v > REPLY_LIMIT) {
@@ -412,9 +442,9 @@ impl Preview {
             worker: Some(worker),
         })
     }
-    pub fn replace(&mut self, root: &Path, build: &str) -> Result<()> {
+    pub fn replace(&mut self, root: &Path, build: Option<&str>) -> Result<()> {
         let mut site = Site::load(root, self.next, true)?;
-        site.build = Some(build.into());
+        site.build = build.map(str::to_owned);
         if self.tx.send(Message::Replace(site)).is_err() {
             bail!("local web server stopped");
         }

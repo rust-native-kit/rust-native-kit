@@ -3,7 +3,7 @@
 use super::{
     DevicePicker, Launch,
     desktop::{self, Desktop},
-    live,
+    live, logs,
     mobile::{self, Device},
     web::Preview,
 };
@@ -18,12 +18,14 @@ pub(super) enum Host {
     Ios {
         device: Device,
         cache: Option<PathBuf>,
+        output: Option<logs::Files>,
     },
     Phone(mobile::phone::Phone),
     Android {
         device: Device,
         abis: Vec<AndroidAbi>,
         package: Option<String>,
+        output: Option<logs::Logcat>,
     },
 }
 impl Host {
@@ -35,6 +37,7 @@ impl Host {
                     abis: mobile::android_abis(&device)?,
                     device,
                     package: None,
+                    output: None,
                 }
             }
             Target::Ios => {
@@ -46,12 +49,29 @@ impl Host {
                     Self::Ios {
                         device,
                         cache: None,
+                        output: None,
                     }
                 }
             }
             Target::Web => Self::Web(None),
             Target::Macos | Target::Windows => Self::Desktop(None),
         })
+    }
+
+    /// A phone, simulator or emulator that only one session may use.
+    pub fn device(&self) -> Option<&Device> {
+        match self {
+            Self::Ios { device, .. } | Self::Android { device, .. } => Some(device),
+            Self::Phone(phone) => Some(&phone.device),
+            Self::Desktop(_) | Self::Web(_) => None,
+        }
+    }
+
+    /// Collect output from a device that only answers requests.
+    pub fn poll(&self) {
+        if let Self::Phone(phone) = self {
+            phone.poll();
+        }
     }
 
     pub fn pid(&self) -> Option<u32> {
@@ -93,14 +113,28 @@ impl Host {
                 )?);
             }
             Self::Phone(phone) => phone.launch(&artifact.path, args.dev, request.as_ref())?,
-            Self::Ios { device, cache } => {
+            Self::Ios {
+                device,
+                cache,
+                output,
+            } => {
                 let snapshot = cache
                     .as_deref()
                     .and_then(|file| live::handoff(file, request.as_ref()));
-                *cache = mobile::ios(device, &artifact.path, args.dev, snapshot)?;
+                *output = None;
+                if args.dev {
+                    match mobile::simulator_folder(device).and_then(|dir| logs::Files::new(&dir)) {
+                        Ok(files) => *output = Some(files),
+                        Err(e) => eprintln!("Cannot read the app's output ({e:#})."),
+                    }
+                }
+                *cache = mobile::ios(device, &artifact.path, args.dev, snapshot, output.as_ref())?;
             }
             Self::Android {
-                device, package, ..
+                device,
+                package,
+                output,
+                ..
             } => {
                 // The handoff never leaves the package's private cache.
                 if let (Some(request), Some(id)) = (request, package.as_ref())
@@ -109,12 +143,22 @@ impl Host {
                 {
                     eprintln!("Previous screen unavailable ({err:#}). Starting with fresh state.");
                 }
+                *output = None;
+                if args.dev
+                    && let Some(id) = &artifact.android_id
+                {
+                    match mobile::follow_android(device, id) {
+                        Ok(log) => *output = Some(log),
+                        Err(e) => eprintln!("Cannot read the app's output ({e:#})."),
+                    }
+                }
                 mobile::android(device, &artifact.path, artifact.android_id.as_deref())?;
                 *package = artifact.android_id;
             }
             Self::Web(server) => {
                 if let Some(web) = server {
-                    web.replace(&artifact.path, build)?;
+                    // A restart asks for fresh state, so there is no handoff.
+                    web.replace(&artifact.path, previous.map(|_| build))?;
                 } else {
                     let web = Preview::start(&artifact.path, args.port.unwrap_or(0), args.dev)?;
                     println!("Local {}", web.url);

@@ -118,9 +118,18 @@ impl Registry {
 }
 
 type Stage = Box<dyn Fn(&[u8]) -> bool>;
+/// Why a mounted window refused a module.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// This host cannot run it. The native app has to be built again.
+    Unsupported,
+    /// The application code stopped while it started.
+    Stopped,
+}
+type StageModule = Box<dyn Fn(&[u8]) -> Result<(), Refused>>;
 struct Listener(
     Weak<dyn Fn()>,
-    RefCell<Option<Stage>>,
+    RefCell<Option<StageModule>>,
     RefCell<Option<Stage>>,
 );
 #[derive(Default)]
@@ -142,6 +151,7 @@ impl Client {
             build: edit.build,
             sequence: edit.sequence,
             mounted: 0,
+            stopped: false,
             accepted: false,
         };
         if self.build.borrow().as_ref() != Some(&receipt.build)
@@ -160,17 +170,18 @@ impl Client {
         if let [listener] = &targets[..]
             && let Some(wake) = listener.0.upgrade()
         {
-            let ok = listener
+            let result = listener
                 .1
                 .borrow()
                 .as_ref()
-                .is_some_and(|stage| stage(&edit.image));
-            if ok {
+                .map_or(Err(Refused::Unsupported), |stage| stage(&edit.image));
+            if result.is_ok() {
                 self.generation.set(edit.sequence);
                 wake();
                 receipt.accepted = true;
                 receipt.mounted = 1;
             }
+            receipt.stopped = result == Err(Refused::Stopped);
         }
         receipt
     }
@@ -239,7 +250,7 @@ impl Root {
     pub fn on_properties(&self, stage: impl Fn(&[u8]) -> bool + 'static) {
         self._listener.2.replace(Some(Box::new(stage)));
     }
-    pub fn on_module(&self, stage: impl Fn(&[u8]) -> bool + 'static) {
+    pub fn on_module(&self, stage: impl Fn(&[u8]) -> Result<(), Refused> + 'static) {
         self._listener.1.replace(Some(Box::new(stage)));
     }
 }

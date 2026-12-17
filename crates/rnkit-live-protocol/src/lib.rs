@@ -104,6 +104,9 @@ pub struct Receipt {
     pub sequence: u64,
     pub accepted: bool,
     pub mounted: usize,
+    /// The new code itself failed while it started. The previous screen stays.
+    #[serde(default)]
+    pub stopped: bool,
 }
 impl Receipt {
     pub const FILE: &'static str = "rnkit-live-status.json";

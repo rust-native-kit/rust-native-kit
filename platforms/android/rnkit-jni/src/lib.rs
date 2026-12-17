@@ -27,6 +27,8 @@ pub mod extend;
 pub mod jvm;
 mod member;
 mod object;
+#[cfg(target_os = "android")]
+pub mod output;
 pub mod proxy;
 pub mod string;
 

@@ -2,7 +2,7 @@ use anyhow::{Context, Result, ensure};
 use rnkit_build::Target;
 use std::{
     path::Path,
-    process::{Child, Command},
+    process::{Child, Command, Stdio},
 };
 
 /// A desktop session owns exactly the child it started.
@@ -53,10 +53,19 @@ impl Desktop {
             }
             command.env("RNKIT_LIVE_FILE", dir.path().join("rnkit-live.json"));
         }
-        let child = command
+        let mut child = command
             .current_dir(path.parent().context("host directory")?)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
             .with_context(|| format!("cannot run {}", path.display()))?;
+        if let Some(out) = child.stdout.take() {
+            super::logs::forward(out);
+        }
+        if let Some(err) = child.stderr.take() {
+            super::logs::forward(err);
+        }
         println!("Launched {} (pid {})", target.name(), child.id());
         Ok(Self {
             child,

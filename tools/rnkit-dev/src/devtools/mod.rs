@@ -85,59 +85,80 @@ impl Panel {
     }
 }
 
-/// Host the offline UI for one local developer session. No static asset
-/// contains a credential. A fragment is removed before sending the first RPC.
+/// The offline UI of one local developer session. No static asset contains
+/// a credential. The page removes the fragment before it sends the first RPC.
+pub(super) struct Served {
+    pub url: String,
+    server: Arc<Server>,
+    panel: Arc<Panel>,
+}
+impl Served {
+    pub fn start(manifest: &Path, target: Target, port: u16) -> Result<Self> {
+        let client = Inspector::connect(manifest, target)?;
+        let server = Server::http(("127.0.0.1", port))
+            .map_err(|e| anyhow::anyhow!("cannot start DevTools: {e}"))?;
+        let addr = server
+            .server_addr()
+            .to_ip()
+            .context("No loopback listener")?;
+        ensure!(addr.ip().is_loopback(), "invalid listener");
+        let origin = format!("http://{addr}");
+        let mut secret = [0; 32];
+        getrandom::fill(&mut secret).map_err(|_| anyhow::anyhow!("generating panel key"))?;
+        let key: String = secret.iter().map(|b| format!("{b:02x}")).collect();
+        let url = format!("{origin}/#{key}");
+        let panel = Arc::new(Panel {
+            host: addr.to_string(),
+            origin,
+            key,
+            client,
+        });
+        // Reserve a second reader for assets and disconnects during a slow probe.
+        let server = Arc::new(server);
+        for i in 0..2 {
+            let server = server.clone();
+            let panel = panel.clone();
+            std::thread::Builder::new()
+                .name(format!("rnkit-panel-{i}"))
+                .spawn(move || {
+                    while let Ok(req) = server.recv() {
+                        panel.serve(req);
+                    }
+                })?;
+        }
+        Ok(Self { url, server, panel })
+    }
+    /// Print the address when no browser can open it.
+    pub fn show(&self, target: Target, no_open: bool) {
+        if no_open || desktop::open_url(&self.url).is_err() {
+            println!("DevTools {}", self.url);
+        } else {
+            println!("Opened DevTools for {}", target.name());
+        }
+    }
+}
+impl Drop for Served {
+    fn drop(&mut self) {
+        self.server.unblock();
+        self.server.unblock();
+    }
+}
+
+/// Serve the UI from another terminal until that session ends.
 pub fn devtools(manifest: &Path, target: Target, port: u16, no_open: bool) -> Result<()> {
-    let client = Inspector::connect(manifest, target)?;
-    let server = Server::http(("127.0.0.1", port))
-        .map_err(|e| anyhow::anyhow!("cannot start DevTools: {e}"))?;
-    let addr = server
-        .server_addr()
-        .to_ip()
-        .context("No loopback listener")?;
-    ensure!(addr.ip().is_loopback(), "invalid listener");
-    let origin = format!("http://{addr}");
-    let mut secret = [0; 32];
-    getrandom::fill(&mut secret).map_err(|_| anyhow::anyhow!("generating panel key"))?;
-    let key: String = secret.iter().map(|b| format!("{b:02x}")).collect();
-    let url = format!("{origin}/#{key}");
-    let panel = Arc::new(Panel {
-        host: addr.to_string(),
-        origin,
-        key,
-        client,
-    });
+    let served = Served::start(manifest, target, port)?;
     let (tx, rx) = std::sync::mpsc::sync_channel(1);
     ctrlc::set_handler(move || {
         let _ = tx.try_send(());
     })
     .context("terminal handler")?;
-    // Reserve a second reader for assets and disconnects during a slow probe.
-    let server = Arc::new(server);
-    for i in 0..2 {
-        let server = server.clone();
-        let panel = panel.clone();
-        std::thread::Builder::new()
-            .name(format!("rnkit-panel-{i}"))
-            .spawn(move || {
-                while let Ok(req) = server.recv() {
-                    panel.serve(req);
-                }
-            })?;
-    }
-    if no_open || desktop::open_url(&url).is_err() {
-        println!("DevTools {url}");
-    } else {
-        println!("Opened DevTools for {} on {addr}", target.name());
-    }
+    served.show(target, no_open);
     loop {
         match rx.recv_timeout(Duration::from_secs(2)) {
             Err(std::sync::mpsc::RecvTimeoutError::Timeout)
-                if panel.client.active(manifest, target) => {}
+                if served.panel.client.active(manifest, target) => {}
             _ => break,
         }
     }
-    server.unblock();
-    server.unblock();
     Ok(())
 }

@@ -1,4 +1,9 @@
 //! This cdylib links the application's library, including its actual app() entry.
+#![cfg_attr(
+    feature = "output",
+    allow(internal_features),
+    feature(internal_output_capture)
+)]
 use rnkit_vm_bridge::{Input, encode};
 use rust_native::{__private::vm_state, Connections};
 use std::cell::RefCell;
@@ -11,6 +16,46 @@ thread_local! {
     static BATCH: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static STATE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+}
+
+/// This target has no standard output. Keep panics, and prints when the
+/// compiler can capture them, until the host collects them after each call.
+mod output {
+    use std::sync::{Arc, Mutex, OnceLock};
+    static TEXT: OnceLock<Arc<Mutex<Vec<u8>>>> = OnceLock::new();
+
+    pub fn install() {
+        let text = TEXT.get_or_init(Default::default);
+        #[cfg(feature = "output")]
+        std::io::set_output_capture(Some(text.clone()));
+        std::panic::set_hook(Box::new(|info| {
+            let message = info
+                .payload()
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_owned())
+                .or_else(|| info.payload().downcast_ref::<String>().cloned())
+                .unwrap_or_default();
+            let place = info.location().map(|at| at.to_string()).unwrap_or_default();
+            if let Ok(mut text) = text.try_lock() {
+                text.extend_from_slice(format!("panicked at {place}:\n{message}\n").as_bytes());
+            }
+        }));
+    }
+    pub fn take() -> Vec<u8> {
+        TEXT.get()
+            .and_then(|text| text.try_lock().ok().map(|mut text| std::mem::take(&mut *text)))
+            .unwrap_or_default()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn take_output() -> u64 {
+    let text = output::take();
+    if text.is_empty() {
+        return 0;
+    }
+    publish(&OUTPUT, text)
 }
 
 fn publish(slot: &'static std::thread::LocalKey<RefCell<Vec<u8>>>, bytes: Vec<u8>) -> u64 {
@@ -70,6 +115,7 @@ pub extern "C" fn save_state() -> u64 {
 pub extern "C" fn run_event(id: u64) -> u64 {
     APP.with_borrow_mut(|(ui, key)| {
         let commands = if id == 0 {
+            output::install();
             #[cfg(feature = "properties")]
             {
                 let wake: std::rc::Rc<dyn Fn()> = std::rc::Rc::new(|| {});

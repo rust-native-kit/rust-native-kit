@@ -1,13 +1,15 @@
 //! Optional outbound connection for physical iOS development. Failure leaves
 //! the file transport running, including inspector and restart handoff.
 use super::{Delivery, Incoming, LIMIT};
-use rnkit_live_protocol::tunnel::{ADDRESS, Frames, HELLO, SECRET};
+use rnkit_live_protocol::tunnel::{ADDRESS, Frames, HELLO, OUTPUT, OUTPUT_LIMIT, SECRET};
 use rnkit_live_protocol::{Receipt, delta, module::ModuleEdit};
 use std::{
-    env, io,
+    collections::VecDeque,
+    env,
+    io::{self, Read},
     net::{SocketAddrV6, TcpStream},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, Ordering},
         mpsc,
     },
@@ -15,6 +17,27 @@ use std::{
     thread,
     time::Duration,
 };
+
+/// A phone app has no terminal. Keep the latest text until the CLI asks.
+static PRINTED: Mutex<VecDeque<u8>> = Mutex::new(VecDeque::new());
+
+fn capture_output() -> io::Result<()> {
+    let (mut reader, writer) = io::pipe()?;
+    rustix::stdio::dup2_stdout(&writer)?;
+    rustix::stdio::dup2_stderr(&writer)?;
+    thread::Builder::new()
+        .name("rnkit-output".into())
+        .spawn(move || {
+            let mut bytes = [0; 4096];
+            while let Ok(n @ 1..) = reader.read(&mut bytes) {
+                let mut text = PRINTED.lock().unwrap_or_else(|e| e.into_inner());
+                text.extend(&bytes[..n]);
+                let extra = text.len().saturating_sub(OUTPUT_LIMIT - OUTPUT.len());
+                text.drain(..extra);
+            }
+        })?;
+    Ok(())
+}
 
 pub(super) fn start(tx: mpsc::SyncSender<Delivery>, ready: Waker, stop: Arc<AtomicBool>) {
     let Ok(addr) = env::var(ADDRESS)
@@ -46,6 +69,7 @@ pub(super) fn start(tx: mpsc::SyncSender<Delivery>, ready: Waker, stop: Arc<Atom
             stream.set_write_timeout(Some(Duration::from_secs(2)))?;
             let mut frames = Frames::new(key);
             frames.send(&mut stream, HELLO)?;
+            let _ = capture_output();
             let (reply, rx) = mpsc::channel();
             let mut previous = None;
             while !stop.load(Ordering::Acquire) {
@@ -63,6 +87,14 @@ pub(super) fn start(tx: mpsc::SyncSender<Delivery>, ready: Waker, stop: Arc<Atom
                     Err(e) => return Err(e),
                 }
                 let bytes = frames.read(&mut stream, LIMIT)?;
+                if bytes == OUTPUT {
+                    let mut body = OUTPUT.to_vec();
+                    body.extend(std::mem::take(
+                        &mut *PRINTED.lock().unwrap_or_else(|e| e.into_inner()),
+                    ));
+                    frames.send(&mut stream, &body)?;
+                    continue;
+                }
                 let decoded = previous
                     .as_ref()
                     .and_then(|base| delta::decode(base, &bytes))

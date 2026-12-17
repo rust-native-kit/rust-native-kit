@@ -6,6 +6,9 @@ use sha2::Sha256;
 use std::io::{self, Read, Write};
 
 pub const HELLO: &[u8] = b"RNK-live-1";
+/// Ask for the text that the app printed. The reply starts with the same tag.
+pub const OUTPUT: &[u8] = b"RNK-output-1\n";
+pub const OUTPUT_LIMIT: usize = 64 * 1024;
 pub const ADDRESS: &str = "RNKIT_DEV_TUNNEL";
 pub const SECRET: &str = "RNKIT_DEV_TUNNEL_KEY";
 pub struct Frames {

@@ -4,7 +4,10 @@ use rnkit_platform::Event;
 use rnkit_renderer::Renderer;
 use rnkit_runtime::preview::{self, Session};
 use rnkit_vm_bridge::{Input, controls::Controls};
-use rnkit_vm_engine::{Limits, Module, screen::Screen};
+use rnkit_vm_engine::{
+    Limits, Module,
+    screen::{Error, Screen},
+};
 use std::{cell::Cell, rc::Rc};
 
 self_cell::self_cell! {
@@ -14,21 +17,70 @@ self_cell::self_cell! {
         dependent: Screen,
     }
 }
+/// The development guest has no standard output of its own. Its text goes
+/// where the host's own prints go, and `rnkit dev` reads it from there.
+#[cfg(feature = "dev")]
+fn print(text: &[u8]) {
+    if text.is_empty() {
+        return;
+    }
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    {
+        use std::io::Write;
+        let mut out = std::io::stdout().lock();
+        let _ = out.write_all(text).and_then(|()| out.flush());
+    }
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    {
+        let text = String::from_utf8_lossy(text);
+        let text = text.trim_end_matches('\n').into();
+        web_sys::console::log_1(&text);
+    }
+}
+#[cfg(not(feature = "dev"))]
+fn print(_: &[u8]) {}
+
+/// The native build of the app has already run once and printed its text.
+/// Tell the CLI where the output of the reloadable build starts.
+#[cfg(all(
+    feature = "dev",
+    not(all(target_arch = "wasm32", target_os = "unknown"))
+))]
+fn mark_start() {
+    print(b"\x01rnkit-reloadable\n");
+}
+#[cfg(not(all(
+    feature = "dev",
+    not(all(target_arch = "wasm32", target_os = "unknown"))
+)))]
+fn mark_start() {}
+
 struct Preview {
     views: Controls,
     active: Option<Guest>,
     staged: Option<Guest>,
     edits: Option<Vec<u8>>,
     health: Option<Rc<Cell<Option<bool>>>>,
+    /// A guest that trapped takes no more input until the next update.
+    stopped: bool,
+    /// The last staged guest trapped before its first screen.
+    crashed: bool,
 }
 impl Preview {
     fn input(&mut self, r: &mut dyn Renderer, input: Input) -> Result<bool, String> {
         let guest = self.active.as_mut().ok_or("no VM screen")?;
         let result = guest.with_dependent_mut(|_, screen| {
             let token = screen.attachment();
-            let batch = screen
-                .input(&token, &input.bytes())
-                .map_err(|e| format!("{e:?}"))?;
+            #[cfg(feature = "dev")]
+            if self.stopped {
+                return Ok(false);
+            }
+            let result = screen.input(&token, &input.bytes()).map(<[u8]>::to_vec);
+            print(&screen.output());
+            let batch = &result.map_err(|e| {
+                self.stopped = true;
+                format!("the app stopped: {e:?}. Save a fix, or press r to reload it")
+            })?;
             let changed = !rnkit_vm_bridge::decode(batch)?.is_empty();
             if changed {
                 self.views.apply(r, batch, false)?;
@@ -48,8 +100,15 @@ impl Session for Preview {
     fn failed(&self) -> bool {
         self.health.as_ref().is_some_and(|h| h.get() == Some(false))
     }
+    fn stopped(&self) -> bool {
+        self.crashed
+    }
     fn stage(&mut self, image: &[u8]) -> Result<(), String> {
+        self.crashed = false;
         let module = Module::load(image)?;
+        if self.active.is_none() {
+            mark_start();
+        }
         let state = self
             .active
             .as_mut()
@@ -58,11 +117,18 @@ impl Session for Preview {
             })
             .unwrap_or_default();
         let candidate = Guest::try_new(module, |m| {
-            Screen::resume(m, Limits::default(), &state, |bytes| {
-                self.views.accepts(bytes)
-            })
+            Screen::resume_with(
+                m,
+                Limits::default(),
+                &state,
+                |bytes| self.views.accepts(bytes),
+                print,
+            )
         })
-        .map_err(|e| format!("guest startup failed: {e:?}"))?;
+        .map_err(|e| {
+            self.crashed = matches!(e, Error::Guest(_));
+            format!("startup failed: {e:?}")
+        })?;
         self.edits = None;
         self.staged = Some(candidate);
         Ok(())
@@ -92,6 +158,7 @@ impl Session for Preview {
             health.set(Some(installed.is_ok()));
         }
         installed?;
+        self.stopped = false;
         self.active = Some(candidate);
         Ok(())
     }
@@ -125,6 +192,8 @@ pub fn register() {
             staged: None,
             edits: None,
             health: None,
+            stopped: false,
+            crashed: false,
         })
     });
 }
@@ -139,6 +208,8 @@ pub fn launch(image: &[u8], health: Rc<Cell<Option<bool>>>) -> Result<(), String
         staged: None,
         edits: None,
         health: Some(health),
+        stopped: false,
+        crashed: false,
     };
     app.stage(image)?;
     preview::queue(Box::new(move |ids| {

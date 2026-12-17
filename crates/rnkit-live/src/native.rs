@@ -127,6 +127,7 @@ impl Incoming {
                     build: patch.build.clone(),
                     sequence: patch.sequence,
                     mounted: 0,
+                    stopped: false,
                     accepted: false,
                 };
                 status.accepted = owner.accept(patch);

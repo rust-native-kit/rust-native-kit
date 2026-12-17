@@ -2720,6 +2720,7 @@ dependencies = [
  "rnkit-android-sdk",
  "rnkit-canvas",
  "rnkit-image",
+ "rnkit-jni",
  "rnkit-layout",
  "rnkit-list",
  "rnkit-list-bridge",
@@ -2983,6 +2984,7 @@ name = "rnkit-dev"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "crossterm",
  "ctrlc",
  "getrandom 0.4.3",
  "notify",
@@ -2991,6 +2993,7 @@ dependencies = [
  "rnkit-live-protocol",
  "rnkit-live-syntax",
  "rnkit-vm-engine",
+ "rustix",
  "serde_json",
  "tempfile",
  "tiny_http",
@@ -3130,6 +3133,7 @@ dependencies = [
  "rnkit-live-protocol",
  "rnkit-reactive",
  "rnkit-style",
+ "rustix",
  "wasm-bindgen",
  "web-sys",
 ]
@@ -3407,6 +3411,7 @@ dependencies = [
  "rnkit-vm-bridge",
  "rnkit-vm-engine",
  "self_cell",
+ "web-sys",
 ]
 
 [[package]]
