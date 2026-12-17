@@ -292,8 +292,8 @@ pub mod device;
 mod parts;
 pub use browser::BrowserHistoryExt;
 pub use parts::{
-    Checkbox, DateField, RadioGroup, Segmented, Select, TimeField, badge, checkbox, date_field,
-    divider, menu, radio_group, refreshable, search_field, segmented, select, time_field,
+    Checkbox, DateField, RadioGroup, Select, TimeField, badge, checkbox, date_field, divider, menu,
+    radio_group, refreshable, search_field, select, time_field,
 };
 pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserHistory};
 pub use rnkit_view::Attributes;
@@ -334,9 +334,8 @@ pub mod prelude {
     #[cfg(feature = "canvas")]
     pub use crate::{Canvas, Drawing, canvas};
     pub use crate::{
-        Checkbox, DateField, RadioGroup, Segmented, Select, TimeField, badge, checkbox, date_field,
-        device, divider, menu, radio_group, refreshable, search_field, segmented, select,
-        time_field,
+        Checkbox, DateField, RadioGroup, Select, TimeField, badge, checkbox, date_field, device,
+        divider, menu, radio_group, refreshable, search_field, select, time_field,
     };
     #[cfg(not(rnkit_vm_guest))]
     pub use crate::{

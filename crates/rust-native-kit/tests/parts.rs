@@ -17,17 +17,15 @@ fn choices_follow_their_state_and_write_it() {
     fn form() -> impl View {
         let agree = state(|| false);
         let size = state(|| 0_usize);
-        let view = state(|| 1_usize);
         col! {
             checkbox("Agree", agree),
             radio_group(["Small", "Large"], size),
-            segmented(["Day", "Week"], view),
             select("Size", ["Small", "Large"], size).padding_x(12).border(1, Color::WHITE),
             date_field("Start", state(|| device::Date::new(2026, 12, 17))),
             time_field("At", state(|| (9, 5))),
             search_field("Search", "Clear", state(String::new)),
             badge(text("Inbox"), move || size.get() as u32),
-            text(move || format!("{} {} {}", agree.get(), size.get(), view.get())),
+            text(move || format!("{} {}", agree.get(), size.get())),
         }
     }
     let mut ui = Runtime::new(rnkit_test::TestRenderer::default());
@@ -35,15 +33,15 @@ fn choices_follow_their_state_and_write_it() {
     let shows = |ui: &Runtime<rnkit_test::TestRenderer>, text: &str| {
         ui.renderer().controls().iter().any(|c| c.text == text)
     };
-    assert!(shows(&ui, "false 0 1") && shows(&ui, "2026-12-17") && shows(&ui, "09:05"));
-    for title in ["Agree", "Large", "Day"] {
+    assert!(shows(&ui, "false 0") && shows(&ui, "2026-12-17") && shows(&ui, "09:05"));
+    for title in ["Agree", "Large"] {
         press(&mut ui, title);
     }
-    assert!(shows(&ui, "true 1 0"));
+    assert!(shows(&ui, "true 1"));
     // The checkbox shows its mark and the badge its count.
     assert!(shows(&ui, "✓") && shows(&ui, "1"));
     press(&mut ui, "Agree");
-    assert!(shows(&ui, "false 1 0") && !shows(&ui, "✓"));
+    assert!(shows(&ui, "false 1") && !shows(&ui, "✓"));
 }
 
 #[test]

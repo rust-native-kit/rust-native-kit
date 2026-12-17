@@ -27,7 +27,6 @@ iOS fixes the proportions of its switch, so it can be slightly narrower or lower
 ```rust
 checkbox("I agree", agree);                        // State<bool>
 radio_group(["Small", "Large"], size);             // State<usize>
-segmented(["Day", "Week"], range);                 // State<usize>
 select("City", ["Kyoto", "Paris"], city);          // State<usize>
 date_field("Start", day);                          // State<device::Date>
 time_field("At", time);                            // State<(u8, u8)>
