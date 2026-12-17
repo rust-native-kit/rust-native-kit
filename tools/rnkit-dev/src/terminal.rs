@@ -3,7 +3,10 @@
 use std::{
     io::{IsTerminal, Write},
     path::Path,
-    sync::{Mutex, OnceLock},
+    sync::{
+        Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -23,6 +26,35 @@ fn paint(code: &str, text: &str) -> String {
 }
 pub(crate) fn dim(text: &str) -> String {
     paint("2", text)
+}
+
+/// The key commands of a session read the same terminal.
+static KEYS: AtomicBool = AtomicBool::new(false);
+pub(crate) fn keys_active(active: bool) {
+    KEYS.store(active, Ordering::Release);
+}
+/// Whether a person can answer a question right now.
+pub fn can_ask() -> bool {
+    std::io::stdin().is_terminal()
+        && std::io::stdout().is_terminal()
+        && std::env::var_os("CI").is_none()
+        && !KEYS.load(Ordering::Acquire)
+}
+/// One line from the person at the terminal. None when nobody can answer.
+pub(crate) fn ask(question: &str) -> std::io::Result<Option<String>> {
+    if !can_ask() {
+        return Ok(None);
+    }
+    print!("{question} ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(Some(answer.trim().to_owned()))
+}
+/// No unless a person says yes.
+pub fn confirm(question: &str) -> std::io::Result<bool> {
+    Ok(ask(&format!("{question} [y/N]"))?
+        .is_some_and(|answer| matches!(answer.to_lowercase().as_str(), "y" | "yes")))
 }
 
 /// Print whole lines above the current status.

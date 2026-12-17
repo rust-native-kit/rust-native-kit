@@ -7,10 +7,13 @@ mod api;
 mod compare;
 mod doctor;
 mod inspect;
+mod install;
 mod operations;
 mod ota;
 mod select;
 mod stdio;
+mod tidy;
+mod upgrade;
 
 /// Create, inspect and build Rust Native Kit applications.
 #[derive(Parser)]
@@ -55,11 +58,8 @@ enum Command {
     },
     /// List iOS and Android devices, simulators and emulators.
     Devices {
-        #[arg(
-            value_name = "PLATFORM",
-            required_unless_present = "target",
-            conflicts_with = "target"
-        )]
+        /// ios or android. Without one, list every device that is ready.
+        #[arg(value_name = "PLATFORM", conflicts_with = "target")]
         platform: Option<Target>,
         #[arg(long)]
         target: Option<Target>,
@@ -202,17 +202,40 @@ enum Command {
         #[arg(long, requires = "target")]
         out_dir: Option<PathBuf>,
     },
-    /// Check metadata, app assets and selected host inputs without writing files.
+    /// Update rnkit and the kit version of this app to the newest release.
+    Upgrade {
+        /// Only show which version is available.
+        #[arg(long)]
+        check: bool,
+    },
+    /// Delete build output of this app after showing what it takes up.
+    Clean {
+        /// Only delete the output of this platform's native build.
+        platform: Option<Target>,
+        /// Show the folders and stop.
+        #[arg(long, conflicts_with = "yes")]
+        dry_run: bool,
+        /// Delete without asking.
+        #[arg(long, short)]
+        yes: bool,
+    },
+    /// Show what each platform needs, and offer to install what is missing.
     Doctor {
+        /// Only check this platform.
+        #[arg(value_name = "PLATFORM", conflicts_with = "target")]
+        platform: Option<Target>,
         #[arg(long)]
         target: Option<Target>,
-        /// Require the build tools for each selected target.
+        /// Install missing tools without asking.
+        #[arg(long, conflicts_with = "json")]
+        install: bool,
+        /// Exit with an error when a tool is missing.
         #[arg(long)]
         tools: bool,
         /// Report host settings and tool availability as JSON.
         #[arg(long)]
         json: bool,
-        #[arg(long, requires = "target")]
+        #[arg(long)]
         ios_device: bool,
     },
 }
@@ -238,7 +261,8 @@ impl std::error::Error for Reported {}
 
 fn main() -> Result<std::process::ExitCode> {
     use std::process::ExitCode;
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    cli.manifest_path = find_app(cli.manifest_path);
     let machine = match &cli.command {
         Command::Doctor { json: true, .. } => Some((
             "PROJECT_SETTINGS",
@@ -310,6 +334,22 @@ fn main() -> Result<std::process::ExitCode> {
         }
     }
 }
+/// Like Cargo, accept a command from any folder inside the app.
+fn find_app(manifest: PathBuf) -> PathBuf {
+    let is_app = |path: &std::path::Path| Project::is_app(path).unwrap_or(false);
+    if manifest != std::path::Path::new("Cargo.toml") || is_app(&manifest) {
+        return manifest;
+    }
+    std::env::current_dir()
+        .ok()
+        .and_then(|dir| {
+            dir.ancestors()
+                .skip(1)
+                .map(|parent| parent.join("Cargo.toml"))
+                .find(|path| is_app(path))
+        })
+        .unwrap_or(manifest)
+}
 fn run(cli: Cli) -> Result<()> {
     let read_project = || Project::read(&cli.manifest_path);
     match cli.command {
@@ -356,7 +396,7 @@ fn run(cli: Cli) -> Result<()> {
             platform,
             target,
             json,
-        } => operations::devices(platform.or(target).expect("required platform"), json)?,
+        } => operations::devices(platform.or(target), json)?,
         Command::Test {
             scenario: Some(name),
             target,
@@ -609,12 +649,29 @@ fn run(cli: Cli) -> Result<()> {
                 artifact.description
             );
         }
+        Command::Upgrade { check } => upgrade::run(&cli.manifest_path, check)?,
+        Command::Clean {
+            platform,
+            dry_run,
+            yes,
+        } => tidy::run(&cli.manifest_path, platform, dry_run, yes)?,
         Command::Doctor {
+            platform,
             target,
+            install,
             tools,
             json,
             ios_device,
-        } => doctor::run(&cli.manifest_path, target, tools, json, ios_device)?,
+        } => doctor::run(
+            &cli.manifest_path,
+            &doctor::Options {
+                target: platform.or(target),
+                require_tools: tools,
+                json,
+                device: ios_device,
+                install,
+            },
+        )?,
         Command::Config { target, out_dir } => {
             let app = read_project()?;
             if let Some(t) = target {

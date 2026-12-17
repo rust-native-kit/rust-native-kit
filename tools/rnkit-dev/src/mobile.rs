@@ -3,6 +3,7 @@
 pub(crate) mod destination;
 mod paired;
 pub(crate) mod phone;
+mod provision;
 pub(crate) mod simulator;
 use super::live::{Edit, Handoff};
 use super::terminal;
@@ -113,8 +114,8 @@ pub fn adb_path() -> PathBuf {
         return tool.into();
     }
     let name = if cfg!(windows) { "adb.exe" } else { "adb" };
-    if let Some(home) = env::var_os("ANDROID_HOME").or_else(|| env::var_os("ANDROID_SDK_ROOT")) {
-        let path = PathBuf::from(home).join("platform-tools").join(name);
+    if let Some(home) = rnkit_build::android_home() {
+        let path = home.join("platform-tools").join(name);
         if path.is_file() {
             return path;
         }

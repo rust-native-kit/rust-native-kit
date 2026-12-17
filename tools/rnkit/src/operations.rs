@@ -48,6 +48,7 @@ impl RunOptions {
             Mode::Dev { watch } => (false, true, watch),
         };
         let target = select(&Project::read(manifest)?, self.platform.or(self.target))?;
+        crate::doctor::prepare(manifest, target, dev && !self.locked)?;
         let launch = rnkit_dev::Launch {
             target,
             device: self.device,
@@ -63,30 +64,81 @@ impl RunOptions {
     }
 }
 
-pub(crate) fn devices(target: Target, json: bool) -> Result<()> {
-    let devices = rnkit_dev::destinations(target)?;
+/// Every platform with devices that this computer can reach.
+fn device_targets() -> Vec<Target> {
+    let mut targets = Vec::new();
+    if cfg!(target_os = "macos") {
+        targets.push(Target::Ios);
+    }
+    if rnkit_build::android_home().is_some() || crate::doctor::present("adb") {
+        targets.push(Target::Android);
+    }
+    targets
+}
+
+pub(crate) fn devices(target: Option<Target>, json: bool) -> Result<()> {
+    let all = target.is_none();
+    let targets = target.map_or_else(device_targets, |t| vec![t]);
+    let mut found = Vec::new();
+    for target in targets {
+        match rnkit_dev::destinations(target) {
+            Ok(devices) => found.push((target, devices)),
+            // One broken toolchain must not hide the other platform.
+            Err(e) if all => eprintln!("{}: {e:#}", crate::doctor::label(target)),
+            Err(e) => return Err(e),
+        }
+    }
     if json {
-        let records = devices
+        let records = found
             .iter()
-            .map(|d| serde_json::json!({"id":d.device.id,"name":d.device.name,"target":target,"kind":d.kind.label(),"version":d.version,"status":d.status()}))
+            .flat_map(|(target, devices)| devices.iter().map(move |d| (target, d)))
+            .map(|(target, d)| serde_json::json!({"id":d.device.id,"name":d.device.name,"target":target,"kind":d.kind.label(),"version":d.version,"status":d.status(),"window":!d.hidden}))
             .collect::<Vec<_>>();
         println!("{}", serde_json::to_string(&records)?);
-    } else if devices.is_empty() {
-        println!("No ready {} devices.", target.name());
-    } else {
-        for d in devices {
+        return Ok(());
+    }
+    for (index, (target, devices)) in found.iter().enumerate() {
+        if index > 0 {
+            println!();
+        }
+        println!("{}", crate::doctor::label(*target));
+        // Xcode installs dozens of simulators. Summarize those that are off.
+        let ready = |d: &&rnkit_dev::Destination| !all || d.booted || d.kind.physical_ios();
+        let shown: Vec<_> = devices.iter().filter(ready).collect();
+        let width = shown.iter().map(|d| columns(&d.device.name)).max();
+        for d in &shown {
+            let space = " ".repeat(width.unwrap_or(0) - columns(&d.device.name));
             println!(
-                "{}\t{}\t{} {} {} · {}",
-                d.device.id,
+                "  {}{space}  {:<9}  {:<8} {:<7}  {:<17}  {}",
                 d.device.name,
                 d.kind.label(),
                 d.kind.os(),
                 d.version,
-                d.status()
+                d.status(),
+                d.device.id
+            );
+        }
+        let off = devices.len() - shown.len();
+        if devices.is_empty() {
+            println!("  No devices. Run rnkit doctor {} for help.", target.name());
+        } else if off > 0 {
+            println!(
+                "  {off} more can be started. rnkit devices {} lists them.",
+                target.name()
             );
         }
     }
+    if found.is_empty() {
+        println!("No Android SDK or Xcode found. Run rnkit doctor.");
+    }
     Ok(())
+}
+
+/// Korean, Chinese and Japanese names take two columns per character.
+fn columns(text: &str) -> usize {
+    text.chars()
+        .map(|c| if matches!(c as u32, 0x1100..=0x115f | 0x2e80..=0xa4cf | 0xac00..=0xd7a3 | 0xf900..=0xfaff | 0xfe30..=0xfe6f | 0xff00..=0xff60) { 2 } else { 1 })
+        .sum()
 }
 
 pub(crate) fn test(

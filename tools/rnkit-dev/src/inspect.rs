@@ -71,6 +71,10 @@ impl Client {
             prefix,
         })
     }
+    /// A crashed session can leave its file behind. Ask its listener.
+    pub(super) fn reachable(&self) -> bool {
+        TcpStream::connect_timeout(&self.destination, Duration::from_millis(400)).is_ok()
+    }
     pub(super) fn active(&self, manifest: &Path, target: Target) -> bool {
         Self::connect(manifest, target)
             .is_ok_and(|other| self.destination == other.destination && self.prefix == other.prefix)

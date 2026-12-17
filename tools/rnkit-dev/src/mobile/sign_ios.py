@@ -10,6 +10,39 @@ import subprocess
 import sys
 
 
+# The CLI offers to create a profile for this exit code.
+NO_PROFILE = 3
+
+
+def teams():
+    """Print the team of every development certificate with a private key."""
+    identities = subprocess.check_output(
+        ["security", "find-identity", "-v", "-p", "codesigning"], text=True
+    )
+    valid = set(re.findall(r"\b[A-F0-9]{40}\b", identities))
+    preferred = os.getenv("RNKIT_IOS_TEAM")
+    found = {}
+    for name in ("Apple Development", "iPhone Developer"):
+        listed = subprocess.run(
+            ["security", "find-certificate", "-a", "-c", name, "-p"], capture_output=True, text=True
+        ).stdout
+        for pem in re.findall(r"-----BEGIN.*?-----END CERTIFICATE-----", listed, re.S):
+            result = subprocess.run(
+                ["/usr/bin/openssl", "x509", "-noout", "-fingerprint", "-sha1", "-subject",
+                 "-nameopt", "multiline,utf8,-esc_msb"],
+                input=pem, capture_output=True, text=True,
+            ).stdout
+            fingerprint = re.search(r"Fingerprint=([0-9A-F:]+)", result)
+            team = re.search(r"organizationalUnitName\s*=\s*(\S+)", result)
+            owner = re.search(r"organizationName\s*=\s*(.+)", result)
+            if not fingerprint or not team or fingerprint[1].replace(":", "") not in valid:
+                continue
+            if preferred in (None, team[1]):
+                found[team[1]] = owner[1].strip() if owner else team[1]
+    for team, owner in found.items():
+        print(f"{team}\t{owner}")
+
+
 def profile_for(bundle, device):
     identities = subprocess.check_output(
         ["security", "find-identity", "-v", "-p", "codesigning"], text=True
@@ -47,11 +80,12 @@ def profile_for(bundle, device):
                 if fingerprint in available:
                     matches.append((pattern == bundle, len(pattern), expires, team, prefix, path, fingerprint))
     if not matches:
-        sys.exit(f"No matching iOS development profile for {bundle}. In Xcode, select your team, "
-                 "register this device and enable automatic signing for the bundle identifier.")
+        print(f"No signing profile covers {bundle} on this device. Open hosts/ios/App.xcodeproj in "
+              "Xcode, select your team and run the app once.", file=sys.stderr)
+        sys.exit(NO_PROFILE)
     specific = max(row[:2] for row in matches)
     if len({row[3] for row in matches if row[:2] == specific}) > 1:
-        sys.exit("Several teams match. Set RNKIT_IOS_TEAM to the intended development team ID.")
+        sys.exit("Several teams match. Set team under [package.metadata.rnkit.ios] in Cargo.toml.")
     return max(matches)[3:]
 
 
@@ -78,4 +112,7 @@ def sign(app, device):
 
 
 if __name__ == "__main__":
-    sign(Path(sys.argv[1]), sys.argv[2])
+    if sys.argv[1] == "teams":
+        teams()
+    else:
+        sign(Path(sys.argv[2]), sys.argv[3])

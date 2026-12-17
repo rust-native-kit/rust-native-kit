@@ -7,18 +7,25 @@ mod device_io;
 mod host;
 mod inspect;
 pub use inspect::Client as Inspector;
+/// Whether a development session of this app answers on this computer.
+pub fn is_running(manifest: &std::path::Path, target: rnkit_build::Target) -> bool {
+    Inspector::connect(manifest, target).is_ok_and(|client| client.reachable())
+}
 mod keys;
 mod live;
 mod logs;
 mod mobile;
 mod session;
 mod terminal;
+pub use terminal::{can_ask, confirm};
 mod vm;
 pub use vm::release_image;
 mod watch;
 mod web;
 use anyhow::{Context, Result, ensure};
-pub use mobile::destination::{Destination, DeviceKind, DevicePicker, destinations};
+pub use mobile::destination::{
+    Destination, DeviceKind, DevicePicker, Phone, destinations, paired_phones,
+};
 pub use mobile::{Device, devices};
 
 /// Use the same device selection, launch validation and local site as the
@@ -102,11 +109,8 @@ impl Launch {
             .dev
             .then(|| inspect::Server::start(root, target, events.notifier()))
             .transpose()?;
-        let keys = if self.dev {
-            keys::Keys::start(events.notifier())?
-        } else {
-            None
-        };
+        let mut keys = None;
+        let mut first = true;
         let mut panel: Option<devtools::Served> = None;
         let mut embedded: Option<vm::Embedded> = None;
         let mut number = 0;
@@ -213,9 +217,6 @@ impl Launch {
                         target.name(),
                         started.elapsed().as_secs_f32()
                     );
-                    if keys.is_some() {
-                        println!("{}", terminal::dim(keys::SUMMARY));
-                    }
                     Ok(())
                 })();
                 if let Err(e) = result {
@@ -225,6 +226,14 @@ impl Launch {
                     }
                     host.failed();
                     eprintln!("Build or launch failed: {e:#}\nWaiting for the next edit.");
+                }
+                // The first launch can still ask about signing. Take single
+                // keys only after it.
+                if self.dev && std::mem::take(&mut first) {
+                    keys = keys::Keys::start(events.notifier())?;
+                }
+                if keys.is_some() {
+                    println!("{}", terminal::dim(keys::SUMMARY));
                 }
             }
             if events.stopping() || host.finished(self.dev)? {

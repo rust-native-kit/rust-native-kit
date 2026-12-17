@@ -299,3 +299,72 @@ pub fn gradle_executable(host: &std::path::Path) -> std::path::PathBuf {
         binary.into()
     })
 }
+
+/// The NDK that the kit builds with.
+pub const NDK_VERSION: &str = "27.1.12297006";
+pub const GRADLE_VERSION: &str = "9.4.1";
+
+fn first_folder(
+    paths: impl IntoIterator<Item = Option<std::path::PathBuf>>,
+) -> Option<std::path::PathBuf> {
+    paths.into_iter().flatten().find(|path| path.is_dir())
+}
+
+/// The Android SDK from the environment, or from the folder where Android
+/// Studio installs it.
+pub fn android_home() -> Option<std::path::PathBuf> {
+    use std::{env, path::PathBuf};
+    if let Some(path) = env::var_os("ANDROID_HOME").or_else(|| env::var_os("ANDROID_SDK_ROOT")) {
+        return Some(path.into());
+    }
+    let home = env::home_dir();
+    let local = env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    first_folder([
+        home.as_ref().map(|p| p.join("Library/Android/sdk")),
+        home.as_ref().map(|p| p.join("Android/Sdk")),
+        local.map(|p| p.join("Android").join("Sdk")),
+    ])
+}
+
+/// The JDK for Gradle. None means that the one on PATH works.
+pub fn java_home() -> Option<std::path::PathBuf> {
+    use std::{env, path::PathBuf, process::Command};
+    if let Some(path) = env::var_os("JAVA_HOME") {
+        return Some(path.into());
+    }
+    // macOS has a javac that only asks to install Java. Run it to find out.
+    if Command::new("javac")
+        .arg("-version")
+        .output()
+        .is_ok_and(|result| result.status.success())
+    {
+        return None;
+    }
+    let programs = env::var_os("ProgramFiles").map(PathBuf::from);
+    first_folder([
+        Some("/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home".into()),
+        Some("/usr/local/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home".into()),
+        Some("/Applications/Android Studio.app/Contents/jbr/Contents/Home".into()),
+        Some("/opt/android-studio/jbr".into()),
+        env::home_dir().map(|p| p.join("android-studio/jbr")),
+        programs.map(|p| p.join("Android").join("Android Studio").join("jbr")),
+    ])
+}
+
+/// Give a build tool the SDK and JDK that this command found.
+pub fn android_environment(command: &mut std::process::Command) {
+    if let Some(path) = android_home() {
+        command.env("ANDROID_HOME", path);
+    }
+    if let Some(path) = java_home() {
+        command.env("JAVA_HOME", path);
+    }
+}
+
+/// Where a Gradle distribution belongs when no project wrapper supplies it.
+pub fn gradle_distributions() -> Option<std::path::PathBuf> {
+    std::env::var_os("GRADLE_USER_HOME")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::home_dir().map(|p| p.join(".gradle")))
+        .map(|home| home.join(format!("wrapper/dists/gradle-{GRADLE_VERSION}-bin")))
+}

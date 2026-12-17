@@ -64,16 +64,18 @@ fn standalone_workspace_has_only_the_requested_hosts() {
             .unwrap()
             .contains("rnkit-platform")
     );
-    assert_eq!(
-        rnkit(
-            dir,
-            &["doctor", "--manifest-path", "My Reader/Cargo.toml"],
-            true
-        )
-        .lines()
-        .count(),
-        2
+    let report = rnkit(
+        dir,
+        &["doctor", "--manifest-path", "My Reader/Cargo.toml"],
+        true,
     );
+    let platforms = |report: &str| {
+        report
+            .lines()
+            .filter(|line| ["iOS", "Android", "macOS", "Windows", "Web"].contains(line))
+            .count()
+    };
+    assert_eq!(platforms(&report), 2, "{report}");
     let metadata = Command::new("cargo")
         .current_dir(&root)
         .args([
@@ -146,7 +148,10 @@ fn conflict_list_precedes_writing_and_no_reinitialization() {
     rnkit(root, &args, true);
     let app = root.join("reader");
     assert!(!app.join("AGENTS.md").exists());
-    assert_eq!(rnkit(&app, &["doctor"], true).lines().count(), 5);
+    let report = rnkit(&app, &["doctor"], true);
+    for name in ["iOS", "Android", "macOS", "Windows", "Web"] {
+        assert!(report.lines().any(|line| line == name), "{report}");
+    }
     fs::write(app.join("src/lib.rs"), "my app").unwrap();
     assert!(rnkit(root, &args, false).contains("lib.rs"));
     assert_eq!(

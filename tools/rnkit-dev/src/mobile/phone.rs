@@ -22,6 +22,55 @@ pub(crate) struct Phone {
     pub device: Device,
     pub bundle: Option<String>,
     link: RefCell<Option<Link>>,
+    /// The development team from Cargo.toml.
+    pub team: Option<String>,
+}
+
+/// The signing script with the team that the developer selected.
+pub(super) struct Signer {
+    dir: tempfile::TempDir,
+    team: Option<String>,
+}
+impl Signer {
+    /// No local profile covers this app and device.
+    const NO_PROFILE: i32 = 3;
+
+    fn new(team: Option<&str>) -> Result<Self> {
+        let dir = tempfile::tempdir()?;
+        fs::write(dir.path().join("sign.py"), include_str!("sign_ios.py"))?;
+        Ok(Self {
+            dir,
+            team: team.map(str::to_owned),
+        })
+    }
+    pub fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new("/usr/bin/python3");
+        command
+            .arg("-I")
+            .arg(self.dir.path().join("sign.py"))
+            .args(args);
+        if let Some(team) = &self.team
+            && std::env::var_os("RNKIT_IOS_TEAM").is_none()
+        {
+            command.env("RNKIT_IOS_TEAM", team);
+        }
+        command
+    }
+    /// False when a new profile could help.
+    fn sign(&self, app: &Path, device: &Device) -> Result<bool> {
+        let result = crate::device_io::capture(
+            self.command(&["sign"]).arg(app).arg(&device.id),
+            None,
+            Duration::from_secs(45),
+        )?;
+        if result.status.success() {
+            return Ok(true);
+        }
+        if result.status.code() == Some(Self::NO_PROFILE) && super::provision::possible() {
+            return Ok(false);
+        }
+        bail!("{}", String::from_utf8_lossy(&result.stderr).trim())
+    }
 }
 impl Phone {
     pub fn new(device: Device) -> Self {
@@ -29,6 +78,7 @@ impl Phone {
             device,
             bundle: None,
             link: RefCell::default(),
+            team: None,
         }
     }
     fn command(&self, what: &[&str]) -> Command {
@@ -44,16 +94,15 @@ impl Phone {
         let dir = tempfile::tempdir()?;
         let signed = dir.path().join("App.app");
         output(Command::new("ditto").arg(app).arg(&signed))?;
-        let signer = dir.path().join("sign_ios.py");
-        fs::write(&signer, include_str!("sign_ios.py"))?;
-        output(
-            Command::new("/usr/bin/python3")
-                .arg("-I")
-                .arg(signer)
-                .arg(&signed)
-                .arg(&self.device.id),
-        )
-        .context("iOS development signing failed")?;
+        let signer = Signer::new(self.team.as_deref())?;
+        if !signer.sign(&signed, &self.device)? {
+            super::provision::create(&signer, &self.device, &bundle)?;
+            ensure!(
+                signer.sign(&signed, &self.device)?,
+                "The new signing profile does not cover {bundle} on {}",
+                self.device.name
+            );
+        }
         if self.bundle.as_deref() == Some(&bundle)
             && let Some(capture) = capture
             && let Err(e) = self.capture(capture)

@@ -17,6 +17,8 @@ workspace = true
 [dependencies]
 rnkit-ota = { workspace = true, features = ["sign"] }
 hex = "0.4"
+sha2 = "0.10"
+tempfile = "3"
 rnkit-api.workspace = true
 rnkit-inspect-protocol.workspace = true
 anyhow = "1"

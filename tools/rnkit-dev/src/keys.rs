@@ -46,6 +46,7 @@ impl Keys {
             return Ok(None);
         }
         let mode = mode::Guard::enter()?;
+        crate::terminal::keys_active(true);
         let (tx, pressed) = mpsc::channel();
         // A blocked terminal read cannot be cancelled. The thread ends with
         // the process, after the guard has restored the terminal.
@@ -68,6 +69,11 @@ impl Keys {
     }
     pub fn next(&self) -> Option<Key> {
         self.pressed.try_recv().ok()
+    }
+}
+impl Drop for Keys {
+    fn drop(&mut self) {
+        crate::terminal::keys_active(false);
     }
 }
 

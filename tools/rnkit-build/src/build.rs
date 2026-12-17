@@ -825,6 +825,7 @@ impl HostBuild<'_> {
         let gradle = crate::gradle_executable(&self.host);
         step("Building the Android app with Gradle");
         let mut command = Command::new(gradle);
+        crate::android_environment(&mut command);
         let script = self.generated.join("extensions/extensions.gradle");
         if !plan.installed.is_empty() || android.configure_gradle() || self.project.images.any() {
             command.arg("--init-script").arg(script);
@@ -968,12 +969,8 @@ fn merge_plan(common: &mut Option<Plan>, next: Plan) -> Result<()> {
 fn android_ndk() -> Result<PathBuf> {
     env::var_os("ANDROID_NDK_HOME")
         .map(PathBuf::from)
-        .or_else(|| {
-            env::var_os("ANDROID_HOME")
-                .or_else(|| env::var_os("ANDROID_SDK_ROOT"))
-                .map(|s| PathBuf::from(s).join("ndk/27.1.12297006"))
-        })
-        .context("set ANDROID_HOME or ANDROID_NDK_HOME")
+        .or_else(|| crate::android_home().map(|home| home.join("ndk").join(crate::NDK_VERSION)))
+        .context("No Android SDK found. Run rnkit doctor --target android")
 }
 
 fn stage_android(source: &Path, destination: &Path) -> Result<()> {

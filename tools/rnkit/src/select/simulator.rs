@@ -188,6 +188,7 @@ mod tests {
             },
             version: version.into(),
             booted: false,
+            hidden: false,
         };
         let devices = [
             sim("iPad Pro 13-inch", "26.2", "11ABCDE0"),

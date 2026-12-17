@@ -84,9 +84,13 @@ impl Host {
     pub fn physical_ios(&self) -> bool {
         matches!(self, Self::Phone(_))
     }
-    pub fn configure(&self, app: &mut Project) -> Result<()> {
-        if let Self::Android { abis, .. } = self {
-            app.select_android_abi(abis, true)?;
+    pub fn configure(&mut self, app: &mut Project) -> Result<()> {
+        match self {
+            Self::Android { abis, .. } => {
+                app.select_android_abi(abis, true)?;
+            }
+            Self::Phone(phone) => phone.team.clone_from(&app.config().ios.team),
+            _ => {}
         }
         Ok(())
     }

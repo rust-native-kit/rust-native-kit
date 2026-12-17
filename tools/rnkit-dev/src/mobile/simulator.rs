@@ -53,6 +53,7 @@ pub(super) fn parse(list: &str) -> Result<Vec<Destination>> {
                     device,
                     version: label.clone(),
                     booted,
+                    hidden: false,
                 },
             ));
         }

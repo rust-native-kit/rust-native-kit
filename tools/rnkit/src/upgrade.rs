@@ -1,0 +1,162 @@
+//! The CLI and the crates of an app must have the same version. Move both
+//! together, the CLI first.
+use anyhow::{Context, Result, bail, ensure};
+use rnkit_build::Project;
+use std::{fs, path::Path, process::Command};
+
+const CURRENT: &str = env!("CARGO_PKG_VERSION");
+
+type Version = (u64, u64, u64);
+fn parse(text: &str) -> Option<Version> {
+    let mut parts = text.split('.').map(str::parse);
+    let version = (
+        parts.next()?.ok()?,
+        parts.next()?.ok()?,
+        parts.next()?.ok()?,
+    );
+    parts.next().is_none().then_some(version)
+}
+
+/// `rnkit = "0.2.0"    # Rust Native Kit project tools`
+fn published(output: &str) -> Option<&str> {
+    output
+        .lines()
+        .find_map(|line| line.strip_prefix("rnkit = \"")?.split('"').next())
+        .filter(|version| parse(version).is_some())
+}
+
+fn newest() -> Result<Option<String>> {
+    let result = Command::new("cargo")
+        .args(["search", "--limit", "1", "rnkit"])
+        .output()
+        .context("cannot run cargo search")?;
+    ensure!(
+        result.status.success(),
+        "crates.io did not answer\n{}",
+        String::from_utf8_lossy(&result.stderr).trim()
+    );
+    Ok(published(&String::from_utf8_lossy(&result.stdout)).map(str::to_owned))
+}
+
+/// Change only exact versions of the kit's own crates.
+fn pin(manifest: &str, next: &str) -> (String, usize) {
+    let mut changed = 0;
+    let mut text = manifest
+        .lines()
+        .map(|line| {
+            let name = line.split('=').next().unwrap_or_default().trim();
+            let ours = name == "rust-native-kit" || name.starts_with("rnkit-");
+            let Some((before, after)) = line.split_once("\"=").filter(|_| ours) else {
+                return line.to_owned();
+            };
+            match after.split_once('"') {
+                Some((version, rest)) if parse(version).is_some() && version != next => {
+                    changed += 1;
+                    format!("{before}\"={next}\"{rest}")
+                }
+                _ => line.to_owned(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if manifest.ends_with('\n') {
+        text.push('\n');
+    }
+    (text, changed)
+}
+
+fn install(version: &str) -> Result<()> {
+    // Windows cannot overwrite a running program, but it can rename one.
+    let moved = if cfg!(windows) {
+        let program = std::env::current_exe()?;
+        let old = program.with_extension("old.exe");
+        let _ = fs::remove_file(&old);
+        fs::rename(&program, &old)?;
+        Some((program, old))
+    } else {
+        None
+    };
+    let result = Command::new("cargo")
+        .args(["install", "--locked", "rnkit", "--version", version])
+        .status()
+        .context("cannot run cargo install");
+    let installed = matches!(&result, Ok(status) if status.success());
+    if let Some((program, old)) = moved
+        && !installed
+        && !program.exists()
+    {
+        fs::rename(old, program)?;
+    }
+    let status = result?;
+    ensure!(
+        status.success(),
+        "installing rnkit {version} failed ({status})"
+    );
+    Ok(())
+}
+
+pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
+    if let Some(checkout) = rnkit_api::sdk_root() {
+        let checkout = checkout.canonicalize().unwrap_or(checkout);
+        println!(
+            "rnkit {CURRENT} was built from {}.\nUpdate it there with git pull, then run scripts/install.sh. Apps that use this folder follow it.",
+            checkout.display()
+        );
+        return Ok(());
+    }
+    let Some(next) = newest()? else {
+        bail!("No release of rnkit on crates.io");
+    };
+    println!("Installed {CURRENT}, newest {next}");
+    if check {
+        return Ok(());
+    }
+    if parse(&next) > parse(CURRENT) {
+        install(&next)?;
+    }
+    if !Project::is_app(manifest)? {
+        println!("rnkit is up to date. Run this in an app folder to update the app too.");
+        return Ok(());
+    }
+    let text = fs::read_to_string(manifest)?;
+    let (text, changed) = pin(&text, &next);
+    if changed == 0 {
+        println!("This app already uses {next}.");
+        return Ok(());
+    }
+    fs::write(manifest, text)?;
+    let status = Command::new("cargo")
+        .args(["update", "--workspace", "--manifest-path"])
+        .arg(manifest)
+        .status()
+        .context("cannot run cargo update")?;
+    ensure!(status.success(), "updating Cargo.lock failed ({status})");
+    println!(
+        "Updated this app to {next}. Restart rnkit dev, and commit Cargo.toml and Cargo.lock."
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_exact_kit_versions_move() {
+        let before = "[workspace.dependencies]\nrust-native-kit = \"=0.1.0\"\nrnkit-test = { version = \"=0.1.0\", features = [\"a\"] }\nserde = \"=1.0.0\"\nrnkit-local = { path = \"../kit\" }\n";
+        let (after, changed) = pin(before, "0.2.0");
+        assert_eq!(changed, 2);
+        assert!(after.contains("rust-native-kit = \"=0.2.0\""));
+        assert!(after.contains("rnkit-test = { version = \"=0.2.0\", features = [\"a\"] }"));
+        assert!(after.contains("serde = \"=1.0.0\""));
+        assert!(after.ends_with("../kit\" }\n"));
+        assert_eq!(pin(&after, "0.2.0").1, 0);
+    }
+    #[test]
+    fn reads_the_search_result_and_orders_versions() {
+        let output =
+            "rnkit = \"0.10.0\"    # Rust Native Kit project tools\n... and 4 crates more\n";
+        assert_eq!(published(output), Some("0.10.0"));
+        assert_eq!(published("rnkit-other = \"1.0.0\"\n"), None);
+        assert!(parse("0.10.0") > parse("0.9.3"));
+    }
+}

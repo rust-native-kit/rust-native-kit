@@ -1,7 +1,10 @@
 //! Read only the application's package.metadata.rnkit. These helpers are
 //! build tools, independent of the application runtime and target SDKs.
 mod android;
-pub use android::{AndroidAbi, gradle_executable};
+pub use android::{
+    AndroidAbi, GRADLE_VERSION, NDK_VERSION, android_environment, android_home,
+    gradle_distributions, gradle_executable, java_home,
+};
 mod build;
 mod context;
 mod diagnostics;
@@ -155,12 +158,16 @@ pub struct Ios {
     pub supports_tablet: Option<bool>,
     /// Allow Core Animation to use the full ProMotion range on iPhone.
     pub high_refresh_rate: bool,
+    /// The Apple development team that signs builds for a real device.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub team: Option<String>,
 }
 impl Default for Ios {
     fn default() -> Self {
         Self {
             supports_tablet: None,
             high_refresh_rate: true,
+            team: None,
         }
     }
 }
@@ -235,8 +242,17 @@ impl Project {
             .is_some())
     }
     pub fn read(manifest: &Path) -> Result<Self> {
+        ensure!(
+            manifest.is_file(),
+            "No app found here. Run this in an app folder, or create one with rnkit init my-app"
+        );
         let load = || -> Result<Self> {
             let text = fs::read_to_string(manifest)?;
+            ensure!(
+                Self::is_app(manifest)?,
+                "{} is not an RNKit app. Run this in an app folder, or create one with rnkit init my-app",
+                manifest.display()
+            );
             let parsed = toml::from_str::<Manifest>(&text)?;
             let web_profile = parsed.profile.contains_key("rnkit-web");
             let config = parsed.package.metadata.rnkit;

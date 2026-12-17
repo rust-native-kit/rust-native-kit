@@ -2707,6 +2707,7 @@ dependencies = [
  "rnkit-ota",
  "rnkit-ui-test",
  "serde_json",
+ "sha2",
  "tempfile",
 ]
 

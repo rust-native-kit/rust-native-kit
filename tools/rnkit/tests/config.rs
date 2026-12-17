@@ -24,14 +24,21 @@ fn counter_settings_are_machine_readable() {
 
 #[test]
 fn doctor_checks_selected_hosts_and_reports_usage_errors() {
-    for target in ["ios", "android", "macos", "windows", "web"] {
+    for (target, name) in [
+        ("ios", "iOS"),
+        ("android", "Android"),
+        ("macos", "macOS"),
+        ("windows", "Windows"),
+        ("web", "Web"),
+    ] {
         let result = run(&["doctor", "--target", target]);
         assert!(
             result.status.success(),
             "{}",
             String::from_utf8_lossy(&result.stderr)
         );
-        assert_eq!(String::from_utf8_lossy(&result.stdout).lines().count(), 1);
+        let output = String::from_utf8_lossy(&result.stdout);
+        assert!(output.lines().any(|line| line == name), "{output}");
     }
     assert!(!run(&["doctor", "--target", "typo"]).status.success());
     assert!(!run(&["config", "--out-dir", "unused"]).status.success());

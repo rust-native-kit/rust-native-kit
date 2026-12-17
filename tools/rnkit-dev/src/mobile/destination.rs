@@ -46,9 +46,14 @@ pub struct Destination {
     pub kind: DeviceKind,
     pub version: String,
     pub booted: bool,
+    /// An emulator without a window runs, but nobody can see its screen.
+    pub hidden: bool,
 }
 impl Destination {
     pub fn status(&self) -> &'static str {
+        if self.hidden {
+            return "Booted, no window";
+        }
         match (self.kind, self.booted) {
             (DeviceKind::Emulator | DeviceKind::Simulator, true) => "Booted",
             (DeviceKind::Emulator | DeviceKind::Simulator, false) => "Shutdown",
@@ -92,6 +97,7 @@ fn physical(list: &str) -> Result<Vec<Destination>> {
             },
             version: p["osVersionNumber"].as_str().unwrap_or("").to_owned(),
             booted: c["tunnelState"] == "connected",
+            hidden: false,
         });
     }
     result.sort_by_key(|s| !s.booted);
@@ -99,6 +105,9 @@ fn physical(list: &str) -> Result<Vec<Destination>> {
 }
 
 fn phones() -> Result<Vec<Destination>> {
+    physical(&device_list()?)
+}
+fn device_list() -> Result<String> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("devices.json");
     output(
@@ -113,7 +122,7 @@ fn phones() -> Result<Vec<Destination>> {
             ])
             .arg(&path),
     )?;
-    physical(&std::fs::read_to_string(path)?)
+    Ok(std::fs::read_to_string(path)?)
 }
 
 fn emulator() -> PathBuf {
@@ -122,9 +131,8 @@ fn emulator() -> PathBuf {
     } else {
         "emulator"
     };
-    env::var_os("ANDROID_HOME")
-        .or_else(|| env::var_os("ANDROID_SDK_ROOT"))
-        .map(|dir| PathBuf::from(dir).join("emulator").join(exe))
+    rnkit_build::android_home()
+        .map(|dir| dir.join("emulator").join(exe))
         .filter(|p| p.is_file())
         .unwrap_or_else(|| exe.into())
 }
@@ -141,9 +149,75 @@ fn avd(id: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Every running emulator describes itself in a file with its port and
+/// command line. Read nothing else. The file also holds an access token.
+fn hidden_emulators() -> Vec<String> {
+    let home = env::home_dir();
+    let folders = [
+        home.as_ref()
+            .map(|p| p.join("Library/Caches/TemporaryItems/avd/running")),
+        env::var_os("XDG_RUNTIME_DIR").map(|p| PathBuf::from(p).join("avd/running")),
+        home.as_ref().map(|p| p.join(".android/avd/running")),
+        env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Temp/avd/running")),
+    ];
+    folders
+        .into_iter()
+        .flatten()
+        .filter_map(|dir| dir.read_dir().ok())
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().extension().is_some_and(|e| e == "ini"))
+        .filter_map(|entry| windowless(&std::fs::read_to_string(entry.path()).ok()?))
+        .collect()
+}
+fn windowless(details: &str) -> Option<String> {
+    let value = |key: &str| {
+        details
+            .lines()
+            .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
+    };
+    let command = value("cmdline")?;
+    (command.contains("\"-no-window\"") || command.contains("-headless\""))
+        .then(|| Some(format!("emulator-{}", value("port.serial")?.trim())))?
+}
+
+/// A paired phone and what still stops a development build from starting.
+pub struct Phone {
+    pub name: String,
+    pub model: String,
+    pub version: String,
+    /// None when the phone has not reported it since it was paired.
+    pub developer_mode: Option<bool>,
+}
+pub fn paired_phones() -> Result<Vec<Phone>> {
+    let data: Value = serde_json::from_str(&device_list()?)?;
+    Ok(data["result"]["devices"]
+        .as_array()
+        .context("missing CoreDevice list")?
+        .iter()
+        .filter(|item| {
+            item["hardwareProperties"]["reality"] == "physical"
+                && item["hardwareProperties"]["platform"] == "iOS"
+                && item["connectionProperties"]["pairingState"] == "paired"
+        })
+        .map(|item| {
+            let text = |group: &str, key: &str| item[group][key].as_str().unwrap_or("").to_owned();
+            Phone {
+                name: text("deviceProperties", "name"),
+                model: text("hardwareProperties", "marketingName"),
+                version: text("deviceProperties", "osVersionNumber"),
+                developer_mode: item["deviceProperties"]["developerModeStatus"]
+                    .as_str()
+                    .map(|status| status == "enabled"),
+            }
+        })
+        .collect())
+}
+
 fn android() -> Result<Vec<Destination>> {
     let mut active = Vec::new();
     let mut choices = Vec::new();
+    let hidden = hidden_emulators();
     for mut device in devices(Target::Android)? {
         if let Some(name) = avd(&device.id) {
             device.name = format!("{name} ({})", device.name);
@@ -163,6 +237,7 @@ fn android() -> Result<Vec<Destination>> {
             DeviceKind::Android
         };
         choices.push(Destination {
+            hidden: hidden.contains(&device.id),
             device,
             kind,
             version,
@@ -185,10 +260,13 @@ fn android() -> Result<Vec<Destination>> {
                     kind: DeviceKind::Emulator,
                     version: String::new(),
                     booted: false,
+                    hidden: false,
                 });
             }
         }
     }
+    // Prefer a screen that the developer can see.
+    choices.sort_by_key(|d| (!d.booted, d.hidden));
     Ok(choices)
 }
 
@@ -311,6 +389,16 @@ pub(crate) fn launch_android(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn emulators_without_a_window_are_told_apart_by_port() {
+        let file = |program: &str, flags: &str| {
+            format!("port.serial=5554\ncmdline=\"/sdk/{program}\" \"-avd\" \"a\"{flags}\n")
+        };
+        let id = Some("emulator-5554".to_owned());
+        assert_eq!(windowless(&file("qemu-system-aarch64-headless", "")), id);
+        assert_eq!(windowless(&file("qemu", " \"-no-window\"")), id);
+        assert_eq!(windowless(&file("qemu-system-aarch64", "")), None);
+    }
     #[test]
     fn physical_phones_are_explicit_and_pinned() {
         let d=physical(r#"{"result":{"devices":[
