@@ -100,7 +100,7 @@ fn schema_identity_permissions_and_platform_requirements_are_checked() -> Result
             .requirements(&project)
             .unwrap_err()
             .to_string()
-            .contains("AndroidManifest.xml")
+            .contains("android.permissions")
     );
     let name = "hosts/android/src/main/AndroidManifest.xml";
     let xml = r#"<manifest xmlns:a="http://schemas.android.com/apk/res/android"><uses-permission a:name="android.permission.CAMERA"/><application/></manifest>"#;
