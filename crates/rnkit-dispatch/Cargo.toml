@@ -1,11 +1,14 @@
 [package]
 name = "rnkit-dispatch"
-description = "Coalesced worker notifications for Rust Native Kit UI threads"
+description = "Wakes the UI thread of a Rust Native Kit app from a worker"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["gui", "thread", "ui"]
+categories = ["gui", "concurrency"]
 
 [lints]
 workspace = true

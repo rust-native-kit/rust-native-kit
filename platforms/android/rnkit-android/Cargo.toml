@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-android"
-description = "Android View adapter and Kotlin support for Rust Native Kit"
+description = "Android support for Rust Native Kit"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["android", "gui", "mobile", "native"]
+categories = ["gui"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-linux-android"]
 
 [features]
 ota = ["rnkit-android-sdk/java-io"]

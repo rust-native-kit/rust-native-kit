@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-swift"
-description = "Opt-in Swift framework bridges for Rust Native Kit"
+description = "The Swift parts of Rust Native Kit on iOS and macOS"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["gui", "ios", "macos", "swift"]
+categories = ["gui"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-darwin", "aarch64-apple-ios"]
 
 [features]
 typography = []

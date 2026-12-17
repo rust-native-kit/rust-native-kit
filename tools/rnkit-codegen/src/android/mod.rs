@@ -57,7 +57,7 @@ pub fn generate_with_baseline(
     emit::crate_files(
         &mut output,
         "rnkit-android-sdk",
-        "Rust bindings for the public API of the Android platform",
+        "Rust bindings for the whole public Android SDK",
         &level,
     );
     output.level = level;

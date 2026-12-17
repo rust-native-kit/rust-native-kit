@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-android-image"
-description = "Android network image loader for Rust Native Kit"
+description = "Image loading on Android for Rust Native Kit"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["android", "gui", "image"]
+categories = ["gui"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-linux-android"]
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

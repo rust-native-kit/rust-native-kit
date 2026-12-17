@@ -1,11 +1,14 @@
 [package]
 name = "rnkit-inspect-protocol"
-description = "Read-only diagnostic messages for Rust Native Kit applications and tools"
+description = "Messages between a running app and Rust Native Kit DevTools"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["debugging", "devtools", "protocol"]
+categories = ["development-tools"]
 
 [lints]
 workspace = true

@@ -1,9 +1,31 @@
-# Signed app updates
+# Over-the-air updates
 
-The optional `rnkit-ota` crate stages a signed RNKB image for the next launch.
-A release starts with the packaged Rust app. The generated native host
-loads an authenticated update only on a later launch. The CLI writes local
-artifacts and never publishes them.
+Fix a released app without a new store build. The app downloads the update in the background and uses it from the next launch.
+
+Updates are off until you turn them on. They are experimental, so try a full update and a failed one on every platform before you ship them.
+
+## What an update can change
+
+| In an update | In a new store build |
+| --- | --- |
+| Screens, texts, colors and layout | Images and other packaged files |
+| Handlers and the rest of your Rust code | Permissions, entitlements and the native project |
+| Navigation between screens | Native code and packages, and a new kit version |
+
+Updates work on iOS, Android, macOS and Windows. A website needs none: publish it again.
+
+The app from the store runs as machine code. An updated app runs the new screens in an interpreter, which is slower for heavy computation. Put the same fix in your next store build.
+
+Follow the rules of each store. Both Apple and Google limit what an app may change after review.
+
+## How it works
+
+1. You build and sign the update on your machine with `rnkit ota pack`.
+2. You put the files on your own HTTPS server. RNKit runs no service.
+3. After a start, the app asks your server for a newer version, checks its signature and stores it.
+4. The next launch uses it. If it closes or crashes in its first ten seconds, the app rejects the update and goes back to the last one that worked, or to the version from the store.
+
+A rollout percentage lets you send an update to a part of your users first.
 
 ## Enable updates for a native release
 

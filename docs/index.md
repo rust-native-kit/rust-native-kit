@@ -21,9 +21,12 @@ features:
   - title: The platform's own controls
     details: A button is a UIButton on iPhone, an Android Button on Android, a WinUI Button on Windows and a button element in the browser.
     link: /guide/controls
-  - title: Edit while the app runs
-    details: Save a file and the running app follows, with the open screen, scroll position and text input kept for compatible changes.
-    link: /start/run
+  - title: Hot reload
+    details: Save a file and the open app follows, on a simulator or a real phone. It stays on the same screen and keeps simple state.
+    link: /start/hot-reload
+  - title: Over-the-air updates
+    details: Send a signed fix to a released app from your own server. An update that fails is taken back by itself.
+    link: /ota
   - title: The whole SDK within reach
     details: Place any view class of a platform in a screen, or call its SDK from Rust when the shared API is not enough.
     link: /native/

@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-ios"
-description = "UIKit adapter for Rust Native Kit"
+description = "iOS support for Rust Native Kit"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["gui", "ios", "mobile", "native", "uikit"]
+categories = ["gui"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios"]
 
 # Apple UI callbacks require Objective-C FFI.
 [lints.rust]

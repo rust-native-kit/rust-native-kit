@@ -71,6 +71,7 @@ export default defineConfig({
           { text: 'Quick start', link: '/start/quick-start' },
           { text: 'Your first app', link: '/start/first-app' },
           { text: 'Create a project', link: '/start/projects' },
+          { text: 'Hot reload', link: '/start/hot-reload' },
           { text: 'Run and edit an app', link: '/start/run' },
           { text: 'App settings', link: '/start/settings' }
         ]
@@ -121,7 +122,7 @@ export default defineConfig({
           { text: 'DevTools', link: '/devtools' },
           { text: 'Testing', link: '/testing' },
           { text: 'Native packages', link: '/tools/packages' },
-          { text: 'App updates', link: '/ota' },
+          { text: 'Over-the-air updates', link: '/ota' },
           { text: 'Release', link: '/release' }
         ]
       },

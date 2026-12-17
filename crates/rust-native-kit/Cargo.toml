@@ -1,11 +1,19 @@
 [package]
 name = "rust-native-kit"
-description = "Shared screen logic and platform controls in Rust"
+description = "Build native apps for iOS, Android, macOS, Windows and the web in Rust"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+documentation = "https://rust-native-kit.github.io/rust-native-kit/"
+readme = "../../README.md"
+keywords = ["gui", "mobile", "native", "ui", "wasm"]
+categories = ["gui", "web-programming", "wasm"]
+
+[package.metadata.docs.rs]
+features = ["canvas"]
 
 [lib]
 name = "rust_native"

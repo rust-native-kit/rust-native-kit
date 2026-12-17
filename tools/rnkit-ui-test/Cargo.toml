@@ -1,11 +1,14 @@
 [package]
 name = "rnkit-ui-test"
-description = "Run Rust Native Kit UI scenarios through native accessibility and browser drivers"
+description = "Runs Rust Native Kit UI tests on real apps"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["gui", "testing", "ui"]
+categories = ["development-tools", "gui"]
 
 [lints]
 workspace = true

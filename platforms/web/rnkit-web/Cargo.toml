@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-web"
-description = "Browser DOM adapter for Rust Native Kit"
+description = "Browser support for Rust Native Kit"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["browser", "gui", "native", "wasm", "web"]
+categories = ["gui", "wasm", "web-programming"]
+
+[package.metadata.docs.rs]
+targets = ["wasm32-unknown-unknown"]
 
 [lints]
 workspace = true

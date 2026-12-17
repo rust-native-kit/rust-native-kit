@@ -1,12 +1,15 @@
 [package]
 name = "rnkit-vm-embedded"
-description = "Development VM support for Rust Native Kit window hosts"
+description = "Runs a hot reloaded Rust Native Kit app in its native window"
 workspace = "../.."
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["gui", "hot-reload", "wasm"]
+categories = ["development-tools", "gui"]
 
 [lints.rust]
 unsafe_code = "forbid"

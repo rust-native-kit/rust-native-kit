@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-swift-sdk"
-description = "Opt-in Rust bindings to Swift SDK members on macOS and iOS"
+description = "Call Swift-only Apple APIs from Rust"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["bindings", "ios", "macos", "sdk", "swift"]
+categories = ["api-bindings", "external-ffi-bindings"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-darwin", "aarch64-apple-ios"]
 
 [build-dependencies]
 rnkit-swift-bindgen.workspace = true

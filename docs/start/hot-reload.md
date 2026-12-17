@@ -1,0 +1,72 @@
+# Hot reload
+
+Save a file and the running app follows. It stays open, on the screen you were working on.
+
+```sh
+rnkit dev ios      # or android, macos, windows, web
+```
+
+Leave the command running and edit any screen in `src`. This works on simulators, emulators and real phones.
+
+## Try it
+
+Run the app and open a screen. Then change a color, a text or a size and save:
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+pub fn counter() -> impl View {
+    let count = state(|| 0);
+    button(move || format!("Pressed {} times", count.get()))
+        .background(Color::rgb(40, 84, 220)) // change this while the app runs
+        .foreground(Color::WHITE)
+        .radius(14)
+        .on_press(move || count.inc())
+}
+```
+
+Press the button a few times before you save. The count is still there afterwards.
+
+## What happens after a save
+
+| You changed | What happens | State |
+| --- | --- | --- |
+| A written color, text, size or padding | The property changes in place, without compiling | Kept |
+| A handler, a function, the views of a screen | The new Rust code is compiled and replaces the old code in the open app | Simple values, the open tab and screen, and scroll positions are kept |
+| A dependency, an image, `Cargo.toml` or the native project | The native app is built again and started | Starts fresh |
+
+A compile error leaves the running app as it is. If the new code panics while it starts, the app keeps the last working screen. Fix the code and save again.
+
+## Keep a value for sure
+
+A number, a `bool` or a `String` in `state` is kept when its line and type stay the same. Give a value a name to keep it even when the code around it moves:
+
+```rust
+use rust_native::{dev, prelude::*};
+
+#[screen]
+fn reader() -> impl View {
+    let page = dev::state("reader.page", 1, || 1_u32);
+    text(move || format!("Page {}", page.get()))
+}
+```
+
+Raise the `1` when the meaning of the value changes. Running tasks, the focus of a text field and your own types start again after a code change.
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| `r` | Builds the source again and reloads the app, keeping its state |
+| `R` | Builds the native app again and starts it fresh |
+| `d` | Opens [DevTools](../devtools.md) |
+| `q` | Stops the session |
+
+## How it works
+
+`rnkit dev` compiles your screens to WebAssembly and runs them in the app that is already open. The controls on the screen stay native. `rnkit run` and `rnkit build` compile everything to machine code and leave the reload code out.
+
+That makes a dev session slower than the finished app. Measure speed with `rnkit run ios --release`.
+
+[Run and edit an app](run.md) has the details on devices, logs and limits. The same interpreter can also bring [updates to a released app](../ota.md).

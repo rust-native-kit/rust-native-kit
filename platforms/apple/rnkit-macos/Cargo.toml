@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-macos"
-description = "AppKit adapter for Rust Native Kit"
+description = "macOS support for Rust Native Kit"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["appkit", "desktop", "gui", "macos", "native"]
+categories = ["gui"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-darwin"]
 
 # AppKit target/action and window ownership require Objective-C FFI.
 [lints.rust]

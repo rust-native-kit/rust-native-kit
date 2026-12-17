@@ -1,11 +1,14 @@
 [package]
 name = "rnkit-dev"
-description = "Local host selection, launch and rebuild support for Rust Native Kit"
+description = "Runs Rust Native Kit apps and reloads them after a save"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["dev-server", "gui", "hot-reload"]
+categories = ["development-tools"]
 
 [lints]
 workspace = true

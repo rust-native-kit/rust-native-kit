@@ -1,11 +1,15 @@
 [package]
 name = "rnkit"
-description = "Rust Native Kit project tools"
+description = "Create, run, hot reload, test and build native apps in Rust"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+documentation = "https://rust-native-kit.github.io/rust-native-kit/"
+keywords = ["cli", "gui", "hot-reload", "mobile", "native"]
+categories = ["command-line-utilities", "development-tools", "gui"]
 
 [[bin]]
 name = "rnkit"

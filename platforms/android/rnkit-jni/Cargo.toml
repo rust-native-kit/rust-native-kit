@@ -1,11 +1,14 @@
 [package]
 name = "rnkit-jni"
-description = "Java objects as Rust references, used by the generated Android bindings"
+description = "Java objects as Rust references, through JNI"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["android", "bindings", "java", "jni"]
+categories = ["api-bindings", "external-ffi-bindings"]
 
 [lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

@@ -1,11 +1,14 @@
 [package]
 name = "rnkit-runtime"
-description = "Component mounting, input dispatch and update processing for Rust Native Kit"
+description = "Mounts Rust Native Kit screens and runs their updates"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["gui", "native", "runtime"]
+categories = ["gui"]
 
 [lints]
 workspace = true

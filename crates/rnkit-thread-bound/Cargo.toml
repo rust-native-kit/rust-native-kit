@@ -1,11 +1,14 @@
 [package]
 name = "rnkit-thread-bound"
-description = "Thread-affine handles for Rust Native Kit adapters"
+description = "Keeps a native UI object on the thread that made it"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["ffi", "gui", "thread"]
+categories = ["gui", "concurrency"]
 
 [lints]
 workspace = true

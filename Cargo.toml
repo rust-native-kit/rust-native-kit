@@ -24,6 +24,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+homepage = "https://rust-native-kit.github.io/rust-native-kit/"
 repository = "https://github.com/rust-native-kit/rust-native-kit"
 publish = true
 license = "MIT OR Apache-2.0"

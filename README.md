@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/public/icon.svg" width="112" alt="">
+  <img src="https://rust-native-kit.github.io/rust-native-kit/icon.svg" width="112" alt="">
 </p>
 
 <h1 align="center">Rust Native Kit</h1>
@@ -19,11 +19,11 @@
   <a href="https://rust-native-kit.github.io/rust-native-kit/start/quick-start">Get started</a> ·
   <a href="https://rust-native-kit.github.io/rust-native-kit/">Documentation</a> ·
   <a href="https://rust-native-kit.github.io/rust-native-kit/start/first-app">Tutorial</a> ·
-  <a href="CONTRIBUTING.md">Contributing</a>
+  <a href="https://github.com/rust-native-kit/rust-native-kit/blob/main/CONTRIBUTING.md">Contributing</a>
 </p>
 
 <p align="center">
-  <img src="docs/public/hero.webp" alt="The same travel app on iPhone, macOS, in a browser and on Android">
+  <img src="https://rust-native-kit.github.io/rust-native-kit/hero.webp" alt="The same travel app on iPhone, macOS, in a browser and on Android">
 </p>
 
 Rust Native Kit lets you write an app once in Rust and gives each platform its own controls. A button is a `UIButton` on iPhone, an Android `Button`, a WinUI `Button` on Windows and a `<button>` in the browser.
@@ -50,7 +50,8 @@ pub fn counter() -> impl View {
 ## Features
 
 - **Native controls.** Scrolling, text input, back gestures and accessibility come from the platform.
-- **Edit while the app runs.** Save a file and the running app follows, on a simulator or a real phone.
+- **Hot reload.** Save a file and the open app follows, on a simulator or a real phone. It stays on the same screen.
+- **Over-the-air updates.** Send a signed fix to a released app from your own server.
 - **Small updates.** A change in state updates only the properties that read it.
 - **The whole SDK within reach.** Place any platform view in a screen and call its API from Rust.
 - **One test for every platform.** Write a UI scenario in Rust and run it against the real app.
@@ -68,6 +69,14 @@ rnkit dev web      # or ios, android, macos, windows
 
 The [quick start](https://rust-native-kit.github.io/rust-native-kit/start/quick-start) lists the tools each platform needs.
 
+## Hot reload
+
+Keep `rnkit dev` running and save a file. A new color, text or size appears without compiling. After a change to the code, the open app takes the new code and keeps simple state, the open screen and the scroll position. [How hot reload works](https://rust-native-kit.github.io/rust-native-kit/start/hot-reload)
+
+## Over-the-air updates
+
+A released iOS, Android, macOS or Windows app can download a new version of its Rust screens and use it from the next launch. You host the files and hold the keys, and the app accepts only updates signed with them. If an update fails to start, the app goes back to an earlier working version. This is off until you turn it on. [Set up updates](https://rust-native-kit.github.io/rust-native-kit/ota)
+
 ## Documentation
 
 - [Build your first app](https://rust-native-kit.github.io/rust-native-kit/start/first-app)
@@ -81,6 +90,6 @@ The project is in early development. The API still changes between versions. Try
 
 ## License
 
-Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+Licensed under either of [Apache License 2.0](https://github.com/rust-native-kit/rust-native-kit/blob/main/LICENSE-APACHE) or [MIT](https://github.com/rust-native-kit/rust-native-kit/blob/main/LICENSE-MIT), at your option.
 
 Unless you state otherwise, any contribution you submit for inclusion in this project, as defined in the Apache License 2.0, is dual licensed as above, without additional terms or conditions.

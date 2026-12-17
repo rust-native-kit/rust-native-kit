@@ -136,7 +136,7 @@ fn library_types(mut api: Api, source: &Artifact) -> Result<Api> {
 /// Types are always present. Each package of methods has its own feature.
 fn manifest(features: &[String]) -> String {
     let mut text = String::from(
-        "[package]\nname = \"rnkit-android-libraries\"\ndescription = \"AndroidX and Material bindings for Rust Native Kit\"\nversion.workspace = true\nedition.workspace = true\nrepository.workspace = true\npublish.workspace = true\n\n[lints.rust]\nunused_must_use = \"deny\"\n\n[dependencies]\nrnkit-jni.workspace = true\nrnkit-android-sdk.workspace = true\n\n[features]\ndefault = []\nextend = [\"rnkit-android-sdk/extend\"]\nall = [\"androidx-core\", \"material\", \"extend\"]\n",
+        "[package]\nname = \"rnkit-android-libraries\"\ndescription = \"Rust bindings for AndroidX Core and Material\"\nversion.workspace = true\nedition.workspace = true\nrepository.workspace = true\npublish.workspace = true\nlicense.workspace = true\nhomepage.workspace = true\nkeywords = [\"android\", \"androidx\", \"bindings\", \"material\"]\ncategories = [\"api-bindings\", \"external-ffi-bindings\"]\n\n[package.metadata.docs.rs]\ntargets = [\"aarch64-linux-android\"]\n\n[lints.rust]\nunused_must_use = \"deny\"\n\n[dependencies]\nrnkit-jni.workspace = true\nrnkit-android-sdk.workspace = true\n\n[features]\ndefault = []\nextend = [\"rnkit-android-sdk/extend\"]\nall = [\"androidx-core\", \"material\", \"extend\"]\n",
     );
     for (group, prefix) in [
         ("androidx-core", "androidx-core-"),

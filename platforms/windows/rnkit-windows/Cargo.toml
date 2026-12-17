@@ -1,11 +1,17 @@
 [package]
 name = "rnkit-windows"
-description = "WinUI 3 adapter for Rust Native Kit"
+description = "Windows support for Rust Native Kit"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
+homepage.workspace = true
+keywords = ["desktop", "gui", "native", "windows", "winui"]
+categories = ["gui"]
+
+[package.metadata.docs.rs]
+targets = ["x86_64-pc-windows-msvc"]
 
 # The COM implementation macro in the Windows integration tests expands
 # to unsafe methods. The thread-bound storage itself forbids unsafe code.
