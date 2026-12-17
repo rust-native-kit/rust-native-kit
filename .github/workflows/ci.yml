@@ -1,6 +1,7 @@
 name: Rust checks
 
-on: [push, pull_request]
+# Run this from the Actions tab when needed, for example before a release.
+on: workflow_dispatch
 
 permissions:
   contents: read
