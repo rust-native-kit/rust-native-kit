@@ -85,3 +85,27 @@ fn a_button_cannot_hold_another_button() {
     let mut ui = Runtime::new(rnkit_test::TestRenderer::default());
     ui.mount(button(row! { button("Inner") }));
 }
+
+#[test]
+fn a_border_without_a_background_follows_the_corners() {
+    #[screen]
+    fn page() -> impl View {
+        let corner = state(|| 12);
+        button(row! { text("Save") })
+            .border(2, RED)
+            .radius(move || corner.get())
+            .pressed(|s| s.scale(0.9))
+            .on_press(move || corner.set(20))
+    }
+    let mut ui = Runtime::new(rnkit_test::TestRenderer::default());
+    ui.mount(page());
+    let corners = |ui: &Ui| {
+        let controls = ui.renderer().controls();
+        let mut hooks = controls.iter().flat_map(|c| &c.hooks);
+        hooks.find_map(|hook| Some(hook.get::<rnkit_renderer::Decoration>()?.radius))
+    };
+    assert_eq!(corners(&ui), Some(12));
+    let (id, _) = pressable(&ui);
+    ui.press(id);
+    assert_eq!(corners(&ui), Some(20));
+}

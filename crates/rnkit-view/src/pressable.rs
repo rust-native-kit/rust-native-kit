@@ -234,9 +234,17 @@ fn paint(
     input: rnkit_reactive::State<PressState>,
 ) -> Option<Shared<Color>> {
     let found = rules.parts();
+    let rules = Rc::new(rules);
+    let (same, on) = (rules.clone(), enabled.clone());
     let resolve: Shared<Paint> = Rc::new(move || rules.resolve(enabled(), input.get()));
+    if found.radius {
+        // A border follows the corners as well, with or without a background.
+        attributes.radius = Some(Prop::Dynamic(Box::new(move || {
+            same.corners(on(), input.get())
+        })));
+    }
     if found.background {
-        let (fill, corners) = (resolve.clone(), resolve.clone());
+        let fill = resolve.clone();
         if found.base_background {
             attributes.background =
                 Some((move || fill().background.unwrap_or(Color::WHITE)).into_color());
@@ -248,9 +256,6 @@ fn paint(
                     .map(|color| LinearGradient::new(color, color))
             });
         }
-        attributes.radius = Some(Prop::Dynamic(Box::new(move || corners().radius)));
-    } else {
-        attributes.radius = found.radius;
     }
     found.foreground.then(|| {
         let dark = crate::environment::environment();

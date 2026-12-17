@@ -88,9 +88,22 @@ pub(crate) struct RuleParts {
     pub background: bool,
     pub base_background: bool,
     pub foreground: bool,
-    pub radius: Option<Prop<u16>>,
+    pub radius: bool,
 }
 impl ButtonRules {
+    /// The corners, with or without a background to round.
+    pub(crate) fn corners(&self, enabled: bool, state: PressState) -> u16 {
+        let active = self
+            .variants
+            .iter()
+            .filter(|(when, _)| when.matches(enabled, state))
+            .find_map(|(_, colors)| colors.radius.as_ref());
+        match active.or(self.base.radius.as_ref()) {
+            Some(Prop::Fixed(radius)) => *radius,
+            Some(Prop::Dynamic(read)) => read(),
+            None => 0,
+        }
+    }
     pub fn resolve(&self, enabled: bool, state: PressState) -> Paint {
         fn read<T: Copy>(field: Option<&Prop<T>>) -> Option<T> {
             field.map(|v| match v {
@@ -100,12 +113,10 @@ impl ButtonRules {
         }
         let mut fg = None;
         let mut bg = None;
-        let mut radius = None;
         for (when, colors) in &self.variants {
             if when.matches(enabled, state) {
                 fg = fg.or(colors.foreground.as_ref());
                 bg = bg.or(colors.background.as_ref());
-                radius = radius.or(colors.radius.as_ref());
             }
         }
         // A property hidden by a higher priority state has no active dependency.
@@ -114,7 +125,7 @@ impl ButtonRules {
             foreground: read(fg.or(self.base.foreground.as_ref())),
             background,
             radius: if background.is_some() {
-                read(radius.or(self.base.radius.as_ref())).unwrap_or_default()
+                self.corners(enabled, state)
             } else {
                 0
             },
@@ -129,10 +140,7 @@ impl ButtonRules {
             background: any(|c| c.background.is_some()),
             base_background: self.base.background.is_some(),
             foreground: any(|c| c.foreground.is_some()),
-            radius: match &self.base.radius {
-                Some(Prop::Fixed(radius)) => Some(Prop::Fixed(*radius)),
-                _ => None,
-            },
+            radius: any(|c| c.radius.is_some()),
         }
     }
     pub fn observes_input(&self) -> bool {
