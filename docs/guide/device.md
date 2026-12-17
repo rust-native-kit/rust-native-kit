@@ -36,6 +36,28 @@ fn note() -> impl View {
 
 `Answer::Unsupported` means that the device or platform does not have the feature. `Answer::Denied` means that the person refused.
 
+## Toasts of your own
+
+`device::toast` shows one line in the look of the system. A `toaster()` shows any view and lets you choose where it comes from.
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+fn page() -> impl View {
+    let toasts = toaster()
+        .duration_ms(3000)
+        .motion(|m| m.offset(0., 90.).scale(0.9).enter(Animation::spring()));
+    stack! {
+        button("Save").on_press(move || toasts.show(|| {
+            row! { text("Saved").foreground(Color::WHITE) }
+                .padding(14).radius(20).background(Color::rgb(22, 26, 38))
+        })),
+        toasts.layer(Alignment::Bottom).fill(),
+    }
+}
+```
+
 ## Permissions
 
 The system refuses a feature that the app does not declare.

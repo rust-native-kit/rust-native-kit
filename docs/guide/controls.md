@@ -22,6 +22,25 @@ A switch, slider or progress bar needs a shape to be visible. All platforms use 
 
 iOS fixes the proportions of its switch, so it can be slightly narrower or lower than 44 × 24 there.
 
+## Native choices and pickers
+
+```rust
+checkbox("I agree").value(agree);                // State<bool>
+radio("Small", 0, size);                         // on while size holds 0
+select("City", ["Kyoto", "Paris"], city);        // State<usize>
+date_picker("Day", day);                         // State<device::Date>
+time_picker("At", time);                         // State<(u8, u8)>
+```
+
+| | iOS | macOS | Android | Windows | Web |
+| --- | --- | --- | --- | --- | --- |
+| `checkbox` | `UIButton` with the system symbol | `NSButton` | `CheckBox` | `CheckBox` | `input` |
+| `radio` | `UIButton` with the system symbol | `NSButton` | `RadioButton` | `RadioButton` | `input` |
+| `select` | `UIButton` with a `UIMenu` | `NSPopUpButton` | `Spinner` | `ComboBox` | `select` |
+| `date_picker`, `time_picker` | `UIDatePicker` | `NSDatePicker` | `Button` with the system dialog | `DatePicker`, `TimePicker` | `input` |
+
+These are the controls of each system, so their shape differs. Add `.border`, `.radius`, `.background` and `.padding` to a select or picker for a box of your own. `.tint(...)` colors the part that is on where the system allows it. macOS keeps its accent color for a checkbox.
+
 ## Grids
 
 Use a grid without a key for a small section of a page. A keyed grid has its own viewport and builds only requested rows. [Both examples](../../examples/counter/src/grid.rs) use the same cell renderer.
