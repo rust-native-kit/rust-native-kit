@@ -19,7 +19,7 @@ mod session;
 mod terminal;
 pub use terminal::{can_ask, confirm, shown as shown_path};
 mod vm;
-pub use vm::release_image;
+pub use vm::{intercept as record_compiler, release_image};
 mod watch;
 mod web;
 use anyhow::{Context, Result, ensure};
@@ -145,7 +145,7 @@ impl Launch {
                         .flatten();
                     if self.dev && !self.locked {
                         match vm::Embedded::prepare(self, &manifest, root)
-                            .and_then(|vm| Ok((vm.build(root)?, vm)))
+                            .and_then(|vm| Ok((vm.build(root, false)?, vm)))
                         {
                             Ok(app) => {
                                 stamp = format!("vm-{stamp}");
@@ -346,7 +346,7 @@ impl Launch {
                         }
                         let candidate =
                             live::Baseline::read(root, &driver.next_property_stamp(stamp));
-                        match driver.build(root) {
+                        match driver.build(root, true) {
                             Ok(image) => match driver.send(&host, stamp, image, target) {
                                 Ok(()) => {
                                     baseline = candidate.filter(|base| base.unchanged(root));

@@ -229,6 +229,9 @@ macro_rules! __rnkit_live_body {
 
 #[cfg(not(rnkit_vm_guest))]
 pub use rnkit_macros::worker;
+#[cfg(rnkit_vm_guest)]
+#[doc(hidden)]
+pub mod vm_app;
 #[doc(hidden)]
 pub mod __private {
     // Called from the generated, user-editable host on the UI thread.
@@ -256,6 +259,8 @@ pub mod __private {
         app
     }
 
+    #[cfg(rnkit_vm_guest)]
+    pub use super::vm_app;
     #[cfg(any(
         all(feature = "live", debug_assertions),
         all(rnkit_vm_guest, feature = "guest-live")

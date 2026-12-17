@@ -208,7 +208,7 @@ fn read_reply_until<T>(
         {
             return Ok(value);
         }
-        std::thread::sleep(Duration::from_millis(12));
+        std::thread::sleep(Duration::from_millis(4));
     }
     anyhow::bail!("no reply from running host")
 }

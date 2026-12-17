@@ -47,6 +47,9 @@ rnkit-macos.workspace = true
 [target.'cfg(not(rnkit_vm_guest))'.dependencies]
 rnkit-task.workspace = true
 
+[target.'cfg(rnkit_vm_guest)'.dependencies]
+rnkit-vm-bridge.workspace = true
+
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))'.dependencies]
 rnkit-web.workspace = true
 wasm-bindgen.workspace = true

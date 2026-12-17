@@ -261,6 +261,10 @@ impl std::error::Error for Reported {}
 
 fn main() -> Result<std::process::ExitCode> {
     use std::process::ExitCode;
+    // Cargo starts this program in front of rustc while rnkit dev compiles.
+    if let Some(code) = rnkit_dev::record_compiler() {
+        return Ok(code);
+    }
     let mut cli = Cli::parse();
     cli.manifest_path = find_app(cli.manifest_path);
     let machine = match &cli.command {

@@ -1,7 +1,10 @@
 //! Automatic hot reload. Keep one watcher and one dev session
 //! across VM changes and native builds.
+mod direct;
 use super::{Launch, Target};
 use anyhow::{Context, Result, ensure};
+pub use direct::intercept;
+use direct::{Direct, Outcome};
 use serde_json::Value;
 use std::{
     fs,
@@ -119,6 +122,8 @@ struct Guest {
     output: bool,
     /// The first build compiles every dependency. Show how far it is.
     first: std::cell::Cell<bool>,
+    /// The file that Cargo last reported for the app's library.
+    library: std::cell::RefCell<Option<String>>,
 }
 
 impl Guest {
@@ -136,6 +141,7 @@ impl Guest {
             production: false,
             output: false,
             first: std::cell::Cell::new(true),
+            library: std::cell::RefCell::default(),
         })
     }
 
@@ -158,10 +164,10 @@ output = []
 [dependencies]
 app = {{ package = {}, path = {}, features = {} }}
 rust-native-kit = {}
-rnkit-vm-bridge = {}
 [profile.release]
 opt-level = 1
 incremental = true
+codegen-units = 32
 [profile.release.package.rnkit_vm_guest]
 opt-level = 0
 [profile.release.package.{}]
@@ -173,7 +179,6 @@ overflow-checks = true
             serde_json::to_string(root)?,
             serde_json::to_string(features)?,
             source.kit.dependency("crates/rust-native-kit")?,
-            source.kit.dependency("vm/bridge")?,
             serde_json::to_string(&source.package)?,
         );
         let config = if self.production {
@@ -189,7 +194,8 @@ overflow-checks = true
         Ok(())
     }
 
-    fn build(&self, root: &Path) -> Result<Vec<u8>> {
+    /// `edited` means that only sources below src changed since the last build.
+    fn build(&self, root: &Path, edited: bool) -> Result<Vec<u8>> {
         // Share one artifact across sessions instead of accumulating one
         // cdylib per process. Hold the lock through the final read.
         fs::create_dir_all(&self.cache)?;
@@ -219,6 +225,18 @@ overflow-checks = true
             fs::remove_file(original)?;
             if lock.exists() {
                 fs::remove_file(lock)?;
+            }
+        }
+        let direct = if self.production {
+            None
+        } else {
+            Some(Direct::new(&self.cache, self.key(&wrapper)?)?)
+        };
+        if edited && let Some(direct) = &direct {
+            match direct.build(root, self.library.borrow().as_deref())? {
+                Outcome::Built(path) => return read(&path),
+                Outcome::Failed => anyhow::bail!("the app does not compile"),
+                Outcome::Unsure => {}
             }
         }
         let mut cmd = Command::new("cargo");
@@ -273,29 +291,65 @@ overflow-checks = true
         } else {
             "Compiling for hot reload"
         });
-        ensure!(compile(&mut cmd, label)?, "guest build failed");
-        let wasm = self
-            .cache
-            .join(TARGET)
-            .join("release")
-            .join("rnkit_vm_guest.wasm");
-        ensure!(
-            fs::metadata(&wasm)?.len() <= MAX_WASM as u64,
-            "guest exceeds 16 MiB"
-        );
-        let bytes = fs::read(wasm)?;
-        ensure!(
-            !bytes.is_empty() && bytes.len() <= MAX_WASM,
-            "invalid guest size"
-        );
-        Ok(bytes)
+        let before = direct.as_ref().and_then(|direct| direct.before(root));
+        if let Some(direct) = &direct {
+            direct.watch(&mut cmd, root)?;
+        }
+        let library = compile(&mut cmd, label, root)?;
+        *self.library.borrow_mut() = library;
+        if let Some(direct) = &direct {
+            direct.built(root, before);
+        }
+        read(
+            &self
+                .cache
+                .join(TARGET)
+                .join("release")
+                .join("rnkit_vm_guest.wasm"),
+        )
     }
+
+    /// Everything that selects the compiler's settings besides the sources.
+    fn key(&self, wrapper: &Path) -> Result<String> {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut hash = DefaultHasher::new();
+        // Cargo adds the wrapper itself to its lockfile. Use the app's own.
+        let lock = if wrapper.join("application.lock").is_file() {
+            "application.lock"
+        } else {
+            "Cargo.lock"
+        };
+        for file in ["Cargo.toml", lock, "src/lib.rs"] {
+            fs::read(wrapper.join(file))
+                .unwrap_or_default()
+                .hash(&mut hash);
+        }
+        self.output.hash(&mut hash);
+        for name in ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"] {
+            std::env::var_os(name).hash(&mut hash);
+        }
+        Ok(format!("{:016x}", hash.finish()))
+    }
+}
+
+fn read(wasm: &Path) -> Result<Vec<u8>> {
+    ensure!(
+        fs::metadata(wasm)?.len() <= MAX_WASM as u64,
+        "guest exceeds 16 MiB"
+    );
+    let bytes = fs::read(wasm)?;
+    ensure!(
+        !bytes.is_empty() && bytes.len() <= MAX_WASM,
+        "invalid guest size"
+    );
+    Ok(bytes)
 }
 
 const GUEST: &str = "rnkit_vm_guest";
 
 /// Run Cargo and print its messages. A label shows the crates as they finish.
-fn compile(cmd: &mut Command, label: Option<&str>) -> Result<bool> {
+/// Returns the library file of the package in `root`.
+fn compile(cmd: &mut Command, label: Option<&str>, root: &Path) -> Result<Option<String>> {
     use std::io::{BufRead, BufReader, IsTerminal};
     if std::io::stderr().is_terminal() && std::env::var_os("CARGO_TERM_COLOR").is_none() {
         cmd.env("CARGO_TERM_COLOR", "always");
@@ -315,23 +369,37 @@ fn compile(cmd: &mut Command, label: Option<&str>) -> Result<bool> {
     });
     let mut progress = label.map(crate::terminal::Progress::new);
     let mut done = 0;
+    let mut library = None;
+    let manifest = root.join("Cargo.toml").display().to_string();
     let artifacts = child.stdout.take().context("missing cargo output")?;
     for line in BufReader::new(artifacts).split(b'\n').map_while(Result::ok) {
-        let Some(progress) = &mut progress else {
-            continue;
-        };
         let Ok(message) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
-        if message["reason"] == "compiler-artifact" {
-            done += 1;
+        if message["reason"] != "compiler-artifact" {
+            continue;
+        }
+        done += 1;
+        if let Some(progress) = &mut progress {
             let name = message["target"]["name"].as_str().unwrap_or_default();
             progress.update(&format!("{done} crates  {name}"));
+        }
+        if message["manifest_path"]
+            .as_str()
+            .is_some_and(|path| direct::same_folder(path, &manifest))
+            && let Some(files) = message["filenames"].as_array()
+        {
+            library = files
+                .iter()
+                .filter_map(|file| Path::new(file.as_str()?).file_name()?.to_str())
+                .find(|name| name.ends_with(".rlib"))
+                .map(str::to_owned);
         }
     }
     let status = child.wait()?;
     let _ = messages.join();
-    Ok(status.success())
+    ensure!(status.success(), "the app does not compile");
+    Ok(library)
 }
 
 /// Ask this compiler once per session. Without the capture an app still
@@ -380,9 +448,9 @@ impl Embedded {
     pub fn next_property_stamp(&self, stamp: &str) -> String {
         format!("{stamp}-{}", self.generation + 1)
     }
-    pub fn build(&self, root: &Path) -> Result<Vec<u8>> {
+    pub fn build(&self, root: &Path, edited: bool) -> Result<Vec<u8>> {
         let started = std::time::Instant::now();
-        let wasm = self.guest.build(root)?;
+        let wasm = self.guest.build(root, edited)?;
         let built = started.elapsed();
         let image = rnkit_vm_engine::Module::compile(&wasm)
             .and_then(|module| module.image())
@@ -465,7 +533,7 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Vec<u8>> {
     guest.production = true;
     guest.cache = root.join("target/rnkit/ota/build");
     guest.configure(root, &source, features)?;
-    let wasm = guest.build(root)?;
+    let wasm = guest.build(root, false)?;
     rnkit_vm_engine::Module::compile(&wasm)
         .and_then(|m| m.image())
         .map_err(anyhow::Error::msg)

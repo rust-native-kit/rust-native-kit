@@ -162,6 +162,9 @@ fn respond(path: &Path, body: &str) -> std::io::Result<()> {
 }
 
 type Delivery = (Incoming, mpsc::Sender<Outgoing>);
+/// A save waits for half of this on average. Reading the time of one file
+/// takes microseconds, and only development builds do it.
+const POLL: Duration = Duration::from_millis(8);
 
 pub(super) struct Channel {
     worker: thread::Thread,
@@ -232,7 +235,7 @@ impl Channel {
                         ready.wake_by_ref();
                         previous = Some((time, meta.len()));
                     }
-                    thread::park_timeout(Duration::from_millis(65));
+                    thread::park_timeout(POLL);
                 }
             })
             .ok()?;

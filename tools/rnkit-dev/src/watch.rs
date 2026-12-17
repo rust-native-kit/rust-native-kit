@@ -28,6 +28,15 @@ fn atomic_save_file(name: &str) -> bool {
         && random.bytes().all(|c| c.is_ascii_alphanumeric())
 }
 
+/// Names that editors use next to a source while they save it: hidden swap
+/// and rsync files, Emacs backups, the write test of Vim and JetBrains copies.
+fn editor_file(name: &str) -> bool {
+    (name.starts_with('.') && name != ".cargo")
+        || name.starts_with('#')
+        || name == "4913"
+        || name.contains("___jb_")
+}
+
 fn relevant(path: &Path, root: &Path, target: Target) -> bool {
     let relative = path.strip_prefix(root).unwrap_or(path);
     if relative
@@ -58,9 +67,10 @@ fn relevant(path: &Path, root: &Path, target: Target) -> bool {
                 | ".DS_Store"
                 | ".idea"
                 | ".vscode"
-        ) || (part.starts_with("sed")
-            && part.len() == 9
-            && part[3..].bytes().all(|c| c.is_ascii_alphanumeric()))
+        ) || editor_file(part)
+            || (part.starts_with("sed")
+                && part.len() == 9
+                && part[3..].bytes().all(|c| c.is_ascii_alphanumeric()))
             || atomic_save_file(part)
             || part.ends_with('~')
             || part.ends_with(".swp")
@@ -357,6 +367,31 @@ mod tests {
         assert!(!atomic_save_file("story.rs.sb-d285bb7b-M288ku.png"));
     }
 
+    #[test]
+    fn files_of_an_editor_never_build_the_app() {
+        for name in [
+            "4913",
+            ".app.rs.swp",
+            ".app.rs.aB12cd",
+            "#app.rs#",
+            "app.rs~",
+            "app.rs___jb_tmp___",
+        ] {
+            assert!(
+                !relevant(
+                    &Path::new("/app/src").join(name),
+                    Path::new("/app"),
+                    Target::Web
+                ),
+                "{name}"
+            );
+        }
+        assert!(relevant(
+            Path::new("/app/src/app.rs"),
+            Path::new("/app"),
+            Target::Web
+        ));
+    }
     #[test]
     fn source_build_and_other_platform_events_are_distinct() {
         let path = Path::new("workspace");

@@ -344,16 +344,20 @@ fn exchange(device: &Device, package: &str, body: &str, kind: Exchange<'_>) -> R
             format!(" && head -c 512 cache/{}", Receipt::FILE),
         ),
     };
-    let polls = if body.starts_with("RNKVM1:") { 240 } else { 45 };
+    let polls = if body.starts_with("RNKVM1:") {
+        720
+    } else {
+        135
+    };
     let cmd = format!(
-        "'set -e; rm -f cache/{file}; cat > cache/rnkit-live.tmp; mv cache/rnkit-live.tmp cache/rnkit-live.json; i=0; while [ ! -e cache/{file} ] && [ \"$i\" -lt {polls} ]; do sleep 0.03; i=$((i+1)); done; test -e cache/{file}{after}'"
+        "'set -e; rm -f cache/{file}; cat > cache/rnkit-live.tmp; mv cache/rnkit-live.tmp cache/rnkit-live.json; i=0; while [ ! -e cache/{file} ] && [ \"$i\" -lt {polls} ]; do sleep 0.01; i=$((i+1)); done; test -e cache/{file}{after}'"
     );
     let result = super::device_io::capture(
         Command::new(adb_path()).args([
             "-s", &device.id, "shell", "-T", "run-as", package, "sh", "-c", &cmd,
         ]),
         Some(body.as_bytes()),
-        Duration::from_secs(if polls == 240 { 12 } else { 4 }),
+        Duration::from_secs(if polls == 720 { 14 } else { 4 }),
     )?;
     ensure!(
         result.status.success(),
