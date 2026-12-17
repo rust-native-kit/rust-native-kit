@@ -66,6 +66,10 @@ impl AnimationContext {
             .filter(|c| !c.reduced.get())
             .and_then(|c| c.clock)
     }
+    /// A wait that reduced motion does not end.
+    pub(crate) fn alarm(&self, ms: u32, call: Rc<dyn Fn()>) -> Option<Alarm> {
+        self.0.as_ref()?.clock?.alarm(ms, call)
+    }
     pub(crate) fn register(&self, player: &Rc<Player>) {
         let Some(c) = self.0.as_ref() else { return };
         let mut players = c.players.borrow_mut();

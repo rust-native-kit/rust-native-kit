@@ -18,7 +18,7 @@ undocumented_unsafe_blocks = "deny"
 [target.'cfg(any(target_os = "ios",target_os = "macos"))'.dependencies]
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
-    "std", "NSArray", "NSGeometry", "NSNotification", "NSObject", "NSString",
+    "std", "NSArray", "NSGeometry", "NSNotification", "NSObject", "NSString", "objc2-core-foundation",
 ] }
 rnkit-apple-sdk.workspace = true
 rnkit-core.workspace = true

@@ -88,7 +88,7 @@ pub struct Overlay {
 
 impl Overlay {
     pub fn new(mtm: MainThreadMarker, padding: u16) -> Self {
-        let view = View::new(mtm);
+        let view = crate::passive::Passive::create(mtm);
         let inset = f64::from(padding);
         // Choose the smallest size satisfying the children's intrinsic sizes,
         // container minima and padding. Empty overlays still own their padding.

@@ -280,3 +280,40 @@ fn replay_and_zero_duration_stages_keep_the_first_frame() {
     assert_eq!(changes(&c, key)[0].target, 30.);
     c.close(key);
 }
+
+#[test]
+fn a_toast_stays_for_its_time_even_with_reduced_motion() {
+    thread_local! { static TOASTS: Cell<Option<Toaster>> = const { Cell::new(None) }; }
+    #[screen]
+    fn page() -> impl View {
+        let toasts = toaster().duration_ms(1200);
+        TOASTS.set(Some(toasts));
+        stack! { text("page"), toasts.layer(Alignment::Bottom) }
+    }
+    let tx = Rc::new(RefCell::new(None));
+    let sink = tx.clone();
+    let source = WindowSource::new(move |signal| {
+        sink.replace(Some(signal));
+    });
+    let c = Connections::default();
+    let (key, _) = c.open_with_clock(page(), Some(source), Some(clock()), |_| {});
+    tx.borrow().as_ref().unwrap()(WindowMetrics {
+        reduce_motion: true,
+        ..Default::default()
+    });
+    let toasts = TOASTS.get().unwrap();
+    toasts.show(|| text("saved"));
+    assert!(toasts.is_shown());
+    // A second toast starts the time again.
+    toasts.show(|| text("saved again"));
+    assert!(toasts.is_shown());
+    let leave = posted();
+    assert!(leave.active.get() && leave.delay == 1200);
+    (leave.call)();
+    assert!(!toasts.is_shown());
+    // The content goes after it has faded.
+    let clear = posted();
+    assert!(clear.delay >= 300);
+    (clear.call)();
+    c.close(key);
+}

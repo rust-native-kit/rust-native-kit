@@ -1,14 +1,12 @@
 //! A short message that the app draws itself. Use `device::toast` for plain
 //! text in the look of the system.
 use crate::{
-    Alignment, Animation, Node, Overlay, SizeExt, State, Timeline, View, animate, keyed, stack,
-    state, view,
+    Alignment, Animation, Node, Overlay, SizeExt, State, Timer, View, animate, keyed, stack, state,
+    timer, view,
 };
 use std::rc::Rc;
 
 type Content = Rc<dyn Fn() -> Node>;
-/// The timer counts in steps, so that a new duration needs no new layer.
-const STEP: u32 = 100;
 
 /// Where a toast comes from and goes to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,39 +42,56 @@ impl ToastMotion {
 }
 
 /// Shows one toast at a time. Create it in a screen, put [`Toaster::layer`] on
-/// top of the content and call [`Toaster::show`] from an event.
+/// top of the content and call [`Toaster::show`] from an event. The layer lets
+/// touches through where no toast is.
 #[derive(Clone, Copy)]
 pub struct Toaster {
     shown: State<bool>,
     content: State<(u64, Option<Content>)>,
     motion: State<ToastMotion>,
-    timer: State<Option<Timeline>>,
-    /// How long a toast stays, and what is left of it, in steps of the timer.
-    time: State<(u32, u32)>,
+    time: State<u32>,
+    leave: Timer,
+    clear: Timer,
 }
 
 #[cfg_attr(debug_assertions, track_caller)]
 pub fn toaster() -> Toaster {
+    let shown = state(|| false);
+    let content = state(|| (0, None));
+    let motion = state(|| ToastMotion {
+        x: 0.,
+        y: 48.,
+        scale: 0.94,
+        rotation: 0.,
+        enter: Animation::spring(),
+        exit: Animation::ease_in().duration_ms(180),
+    });
+    // An invisible toast must not keep a button that can still be pressed.
+    let clear = timer(move || {
+        if !shown.get() {
+            content.set((content.with(|(n, _)| n + 1), None));
+        }
+    });
+    let leave = timer(move || hide(shown, motion, clear));
     Toaster {
-        shown: state(|| false),
-        content: state(|| (0, None)),
-        motion: state(|| ToastMotion {
-            x: 0.,
-            y: 48.,
-            scale: 0.94,
-            rotation: 0.,
-            enter: Animation::spring(),
-            exit: Animation::ease_in().duration_ms(180),
-        }),
-        timer: state(|| None),
-        time: state(|| (2600 / STEP, 0)),
+        shown,
+        content,
+        motion,
+        time: state(|| 2600),
+        leave,
+        clear,
     }
+}
+fn hide(shown: State<bool>, motion: State<ToastMotion>, clear: Timer) {
+    let exit = motion.get().exit;
+    animate(exit, || shown.set(false));
+    clear.start(exit.delay() + exit.duration().max(300) + 100);
 }
 impl Toaster {
     /// How long a toast stays, 2.6 seconds unless set. The next toast uses a
     /// new value.
     pub fn duration_ms(self, ms: u32) -> Self {
-        self.time.set((ms.div_ceil(STEP).max(1), 0));
+        self.time.set(ms.max(1));
         self
     }
     pub fn motion(self, change: impl FnOnce(ToastMotion) -> ToastMotion) -> Self {
@@ -85,46 +100,22 @@ impl Toaster {
     }
     /// Show a view. It replaces a toast that is still there.
     pub fn show<V: View>(self, content: impl Fn() -> V + 'static) {
+        self.clear.stop();
         let next = self.content.with(|(n, _)| n + 1);
         self.content
             .set((next, Some(Rc::new(move || content().into_node()))));
         animate(self.motion.get().enter, || self.shown.set(true));
-        let (whole, _) = self.time.get();
-        self.time.set((whole, whole));
-        if let Some(timer) = self.timer.get() {
-            timer.play();
-        }
-    }
-    fn tick(self) {
-        let (whole, left) = self.time.get();
-        if left > 1 {
-            self.time.set((whole, left - 1));
-            if let Some(timer) = self.timer.get() {
-                timer.play();
-            }
-        } else if left == 1 {
-            self.time.set((whole, 0));
-            self.hide();
-        }
+        self.leave.start(self.time.get());
     }
     pub fn hide(self) {
-        animate(self.motion.get().exit, || self.shown.set(false));
+        self.leave.stop();
+        hide(self.shown, self.motion, self.clear);
     }
     pub fn is_shown(self) -> bool {
         self.shown.get()
     }
     /// The place of the toasts. Put it last in a `stack!` that fills the screen.
     pub fn layer(self, position: Alignment) -> Overlay {
-        // The timeline runs on a point that nobody sees.
-        let mut point = view().size(1).opacity(0.);
-        let wait = point.handle().motion();
-        let timer = Timeline::new()
-            .then(
-                wait.offset_x(0., 1.)
-                    .using(Animation::linear().duration_ms(STEP)),
-            )
-            .on_finish(move || self.tick());
-        self.timer.set(Some(timer));
         let content = keyed(
             move || self.content.with(|(n, _)| *n),
             move |_| {
@@ -146,7 +137,8 @@ impl Toaster {
             .offset_x(away(|m| m.x, 0.))
             .offset_y(away(|m| m.y, 0.))
             .scale(away(|m| m.scale, 1.))
-            .rotation(away(|m| m.rotation, 0.));
-        stack! { point.at(Alignment::TopStart), toast.at(position) }
+            .rotation(away(|m| m.rotation, 0.))
+            .web(|w| w.css("pointer-events", "auto"));
+        stack! { toast.at(position) }.web(|w| w.css("pointer-events", "none"))
     }
 }

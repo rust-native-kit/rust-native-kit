@@ -5,12 +5,14 @@ mod driver;
 mod page;
 mod target;
 mod timeline;
+mod timer;
 pub use clock::{Alarm, AnimationClock, AnimationContext};
 pub use driver::{Animatable, AnimateTo, MotionProbe, MotionReader, animatable};
 pub use page::{PageMotion, PagePose, Transition};
 use std::cell::Cell;
 pub use target::{Clip, MotionTarget, ViewHandle};
 pub use timeline::Timeline;
+pub use timer::{Timer, timer};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]

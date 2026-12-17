@@ -2,6 +2,7 @@
 #![cfg(any(target_os = "macos", target_os = "ios"))]
 pub mod flex;
 pub mod overlay;
+mod passive;
 use objc2::{
     DefinedClass, MainThreadOnly, Message, define_class, ffi, msg_send,
     rc::Retained,

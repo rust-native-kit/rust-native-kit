@@ -85,7 +85,7 @@ extern crate self as rust_native;
 
 pub use rnkit_animation::{
     Animatable, AnimateTo, Animation, Clip, Curve, MotionTarget, PagePose, Property, Timeline,
-    Transition, ViewHandle, animatable, animate,
+    Timer, Transition, ViewHandle, animatable, animate, timer,
 };
 #[cfg(feature = "canvas")]
 pub use rnkit_canvas::{Canvas, Drawing, Path, canvas};
@@ -320,8 +320,8 @@ pub mod prelude {
         spacer, stack, state, switch, text, text_area, text_field, updater, view,
     };
     pub use crate::{
-        Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Transition,
-        ViewHandle, animatable, animate,
+        Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer, Transition,
+        ViewHandle, animatable, animate, timer,
     };
     pub use crate::{
         Appearance, Axis, ColorScheme, ColorToken, Conditional, Environment, FoldPosture, Region,
