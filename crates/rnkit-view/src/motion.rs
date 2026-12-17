@@ -106,6 +106,20 @@ impl Tracks {
         t.driver = v.driver();
         t.base = v.into_scalar()
     }
+    /// Make each conditional value an ordinary one that reads its condition.
+    pub(crate) fn settle(&mut self, read: impl Fn() -> (bool, PressState) + Clone + 'static) {
+        for field in &mut self.fields {
+            if !field.interactive() {
+                continue;
+            }
+            let whole = std::mem::replace(field, Track::new(field.property));
+            let read = read.clone();
+            field.base = Prop::Dynamic(Box::new(move || {
+                let (enabled, state) = read();
+                whole.resolve(enabled, state)
+            }));
+        }
+    }
     pub(crate) fn animate(&mut self, a: Animation) {
         self.animations.push(a)
     }

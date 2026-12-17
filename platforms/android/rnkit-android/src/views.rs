@@ -940,11 +940,11 @@ impl Inner {
                 )))
             }
             Kind::Native(create) if create.get::<rnkit_image::Frame>().is_some() => {
-                Native::Image(rnkit_android_image::Binding::new(
-                    env,
-                    context.unwrap(),
-                    create.get::<rnkit_image::Frame>().unwrap(),
-                ))
+                let context = context.unwrap();
+                let frame = create.get::<rnkit_image::Frame>().unwrap();
+                let image = rnkit_android_image::Binding::new(env, context, frame);
+                image.tint(env, crate::typography::ink(env, context));
+                Native::Image(image)
             }
             Kind::Native(create) if create.get::<rnkit_list::Source>().is_some() => {
                 let source = create.get::<rnkit_list::Source>().unwrap();
@@ -1177,6 +1177,8 @@ impl Inner {
             }
         } else if let (Some(color), Native::Level(level)) = (paint.foreground, &control.native) {
             level.tint(env, color.argb() as i32);
+        } else if let (Some(color), Native::Image(image)) = (paint.foreground, &control.native) {
+            image.tint(env, color.argb() as i32);
         } else if let (Some(color), Some(text)) = (paint.foreground, control.text(env)) {
             let color = color.argb() as i32;
             if text.get_current_text_color() != color {

@@ -20,6 +20,8 @@ pub struct Frame {
     pub height: u16,
     pub fit: ImageFit,
     pub alt: String,
+    /// Only the shape counts. The foreground color fills it.
+    pub tint: bool,
 }
 
 /// An update is a separate native property so the view survives source changes.
@@ -83,6 +85,7 @@ pub struct Image {
     source: Prop<String>,
     fit: ImageFit,
     alt: String,
+    tint: bool,
     attributes: Attributes,
 }
 
@@ -95,9 +98,23 @@ pub fn image(source: impl IntoText) -> Image {
         source: source.into_text(),
         fit: ImageFit::default(),
         alt: String::new(),
+        tint: false,
         attributes: Attributes::at_caller(),
     }
     .size(48)
+}
+
+/// An image of one color, 24 logical units on each side by default. Only its
+/// shape counts: it takes the color of the button around it, or the one that
+/// `foreground` sets.
+#[cfg_attr(debug_assertions, track_caller)]
+pub fn icon(source: impl IntoText) -> Image {
+    Image {
+        tint: true,
+        fit: ImageFit::Contain,
+        ..image(source)
+    }
+    .size(24)
 }
 impl Image {
     pub fn size(self, size: u16) -> Self {
@@ -108,6 +125,13 @@ impl Image {
         self.attributes.layout.fill_height = false;
         self.attributes.layout.min_width = width.max(1);
         self.attributes.layout.min_height = height.max(1);
+        self
+    }
+    /// The color of an [`icon`]. A picture keeps its own colors.
+    pub fn foreground(mut self, color: impl rnkit_view::IntoColor) -> Self {
+        if self.tint {
+            self.attributes.foreground = Some(color.into_color());
+        }
         self
     }
     pub fn fit(mut self, fit: ImageFit) -> Self {
@@ -147,6 +171,7 @@ impl View for Image {
             height: self.attributes.layout.min_height.max(1),
             fit: self.fit,
             alt: self.alt,
+            tint: self.tint,
         };
         let source = match self.source {
             Prop::Fixed(s) => NativeHook::Once(Hook::new(Source(s))),
@@ -155,6 +180,7 @@ impl View for Image {
         self.attributes.native.insert(0, source);
         Node::Native {
             create: Hook::new(frame),
+            tinted: self.tint,
             attributes: self.attributes,
         }
     }

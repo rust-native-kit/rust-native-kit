@@ -5,10 +5,8 @@ fn callable_surface_has_real_signatures() {
     let r = catalog.search(Search::new("Button", None)).unwrap();
     let rows = r["results"].as_array().unwrap();
     assert!(rows.iter().any(|e| e["name"] == "Button"));
-    assert!(
-        rows.iter().any(|e| e["name"] == "button"
-            && e["signature"] == "fn button(title: impl IntoText) -> Button")
-    );
+    assert!(rows.iter().any(|e| e["name"] == "button"
+        && e["signature"] == "fn button<Kind>(face: impl IntoFace<Kind>) -> Button"));
 }
 
 #[test]

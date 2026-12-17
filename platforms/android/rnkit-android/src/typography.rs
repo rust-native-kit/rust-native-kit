@@ -33,6 +33,13 @@ pub(super) fn themed<'a>(env: Env<'a>, context: &'a Context) -> &'a Context {
     ContextThemeWrapper::new_context_int(env, context, theme).upcast()
 }
 
+/// The color of text without one of its own.
+pub(super) fn ink(env: Env<'_>, context: &Context) -> i32 {
+    let text = TextView::new_context(env, context);
+    plain(text);
+    text.get_current_text_color()
+}
+
 /// Text and nothing else: no surface, padding, minimum size or tint from the
 /// theme. Only whether the theme is dark decides the color.
 pub(super) fn plain(text: &TextView) {

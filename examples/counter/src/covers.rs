@@ -28,7 +28,7 @@ pub fn covers() -> impl View {
     .radius(20)
     .elevation(move || if ink.get() { 8 } else { 0 });
     col! {
-        pressable("표지 바꾸기",cover).on_press(move||ink.set(!ink.get())),
+        button(cover).label("표지 바꾸기").on_press(move||ink.set(!ink.get())),
         text(move||if ink.get(){"보라 표지"}else{"초록 표지"}).font_size(14),
     }
     .gap(20)

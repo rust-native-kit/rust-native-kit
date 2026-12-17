@@ -15,7 +15,8 @@ fn tile(n: u64, selected: State<u64>) -> impl View {
             INK
         }
     });
-    pressable(label, body)
+    button(body)
+        .label(label)
         .radius(14)
         .background(move || if selected.get() == n { BLUE } else { PALE })
         .on_press(move || selected.set(n))

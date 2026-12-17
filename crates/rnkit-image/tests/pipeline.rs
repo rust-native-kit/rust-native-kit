@@ -18,7 +18,10 @@ fn frame_reserves_space_and_density_is_part_of_the_cache_key() {
         .fit(ImageFit::Contain)
         .alt("lake")
         .into_node();
-    let Node::Native { create, attributes } = node else {
+    let Node::Native {
+        create, attributes, ..
+    } = node
+    else {
         panic!()
     };
     let frame = create.get::<Frame>().unwrap();
@@ -281,6 +284,7 @@ fn out_of_order_requests_release_both_indexes_on_completion_or_cancellation() {
 #[test]
 fn bundled_images_share_decodes_without_a_network_cache_header() {
     let frame = Frame {
+        tint: false,
         width: 64,
         height: 48,
         fit: ImageFit::Cover,

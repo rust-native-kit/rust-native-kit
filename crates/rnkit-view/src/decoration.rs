@@ -202,7 +202,7 @@ impl Attributes {
 
     /// A drawn button needs room around its title. A side that has an exact
     /// size keeps it: padding there could only cut the title off.
-    fn button_padding(&mut self) {
+    pub(crate) fn button_padding(&mut self) {
         let drawn = self.background.is_some()
             || self.layers.as_ref().is_some_and(|layers| {
                 layers.border.is_some() || layers.gradient.is_some() || layers.elevation.is_some()
@@ -228,6 +228,40 @@ impl Attributes {
                 self.set_axis(axis, Prop::Fixed(amount));
             }
         }
+    }
+
+    /// A fill that can be absent.
+    pub(crate) fn optional_fill(&mut self, read: impl Fn() -> Option<LinearGradient> + 'static) {
+        let layers = self.layers.get_or_insert_with(Default::default);
+        if layers.gradient.is_none() {
+            layers.gradient = Some(Prop::Dynamic(Box::new(read)));
+        }
+    }
+
+    /// Take what is drawn around the content of a button, and its padding. The
+    /// result fills the button. Size, motion and the rest stay behind.
+    pub(crate) fn take_surface(&mut self) -> Option<Self> {
+        let padding = std::mem::take(&mut self.layout.padding);
+        if self.layers.is_none()
+            && self.background.is_none()
+            && self.radius.is_none()
+            && padding == 0
+        {
+            return None;
+        }
+        let mut surface = Self {
+            #[cfg(all(feature = "live", debug_assertions))]
+            caller: self.caller,
+            layers: self.layers.take(),
+            background: self.background.take(),
+            radius: self.radius.take(),
+            ..Default::default()
+        };
+        surface.layout.padding = padding;
+        surface.layout.stretch_width();
+        surface.layout.stretch_height();
+        surface.decorate();
+        Some(surface)
     }
 
     /// Split a native button into its own part and a frame for the border,

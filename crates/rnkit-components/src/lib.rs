@@ -1,7 +1,7 @@
 //! Built-in controls constructed with the same View contract as app components.
 use rnkit_view::{
-    Action, Alignment, Attributes, DecorationExt, IntoEnabled, IntoLength, IntoText, Layer, Node,
-    PaddingExt, Prop, SizeExt, SurfaceExt, View,
+    Action, Alignment, Attributes, DecorationExt, Face, IntoEnabled, IntoFace, IntoLength,
+    IntoText, Layer, Node, PaddingExt, PressParts, PressState, Prop, SizeExt, SurfaceExt, View,
 };
 use rnkit_view::{FontWeight, Hook, IntoColor, NativeHook, TextAlign, TextStyle};
 
@@ -134,22 +134,39 @@ pub fn text(content: impl IntoText) -> Text {
     Text::new(content)
 }
 
+/// The platform's own button. It shows a title, or any view that has no
+/// control of its own inside.
 #[must_use]
 pub struct Button {
-    title: Prop<String>,
+    face: Face,
+    label: Option<Prop<String>>,
     enabled: Prop<bool>,
     press: Option<Box<dyn Fn()>>,
+    change: Option<Box<dyn Fn(PressState)>>,
     attributes: Attributes,
 }
 impl Button {
     #[cfg_attr(debug_assertions, track_caller)]
-    pub fn new(title: impl IntoText) -> Self {
+    pub fn new<Kind>(face: impl IntoFace<Kind>) -> Self {
         Self {
-            title: title.into_text(),
+            face: face.into_face(),
+            label: None,
             enabled: Prop::Fixed(true),
             press: None,
+            change: None,
             attributes: Attributes::at_caller(),
         }
+    }
+    /// The name for screen readers and UI tests. Without one it is the title or
+    /// the text inside. Give one to a button that shows only an icon.
+    pub fn label(mut self, name: impl IntoText) -> Self {
+        self.label = Some(name.into_text());
+        self
+    }
+    /// Reports each change of the press, hover and focus.
+    pub fn on_interaction(mut self, change: impl Fn(PressState) + 'static) -> Self {
+        self.change = Some(Box::new(change));
+        self
     }
     pub fn pressed(
         self,
@@ -213,10 +230,44 @@ impl DecorationExt for Button {}
 impl PaddingExt for Button {}
 impl View for Button {
     fn into_node(mut self) -> Node {
+        let title = match self.face {
+            Face::View(content) => {
+                return PressParts {
+                    label: self.label,
+                    content: *content,
+                    attributes: self.attributes,
+                    enabled: self.enabled,
+                    press: self.press,
+                    change: self.change,
+                }
+                .into_node();
+            }
+            // A title that reports its press shows itself as a view.
+            Face::Title(title) if self.change.is_some() => {
+                let text = Text {
+                    value: title,
+                    style: None,
+                    attributes: Attributes::default(),
+                };
+                return PressParts {
+                    label: self.label,
+                    content: text.into_node(),
+                    attributes: self.attributes,
+                    enabled: self.enabled,
+                    press: self.press,
+                    change: self.change,
+                }
+                .into_node();
+            }
+            Face::Title(title) => title,
+        };
         let frame = self.attributes.button_frame();
+        if let Some(label) = self.label {
+            self.attributes.name(label);
+        }
         let button = Node::Button {
             custom: None,
-            title: self.title,
+            title,
             enabled: self.enabled,
             press: self.press,
             attributes: self.attributes,
@@ -231,7 +282,8 @@ impl View for Button {
         }
     }
 }
+/// A button. Put text in it, an `icon`, or a `row!` or `col!` of both.
 #[cfg_attr(debug_assertions, track_caller)]
-pub fn button(title: impl IntoText) -> Button {
-    Button::new(title)
+pub fn button<Kind>(face: impl IntoFace<Kind>) -> Button {
+    Button::new(face)
 }

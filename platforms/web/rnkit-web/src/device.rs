@@ -67,6 +67,11 @@ fn later(ms: i32, run: impl FnOnce() + 'static) {
     set_timeout(Closure::once_into_js(run).unchecked_ref(), ms);
 }
 
+/// Open the calendar or the clock of a field, where the browser allows it.
+pub(super) fn show_picker(field: &JsValue) {
+    call(field, "showPicker", &[]);
+}
+
 pub(super) fn perform(request: Request, reply: Reply) {
     let Some((window, document)) = page() else {
         return reply(Response::Unsupported);

@@ -3,6 +3,16 @@ import ImageIO
 #if os(macOS)
 import AppKit
 private final class Picture: NSView {
+    /// Only the shape of an icon counts. This color fills it.
+    var ink: NSColor? { didSet { refill() } }
+    func refill() {
+        guard let ink else { return }
+        effectiveAppearance.performAsCurrentDrawingAppearance { layer?.backgroundColor = ink.cgColor }
+    }
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refill()
+    }
     lazy var imageWidth = widthAnchor.constraint(equalToConstant: frame.width)
     lazy var imageHeight = heightAnchor.constraint(equalToConstant: frame.height)
 }
@@ -36,19 +46,28 @@ public func resizePicture(_ ptr: UnsafeMutableRawPointer, _ w: UInt16, _ h: UInt
 #else
 import UIKit
 private typealias Picture = UIImageView
+/// Only the shape of an icon counts. The tint color fills it.
+private final class Glyph: UIImageView {}
 #endif
 
 public typealias ImageDone = @convention(c) (UInt64, UnsafeMutableRawPointer?, Int, UnsafePointer<UInt8>?, Int, UInt64) -> Void
 
 @MainActor @_cdecl("rnkit_image_new")
 public func makePicture(_ width: UInt16, _ height: UInt16, _ cover: Bool,
-                        _ alt: UnsafePointer<UInt8>, _ len: Int) -> UnsafeMutableRawPointer {
+                        _ tint: Bool, _ alt: UnsafePointer<UInt8>, _ len: Int) -> UnsafeMutableRawPointer {
     let label = String(decoding: UnsafeBufferPointer(start: alt, count: len), as: UTF8.self)
-    let view = Picture(frame: CGRect(x: 0, y: 0, width: Int(width), height: Int(height)))
+    let frame = CGRect(x: 0, y: 0, width: Int(width), height: Int(height))
+    #if os(macOS)
+    let view = Picture(frame: frame)
+    #else
+    let view: UIImageView = tint ? Glyph(frame: frame) : UIImageView(frame: frame)
+    if tint { view.tintColor = .label }
+    #endif
     #if os(macOS)
     view.wantsLayer = true
     view.layer?.contentsGravity = cover ? .resizeAspectFill : .resizeAspect
     view.layer?.masksToBounds = true
+    if tint { view.ink = .labelColor }
     view.setAccessibilityElement(!label.isEmpty)
     view.setAccessibilityRole(.image)
     view.setAccessibilityLabel(label)
@@ -80,9 +99,29 @@ public func showPicture(_ ptr: UnsafeMutableRawPointer, _ value: UnsafeMutableRa
     let view = Unmanaged<Picture>.fromOpaque(ptr).takeUnretainedValue()
     let image = value.map { Unmanaged<CGImage>.fromOpaque($0).takeUnretainedValue() }
     #if os(macOS)
+    if view.ink != nil {
+        let mask = CALayer()
+        mask.frame = view.layer?.bounds ?? view.bounds
+        mask.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+        mask.contentsGravity = view.layer?.contentsGravity ?? .resizeAspect
+        mask.contents = image.map { contents(for: $0) }
+        view.layer?.mask = mask
+        return
+    }
     view.layer?.contents = image.map { contents(for: $0) }
     #else
-    view.image = image.map { UIImage(cgImage: $0, scale: pictureScale(ptr), orientation: .up) }
+    let picture = image.map { UIImage(cgImage: $0, scale: pictureScale(ptr), orientation: .up) }
+    view.image = view is Glyph ? picture?.withRenderingMode(.alwaysTemplate) : picture
+    #endif
+}
+@MainActor @_cdecl("rnkit_image_tint")
+public func tintPicture(_ ptr: UnsafeMutableRawPointer, _ argb: UInt32) {
+    let view = Unmanaged<Picture>.fromOpaque(ptr).takeUnretainedValue()
+    let part = { (shift: UInt32) in CGFloat((argb >> shift) & 255) / 255 }
+    #if os(macOS)
+    if view.ink != nil { view.ink = NSColor(srgbRed: part(16), green: part(8), blue: part(0), alpha: 1) }
+    #else
+    if view is Glyph { view.tintColor = UIColor(red: part(16), green: part(8), blue: part(0), alpha: 1) }
     #endif
 }
 @MainActor @_cdecl("rnkit_image_release")

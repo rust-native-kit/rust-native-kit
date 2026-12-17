@@ -16,3 +16,8 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, currentCol
 .rnkit-progress::-webkit-progress-bar { background: none; }
 .rnkit-progress::-webkit-progress-value { border-radius: 2px; background: var(--rnkit-tint, #636366); }
 .rnkit-progress::-moz-progress-bar { border-radius: 2px; background: var(--rnkit-tint, #636366); }
+.rnkit-picker { border-radius: inherit; }
+.rnkit-picker:enabled { cursor: pointer; }
+.rnkit-picker:focus-visible { outline: 2px solid var(--rnkit-tint, #636366); outline-offset: 1px; }
+.rnkit-picker::-webkit-datetime-edit, .rnkit-picker::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+.rnkit-picker::-webkit-calendar-picker-indicator { margin-inline-start: 10px; padding: 0; opacity: .6; cursor: pointer; }

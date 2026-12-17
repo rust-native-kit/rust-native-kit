@@ -203,15 +203,7 @@ fn view(expr: &Expr) -> bool {
         Expr::Macro(m) => container(&m.mac),
         Expr::Call(c) => matches!(
             function(c).as_deref(),
-            Some(
-                "text"
-                    | "button"
-                    | "view"
-                    | "pressable"
-                    | "text_field"
-                    | "text_area"
-                    | "scroll_view"
-            )
+            Some("text" | "button" | "view" | "icon" | "text_field" | "text_area" | "scroll_view")
         ),
         Expr::Paren(p) => view(&p.expr),
         _ => false,
@@ -238,13 +230,12 @@ impl VisitMut for Rewrite<'_> {
         visit_mut::visit_expr_mut(self, node);
         match node {
             Expr::Call(call) => match (function(call).as_deref(), call.args.len()) {
-                (Some("text" | "button"), 1) | (Some("pressable"), 2) => {
-                    self.string(&mut call.args[0])
-                }
+                (Some("text" | "button"), 1) => self.string(&mut call.args[0]),
                 _ => {}
             },
             Expr::MethodCall(method) if view(&method.receiver) && method.turbofish.is_none() => {
                 match (method.method.to_string().as_str(), method.args.len()) {
+                    ("label", 1) => self.string(&mut method.args[0]),
                     ("background" | "foreground", 1) => self.color(&mut method.args[0]),
                     ("border", 2) => self.color(&mut method.args[1]),
                     ("radius", 1) => self.length(&mut method.args[0], "radius", Value::Radius),

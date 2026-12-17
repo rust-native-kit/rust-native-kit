@@ -25,7 +25,7 @@ fn second_counter_updates_once() {
             component_builds: 3,
             created: 13,
             calculations: 3,
-            writes: 17,
+            writes: 19,
             removed: 0,
         }
     );

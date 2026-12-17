@@ -12,7 +12,8 @@ fn tile(label: &'static str, chosen: State<&'static str>) -> impl View {
             blue
         }
     });
-    pressable(label, title)
+    button(title)
+        .label(label)
         .background(move || if chosen.get() == label { blue } else { soft })
         .radius(10)
         .on_press(move || chosen.set(label))

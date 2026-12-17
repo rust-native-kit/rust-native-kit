@@ -472,7 +472,7 @@ impl<R: Renderer> Runtime<R> {
                         | Node::TextField { .. }
                         | Node::Scroll { .. }
                 ),
-            "pressable content must be non-interactive. Place independent actions beside it in a row or stack"
+            "a button cannot hold another control. Place the other control beside it in a row or stack"
         );
         let Owner::Scope(owner) = owner else {
             unreachable!("a control must have an owner")
@@ -517,7 +517,9 @@ impl<R: Renderer> Runtime<R> {
                 },
                 attributes,
             ),
-            Node::Native { create, attributes } => (Kind::Native(create.clone()), attributes),
+            Node::Native {
+                create, attributes, ..
+            } => (Kind::Native(create.clone()), attributes),
             Node::Scope { .. } => unreachable!(),
         };
         let mut layout = attributes.layout;
@@ -775,7 +777,7 @@ impl<R: Renderer> Runtime<R> {
                     .native
                     .iter()
                     .any(|hook| matches!(hook, NativeHook::Pointer(_) | NativeHook::Pages(_))),
-            "pressable content must be non-interactive"
+            "a button cannot hold another control"
         );
     }
     /// For a view whose only first properties are its attributes.

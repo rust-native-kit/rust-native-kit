@@ -239,10 +239,10 @@ impl<K: Eq + Clone + 'static> View for TabScaffold<K> {
     }
 }
 
-use crate::{Animation, PressState, Pressable, SizeExt, environment, state};
+use crate::{Animation, Button, PressState, SizeExt, environment, state};
 
 /// Scale while pressed and dim on hover. Honors the system motion preference.
-pub fn press_feedback(button: Pressable, pressed_scale: f32) -> Pressable {
+pub fn press_feedback(button: Button, pressed_scale: f32) -> Button {
     let input = state(PressState::default);
     let env = environment();
     button

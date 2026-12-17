@@ -4,7 +4,7 @@
 use rnkit_android_sdk::{
     Any, Env, Global, Null, Reference,
     android::{
-        content::Context,
+        content::{Context, res::ColorStateList},
         graphics::Bitmap,
         view::View,
         widget::{ImageView, ImageView_ScaleType},
@@ -60,6 +60,14 @@ impl Binding {
     }
     pub fn view<'a>(&'a self, env: Env<'a>) -> &'a View {
         self.view.get(env).upcast()
+    }
+    /// The color of an icon. A picture keeps its own.
+    pub fn tint(&self, env: Env<'_>, color: i32) {
+        if self.frame.tint {
+            self.view
+                .get(env)
+                .set_image_tint_list(ColorStateList::value_of(env, color));
+        }
     }
     pub fn set(&mut self, env: Env<'_>, scale: f32, source: &Source) {
         self.lease.take();

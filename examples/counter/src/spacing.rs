@@ -3,16 +3,14 @@ use rust_native::prelude::*;
 
 fn option(title: &'static str, roomy: State<bool>, value: bool) -> impl SizeExt {
     let blue = Color::rgb(47, 85, 186);
-    pressable(
-        title,
-        text(title).font_size(15).bold().foreground(move || {
-            if roomy.get() == value {
-                Color::WHITE
-            } else {
-                blue
-            }
-        }),
-    )
+    button(text(title).font_size(15).bold().foreground(move || {
+        if roomy.get() == value {
+            Color::WHITE
+        } else {
+            blue
+        }
+    }))
+    .label(title)
     .background(move || {
         if roomy.get() == value {
             blue

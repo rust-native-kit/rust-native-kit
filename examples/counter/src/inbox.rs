@@ -122,7 +122,7 @@ fn thread(saved: State<Option<Message>>) -> impl View {
                         .ellipsis().foreground(theme.bind(INK))
                 }.gap(4)
             }.gap(12);
-            pressable(label,card).test_id(format!("message-{id}"))
+            button(card).label(label).test_id(format!("message-{id}"))
                 .dimensions(288,64).radius(14).background(theme.bind(PAPER))
                 .on_press(move||nav.push(detail(message.clone())).title("메시지")
                     .on_result(move|result|{if let Some(line)=result{saved.set(Some(line))}}))

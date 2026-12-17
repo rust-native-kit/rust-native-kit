@@ -84,6 +84,12 @@ pub struct ButtonRules {
     variants: Vec<(When, ButtonColors)>,
     base: ButtonColors,
 }
+pub(crate) struct RuleParts {
+    pub background: bool,
+    pub base_background: bool,
+    pub foreground: bool,
+    pub radius: Option<Prop<u16>>,
+}
 impl ButtonRules {
     pub fn resolve(&self, enabled: bool, state: PressState) -> Paint {
         fn read<T: Copy>(field: Option<&Prop<T>>) -> Option<T> {
@@ -111,6 +117,21 @@ impl ButtonRules {
                 read(radius.or(self.base.radius.as_ref())).unwrap_or_default()
             } else {
                 0
+            },
+        }
+    }
+    /// Which of the colors any state sets.
+    pub(crate) fn parts(&self) -> RuleParts {
+        let any = |test: fn(&ButtonColors) -> bool| {
+            test(&self.base) || self.variants.iter().any(|(_, colors)| test(colors))
+        };
+        RuleParts {
+            background: any(|c| c.background.is_some()),
+            base_background: self.base.background.is_some(),
+            foreground: any(|c| c.foreground.is_some()),
+            radius: match &self.base.radius {
+                Some(Prop::Fixed(radius)) => Some(Prop::Fixed(*radius)),
+                _ => None,
             },
         }
     }

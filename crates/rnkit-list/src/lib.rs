@@ -281,6 +281,7 @@ impl<T: 'static> View for List<T> {
         }
         #[cfg(not(rnkit_vm_guest))]
         Node::Native {
+            tinted: false,
             create: Hook::new(self.source()),
             attributes: self.attributes,
         }

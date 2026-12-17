@@ -1,6 +1,6 @@
 # Controls
 
-Grids, built-in controls, custom pressable content and its appearance.
+Built-in controls, buttons with icons and their appearance.
 
 ## What a control looks like before you style it
 
@@ -90,42 +90,63 @@ fn editor() -> impl View {
 - Launch the counter with `--grid`, `--gallery`, `--levels` or `--notes` on desktop. Use a single dash on iOS, the screen name on Android and a URL fragment in the browser. Virtual grids require the Rust control path on Android and Windows.
 - Rebuild the hosts together with the library. The [command format](../../crates/rnkit-renderer/src/commands.rs) uses tag 15 before the id and an extended opcode. Codes 16–18 create the three value controls, 19 sets the value and 20 creates the multiline editor.
 
-## Custom actions
+## Buttons with icons and other content
 
-Use `pressable(label, content)` to expose a complete card, icon or image as one button. Give it an accessible action name even when its content is purely visual. The name can follow state independently of the visible content. Put spacing on the child and the hit area, background, radius and input handlers on the action.
+`button` takes a title, an icon, or any view that has no control of its own inside.
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+fn toolbar() -> impl View {
+    let saved = state(|| false);
+    col! {
+        button("Save").on_press(move || saved.set(true)),
+        button(icon("assets/save.png")).label("Save"),
+        button(row! { icon("assets/save.png").size(20), text("Save") }.gap(8))
+            .background(Color::rgb(40, 84, 220))
+            .foreground(Color::WHITE)
+            .radius(14)
+            .pressed(|s| s.background(Color::rgb(24, 56, 160)).scale(0.97)),
+        button(col! { icon("assets/home.png"), text("Home").font_size(12) }.gap(4)),
+    }
+    .gap(12)
+}
+```
+
+- `icon` is an image of which only the shape counts. It is 24 units on each side unless you set `.size(...)`.
+- The `foreground` of the button colors every text and icon inside. One with its own `foreground` keeps it. The same goes for the colors of `pressed`, `hovered`, `focused` and `disabled`.
+- The text inside names the button for screen readers. Give a button without text a name with `.label("Save")`.
+- A button with a title is the titled button of the platform. With a view inside it is the same native button, with your content in place of the title.
+
+A complete card can be one button:
 
 ```rust
 use rust_native::prelude::*;
 
 #[component]
 fn entry(count: State<u32>) -> impl View {
-    let input = state(PressState::default);
-    pressable("Open today's entry", row! {
+    button(row! {
         text("01"),
         col! { text("Today"), text("Daily journal") }.gap(4),
-    }.gap(12).padding(12))
+    }.gap(12))
+    .padding(12)
     .min_width(220)
     .min_height(72)
     .radius(16)
-    .on_interaction(move |next| input.set(next))
-    .background(move || {
-        let status = input.get();
-        if status.pressed { Color::rgb(175, 196, 255) }
-        else if status.focused { Color::rgb(211, 222, 255) }
-        else if status.hovered { Color::rgb(224, 232, 255) }
-        else { Color::rgb(240, 244, 255) }
-    })
+    .background(Color::rgb(240, 244, 255))
+    .hovered(|s| s.background(Color::rgb(224, 232, 255)))
+    .pressed(|s| s.background(Color::rgb(175, 196, 255)))
     .on_press(move || count.inc())
 }
 ```
 
-- `.on_press` handles the native activation, including keyboard and accessibility actions. Moving a finger to scroll can clear the pressed state without activating. Use `.enabled(false)` or `.enabled(move || can_open.get())` to disable the action.
-- `.on_interaction` is optional. It reports a `PressState` when pressed, hovered or focused changes. Each flag starts false. Hover requires a pointing device. Use this callback for feedback and keep the action in `.on_press`. The host sends no interaction stream for an action without an observer. Disabled controls and replacement hosts clear transient state.
-- Use non-interactive content. The runtime rejects built-in buttons, pressables, text fields and scroll views inside a pressable at mount, including through component boundaries. Keep lists and interactive native extensions outside as well. For a card with a separate favorite button, place both actions as siblings in `stack!`. Size each target explicitly to meet the needs of your device.
-- AppKit and UIKit use button subclasses. Android uses a clickable, focusable FrameLayout with the button accessibility class. WinUI uses a Button with custom Content. The browser mounts a button with an inert child and an accessible label. The [example](../../examples/counter/src/press.rs) and [runtime tests](../../crates/rust-native-kit/tests/pressable.rs) cover custom content, cancellation and scoped state.
-- Run `cargo run --locked -p counter --example macos -- --press` or visit `#press` in the web counter. Launch the iOS counter with `-press` or `-press-list` for the recycled row example. Run `python3 examples/counter/hosts/android/check.py emulator-5554 --press` with the debug APK installed. On Windows run `--press --check` and `--rust --press --check`.
+- `.on_press` handles the native activation, including keyboard and accessibility actions. Moving a finger to scroll can clear the pressed state without activating. Use `.enabled(false)` or `.enabled(move || can_open.get())` to disable the button.
+- `.on_interaction` is optional. It reports a `PressState` when pressed, hovered or focused changes. Use it to move something else along with the press, and keep the action in `.on_press`.
+- A button cannot hold another button, a text field or a scroll view. Mounting one panics, including through component boundaries. For a card with a separate favorite button, place both as siblings in `stack!`.
+- AppKit and UIKit use button subclasses. Android uses a clickable, focusable FrameLayout with the button accessibility class. WinUI uses a Button with custom Content. The browser mounts a `<button>` with an inert child. The [example](../../examples/counter/src/press.rs) and [runtime tests](../../crates/rust-native-kit/tests/button_content.rs) cover content, colors and names.
 
-Adapter authors should rebuild the hosts with the Rust library. `Kind::Pressable` uses create opcode 14 and gap bit 0 selects interaction reports. The text command updates the accessible name and keeps the child intact. The enabled command and activation event are shared with buttons. Use `EventSink::interaction` or `Connections::interaction` for state transitions. Codes 1–6 represent down, up or cancellation, hover enter, hover leave, focus and blur in that order. Custom renderers matching on `Kind` must handle this variant. Low-level producers of `Node::Button` supply `custom: None` for an ordinary button.
+Adapter authors: `Kind::Pressable` is a button with content. It uses create opcode 14, and gap bit 0 selects interaction reports. The text command updates the accessible name and keeps the child intact.
 
 ## Custom appearance and web styles
 

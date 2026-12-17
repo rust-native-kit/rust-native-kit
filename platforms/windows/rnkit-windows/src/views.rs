@@ -1551,11 +1551,15 @@ impl Views {
                     control.element.SetResources(&level.tinted(tint.argb())?)?;
                 }
             }
+            Native::Image(image) => {
+                if let Some(ink) = paint.foreground {
+                    image.tint(&brush(ink)?.cast()?)?;
+                }
+            }
             Native::Action(_)
             | Native::Scroll { .. }
             | Native::Button { .. }
             | Native::Field { .. }
-            | Native::Image(_)
             | Native::Other
             | Native::List { .. } => {
                 // An element of the app that is not a control has no surface to paint.

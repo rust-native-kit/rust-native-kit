@@ -1133,6 +1133,7 @@ impl Renderer for UIKit {
             let color = native_color(color);
             match control {
                 Control::Presentation { .. } => {}
+                Control::Image { binding, .. } => binding.tint(argb),
                 Control::Level { binding, .. } => binding.tint(argb),
                 Control::Area { binding, .. } => binding.ink(argb),
                 // SAFETY: UILabel requires a non-nil UIColor. This is a retained color.
@@ -1154,7 +1155,6 @@ impl Renderer for UIKit {
                 | Control::Pressable { .. }
                 | Control::Scroll { .. }
                 | Control::Overlay(_)
-                | Control::Image { .. }
                 | Control::List { .. }
                 | Control::Native(_) => {
                     unreachable!("foreground on a view")

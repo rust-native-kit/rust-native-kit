@@ -97,7 +97,7 @@ pub use rnkit_gesture::{
     IntoGesture, PointerBatch, PointerEvent, PointerKind, PointerPhase, Recognition, Recognizer,
     double_tap, drag, long_press, pinch, prefer, race, rotation, sequence, swipe, tap, together,
 };
-pub use rnkit_image::{Image, ImageCache, ImageCacheStats, ImageFit, image};
+pub use rnkit_image::{Image, ImageCache, ImageCacheStats, ImageFit, icon, image};
 
 /// Manage decoded thumbnails on the calling UI thread. HTTP caches remain
 /// under the control of each platform. Call from the same thread as the views.
@@ -169,7 +169,7 @@ pub use rnkit_view::{ButtonColors, ButtonStyle};
 pub use rnkit_view::{CommandHandle, CommandReceiver, command_handle};
 pub use rnkit_view::{Conditional, Region, keyed, when};
 pub use rnkit_view::{Environment, Theme, Themed, environment};
-pub use rnkit_view::{PressState, Pressable, WebOptions, pressable};
+pub use rnkit_view::{IntoFace, PressState, WebOptions};
 pub use rnkit_view::{ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
 
 /// Development helpers keep the same source usable in normal and release builds.
@@ -313,11 +313,11 @@ pub mod prelude {
         Action, Alignment, Button, ButtonColors, ButtonStyle, Color, Follow, Grid, GridHandle,
         List, ListError, ListHandle, Model, Native, Navigation, NavigationError, Navigator,
         OverScrollMode, Overlay, Point, PointerEvent, PointerKind, PointerPhase, PressState,
-        Pressable, Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SizeExt,
-        Slider, Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle, Updater, View,
-        button, col, component, grid, list, modal, model, model_by, navigation, on_appear,
-        on_dispose, pressable, progress, row, scoped_model_by, screen, scroll_view, sheet, slider,
-        spacer, stack, state, switch, text, text_area, text_field, updater, view,
+        Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SizeExt, Slider, Stack,
+        State, SurfaceExt, Switch, Text, TextField, TextFieldHandle, Updater, View, button, col,
+        component, grid, list, modal, model, model_by, navigation, on_appear, on_dispose, progress,
+        row, scoped_model_by, screen, scroll_view, sheet, slider, spacer, stack, state, switch,
+        text, text_area, text_field, updater, view,
     };
     pub use crate::{
         Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer, Transition,
@@ -344,7 +344,7 @@ pub mod prelude {
         prefer, race, rotation, sequence, swipe, tap, together,
     };
     pub use crate::{FontWeight, TextAlign, TextStyle};
-    pub use crate::{Image, ImageFit, image};
+    pub use crate::{Image, ImageFit, icon, image};
     pub use crate::{
         OpenWindow, PageVisit, Route, Tabs, TabsHandle, VisitKind, WindowError, WindowHandle,
         link_path, navigation_stack, on_open_url, open_window, route, tabs,

@@ -21,7 +21,7 @@ pub use flex::{StackItem, spacer};
 pub use gesture::GestureExt;
 mod overlay;
 mod pressable;
-pub use pressable::{PressContent, PressState, Pressable, pressable};
+pub use pressable::{Face, IntoFace, PressContent, PressParts, PressState};
 mod scroll;
 mod web;
 pub use attributes::{
@@ -302,6 +302,8 @@ pub enum Node {
     /// written for can open it.
     Native {
         create: Hook,
+        /// It takes its color from the button around it, like an icon.
+        tinted: bool,
         attributes: Attributes,
     },
 }
@@ -413,6 +415,7 @@ impl SizeExt for Native {
 impl View for Native {
     fn into_node(self) -> Node {
         Node::Native {
+            tinted: false,
             create: self.create,
             attributes: self.attributes,
         }

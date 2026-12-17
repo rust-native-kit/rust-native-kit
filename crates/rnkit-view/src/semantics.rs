@@ -79,6 +79,10 @@ impl Attributes {
             .unwrap_or(fallback)
     }
     #[doc(hidden)]
+    pub fn name(&mut self, label: Prop<String>) {
+        self.semantics().label = Some(label);
+    }
+    #[doc(hidden)]
     pub fn heading(&mut self, level: u8) {
         assert!(
             (1..=6).contains(&level),

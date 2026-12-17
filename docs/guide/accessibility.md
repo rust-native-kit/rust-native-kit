@@ -43,6 +43,6 @@ height still constrains the content. Leave room for larger type. The iOS
 example tests switching the content size category with the controls mounted.
 
 The host and assistive technology decide when to speak hints. Use a native
-button or `pressable` for an action. Naming a generic group does not make it
+button for an action. Naming a generic group does not make it
 a keyboard control. Check text scaling, focus order and screen reader output
 on each target as part of app testing.

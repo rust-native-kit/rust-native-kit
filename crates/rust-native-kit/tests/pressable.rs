@@ -15,7 +15,8 @@ fn cards(reports: Rc<RefCell<Vec<PressState>>>) -> impl View {
     let enabled = state(|| true);
     let clicks = state(|| 0_u32);
     let interaction = state(PressState::default);
-    let action = pressable(move || format!("Open {}", clicks.get()), body())
+    let action = button(body())
+        .label(move || format!("Open {}", clicks.get()))
         .on_interaction(move |next| {
             reports.borrow_mut().push(next);
             interaction.set(next);
@@ -35,7 +36,7 @@ fn cards(reports: Rc<RefCell<Vec<PressState>>>) -> impl View {
 #[test]
 fn idle_action_adds_no_bindings_and_keeps_its_child() {
     let mut ui = Runtime::new(TestRenderer::default());
-    ui.mount(pressable("Open", body()).on_press(|| {}));
+    ui.mount(button(body()).label("Open").on_press(|| {}));
     let action = ui.renderer().buttons("Open").next().unwrap();
     let controls = ui.renderer().controls();
     assert_eq!(controls[0].kind, Kind::Pressable { observe: false });
@@ -46,6 +47,10 @@ fn idle_action_adds_no_bindings_and_keeps_its_child() {
     assert!(ui.press(action));
     ui.unmount();
     assert_eq!(ui.live_counts(), LiveCounts::default());
+}
+
+fn changes_on(tree: &[rnkit_test::Control], button: rust_native::ViewId) -> rust_native::ViewId {
+    tree.iter().find(|c| c.parent == Some(button)).unwrap().id
 }
 
 #[test]
@@ -76,7 +81,8 @@ fn cancellation_changes_appearance_without_activation_and_updates_preserve_ident
     assert!(
         changes
             .iter()
-            .all(|m| matches!(m, Change::Paint(id,_) if *id==action))
+            // The background lies on a surface inside the button.
+            .all(|m| matches!(m, Change::Paint(id, _) if *id == changes_on(&tree, action)))
     );
     ui.take_stats();
     assert!(ui.press(action));
@@ -144,7 +150,7 @@ fn editor() -> impl View {
 fn nested_input_is_rejected_even_through_component_scopes() {
     let mut ui = Runtime::new(TestRenderer::default());
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        ui.mount(pressable("Parent", stack! {editor()}));
+        ui.mount(button(stack! {editor()}).label("Parent"));
     }));
     assert!(result.is_err());
     assert_eq!(ui.live_counts(), LiveCounts::default());

@@ -1,8 +1,16 @@
 //! WinUI keeps its ImageSource objects on the dispatcher thread.
 use rnkit_image::{Frame, ImageFit, Lease, Pool, Source, freshness};
-use rnkit_windows_sdk::Microsoft::UI::Xaml::{Controls::Panel, FrameworkElement};
+use rnkit_windows_sdk::{
+    Microsoft::UI::Xaml::{
+        Automation::AutomationProperties,
+        Controls::{BitmapIcon, Panel},
+        FrameworkElement,
+        Media::Brush,
+    },
+    Windows::Foundation::Uri,
+};
 use std::{cell::Cell, ffi::c_void, ptr};
-use windows_core::{IInspectable, Interface, Result};
+use windows_core::{HSTRING, IInspectable, Interface, Result};
 
 type Create = extern "C" fn(u16, u16, u8, *const u8, usize) -> *mut c_void;
 type Start = extern "C" fn(u64, *const u8, usize, u32, u32, u8);
@@ -75,12 +83,31 @@ pub struct Binding {
     frame: Frame,
     driver: Driver,
     lease: Option<Lease>,
+    /// WinUI's own icon takes only the shape of a picture.
+    icon: Option<BitmapIcon>,
 }
 impl Binding {
     pub fn create(frame: &Frame) -> Result<(Self, FrameworkElement)> {
         let driver = DRIVER
             .with(Cell::get)
             .expect("install RnkitImage on this dispatcher");
+        if frame.tint {
+            let icon = BitmapIcon::new()?;
+            icon.SetShowAsMonochrome(true)?;
+            let element = icon.cast::<FrameworkElement>()?;
+            element.SetWidth(frame.width.into())?;
+            element.SetHeight(frame.height.into())?;
+            if !frame.alt.is_empty() {
+                AutomationProperties::SetName(&element, &HSTRING::from(&frame.alt))?;
+            }
+            let binding = Self {
+                frame: frame.clone(),
+                driver,
+                lease: None,
+                icon: Some(icon),
+            };
+            return Ok((binding, element));
+        }
         let raw = (driver.create)(
             frame.width,
             frame.height,
@@ -100,12 +127,34 @@ impl Binding {
                 frame: frame.clone(),
                 driver,
                 lease: None,
+                icon: None,
             },
             element,
         ))
     }
+    /// The color of an icon. A picture keeps its own.
+    pub fn tint(&self, brush: &Brush) -> Result<()> {
+        match &self.icon {
+            Some(icon) => icon.SetForeground(brush),
+            None => Ok(()),
+        }
+    }
     pub fn set(&mut self, element: &FrameworkElement, root: &Panel, source: &Source) {
         self.lease.take();
+        if let Some(icon) = &self.icon {
+            let uri = self.frame.request(source, 1.).and_then(|request| {
+                // A bundled picture lies next to the program.
+                let url = if request.url.starts_with("rnkit-images/") {
+                    let folder = std::env::current_exe().ok()?.parent()?.join(&request.url);
+                    format!("file:///{}", folder.display()).replace('\\', "/")
+                } else {
+                    request.url
+                };
+                Uri::CreateUri(&HSTRING::from(url)).ok()
+            });
+            let _ = icon.SetUriSource(uri.as_ref());
+            return;
+        }
         let driver = self.driver;
         (driver.show)(element.as_raw(), ptr::null_mut());
         // A process can have windows on different monitors. Prefer the

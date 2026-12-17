@@ -64,7 +64,7 @@ distance checks and cropped comparisons.
 
 `rnkit dev` watches the app source, resources, manifest, lockfile and selected host. Add `--watch PATH` for a local dependency. To try an in-place update, advance the reader twice, then edit just the title in `button("Next page")` in `src/screens/reader.rs`. Keep the test assertions unchanged for this experiment. The button should keep its identity and the reader should stay on page 3.
 
-- Direct literal labels on `text`, `button` and `pressable`, RGB paint, radius, elevation, label font size and uniform row/column spacing and padding can change in place inside `#[screen]` and `#[component]`. This path supports direct constructors and the built-in container macros. A closure or constant used as the value stays under the control of Rust.
+- Direct literal labels on `text`, `button` and `.label(...)`, RGB paint, radius, elevation, label font size and uniform row/column spacing and padding can change in place inside `#[screen]` and `#[component]`. This path supports direct constructors and the built-in container macros. A closure or constant used as the value stays under the control of Rust.
 - `Patched` sends typed property changes to the mounted guest. `Updated` replaces a guest after recompiling an action, helper or view structure. Both preserve the running host. Native host, dependency and asset changes can trigger a full rebuild. Fix a compiler error and save again to resume.
 - Each property change carries a build ID, source coordinates, original values, typed replacements and an increasing sequence. A new browser tab receives the current guest and its latest snapshot. The native CLI timer includes compilation and the host receipt. Browser publishing completes before the browser applies the change. Neither timer measures the time until a frame reaches the display.
 - For small non-sensitive values, opt in with `let page = rust_native::dev::state("reader.page", 1, || 1_u32);`. The old app reads the value after the new build succeeds. The new app restores it once when the key, Rust type and version match. Use a stable, unique key for each mounted instance. Increment the version when the meaning changes. The value must round-trip through `Display` and `FromStr`. Duplicate, missing, unparseable and incompatible entries start with the initializer. A key may use 160 bytes, a value 8 KiB and the complete encoded handoff 64 KiB. Never include credentials or personal data. Native hosts use temporary files or app caches. Each web tab uses its own session storage.
@@ -79,7 +79,7 @@ Install the `wasm32-unknown-unknown` Rust target. Run `rnkit dev ios`, `rnkit de
 
 Compatible guest swaps can retain a selected tab, detail route, supported screen arguments and uniquely identified scroll offsets. Native focus, arbitrary objects, typed result routes and ambiguous scroll views can reset. Test the intended state handoff on the target platform.
 
-The bridge handles styled content, pressables, packaged images, window metrics, text editing, levels, scrolling, navigation and a subset of list operations. See [state identity, build requirements and limits](../../vm/README.md#local-macos-preview).
+The bridge handles styled content, buttons with content, packaged images, window metrics, text editing, levels, scrolling, navigation and a subset of list operations. See [state identity, build requirements and limits](../../vm/README.md#local-macos-preview).
 
 ## Inspect an app and trace updates
 

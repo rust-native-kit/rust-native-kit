@@ -206,7 +206,7 @@ let panel = view()
     .border(2, Color::rgb(154, 176, 250))
     .elevation(8)
     .child(text("Winter walks").bold().foreground(Color::WHITE));
-let cover = pressable("Change cover", panel);
+let cover = button(panel).label("Change cover");
 ```
 
 A gradient closure can return `None` to reveal the background. While a

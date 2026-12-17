@@ -2,7 +2,7 @@
 
 Tap, long press, pan, pinch and how they combine.
 
-`view()`, rows, columns, overlays and the optional canvas support `GestureExt`. Use a button or pressable for a primary action with native focus, keyboard and accessibility. A tap or a raw observer leaves scrolling available. A drag, pinch, swipe or rotation reserves its own surface for manipulation. Place native input controls outside a surface that captures their motion.
+`view()`, rows, columns, overlays and the optional canvas support `GestureExt`. Use a button for a primary action with native focus, keyboard and accessibility. A tap or a raw observer leaves scrolling available. A drag, pinch, swipe or rotation reserves its own surface for manipulation. Place native input controls outside a surface that captures their motion.
 
 ```rust
 use rust_native::prelude::*;

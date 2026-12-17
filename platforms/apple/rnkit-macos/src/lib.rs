@@ -922,6 +922,7 @@ impl Renderer for AppKit {
             let color = native_color(color);
             match control {
                 Control::Presentation { .. } => {}
+                Control::Image { binding, .. } => binding.tint(argb),
                 Control::Level { binding, .. } => binding.tint(argb),
                 Control::Area { binding, .. } => binding.ink(argb),
                 Control::Field(field) => field.view.setTextColor(Some(&color)),
@@ -932,7 +933,6 @@ impl Renderer for AppKit {
                 | Control::Pressable { .. }
                 | Control::Scroll { .. }
                 | Control::Overlay(_)
-                | Control::Image { .. }
                 | Control::List { .. }
                 | Control::Native(_) => {
                     unreachable!("foreground on a view")

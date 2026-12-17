@@ -148,6 +148,25 @@ fn value_field(element: &Element) -> HtmlInputElement {
         .unwrap_or_else(|| element.clone())
         .unchecked_into()
 }
+/// The box around a picker belongs to the picker. The browser then draws the
+/// focus ring around the box, opens the list below it and takes a click
+/// anywhere inside.
+fn widen(frame: &Element, picker: &Element) {
+    if !picker.class_list().contains("rnkit-picker") {
+        return;
+    }
+    let frame = frame.unchecked_ref::<HtmlElement>().style();
+    let picker = picker.unchecked_ref::<HtmlElement>().style();
+    for side in ["padding-inline", "padding-block"] {
+        // One `padding` for all sides also fills both of these.
+        let space = frame.get_property_value(side).unwrap_or_default();
+        if !space.is_empty() {
+            let _ = picker.set_property(side, &space);
+            let _ = frame.set_property(side, "0");
+        }
+    }
+}
+
 /// None while a date input is empty.
 fn read_value(spec: rnkit_core::LevelSpec, element: &Element) -> Option<u16> {
     use rnkit_core::LevelSpec;
@@ -671,9 +690,18 @@ impl Dom {
                     element.append_child(&mark)?;
                     element.append_child(&words)?;
                 }
-                LevelSpec::Select { .. } => {}
-                LevelSpec::Date => element.set_attribute("type", "date")?,
-                LevelSpec::Time => element.set_attribute("type", "time")?,
+                LevelSpec::Select { .. } => element.set_attribute("class", "rnkit-picker")?,
+                LevelSpec::Date | LevelSpec::Time => {
+                    element.set_attribute("class", "rnkit-picker")?;
+                    element.set_attribute("required", "")?;
+                    if spec == LevelSpec::Date {
+                        element.set_attribute("type", "date")?;
+                        element.set_attribute("min", "1900-01-01")?;
+                        element.set_attribute("max", "2079-06-06")?;
+                    } else {
+                        element.set_attribute("type", "time")?;
+                    }
+                }
             }
             if spec.interactive() {
                 let events = self.events.clone();
@@ -681,12 +709,38 @@ impl Dom {
                     let Some(target) = event.current_target() else {
                         return;
                     };
+                    if event.type_() == "click" {
+                        device::show_picker(&target);
+                        return;
+                    }
+                    if matches!(spec, LevelSpec::Date | LevelSpec::Time) {
+                        // The state always holds a value. A field left empty
+                        // goes back to the last one.
+                        let field = value_field(target.unchecked_ref());
+                        if !field.value().is_empty() {
+                            field.set_default_value(&field.value());
+                        } else if event.type_() == "blur" {
+                            field.set_value(&field.default_value());
+                        }
+                    }
+                    if event.type_() == "blur" {
+                        return;
+                    }
                     if let Some(n) = read_value(spec, target.unchecked_ref()) {
                         events.adjust(id, n);
                     }
                 });
                 element
                     .add_event_listener_with_callback("input", handler.as_ref().unchecked_ref())?;
+                if matches!(spec, LevelSpec::Date | LevelSpec::Time) {
+                    // By itself only the small symbol opens the calendar.
+                    for name in ["click", "blur"] {
+                        element.add_event_listener_with_callback(
+                            name,
+                            handler.as_ref().unchecked_ref(),
+                        )?;
+                    }
+                }
                 Some(handler)
             } else {
                 None
@@ -935,6 +989,9 @@ impl Renderer for Dom {
         container
             .append_child(&control.element)
             .expect("append child");
+        if layout.placement.is_some() {
+            widen(container, &control.element);
+        }
         self.controls.insert(id, control);
     }
     fn configure(&mut self, id: ViewId, _slot: usize, hook: &Hook) {
@@ -979,6 +1036,9 @@ impl Renderer for Dom {
                 .expect("logical insets");
             css.set_property("padding-block", &format!("{}px {}px", p.top, p.bottom))
                 .expect("vertical insets");
+            if let Some(child) = element.first_element_child() {
+                widen(element, &child);
+            }
             if settings.align != Position::Center {
                 css.set_property(
                     "align-items",
@@ -1364,10 +1424,15 @@ impl Renderer for Dom {
             rnkit_core::LevelSpec::Select { .. } => el
                 .unchecked_ref::<web_sys::HtmlSelectElement>()
                 .set_selected_index(n.into()),
-            rnkit_core::LevelSpec::Date => value_field(el)
-                .set_value_as_number((rnkit_core::FIRST_DAY + i64::from(n)) as f64 * DAY),
+            rnkit_core::LevelSpec::Date => {
+                let field = value_field(el);
+                field.set_value_as_number((rnkit_core::FIRST_DAY + i64::from(n)) as f64 * DAY);
+                field.set_default_value(&field.value());
+            }
             rnkit_core::LevelSpec::Time => {
-                value_field(el).set_value_as_number(f64::from(n) * 60_000.)
+                let field = value_field(el);
+                field.set_value_as_number(f64::from(n) * 60_000.);
+                field.set_default_value(&field.value());
             }
         }
     }

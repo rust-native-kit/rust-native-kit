@@ -8,7 +8,7 @@ use std::{
 
 #[component]
 fn entry(n: u64) -> impl View {
-    pressable("open", text(n.to_string()))
+    button(text(n.to_string())).label("open")
 }
 
 #[test]

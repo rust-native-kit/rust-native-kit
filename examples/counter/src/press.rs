@@ -25,7 +25,8 @@ fn card(
     }
     .gap(12)
     .padding(12);
-    pressable(title, body)
+    button(body)
+        .label(title)
         .min_width(248)
         .min_height(76)
         .radius(18)
@@ -63,21 +64,19 @@ pub fn press_list() -> impl View {
         .row_height(68)
         .render(move |n| {
             let n = *n;
-            pressable(
-                format!("기록 {n}"),
-                row! {text("기록"),text(n.to_string())}.gap(8),
-            )
-            .min_width(210)
-            .min_height(54)
-            .background(move || {
-                if selected.get() == n {
-                    Color::rgb(194, 212, 255)
-                } else {
-                    Color::rgb(240, 244, 255)
-                }
-            })
-            .radius(12)
-            .on_press(move || selected.set(n))
+            button(row! {text("기록"),text(n.to_string())}.gap(8))
+                .label(format!("기록 {n}"))
+                .min_width(210)
+                .min_height(54)
+                .background(move || {
+                    if selected.get() == n {
+                        Color::rgb(194, 212, 255)
+                    } else {
+                        Color::rgb(240, 244, 255)
+                    }
+                })
+                .radius(12)
+                .on_press(move || selected.set(n))
         })
         .min_height(272);
     let start = rows.handle();

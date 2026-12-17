@@ -91,6 +91,7 @@ impl View for Canvas {
             );
         }
         Node::Native {
+            tinted: false,
             create: Hook::new(surface),
             attributes: self.attributes,
         }

@@ -4,7 +4,15 @@ use std::{ffi::c_void, ptr};
 
 type Done = extern "C" fn(u64, *mut c_void, usize, *const u8, usize, u64);
 unsafe extern "C" {
-    fn rnkit_image_new(w: u16, h: u16, cover: bool, alt: *const u8, len: usize) -> *mut c_void;
+    fn rnkit_image_new(
+        w: u16,
+        h: u16,
+        cover: bool,
+        tint: bool,
+        alt: *const u8,
+        len: usize,
+    ) -> *mut c_void;
+    fn rnkit_image_tint(view: *mut c_void, argb: u32);
     #[cfg(target_os = "macos")]
     fn rnkit_image_resize(view: *mut c_void, w: u16, h: u16);
     fn rnkit_image_scale(view: *mut c_void) -> f64;
@@ -79,6 +87,7 @@ impl Binding {
                 frame.width,
                 frame.height,
                 frame.fit == ImageFit::Cover,
+                frame.tint,
                 frame.alt.as_ptr(),
                 frame.alt.len(),
             )
@@ -98,11 +107,18 @@ impl Binding {
     /// only needs to update its accessibility information and source.
     pub fn rebind(&mut self, next: &Frame) -> bool {
         let old = &mut self.frame;
-        if (old.width, old.height, old.fit) != (next.width, next.height, next.fit) {
+        if (old.width, old.height, old.fit, old.tint)
+            != (next.width, next.height, next.fit, next.tint)
+        {
             return false;
         }
         old.alt.clone_from(&next.alt);
         true
+    }
+
+    pub fn tint(&self, argb: u32) {
+        // SAFETY: The enclosing control retains the view longer than the binding.
+        unsafe { rnkit_image_tint(self.view, argb) }
     }
 
     /// Cancel the old subscriber even if the cell is never displayed again.

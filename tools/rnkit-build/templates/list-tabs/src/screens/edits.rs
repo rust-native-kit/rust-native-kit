@@ -17,7 +17,7 @@ pub fn app() -> impl View {
             // Local to this mounted cell. A silent rebind resets the count.
             let hits = Cell::new(0);
             let name = format!("Row {id}");
-            pressable(name.clone(), text(name))
+            button(text(name)).label(name.clone())
                 .test_id(format!("entry-{id}"))
                 .fill_width()
                 .height(48)

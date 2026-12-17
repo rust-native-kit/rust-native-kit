@@ -60,6 +60,6 @@ fn link(title: &'static str, words: &'static str, path: &'static str) -> Pressab
     .radius(18)
     .background(CARD)
     .border(1, EDGE);
-    press_feedback(pressable(title, face), 0.97)
+    press_feedback(button(face).label(title), 0.97)
         .on_press(move || device::open_link(format!("{SITE}/{path}")))
 }

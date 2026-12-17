@@ -167,8 +167,8 @@ fn root_bar<K: Eq + Clone + 'static>(
     row! { title }.children(buttons).gap(6).height(44)
 }
 
-fn action(label: &str, content: Node, colors: Colors) -> Pressable {
-    let button = feedback(pressable(label, content), 0.9).dimensions(44, 44);
+fn action(label: &str, content: Node, colors: Colors) -> Button {
+    let button = feedback(button(content).label(label), 0.9).dimensions(44, 44);
     match colors.action {
         Some(color) => button.background(color).radius(22),
         None => button,
@@ -208,7 +208,7 @@ fn bottom_bar<K: Eq + Clone + 'static>(
                 }
             });
         feedback(
-            pressable(item.label.as_str(), col! { picture, label }.gap(3)),
+            button(col! { picture, label }.gap(3)).label(item.label.as_str()),
             0.94,
         )
         .height(50)

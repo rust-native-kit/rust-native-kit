@@ -370,11 +370,10 @@ fn adapters(root: &Path, entries: &mut [Value]) {
                 "button" => match target {
                     "android" => "Button::new_context(env, context)",
                     "ios" => "UIButton::buttonWithType(",
-                    "macos" => "NSButton::buttonWithTitle_target_action(",
+                    "macos" => "Kind::Button | Kind::Pressable { .. }",
                     "web" => "Kind::Button | Kind::StyledButton",
                     _ => "let button = Button::new()?",
                 },
-                "pressable" => "Kind::Pressable {",
                 "text_field" => "Kind::TextField(",
                 "text_area" => "Kind::TextArea(",
                 "switch" | "slider" => {

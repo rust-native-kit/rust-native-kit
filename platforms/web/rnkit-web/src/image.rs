@@ -48,6 +48,8 @@ fn canvas(doc: &Document, w: u32, h: u32) -> Result<Canvas, JsValue> {
 pub(super) struct Binding {
     frame: Frame,
     canvas: Canvas,
+    /// The element of an icon. Its mask has the shape, and its color fills it.
+    shape: Option<Element>,
     lease: Option<Lease>,
     source: String,
 }
@@ -61,17 +63,32 @@ impl Binding {
                 frame.width, frame.height
             ),
         )?;
-        if frame.alt.is_empty() {
-            canvas.set_attribute("aria-hidden", "true")?;
+        let shape = if frame.tint {
+            let shape = doc.create_element("span")?;
+            shape.set_attribute(
+                "style",
+                &format!(
+                    "flex:none;display:block;width:{}px;height:{}px;background:currentColor",
+                    frame.width, frame.height
+                ),
+            )?;
+            Some(shape)
         } else {
-            canvas.set_attribute("role", "img")?;
-            canvas.set_attribute("aria-label", &frame.alt)?;
+            None
+        };
+        let canvas_element: &Element = shape.as_ref().unwrap_or(&canvas);
+        if frame.alt.is_empty() {
+            canvas_element.set_attribute("aria-hidden", "true")?;
+        } else {
+            canvas_element.set_attribute("role", "img")?;
+            canvas_element.set_attribute("aria-label", &frame.alt)?;
         }
         Ok((
-            canvas.clone().into(),
+            shape.clone().unwrap_or_else(|| canvas.clone().into()),
             Self {
                 frame: frame.clone(),
                 canvas,
+                shape,
                 lease: None,
                 source: String::new(),
             },
@@ -92,8 +109,24 @@ impl Binding {
         self.source.clone_from(&source.0);
         self.load(source, false);
     }
+    fn mask(&self, shape: &Element, source: &Source) {
+        use web_sys::HtmlElement;
+        let css = shape.unchecked_ref::<HtmlElement>().style();
+        let url = self.frame.request(source, 1.).and_then(|request| {
+            BASE.with(|base| web_sys::Url::new_with_base(&request.url, base.get()?).ok())
+        });
+        let mask = url.map_or_else(
+            || "linear-gradient(transparent, transparent)".into(),
+            |url| format!("url(\"{}\") center / contain no-repeat", url.href()),
+        );
+        let _ = css.set_property("mask", &mask);
+        let _ = css.set_property("-webkit-mask", &mask);
+    }
     fn load(&mut self, source: &Source, keep: bool) {
         self.lease.take();
+        if let Some(shape) = &self.shape {
+            return self.mask(shape, source);
+        }
         let dst = self.canvas.clone();
         // Reset pixels immediately, including for empty or malformed sources.
         if !keep {

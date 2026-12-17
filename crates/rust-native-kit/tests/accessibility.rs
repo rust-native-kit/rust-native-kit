@@ -94,7 +94,7 @@ fn native_names_do_not_compete_with_a_dynamic_label() {
         let first = state(|| true);
         let name = move || if first.get() { "내일" } else { "오늘" };
         col! {
-            pressable(name,text("달력")).accessibility_label("일정").on_press(move||first.set(false)),
+            button(text("달력")).label(name).accessibility_label("일정").on_press(move||first.set(false)),
             switch(name).accessibility_label("알림"),
             progress(name).accessibility_label("진행률"),
             slider(name).accessibility_label("크기"),
