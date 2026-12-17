@@ -124,6 +124,26 @@ private final class PageAnimator: NSObject, UIViewControllerAnimatedTransitionin
     }
 }
 
+/// UIKit turns its edge swipe off as soon as a delegate has this method, even
+/// when it returns nil. Keep it out of the delegate of every other page.
+@MainActor
+private final class CustomTransitions: NSObject, UINavigationControllerDelegate {
+    weak var container: TabContainer?
+
+    func navigationController(_ navigationController: UINavigationController,
+                              animationControllerFor operation: UINavigationController.Operation,
+                              from: UIViewController,
+                              to: UIViewController) -> UIViewControllerAnimatedTransitioning? {
+        let page = (operation == .pop ? from : to) as? TabPage
+        return page?.motion.map { PageAnimator($0, back: operation == .pop) }
+    }
+
+    func navigationController(_ navigationController: UINavigationController,
+                              didShow viewController: UIViewController, animated: Bool) {
+        container?.navigationController(navigationController, didShow: viewController, animated: animated)
+    }
+}
+
 @MainActor
 private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigationControllerDelegate {
     let controller = UITabBarController()
@@ -134,6 +154,7 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
     private var fixedHeader = false
     var actions: [(String, String)] = []
     private var expected: [UInt64] = []
+    private let custom = CustomTransitions()
 
     init(deck: UIView, token: UInt64, report: TabReport?) {
         self.deck = deck
@@ -141,6 +162,7 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         self.report = report
         super.init(frame: .zero)
         controller.delegate = self
+        custom.container = self
     }
 
     required init?(coder: NSCoder) { fatalError("Use programmatic initialization") }
@@ -268,6 +290,7 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         // Hiding it on push can leave the root's navigation item in place.
         page.hidesBottomBarWhenPushed = covers && nav.traitCollection.horizontalSizeClass == .compact
         page.mount(view, id: id)
+        prepare(nav, for: page)
         if (nav.topViewController as? TabPage)?.pageID == previous {
             if animated {
                 nav.pushViewController(page, animated: true)
@@ -280,17 +303,16 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         }
     }
 
-    // Nil keeps the system's own transition, including its edge swipe.
-    func navigationController(_ navigationController: UINavigationController,
-                              animationControllerFor operation: UINavigationController.Operation,
-                              from: UIViewController,
-                              to: UIViewController) -> UIViewControllerAnimatedTransitioning? {
-        let page = (operation == .pop ? from : to) as? TabPage
-        return page?.motion.map { PageAnimator($0, back: operation == .pop) }
+    /// Only a page with its own transition may have a delegate that animates.
+    private func prepare(_ nav: UINavigationController, for page: UIViewController?) {
+        let next: UINavigationControllerDelegate = (page as? TabPage)?.motion == nil ? self : custom
+        if nav.delegate !== next { nav.delegate = next }
     }
 
     func navigationController(_ navigationController: UINavigationController,
                               didShow viewController: UIViewController, animated: Bool) {
+        // A swipe can start at any time, so choose before it does.
+        prepare(navigationController, for: viewController)
         guard let page = viewController as? TabPage,
               let index = pages.firstIndex(of: navigationController),
               index == controller.selectedIndex, expected.indices.contains(index) else { return }
