@@ -141,7 +141,7 @@ pub(super) struct ActionIcon {
     symbol: String,
 }
 pub(super) struct Binding {
-    pub animate_next: Cell<bool>,
+    pub next: Cell<Option<rnkit_renderer::PageSwitch>>,
     ptr: *mut c_void,
     token: u64,
     active: Rc<Cell<Option<ViewId>>>,
@@ -182,6 +182,7 @@ unsafe extern "C" {
         back: bool,
         animated: bool,
         covers: bool,
+        motion: *const f32,
     );
     fn rnkit_tabs_release(ptr: *mut c_void);
 }
@@ -241,13 +242,16 @@ impl Binding {
                 ptr,
                 token,
                 active,
-                animate_next: Cell::new(false),
+                next: Cell::new(None),
             }
         }
     }
     pub fn show(&self, view: &UIView, id: ViewId, state: &PageState) {
         let back = state.previous.is_some() && state.system_back && state.dismissible;
         self.active.set(back.then_some(id));
+        let next = self.next.take();
+        let motion = next.and_then(|switch| switch.transition.motion());
+        let motion = motion.map(|motion| rnkit_swift::page::parts(&motion));
         // SAFETY: The native page is retained by the renderer until unmount.
         // Swift copies the title and retains the page for the navigation transition.
         unsafe {
@@ -260,8 +264,9 @@ impl Binding {
                 state.title.as_ptr(),
                 state.title.len(),
                 back,
-                self.animate_next.replace(false),
+                next.is_some(),
                 state.covers,
+                motion.as_ref().map_or(std::ptr::null(), |m| m.as_ptr()),
             )
         }
     }
@@ -361,11 +366,6 @@ pub(super) fn receive(
                     index: *index,
                     symbol: symbol.clone(),
                 })
-            }
-        }
-        Bars::Transition(animated) => {
-            if let Some(bar) = binding {
-                bar.animate_next.set(*animated)
             }
         }
     }

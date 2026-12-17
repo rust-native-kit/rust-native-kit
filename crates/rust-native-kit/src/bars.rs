@@ -72,6 +72,7 @@ pub struct TabScaffold<K: 'static> {
     actions: Vec<BarAction<K>>,
     animated: Option<bool>,
     shell: bool,
+    transition: Option<crate::Transition>,
     fixed_header: bool,
     haptics: bool,
     action_background: Option<Color>,
@@ -93,6 +94,7 @@ pub fn tab_scaffold<K: Eq + Clone + 'static>(
         actions: Vec::new(),
         animated: None,
         shell: false,
+        transition: None,
         fixed_header: false,
         haptics: false,
         action_background: None,
@@ -146,6 +148,13 @@ impl<K> TabScaffold<K> {
     /// Accessible back control for hosts with no system navigation bar.
     pub fn back_button(mut self, label: impl Into<String>, asset: impl Into<String>) -> Self {
         self.back = (label.into(), Some(asset.into()));
+        self
+    }
+    /// How a detail opens and closes. Without a call every platform plays its
+    /// own transition. One request can choose for itself with
+    /// `nav.push(screen).transition(Transition::slide_up())`.
+    pub fn transition(mut self, transition: crate::Transition) -> Self {
+        self.transition = Some(transition);
         self
     }
     /// Apply the same navigation policy to every platform.
@@ -209,6 +218,9 @@ impl<K: Eq + Clone + 'static> View for TabScaffold<K> {
             self.pages = self.pages.animated(enabled);
         }
         self.pages = self.pages.covers(!self.shell);
+        if let Some(transition) = self.transition {
+            self.pages = self.pages.transition(transition);
+        }
         #[cfg(rnkit_vm_guest)]
         if rnkit_platform::bars::guest::enabled() {
             return guest::build(self);

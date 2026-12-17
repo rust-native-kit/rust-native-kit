@@ -3,7 +3,7 @@
 use crate::{Input, Op, decode};
 use rnkit_core::{Hook, Ids, ViewId};
 use rnkit_platform::Event;
-use rnkit_renderer::{Kind, Layout, PageState, Renderer, commands::Command};
+use rnkit_renderer::{Kind, Layout, PageState, PageSwitch, Renderer, commands::Command};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 #[cfg(debug_assertions)]
@@ -186,8 +186,9 @@ impl Controls {
                     }
                     _ => true,
                 },
-                Op::PageTransition(_, kind_of_visit) => {
+                Op::PageSwitch(_, kind_of_visit, from, _) => {
                     matches!(kind, Kind::Overlay)
+                        && find(from).is_some()
                         && *kind_of_visit != rnkit_core::VisitKind::Restore
                 }
                 Op::History(_, msg) => {
@@ -319,12 +320,17 @@ impl Controls {
                 Op::Image(_, parent, frame, layout) => {
                     self.create(r, key, parent, Kind::Native(Hook::new(frame)), layout)
                 }
-                Op::Bars(_, rnkit_platform::bars::Bars::Transition(animated)) => {
-                    r.native_page_transition(id(), animated);
-                }
-                Op::PageTransition(_, kind) => {
+                Op::PageSwitch(_, kind, from, transition) => {
                     if !full {
-                        r.perform(id(), &Hook::new(rnkit_core::PageTransition(kind)));
+                        let from = self.native[&from];
+                        r.perform(
+                            id(),
+                            &Hook::new(PageSwitch {
+                                kind,
+                                from,
+                                transition,
+                            }),
+                        );
                     }
                 }
                 Op::History(_, update) => {
@@ -462,11 +468,23 @@ mod tests {
     fn navigation_motion_runs_once_and_is_not_replayed_on_reconnect() {
         let mut controls = Controls::default();
         let mut ui = Commands::default();
-        let transition = |kind| Command::Configure(1, Hook::new(rnkit_core::PageTransition(kind)));
+        let transition = |kind| {
+            let transition = rnkit_renderer::Transition::slide_up();
+            Command::Configure(
+                1,
+                Hook::new(PageSwitch {
+                    kind,
+                    from: Ids::default().view(),
+                    transition,
+                }),
+            )
+        };
         let has_motion = |commands: &[Command]| {
-            commands.iter().any(|c| matches!(
-            c, Command::Configure(_, hook) if hook.get::<rnkit_core::PageTransition>().is_some()
-        ))
+            commands.iter().any(|c| {
+                matches!(
+                    c, Command::Configure(_, hook) if hook.get::<PageSwitch>().is_some()
+                )
+            })
         };
         let full = crate::encode(vec![deck(1), transition(VisitKind::Push)]);
         controls.apply(&mut ui, &full, true).unwrap();

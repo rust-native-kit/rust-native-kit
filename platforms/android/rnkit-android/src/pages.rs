@@ -2,16 +2,23 @@
 //! receives it per dispatcher. Registering at default priority leaves the
 //! keyboard's own back handling intact.
 use rnkit_android_sdk::{
-    Global, ListenerScope, Reference,
+    Env, Global, ListenerScope, Reference,
     android::{
+        R_attr, R_style,
         app::{Activity, Dialog},
         os::Build_VERSION,
-        view::View,
+        view::{
+            View, ViewGroup,
+            animation::{
+                AlphaAnimation, Animation, AnimationSet, AnimationUtils, ScaleAnimation,
+                TranslateAnimation,
+            },
+        },
         window::{OnBackInvokedCallback, OnBackInvokedDispatcher},
     },
     attach,
 };
-use rnkit_renderer::PageState;
+use rnkit_renderer::{PagePose, PageState, PageSwitch, VisitKind};
 use std::rc::Rc;
 
 pub(super) struct Binding {
@@ -101,14 +108,10 @@ impl Drop for Binding {
     }
 }
 
-// A stack shares a single Activity. Target only the two page roots so an
-// entire list, the toolbar and the IME never become transition targets.
-pub(super) fn enter(view: &View, outgoing: Option<&View>, kind: rnkit_renderer::VisitKind) {
-    use rnkit_android_sdk::android::{
-        transition::{Fade, Slide, TransitionManager, TransitionSet, Visibility},
-        view::{Gravity, ViewGroup, animation::DecelerateInterpolator},
-    };
-    use rnkit_renderer::VisitKind;
+// A stack shares one Activity, so its pages borrow the animations that this
+// device plays between two activities. An app's own transition replaces them.
+// A view animation also draws a page that is hidden or already removed.
+pub(super) fn enter(view: &View, outgoing: Option<&View>, switch: PageSwitch) {
     let env = view.env();
     let Some(deck) = view
         .get_parent()
@@ -116,36 +119,80 @@ pub(super) fn enter(view: &View, outgoing: Option<&View>, kind: rnkit_renderer::
     else {
         return;
     };
-    if !deck.is_laid_out() || !deck.is_shown() || kind == VisitKind::Restore {
+    if !deck.is_laid_out() || !deck.is_shown() {
         return;
     }
-    let (incoming, leaving): (&Visibility, &Visibility) = match kind {
-        VisitKind::Push => (
-            Slide::new_int(env, Gravity::END),
-            Slide::new_int(env, Gravity::START),
-        ),
-        VisitKind::Back => (
-            Slide::new_int(env, Gravity::START),
-            Slide::new_int(env, Gravity::END),
-        ),
-        _ => (Fade::new_int(env, Fade::IN), Fade::new_int(env, Fade::OUT)),
+    let back = switch.kind == VisitKind::Back;
+    let (arrive, leave) = if let Some(motion) = switch.transition.motion() {
+        let (arrive, leave) = motion.poses(back);
+        (
+            Some(travel(env, arrive, PagePose::REST, motion.animation)),
+            Some(travel(env, PagePose::REST, leave, motion.animation)),
+        )
+    } else if switch.kind == VisitKind::Tab {
+        return;
+    } else if back {
+        (
+            system(view, R_attr::activityCloseEnterAnimation),
+            system(view, R_attr::activityCloseExitAnimation),
+        )
+    } else {
+        (
+            system(view, R_attr::activityOpenEnterAnimation),
+            system(view, R_attr::activityOpenExitAnimation),
+        )
     };
-    let set = TransitionSet::new(env);
-    incoming.set_mode(Visibility::MODE_IN);
-    let _ = set.add_transition(incoming);
-    if let Some(old) = outgoing {
-        leaving.set_mode(Visibility::MODE_OUT);
-        let _ = set.add_transition(leaving);
-        let _ = set.add_target_view(old);
-        // Visibility was committed in this same batch. Capture the old
-        // layout before Android gets a chance to draw the new one.
-        old.set_visibility(View::VISIBLE);
+    if let Some(arrive) = arrive {
+        view.start_animation(arrive);
     }
-    let _ = set.add_target_view(view);
-    let _ = set.set_interpolator(DecelerateInterpolator::new(env));
-    view.set_visibility(View::GONE);
-    TransitionManager::begin_delayed_transition_view_group_transition(env, deck, set);
-    if let Some(old) = outgoing {
-        old.set_visibility(View::GONE);
+    if let (Some(old), Some(leave)) = (outgoing, leave) {
+        old.start_animation(leave);
     }
+}
+
+fn system<'env>(view: &'env View, attribute: i32) -> Option<&'env Animation> {
+    let env = view.env();
+    let context = view.get_context()?;
+    let style = context
+        .obtain_styled_attributes_int_int_array(R_style::Animation_Activity, &[attribute][..])
+        .ok()?;
+    let id = style.get_resource_id(0, 0);
+    style.recycle();
+    (id != 0)
+        .then(|| {
+            AnimationUtils::load_animation(env, context, id)
+                .ok()
+                .flatten()
+        })
+        .flatten()
+}
+
+fn travel<'env>(
+    env: Env<'env>,
+    from: PagePose,
+    to: PagePose,
+    rule: rnkit_renderer::Animation,
+) -> &'env Animation {
+    const PAGE: i32 = Animation::RELATIVE_TO_SELF;
+    let set = AnimationSet::new_boolean(env, true);
+    set.add_animation(AlphaAnimation::new_float_float(
+        env,
+        from.opacity,
+        to.opacity,
+    ));
+    set.add_animation(
+        ScaleAnimation::new_float_float_float_float_int_float_int_float(
+            env, from.scale, to.scale, from.scale, to.scale, PAGE, 0.5, PAGE, 0.5,
+        ),
+    );
+    set.add_animation(
+        TranslateAnimation::new_int_float_int_float_int_float_int_float(
+            env, PAGE, from.x, PAGE, to.x, PAGE, from.y, PAGE, to.y,
+        ),
+    );
+    set.set_duration(i64::from(rule.duration()));
+    set.set_start_offset(i64::from(rule.delay()));
+    set.set_fill_before(true);
+    crate::motion::interpolate(env, rule, |curve| set.set_interpolator_interpolator(curve));
+    set
 }

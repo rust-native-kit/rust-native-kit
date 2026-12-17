@@ -8,6 +8,8 @@ public typealias TabReport = @convention(c) (UInt64, Int, Int) -> Void
 private final class TabPage: UIViewController {
     var pageID: UInt64 = 0
     var fixedHeader = false
+    /// The app's own transition. It plays again when this page closes.
+    var motion: PageMotion?
     private weak var content: UIView?
     private var primary: UIScrollView?
     private var alignFirstRow = false
@@ -81,6 +83,44 @@ private final class TabPage: UIViewController {
             setContentScrollView(scroll, for: .top)
             setContentScrollView(scroll, for: .bottom)
         }
+    }
+}
+
+@MainActor
+private final class PageAnimator: NSObject, UIViewControllerAnimatedTransitioning {
+    let motion: PageMotion
+    let back: Bool
+    init(_ motion: PageMotion, back: Bool) {
+        self.motion = motion
+        self.back = back
+    }
+
+    func transitionDuration(using context: UIViewControllerContextTransitioning?) -> TimeInterval {
+        motion.duration + motion.delay
+    }
+
+    func animateTransition(using context: UIViewControllerContextTransitioning) {
+        guard let controller = context.viewController(forKey: .to), let to = context.view(forKey: .to),
+              let from = context.view(forKey: .from) else {
+            context.completeTransition(!context.transitionWasCancelled)
+            return
+        }
+        let (arrive, leave) = motion.poses(back: back)
+        let box = context.containerView
+        UIView.performWithoutAnimation {
+            to.frame = context.finalFrame(for: controller)
+            if back { box.insertSubview(to, belowSubview: from) } else { box.addSubview(to) }
+            to.layoutIfNeeded()
+            motion.place(to, at: arrive)
+        }
+        motion.run({
+            self.motion.place(to, at: .rest)
+            self.motion.place(from, at: leave)
+        }, completion: {
+            self.motion.place(to, at: .rest)
+            self.motion.place(from, at: .rest)
+            context.completeTransition(!context.transitionWasCancelled)
+        })
     }
 }
 
@@ -178,7 +218,8 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         if controller.selectedIndex != index { controller.selectedIndex = index }
     }
 
-    func display(_ view: UIView, index: Int, id: UInt64, previous: UInt64, title: String, back: Bool, animate: Bool, covers: Bool) {
+    func display(_ view: UIView, index: Int, id: UInt64, previous: UInt64, title: String, back: Bool, animate: Bool, covers: Bool,
+                 motion: PageMotion?) {
         guard pages.indices.contains(index) else { return }
         show(index)
         let nav = pages[index]
@@ -218,6 +259,7 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         let page = TabPage()
         page.view.backgroundColor = .systemBackground
         page.fixedHeader = fixedHeader
+        page.motion = motion
         page.navigationItem.title = title
         page.navigationItem.largeTitleDisplayMode = .never
         page.navigationItem.hidesBackButton = !back
@@ -236,6 +278,15 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
             preserveOutgoing()
             nav.setViewControllers(Array(nav.viewControllers.prefix(parent + 1)) + [page], animated: animated)
         }
+    }
+
+    // Nil keeps the system's own transition, including its edge swipe.
+    func navigationController(_ navigationController: UINavigationController,
+                              animationControllerFor operation: UINavigationController.Operation,
+                              from: UIViewController,
+                              to: UIViewController) -> UIViewControllerAnimatedTransitioning? {
+        let page = (operation == .pop ? from : to) as? TabPage
+        return page?.motion.map { PageAnimator($0, back: operation == .pop) }
     }
 
     func navigationController(_ navigationController: UINavigationController,
@@ -328,11 +379,12 @@ public func selectTab(_ ptr: UnsafeMutableRawPointer, _ index: Int) {
 @MainActor @_cdecl("rnkit_tabs_page")
 public func showTabPage(_ ptr: UnsafeMutableRawPointer, _ content: UnsafeMutableRawPointer,
                         _ index: Int, _ id: UInt64, _ previous: UInt64, _ title: UnsafePointer<UInt8>,
-                        _ length: Int, _ back: Bool, _ animated: Bool, _ covers: Bool) {
+                        _ length: Int, _ back: Bool, _ animated: Bool, _ covers: Bool, _ motion: UnsafePointer<Float>?) {
     let label = String(decoding: UnsafeBufferPointer(start: title, count: length), as: UTF8.self)
     let page = Unmanaged<UIView>.fromOpaque(content).takeUnretainedValue()
     Unmanaged<TabContainer>.fromOpaque(ptr).takeUnretainedValue()
-        .display(page, index: index, id: id, previous: previous, title: label, back: back, animate: animated, covers: covers)
+        .display(page, index: index, id: id, previous: previous, title: label, back: back, animate: animated, covers: covers,
+                 motion: motion.map { PageMotion($0) })
 }
 
 @MainActor @_cdecl("rnkit_tabs_release")

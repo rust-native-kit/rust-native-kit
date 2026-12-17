@@ -3,7 +3,7 @@
 use crate::{Item, Runtime};
 use rnkit_core::{Hook, PageState, ScopeId, ViewId};
 use rnkit_navigation::host::{LinkedPage, Operation, Page};
-use rnkit_renderer::{Kind, Layout, Renderer};
+use rnkit_renderer::{Kind, Layout, PageSwitch, Renderer, Transition};
 use rnkit_view::{Alignment, Boundary, Node, PageContent};
 use rnkit_view::{PageDetail, PageLinks, PageSlot, PageVisit, VisitKind};
 use std::{
@@ -27,6 +27,7 @@ struct Frame {
 struct Deck {
     frame: Option<Frame>,
     covers: bool,
+    motion: Transition,
     owner: ScopeId,
     tabs: Vec<Tab>,
     active: usize,
@@ -49,12 +50,15 @@ struct Location {
     path: Option<std::rc::Rc<str>>,
     dismissible: bool,
     covers: bool,
+    /// The request's own choice. It also plays when this page closes.
+    motion: Option<Transition>,
 }
 
 pub(super) struct Options {
     pub title: String,
     pub dismissible: bool,
     pub shell: Option<bool>,
+    pub transition: Option<Transition>,
     pub path: Option<std::rc::Rc<str>>,
 }
 
@@ -133,6 +137,7 @@ impl<R: Renderer> Runtime<R> {
         let PageContent {
             frame,
             covers,
+            motion,
             roots,
             initial,
             selection,
@@ -151,6 +156,7 @@ impl<R: Renderer> Runtime<R> {
             Deck {
                 frame,
                 covers,
+                motion,
                 owner,
                 active: initial,
                 selection,
@@ -231,12 +237,14 @@ impl<R: Renderer> Runtime<R> {
                     title: "".into(),
                     dismissible: true,
                     covers: false,
+                    motion: None,
                 },
                 root,
                 Operation::Push,
             );
             #[cfg(rnkit_vm_guest)]
-            for (title, dismissible, path, covers, node) in rnkit_navigation::guest::restore(&saved)
+            for (title, dismissible, path, covers, motion, node) in
+                rnkit_navigation::guest::restore(&saved)
             {
                 let Some(from) = self.pages().decks[&deck].visible() else {
                     break;
@@ -248,6 +256,7 @@ impl<R: Renderer> Runtime<R> {
                     title: title.into(),
                     dismissible,
                     covers: self.pages().covers(Some(from), covers),
+                    motion: motion.map(Transition::from_parts),
                     path: path.map(Into::into),
                 };
                 self.mount_page(location, node, Operation::Push);
@@ -319,6 +328,7 @@ impl<R: Renderer> Runtime<R> {
                     title: "".into(),
                     dismissible: true,
                     covers: false,
+                    motion: None,
                     path: Some(root_path),
                 };
                 let id = self.attach_page(location, node, &mut appeared);
@@ -335,6 +345,7 @@ impl<R: Renderer> Runtime<R> {
                     covers: self
                         .pages()
                         .covers(previous, self.pages().decks[&deck].covers),
+                    motion: None,
                     path: Some(page.path),
                 };
                 let id = self.attach_page(location, page.node, &mut appeared);
@@ -410,6 +421,7 @@ impl<R: Renderer> Runtime<R> {
             .shell
             .map_or(p.decks[&location.deck].covers, |shell| !shell);
         location.covers = p.covers(location.previous, requested);
+        location.motion = options.transition;
         if let Some(links) = &self.pages().decks[&location.deck].links {
             location.path = if location.previous.is_none() {
                 links.roots[location.index].clone()
@@ -607,6 +619,7 @@ impl<R: Renderer> Runtime<R> {
                         page.dismissible,
                         page.path.as_deref(),
                         page.covers,
+                        page.motion.map(Transition::to_parts),
                     )
                 });
                 binding.history[d.active].set_if_changed(rnkit_navigation::guest::encode(history));
@@ -630,69 +643,42 @@ impl<R: Renderer> Runtime<R> {
     // This is the sole transition decision for tab selection, push, replace
     // and back. Do not replay a transition on mount, restoration, focus or resize.
     fn animate_page_change(&mut self, old: Option<ViewId>, next: ViewId, kind: VisitKind) {
-        use rnkit_animation::{Animation, Motion, Property};
+        let Some(old) = old.filter(|&id| id != next) else {
+            return;
+        };
         let p = self.pages();
         let deck = p.roots[&next].deck;
         let d = &p.decks[&deck];
         let Some(env) = d.transition else {
             return;
         };
+        if kind == VisitKind::Restore || env.reduce_motion() {
+            return;
+        }
+        // A page closes the way it opened. A tab change opens no page.
+        let transition = match kind {
+            VisitKind::Tab => Transition::platform(),
+            VisitKind::Back => p.roots[&old].motion.unwrap_or(d.motion),
+            _ => p.roots[&next].motion.unwrap_or(d.motion),
+        };
+        if transition.is_none() {
+            return;
+        }
         // A change inside the shell leaves its bars alone.
-        let inside = [old, Some(next)]
-            .iter()
-            .flatten()
-            .all(|id| !p.roots[id].covers);
-        let deck = match &d.frame {
-            Some(frame) if inside => frame.slot,
-            _ => deck,
+        let inside = !p.roots[&old].covers && !p.roots[&next].covers;
+        let (container, from) = match &d.frame {
+            Some(frame) if inside => (frame.slot, old),
+            Some(frame) if !p.roots[&old].covers => (deck, frame.shell),
+            _ => (deck, old),
         };
-        let enabled =
-            old.is_some_and(|id| id != next) && kind != VisitKind::Restore && !env.reduce_motion();
-        if rnkit_core::PageTransition::native() {
-            if enabled {
-                self.renderer
-                    .perform(deck, &Hook::new(rnkit_core::PageTransition(kind)));
-            }
-            return;
-        }
-        #[cfg(rnkit_vm_guest)]
-        if rnkit_platform::bars::guest::enabled() {
-            self.renderer.perform(
-                deck,
-                &Hook::new(rnkit_platform::bars::Bars::Transition(enabled)),
-            );
-            return;
-        }
-        if self.renderer.native_page_transition(deck, enabled) || !enabled {
-            return;
-        }
-        let direction = if env.right_to_left() { -1. } else { 1. };
-        let (dx, opacity, ms) = match kind {
-            VisitKind::Push => (28., 0.48, 240),
-            VisitKind::Back => (-16., 0.72, 195),
-            VisitKind::Replace => (0., 0.52, 190),
-            VisitKind::Tab => (0., 0.75, 145),
-            VisitKind::Restore => return,
+        // Ephemeral commands don't enter the reconnect snapshot.
+        let switch = PageSwitch {
+            kind,
+            from,
+            transition,
         };
-        let end = Animation::ease_out().duration_ms(ms);
-        // Ephemeral commands don't enter the reconnect snapshot. Both writes
-        // run in one UI transaction and the host interpolates the properties.
-        for (property, start) in [
-            (Property::OffsetX, direction * dx),
-            (Property::Opacity, opacity),
-        ] {
-            let target = property.initial();
-            self.renderer.perform(
-                deck,
-                &Hook::new(Motion::new(property, start, Animation::instant())),
-            );
-            if start != target {
-                self.renderer
-                    .perform(deck, &Hook::new(Motion::new(property, target, end)));
-                self.stats.writes += 1;
-            }
-            self.stats.writes += 1;
-        }
+        self.renderer.perform(container, &Hook::new(switch));
+        self.stats.writes += 1;
     }
 
     // Nested stacks compete for one native back action per window/dialog.

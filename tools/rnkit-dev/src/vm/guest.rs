@@ -100,11 +100,6 @@ pub extern "C" fn __rnkit_system_tabs() {
 }
 
 #[unsafe(no_mangle)]
-pub extern "C" fn __rnkit_page_transitions() {
-    rust_native::__private::enable_transitions();
-}
-
-#[unsafe(no_mangle)]
 pub extern "C" fn __rnkit_browser_history() {
     rust_native::__private::enable_browser_history();
 }

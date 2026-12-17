@@ -1,5 +1,6 @@
 //! Retained, independently navigable tab roots. Tab chrome is a separate view.
 use crate::{Navigator, navigation};
+use rnkit_animation::Transition;
 use rnkit_core::ViewId;
 use rnkit_reactive::{State, state};
 use rnkit_view::{
@@ -117,6 +118,7 @@ pub struct Tabs<K: 'static> {
     transition: bool,
     frame: Option<PageFrame>,
     covers: bool,
+    motion: Transition,
     handle: OnceCell<TabsHandle<K>>,
     attributes: Attributes,
 }
@@ -131,6 +133,7 @@ pub fn tabs<K: Eq + Clone + 'static>() -> Tabs<K> {
         transition: true,
         frame: None,
         covers: true,
+        motion: Transition::platform(),
         handle: OnceCell::new(),
         attributes: Attributes::at_caller(),
     }
@@ -193,9 +196,14 @@ impl<K: Eq + Clone + 'static> Tabs<K> {
             .expect("unknown initial tab");
         self
     }
+    /// How a detail opens and closes when its request does not say. Without a
+    /// call every platform plays its own transition.
+    pub fn transition(mut self, transition: Transition) -> Self {
+        self.motion = transition;
+        self
+    }
     /// Animate committed changes to this deck, respecting the window's
-    /// reduced-motion setting. Enabled by default. Native mobile hosts own
-    /// the transition. Other hosts use the deck’s opacity and horizontal offset.
+    /// reduced-motion setting. Enabled by default.
     pub fn animated(mut self, enabled: bool) -> Self {
         self.transition = enabled;
         self
@@ -315,9 +323,6 @@ impl View for Body {
 }
 fn body(slot: PageSlot) -> Node {
     let mut body = Body(Attributes::default()).fill();
-    if !rnkit_core::PageTransition::native() {
-        body = body.offset_x(0.0).opacity(1.0);
-    }
     body.0.layout.grow = 1;
     body.0.native.push(NativeHook::Slot(slot));
     body.into_node()
@@ -335,11 +340,6 @@ impl<K: Eq + Clone + 'static> View for Tabs<K> {
         let links = self.handle.get().and_then(|h| {
             h.0.with(|menu| menu.links.as_ref().map(|l| l.state.clone()))
         });
-        if self.transition && !rnkit_core::PageTransition::native() {
-            // Reserve the native motion surface at creation. This also tells
-            // a VM host the deck supports motion before the first push.
-            self = self.offset_x(0.0).opacity(1.0);
-        }
         let selection = self.handle.into_inner().map(|h| {
             h.0.with(|menu| rnkit_view::PageSelection {
                 slot: menu.slot.clone(),
@@ -360,6 +360,7 @@ impl<K: Eq + Clone + 'static> View for Tabs<K> {
         let content = PageContent {
             frame: self.frame,
             covers: self.covers,
+            motion: self.motion,
             transition: self.transition,
             roots: self.entries.into_iter().map(|(_, node)| node).collect(),
             initial: self.initial,

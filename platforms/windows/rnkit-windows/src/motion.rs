@@ -30,7 +30,7 @@ fn time(ms: u32) -> TimeSpan {
         duration: i64::from(ms) * 10_000,
     }
 }
-fn add(
+pub(super) fn add(
     story: &Storyboard,
     object: &DependencyObject,
     key: &str,

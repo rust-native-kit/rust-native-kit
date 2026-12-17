@@ -246,7 +246,7 @@ impl Control {
 
 struct PageTransition {
     deck: u64,
-    kind: rnkit_renderer::VisitKind,
+    switch: rnkit_renderer::PageSwitch,
     outgoing: Option<(u64, usize)>,
 }
 
@@ -442,11 +442,11 @@ impl Inner {
                     )
             }
             Command::Configure(id, ref hook)
-                if hook.get::<rnkit_renderer::PageTransition>().is_some() =>
+                if hook.get::<rnkit_renderer::PageSwitch>().is_some() =>
             {
                 self.page_transition = Some(PageTransition {
                     deck: id,
-                    kind: hook.get::<rnkit_renderer::PageTransition>().unwrap().0,
+                    switch: *hook.get::<rnkit_renderer::PageSwitch>().unwrap(),
                     outgoing: None,
                 });
             }
@@ -459,12 +459,13 @@ impl Inner {
                     && pending.deck == page.container.generation()
                 {
                     if page.visible {
-                        let PageTransition { kind, outgoing, .. } =
-                            self.page_transition.take().unwrap();
+                        let PageTransition {
+                            switch, outgoing, ..
+                        } = self.page_transition.take().unwrap();
                         // A link to another tab's root can be a Replace, but
                         // must leave the original tab's subtree fully live.
                         if matches!(
-                            kind,
+                            switch.kind,
                             rnkit_renderer::VisitKind::Back | rnkit_renderer::VisitKind::Replace
                         ) && let Some((key, index)) = outgoing
                             && index == page.tab_index
@@ -475,7 +476,7 @@ impl Inner {
                         crate::pages::enter(
                             self.controls[&id].view(env),
                             previous.map(|old| old.view(env)),
-                            kind,
+                            switch,
                         );
                     } else if old
                         .as_ref()

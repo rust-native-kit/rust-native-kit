@@ -143,6 +143,7 @@ impl<R: Renderer> Runtime<R> {
                 title,
                 dismissible,
                 shell,
+                transition,
                 build,
             } => {
                 if self.scopes.contains_key(&owner) {
@@ -150,6 +151,7 @@ impl<R: Renderer> Runtime<R> {
                         title,
                         dismissible,
                         shell,
+                        transition,
                         path,
                     };
                     self.change_page(from, operation, options, build)

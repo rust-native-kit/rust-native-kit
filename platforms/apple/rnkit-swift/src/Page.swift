@@ -8,6 +8,200 @@ import UIKit
 private typealias PageView = UIView
 #endif
 
+/// An app's own transition. Offsets are fractions of the page.
+struct PageMotion {
+    struct Pose {
+        let x, y, opacity, scale: CGFloat
+        static let rest = Pose(x: 0, y: 0, opacity: 1, scale: 1)
+    }
+    let enter, exit: Pose
+    let curve: Int
+    let duration, delay: TimeInterval
+
+    init(_ p: UnsafePointer<Float>) {
+        func pose(_ i: Int) -> Pose {
+            Pose(x: CGFloat(p[i]), y: CGFloat(p[i + 1]), opacity: CGFloat(p[i + 2]), scale: CGFloat(p[i + 3]))
+        }
+        enter = pose(0)
+        exit = pose(4)
+        curve = Int(p[8])
+        duration = TimeInterval(p[9]) / 1000
+        delay = TimeInterval(p[10]) / 1000
+    }
+
+    /// Where the arriving page starts and where the leaving page ends.
+    func poses(back: Bool) -> (arrive: Pose, leave: Pose) {
+        back ? (exit, enter) : (enter, exit)
+    }
+
+    #if !os(macOS)
+    func place(_ view: UIView, at pose: Pose) {
+        let rtl = view.effectiveUserInterfaceLayoutDirection == .rightToLeft
+        view.transform = CGAffineTransform(translationX: pose.x * view.bounds.width * (rtl ? -1 : 1),
+                                           y: pose.y * view.bounds.height)
+            .scaledBy(x: max(pose.scale, 0.001), y: max(pose.scale, 0.001))
+        view.alpha = pose.opacity
+    }
+
+    func run(_ changes: @escaping () -> Void, completion: @escaping () -> Void) {
+        if curve == 4 {
+            UIView.animate(withDuration: duration, delay: delay, usingSpringWithDamping: 0.78,
+                           initialSpringVelocity: 0, options: [], animations: changes) { _ in completion() }
+            return
+        }
+        let curves: [UIView.AnimationOptions] = [.curveLinear, .curveEaseIn, .curveEaseOut, .curveEaseInOut]
+        UIView.animate(withDuration: duration, delay: delay, options: [curves[min(max(curve, 0), 3)]],
+                       animations: changes) { _ in completion() }
+    }
+    #else
+    func animation(_ view: NSView, from: Pose, to: Pose, flipped: Bool) -> CAAnimation {
+        let size = view.bounds.size
+        let anchor = view.layer?.anchorPoint ?? .zero
+        let center = CGPoint(x: (0.5 - anchor.x) * size.width, y: (0.5 - anchor.y) * size.height)
+        let rtl = view.userInterfaceLayoutDirection == .rightToLeft
+        func matrix(_ pose: Pose) -> CATransform3D {
+            let scale = max(pose.scale, 0.001)
+            var t = CATransform3DMakeTranslation(-center.x, -center.y, 0)
+            t = CATransform3DConcat(t, CATransform3DMakeScale(scale, scale, 1))
+            return CATransform3DConcat(t, CATransform3DMakeTranslation(
+                center.x + pose.x * size.width * (rtl ? -1 : 1),
+                center.y + pose.y * size.height * (flipped ? 1 : -1), 0))
+        }
+        let move = CABasicAnimation(keyPath: "transform")
+        move.fromValue = matrix(from)
+        move.toValue = matrix(to)
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = from.opacity
+        fade.toValue = to.opacity
+        let group = CAAnimationGroup()
+        group.animations = [move, fade]
+        group.duration = duration
+        group.beginTime = delay > 0 ? CACurrentMediaTime() + delay : 0
+        group.fillMode = .both
+        group.isRemovedOnCompletion = false
+        let curves: [CAMediaTimingFunctionName] = [.linear, .easeIn, .easeOut, .easeInEaseOut]
+        group.timingFunction = curve == 4 ? CAMediaTimingFunction(controlPoints: 0.16, 1.26, 0.33, 1)
+            : CAMediaTimingFunction(name: curves[min(max(curve, 0), 3)])
+        return group
+    }
+    #endif
+}
+
+#if os(macOS)
+private final class PageCover: NSImageView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    override func isAccessibilityElement() -> Bool { false }
+}
+#endif
+
+/// Plays a transition in a container that no system controller owns. A picture
+/// stands in for the old page, whose views are hidden or gone by then.
+private final class PageSwap: NSObject {
+    private static let live = NSHashTable<PageSwap>.weakObjects()
+    private let deck: PageView
+    private let cover: PageView
+    private let motion: PageMotion
+    private let back: Bool
+    private weak var page: PageView?
+    private var clips = false
+    private var finished = false
+
+    init?(_ deck: PageView, _ old: PageView, _ motion: PageMotion, _ back: Bool) {
+        // A faster change ends the one before it.
+        for other in Self.live.allObjects where other.deck === deck { other.finish() }
+        guard deck.window != nil, !old.bounds.isEmpty else { return nil }
+        #if os(macOS)
+        guard let image = old.bitmapImageRepForCachingDisplay(in: old.bounds) else { return nil }
+        old.cacheDisplay(in: old.bounds, to: image)
+        let picture = NSImage(size: old.bounds.size)
+        picture.addRepresentation(image)
+        let view = PageCover(frame: deck.convert(old.bounds, from: old))
+        view.image = picture
+        view.imageScaling = .scaleNone
+        view.wantsLayer = true
+        cover = view
+        #else
+        guard let view = old.snapshotView(afterScreenUpdates: false) else { return nil }
+        view.frame = deck.convert(old.bounds, from: old)
+        view.isUserInteractionEnabled = false
+        view.accessibilityElementsHidden = true
+        cover = view
+        #endif
+        self.deck = deck
+        self.motion = motion
+        self.back = back
+        super.init()
+        Self.live.add(self)
+        deck.addSubview(cover)
+    }
+
+    func play(_ page: PageView) {
+        guard !finished else { return }
+        self.page = page
+        let (arrive, leave) = motion.poses(back: back)
+        #if os(macOS)
+        deck.wantsLayer = true
+        page.wantsLayer = true
+        deck.addSubview(cover, positioned: back ? .above : .below, relativeTo: page)
+        deck.layoutSubtreeIfNeeded()
+        clips = deck.layer?.masksToBounds ?? false
+        deck.layer?.masksToBounds = true
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { self.finish() }
+        page.layer?.add(motion.animation(page, from: arrive, to: .rest, flipped: deck.isFlipped), forKey: "rnkit.page")
+        cover.layer?.add(motion.animation(cover, from: .rest, to: leave, flipped: deck.isFlipped), forKey: "rnkit.page")
+        CATransaction.commit()
+        #else
+        if back { deck.bringSubviewToFront(cover) } else { deck.insertSubview(cover, belowSubview: page) }
+        clips = deck.clipsToBounds
+        deck.clipsToBounds = true
+        UIView.performWithoutAnimation {
+            deck.layoutIfNeeded()
+            motion.place(page, at: arrive)
+        }
+        motion.run({
+            self.motion.place(page, at: .rest)
+            self.motion.place(self.cover, at: leave)
+        }, completion: { self.finish() })
+        #endif
+    }
+
+    func finish() {
+        guard !finished else { return }
+        finished = true
+        Self.live.remove(self)
+        cover.removeFromSuperview()
+        guard let page else { return }
+        #if os(macOS)
+        page.layer?.removeAnimation(forKey: "rnkit.page")
+        deck.layer?.masksToBounds = clips
+        #else
+        page.layer.removeAllAnimations()
+        motion.place(page, at: .rest)
+        deck.clipsToBounds = clips
+        #endif
+    }
+}
+
+@_cdecl("rnkit_page_capture")
+public func pageCapture(_ ptr: UnsafeMutableRawPointer, _ page: UnsafeMutableRawPointer,
+                        _ parts: UnsafePointer<Float>,
+                        _ back: Bool) -> UnsafeMutableRawPointer? {
+    let deck = Unmanaged<PageView>.fromOpaque(ptr).takeUnretainedValue()
+    let old = Unmanaged<PageView>.fromOpaque(page).takeUnretainedValue()
+    return PageSwap(deck, old, PageMotion(parts), back).map { Unmanaged.passRetained($0).toOpaque() }
+}
+
+@_cdecl("rnkit_page_play")
+public func pagePlay(_ ptr: UnsafeMutableRawPointer, _ page: UnsafeMutableRawPointer?) {
+    let swap = Unmanaged<PageSwap>.fromOpaque(ptr).takeRetainedValue()
+    if let page {
+        swap.play(Unmanaged<PageView>.fromOpaque(page).takeUnretainedValue())
+    } else {
+        swap.finish()
+    }
+}
+
 private final class PageBack: NSObject {
     private static let live = NSHashTable<PageBack>.weakObjects()
     let page: PageView

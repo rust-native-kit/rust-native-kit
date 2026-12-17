@@ -2,6 +2,46 @@
 
 Stacks, tabs, links and separate windows.
 
+## Cover the tab bar or keep it
+
+A detail covers the tab bar and the header on every platform. Turn on shell routing to keep the tab bar on screen, for the whole app or for one detail.
+
+```rust
+tab_scaffold(pages, item).shell(true);   // every detail
+nav.push(detail(id)).shell(true);        // only this one
+nav.push(photo(id)).shell(false);        // cover, inside a shell
+```
+
+A detail above a covering one always covers. An iPad keeps its tab bar, which sits at the top.
+
+## Transitions
+
+Without a choice every platform plays its own transition.
+
+| Platform | Opening a detail |
+| --- | --- |
+| iOS | Slides in from the side, with the edge swipe back |
+| Android | The animation that the device plays between two activities |
+| Windows | Slides up a little while it fades in |
+| macOS, web | Shows the next page at once |
+
+Choose one to get the same motion everywhere. Going back plays it in reverse.
+
+```rust
+nav.push(detail(id)).transition(Transition::slide_up());
+nav.push(detail(id)).transition(
+    Transition::custom()
+        .enter(|page| page.offset(0.0, 0.2).opacity(0.0))
+        .exit(|page| page.scale(0.96))
+        .animation(Animation::spring().duration_ms(420)),
+);
+tab_scaffold(pages, item).transition(Transition::fade()); // the default of an app
+```
+
+`slide`, `slide_up`, `fade`, `zoom`, `none` and `platform` are ready to use. In `enter` describe where the new page starts, and in `exit` where the page below ends up. Offsets are fractions of the page, so `offset(0.0, 1.0)` is one full height below. On iOS a chosen transition replaces the edge swipe of that page.
+
+## Stacks, tabs and links
+
 The [chapters example](../../examples/counter/src/chapters.rs) shares one menu handle between ordinary buttons. A tab can also be selected by a custom sidebar or a keyboard command.
 
 ```rust
@@ -27,7 +67,7 @@ fn diary() -> impl View {
 
 - Use `pages.fill()` in an overlay or `pages.fill_width().grow(1)` in a column with a bounded height. Inside the selected screen, call `.fill()` on its root view to occupy the available space. A screen without a size request keeps its natural size and stays centered. See the [resizable pages example](../../scripts/layout/README.md#fill-the-active-page-after-a-resize).
 - Use `navigation_stack(home())` for a single stack, or `tabs().tab(key, screen).initial(key)` for independent stacks. Declare the tabs before calling `.handle()`. The handle is copyable. `.selected()` and `.is_selected(key)` are reactive.
-- Page changes animate by default in `navigation_stack`, `tabs` and `tab_scaffold`. Use `navigation_stack(home()).animated(false)` to disable transitions for that stack. A scaffold respects the setting on its tabs unless you explicitly override it.
+- Page changes animate by default. Use `.animated(false)` on `navigation_stack`, `tabs` or `tab_scaffold` to turn every transition off. A change also skips its motion when the system asks for reduced motion.
 - The iOS tab scaffold uses UIKit navigation controllers. Embedded iOS stacks use a Core Animation transition scoped to their own bounds. Android uses native slide and fade transitions inside the current Activity. First mount, restoring history and reconnecting a host do not replay transitions. The host's reduced-motion setting takes precedence.
 - A tab builds on first selection. A hidden screen retains its state, native controls, scroll position and history. It cannot activate buttons, complete gestures or navigate. Its lifecycle ends when removed, so switching tabs alone does not cancel background tasks.
 - `nav.push(screen)`, `nav.replace(screen)` and `nav.reset(screen)` apply to the current tab. Back at a tab root never selects the previous tab. In a nested stack it can return to the enclosing detail. Return requests from an action, call `.send()` or await a typed result. `nav.finish(value)` returns a value and `nav.back()` cancels. A callback cannot write into a disposed owner.

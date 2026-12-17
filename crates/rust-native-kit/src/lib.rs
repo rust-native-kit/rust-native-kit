@@ -84,8 +84,8 @@
 extern crate self as rust_native;
 
 pub use rnkit_animation::{
-    Animatable, AnimateTo, Animation, Clip, Curve, MotionTarget, Property, Timeline, ViewHandle,
-    animatable, animate,
+    Animatable, AnimateTo, Animation, Clip, Curve, MotionTarget, PagePose, Property, Timeline,
+    Transition, ViewHandle, animatable, animate,
 };
 #[cfg(feature = "canvas")]
 pub use rnkit_canvas::{Canvas, Drawing, Path, canvas};
@@ -267,10 +267,6 @@ pub mod __private {
     #[cfg(rnkit_vm_guest)]
     pub use rnkit_platform::bars::guest::enable as enable_system_tabs;
     #[cfg(rnkit_vm_guest)]
-    pub fn enable_transitions() {
-        rnkit_core::PageTransition::enable();
-    }
-    #[cfg(rnkit_vm_guest)]
     pub use rnkit_platform::browser::guest::enable as enable_browser_history;
     #[cfg(rnkit_vm_guest)]
     pub use rnkit_reactive::vm_state;
@@ -313,8 +309,8 @@ pub mod prelude {
         spacer, stack, state, switch, text, text_area, text_field, updater, view,
     };
     pub use crate::{
-        Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, ViewHandle,
-        animatable, animate,
+        Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Transition,
+        ViewHandle, animatable, animate,
     };
     pub use crate::{
         Appearance, Axis, ColorScheme, ColorToken, Conditional, Environment, FoldPosture, Region,

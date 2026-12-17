@@ -31,6 +31,8 @@ mod motion;
 #[cfg(windows)]
 mod pointer;
 #[cfg(windows)]
+mod swap;
+#[cfg(windows)]
 mod views;
 #[cfg(windows)]
 pub use event::{Handler, on_event};

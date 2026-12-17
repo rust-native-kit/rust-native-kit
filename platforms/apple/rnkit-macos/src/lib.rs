@@ -378,6 +378,7 @@ pub struct AppKit {
     motions: HashMap<ViewId, rnkit_swift::motion::Surface>,
     timers: HashMap<ViewId, rnkit_swift::pointer::Timer>,
     pages: HashMap<ViewId, rnkit_swift::page::Binding>,
+    swap: Option<(ViewId, rnkit_swift::page::Swap)>,
     controls: HashMap<ViewId, Control>,
     groups: rnkit_apple::flex::Groups,
     anchors: HashMap<ViewId, rnkit_apple::overlay::Anchors>,
@@ -449,6 +450,7 @@ impl AppKit {
             controls: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
+            swap: None,
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
@@ -481,6 +483,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             controls: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
+            swap: None,
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
@@ -802,6 +805,23 @@ impl Renderer for AppKit {
             surface.apply(*motion);
             return;
         }
+        if let Some(switch) = hook.get::<rnkit_renderer::PageSwitch>() {
+            // Stacks on macOS show the next page at once, so only an app's own
+            // transition moves.
+            if let Some(motion) = switch.transition.motion() {
+                let deck = std::ptr::from_ref(self.controls[&id].view())
+                    .cast_mut()
+                    .cast();
+                let back = switch.kind == rnkit_renderer::VisitKind::Back;
+                let old = std::ptr::from_ref(self.controls[&switch.from].view())
+                    .cast_mut()
+                    .cast();
+                // SAFETY: The renderer owns this live AppKit view on the main thread.
+                let swap = unsafe { rnkit_swift::page::Swap::capture(deck, old, &motion, back) };
+                self.swap = swap.map(|swap| (id, swap));
+            }
+            return;
+        }
         if let Some(page) = hook.get::<rnkit_renderer::PageState>() {
             self.pages.remove(&id);
             if page.visible {
@@ -836,6 +856,12 @@ impl Renderer for AppKit {
             };
             if let Some(binding) = binding {
                 self.pages.insert(id, binding);
+            }
+            if page.visible
+                && let Some((_, swap)) = self.swap.take_if(|(deck, _)| *deck == page.container)
+            {
+                // SAFETY: The page was just placed in its live container.
+                unsafe { swap.play(view(id)) };
             }
             return;
         }

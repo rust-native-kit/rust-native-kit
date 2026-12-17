@@ -126,6 +126,8 @@ impl MountPoint {
             pointers: HashMap::new(),
             timers: HashMap::new(),
             pages: None,
+            swap: None,
+            playing: None,
             history: None,
         }
     }
@@ -142,6 +144,7 @@ mod motion;
 mod pages;
 mod pointer;
 mod semantics;
+mod swap;
 mod typography;
 use semantics::Semantics;
 struct Control {
@@ -277,6 +280,8 @@ pub struct Dom {
     pointers: HashMap<ViewId, pointer::Binding>,
     timers: HashMap<ViewId, pointer::Timer>,
     pages: Option<Box<pages::Pages>>,
+    swap: Option<swap::Swap>,
+    playing: Option<swap::Playing>,
     history: Option<history::GuestHistory>,
 }
 
@@ -969,6 +974,18 @@ impl Renderer for Dom {
             transitions.apply(element, m).expect("CSS transition");
             return;
         }
+        if let Some(switch) = hook.get::<rnkit_renderer::PageSwitch>() {
+            // A browser shows the next page at once, so only an app's own
+            // transition moves. A faster change ends the one before it.
+            if let Some(motion) = switch.transition.motion() {
+                self.playing = None;
+                let back = switch.kind == rnkit_renderer::VisitKind::Back;
+                let element = |id| &self.controls[&id].element;
+                let (deck, page) = (element(id), element(switch.from));
+                self.swap = swap::Swap::capture(id, deck, page, motion, back);
+            }
+            return;
+        }
         if let Some(page) = hook.get::<rnkit_renderer::PageState>() {
             let pages = self.pages.get_or_insert_with(|| {
                 Box::new(pages::Pages::new(&self.mount, self.events.clone()).expect("page keys"))
@@ -981,6 +998,11 @@ impl Renderer for Dom {
                     self.clicks.active.get(),
                 )
                 .expect("page visibility");
+            if page.visible
+                && let Some(swap) = self.swap.take_if(|swap| swap.deck == page.container)
+            {
+                self.playing = swap.play(&self.controls[&id].element).ok();
+            }
             return;
         }
         if let Some(spec) = hook.get::<rnkit_platform::PointerTarget>() {

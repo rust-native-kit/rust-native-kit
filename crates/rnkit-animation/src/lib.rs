@@ -2,10 +2,12 @@
 //! own playback and can retarget a property independently during an animation.
 mod clock;
 mod driver;
+mod page;
 mod target;
 mod timeline;
 pub use clock::{Alarm, AnimationClock, AnimationContext};
 pub use driver::{Animatable, AnimateTo, MotionProbe, MotionReader, animatable};
+pub use page::{PageMotion, PagePose, Transition};
 use std::cell::Cell;
 pub use target::{Clip, MotionTarget, ViewHandle};
 pub use timeline::Timeline;

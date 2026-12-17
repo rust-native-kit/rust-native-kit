@@ -34,7 +34,7 @@ pub enum Op {
     },
     Bars(u64, rnkit_platform::bars::Bars),
     History(u64, rnkit_platform::browser::Update),
-    PageTransition(u64, rnkit_core::VisitKind),
+    PageSwitch(u64, rnkit_core::VisitKind, u64, rnkit_renderer::Transition),
 }
 
 impl Op {
@@ -43,7 +43,7 @@ impl Op {
             Self::Standard(c) => c.id(),
             Self::Bars(id, ..)
             | Self::History(id, ..)
-            | Self::PageTransition(id, ..)
+            | Self::PageSwitch(id, ..)
             | Self::Image(id, ..)
             | Self::Pointer(id, _)
             | Self::Timer(id, _)
@@ -63,8 +63,13 @@ impl Op {
             Command::Configure(id, h) => {
                 if let Some(bar) = h.get::<rnkit_platform::bars::Bars>() {
                     Ok(Self::Bars(id, bar.clone()))
-                } else if let Some(transition) = h.get::<rnkit_core::PageTransition>() {
-                    Ok(Self::PageTransition(id, transition.0))
+                } else if let Some(transition) = h.get::<rnkit_renderer::PageSwitch>() {
+                    Ok(Self::PageSwitch(
+                        id,
+                        transition.kind,
+                        transition.from.generation(),
+                        transition.transition,
+                    ))
                 } else if let Some(route) = h.get::<rnkit_platform::browser::Update>() {
                     Ok(Self::History(id, route.clone()))
                 } else if let Some(m) = h.get::<Motion>() {

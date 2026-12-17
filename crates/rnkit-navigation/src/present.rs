@@ -162,6 +162,7 @@ pub mod host {
             title: String,
             dismissible: bool,
             shell: Option<bool>,
+            transition: Option<rnkit_animation::Transition>,
             build: Box<dyn FnOnce() -> Node>,
         },
         Present {
@@ -321,6 +322,7 @@ impl Navigator {
         Open {
             operation: None,
             shell: None,
+            transition: None,
             path: None,
             nav: self.clone(),
             destination: destination.into_destination(),
@@ -427,6 +429,7 @@ pub struct Open<S: Screen, const OBSERVED: bool = false> {
     nav: Navigator,
     operation: Option<host::Operation>,
     shell: Option<bool>,
+    transition: Option<rnkit_animation::Transition>,
     path: Option<Rc<str>>,
     destination: Placement<S>,
     receive: Option<super::Receiver<S::Output>>,
@@ -447,6 +450,7 @@ impl<S: Screen> Open<S> {
         Open {
             operation: self.operation,
             shell: self.shell,
+            transition: self.transition,
             path: self.path,
             nav: self.nav,
             destination: self.destination,
@@ -469,6 +473,29 @@ impl<S: Screen, const OBSERVED: bool> Open<S, OBSERVED> {
     /// tab bar by default. A detail above a covering one always covers.
     pub fn shell(mut self, enabled: bool) -> Self {
         self.shell = Some(enabled);
+        self
+    }
+    /// How this detail opens, and in reverse how it closes. The same on every
+    /// platform. Without a call the platform plays its own transition.
+    ///
+    /// ```
+    /// use rnkit_animation::{Animation, Transition};
+    /// # use rnkit_navigation::Navigator;
+    /// # use rnkit_view::Screen;
+    /// # fn open<S: Screen>(nav: Navigator, detail: S, note: S) {
+    /// nav.push(detail).transition(Transition::slide_up()).send();
+    /// nav.push(note)
+    ///     .transition(
+    ///         Transition::custom()
+    ///             .enter(|page| page.offset(0.0, 0.2).opacity(0.0))
+    ///             .exit(|page| page.scale(0.96))
+    ///             .animation(Animation::spring().duration_ms(420)),
+    ///     )
+    ///     .send();
+    /// # }
+    /// ```
+    pub fn transition(mut self, transition: rnkit_animation::Transition) -> Self {
+        self.transition = Some(transition);
         self
     }
     /// Associate a pushed or replaced detail with an application path.
@@ -518,6 +545,7 @@ impl<S: Screen, const OBSERVED: bool> Open<S, OBSERVED> {
                 operation,
                 title,
                 shell: self.shell,
+                transition: self.transition,
                 dismissible: spec.dismissible,
                 build,
             });

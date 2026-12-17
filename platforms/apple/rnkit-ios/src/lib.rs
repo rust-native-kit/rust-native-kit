@@ -507,6 +507,7 @@ pub struct UIKit {
     motions: HashMap<ViewId, rnkit_swift::motion::Surface>,
     timers: HashMap<ViewId, rnkit_swift::pointer::Timer>,
     pages: HashMap<ViewId, rnkit_swift::page::Binding>,
+    swap: Option<(ViewId, rnkit_swift::page::Swap)>,
     controls: HashMap<ViewId, Control>,
     groups: rnkit_apple::flex::Groups,
     events: EventSink,
@@ -530,6 +531,7 @@ impl UIKit {
             controls: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
+            swap: None,
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
@@ -558,6 +560,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             controls: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
+            swap: None,
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
@@ -582,15 +585,6 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
 }
 
 impl Renderer for UIKit {
-    fn native_page_transition(&mut self, deck: ViewId, animated: bool) -> bool {
-        if self.top == Some(deck)
-            && let Some(bar) = &self.tab_bar
-        {
-            bar.animate_next.set(animated);
-            return true;
-        }
-        false
-    }
     fn settle(&mut self) {
         let root = std::ptr::from_ref(&*self.root).cast_mut().cast();
         // SAFETY: The native host retains its main-thread root.
@@ -802,18 +796,33 @@ impl Renderer for UIKit {
         self.controls.insert(id, control);
     }
     fn configure(&mut self, id: ViewId, _slot: usize, hook: &Hook) {
-        if let Some(transition) = hook.get::<rnkit_core::PageTransition>() {
-            // A system stack consumes the intent on its next visible page.
-            // An embedded stack has no navigation controller of its own.
-            if !self.native_page_transition(id, true) {
-                let direction = match transition.0 {
-                    rnkit_core::VisitKind::Push => 1,
-                    rnkit_core::VisitKind::Back => -1,
-                    _ => 0,
-                };
-                let deck = std::ptr::from_ref(self.controls[&id].view())
+        if let Some(switch) = hook.get::<rnkit_renderer::PageSwitch>() {
+            // A system stack takes it with its next page. Other stacks have no
+            // navigation controller of their own.
+            if self.top == Some(id)
+                && let Some(bar) = &self.tab_bar
+            {
+                bar.next.set(Some(*switch));
+                return;
+            }
+            use rnkit_renderer::VisitKind;
+            let deck = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            let back = switch.kind == VisitKind::Back;
+            if let Some(motion) = switch.transition.motion() {
+                let old = std::ptr::from_ref(self.controls[&switch.from].view())
                     .cast_mut()
                     .cast();
+                // SAFETY: The renderer owns this live UIKit view on the main thread.
+                let swap = unsafe { rnkit_swift::page::Swap::capture(deck, old, &motion, back) };
+                self.swap = swap.map(|swap| (id, swap));
+            } else if switch.kind != VisitKind::Tab {
+                let direction = match switch.kind {
+                    VisitKind::Push => 1,
+                    VisitKind::Back => -1,
+                    _ => 0,
+                };
                 // SAFETY: The renderer owns this live UIKit view on the main thread.
                 unsafe { rnkit_swift::page::transition(deck, direction) };
             }
@@ -1001,6 +1010,12 @@ impl Renderer for UIKit {
             };
             if let Some(binding) = binding {
                 self.pages.insert(id, binding);
+            }
+            if page.visible
+                && let Some((_, swap)) = self.swap.take_if(|(deck, _)| *deck == page.container)
+            {
+                // SAFETY: The page was just placed in its live container.
+                unsafe { swap.play(view(id)) };
             }
             return;
         }

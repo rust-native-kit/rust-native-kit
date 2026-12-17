@@ -41,30 +41,6 @@ pub enum VisitKind {
     Restore,
 }
 
-/// Transient navigation intent. Never include this in a reconnect snapshot.
-#[doc(hidden)]
-#[derive(Debug, Clone, Copy)]
-pub struct PageTransition(pub VisitKind);
-
-#[cfg(rnkit_vm_guest)]
-thread_local! {
-    static NATIVE_TRANSITIONS: Cell<bool> = const { Cell::new(false) };
-}
-
-impl PageTransition {
-    #[cfg(rnkit_vm_guest)]
-    pub fn enable() {
-        NATIVE_TRANSITIONS.set(true);
-    }
-
-    pub fn native() -> bool {
-        #[cfg(rnkit_vm_guest)]
-        return NATIVE_TRANSITIONS.get();
-        #[cfg(not(rnkit_vm_guest))]
-        cfg!(any(target_os = "ios", target_os = "android"))
-    }
-}
-
 /// A committed, app-local address. It never includes an origin, query or fragment.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]

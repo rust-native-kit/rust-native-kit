@@ -1,8 +1,8 @@
 //! Synchronous host mutations. Send input back to the runtime by ViewId.
 use rnkit_core::ViewId;
 pub use rnkit_core::{
-    Accessibility, FieldCommand, Hook, LevelSpec, PageState, PageTransition, PresentationSpec,
-    PresentationStyle, VisitKind,
+    Accessibility, FieldCommand, Hook, LevelSpec, PageState, PresentationSpec, PresentationStyle,
+    VisitKind,
 };
 pub use rnkit_layout::Axis;
 pub use rnkit_layout::{
@@ -72,11 +72,6 @@ pub trait Renderer {
     /// declared. A later call with the same `slot` replaces what a host
     /// would apply to a new platform object.
     fn configure(&mut self, id: ViewId, slot: usize, hook: &Hook);
-    /// Give a system navigation controller ownership of this transition.
-    /// Returning false uses the common native motion commands on the deck.
-    fn native_page_transition(&mut self, _deck: ViewId, _animated: bool) -> bool {
-        false
-    }
     /// Finish the layout of a tree that just replaced another one. Until then
     /// a platform may animate the new views from their unfinished positions.
     fn settle(&mut self) {}
@@ -102,9 +97,19 @@ pub trait Renderer {
 
 pub mod commands;
 
+/// One visit in a container of pages, sent before the pages change. A platform
+/// plays its own transition without a description. Never part of a snapshot.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PageSwitch {
+    pub kind: VisitKind,
+    /// The view that leaves. The next page can already be in the container.
+    pub from: ViewId,
+    pub transition: Transition,
+}
+
 pub use rnkit_animation::{
-    Alarm, Animation, AnimationClock, Curve, Motion, MotionProbe, MotionReader,
-    Property as MotionProperty,
+    Alarm, Animation, AnimationClock, Curve, Motion, MotionProbe, MotionReader, PageMotion,
+    PagePose, Property as MotionProperty, Transition,
 };
 
 // Keep all enum discriminants aligned across serialization and deserialization.

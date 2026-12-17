@@ -382,6 +382,7 @@ pub struct PageFrame {
 
 #[doc(hidden)]
 pub struct PageContent {
+    pub motion: rnkit_animation::Transition,
     pub frame: Option<PageFrame>,
     /// Whether a detail covers the tab bar unless its request says otherwise.
     pub covers: bool,

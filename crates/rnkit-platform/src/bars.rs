@@ -15,7 +15,6 @@ pub enum Bars {
     },
     Select(usize),
     Icon(usize, String),
-    Transition(bool),
 }
 impl Bars {
     pub fn valid(&self) -> bool {
@@ -37,7 +36,6 @@ impl Bars {
             }
             Self::Select(index) => *index < 256,
             Self::Icon(index, s) => *index < 256 && valid(s),
-            Self::Transition(_) => true,
         }
     }
 }

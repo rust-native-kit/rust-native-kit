@@ -8,7 +8,7 @@ use rnkit_android_sdk::{
             View,
             animation::{
                 AccelerateDecelerateInterpolator, AccelerateInterpolator, DecelerateInterpolator,
-                LinearInterpolator, OvershootInterpolator,
+                Interpolator, LinearInterpolator, OvershootInterpolator,
             },
         },
     },
@@ -117,20 +117,24 @@ impl Surface {
                     .expect("native property animator");
             let _ = animator.set_duration(i64::from(m.animation.duration()));
             animator.set_start_delay(i64::from(m.animation.delay()));
-            interpolate(env, animator, m.animation);
+            interpolate(env, m.animation, |curve| animator.set_interpolator(curve));
             animator.start();
             self.animators.push((p, animator.global()));
         }
     }
 }
-fn interpolate(env: Env<'_>, animator: &ObjectAnimator, a: Animation) {
-    match a.curve() {
-        Curve::Linear => animator.set_interpolator(LinearInterpolator::new(env)),
-        Curve::EaseIn => animator.set_interpolator(AccelerateInterpolator::new(env)),
-        Curve::EaseOut => animator.set_interpolator(DecelerateInterpolator::new(env)),
-        Curve::EaseInOut => animator.set_interpolator(AccelerateDecelerateInterpolator::new(env)),
-        Curve::Spring => animator.set_interpolator(OvershootInterpolator::new_float(env, 1.25)),
-    }
+pub(super) fn interpolate<'env>(
+    env: Env<'env>,
+    a: Animation,
+    set: impl FnOnce(&'env Interpolator),
+) {
+    set(match a.curve() {
+        Curve::Linear => LinearInterpolator::new(env).upcast(),
+        Curve::EaseIn => AccelerateInterpolator::new(env).upcast(),
+        Curve::EaseOut => DecelerateInterpolator::new(env).upcast(),
+        Curve::EaseInOut => AccelerateDecelerateInterpolator::new(env).upcast(),
+        Curve::Spring => OvershootInterpolator::new_float(env, 1.25).upcast(),
+    })
 }
 
 // A stage can outlive an Activity. The application main looper never captures

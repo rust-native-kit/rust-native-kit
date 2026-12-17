@@ -832,7 +832,7 @@ fn shared_bars(record: Rc<Record>, animate: bool) -> impl View {
 fn has_transition(ui: &mut Ui, deck: ViewId) -> bool {
     ui.renderer_mut().take_changes().iter().any(|change| {
         matches!(change, Change::Configure(id, hook) if *id == deck &&
-            hook.get::<rnkit_renderer::Motion>().is_some_and(|motion| !motion.animation.is_instant()))
+            hook.get::<rnkit_renderer::PageSwitch>().is_some())
     })
 }
 
@@ -968,5 +968,44 @@ fn a_detail_covers_the_tab_bar_unless_shell_routing_is_chosen() {
         assert_eq!(id(&ui, "Journal"), bar);
         ui.unmount();
         assert_eq!(ui.live_counts(), LiveCounts::default());
+    }
+}
+
+#[screen]
+fn opener() -> impl View {
+    let nav = navigation();
+    let (up, still) = (nav.clone(), nav.clone());
+    col! {
+        button("default").on_press(move || nav.push(more())),
+        button("up").on_press(move || up.push(more()).transition(Transition::slide_up())),
+        button("still").on_press(move || still.push(more()).transition(Transition::none())),
+    }
+}
+
+#[test]
+fn a_detail_closes_with_the_transition_it_opened_with() {
+    let played = |ui: &mut Ui| {
+        ui.renderer_mut().take_changes().iter().find_map(|change| {
+            let Change::Configure(_, hook) = change else {
+                return None;
+            };
+            hook.get::<rnkit_renderer::PageSwitch>().copied()
+        })
+    };
+    for (press, expected) in [
+        ("default", Some(Transition::fade())),
+        ("up", Some(Transition::slide_up())),
+        ("still", None),
+    ] {
+        let mut ui = Runtime::new(TestRenderer::default());
+        ui.mount(navigation_stack(opener()).transition(Transition::fade()));
+        assert!(played(&mut ui).is_none());
+        hit(&mut ui, press);
+        let open = played(&mut ui);
+        assert_eq!(open.map(|v| v.transition), expected, "{press}");
+        assert!(ui.system_back());
+        let close = played(&mut ui);
+        assert_eq!(close.map(|v| v.transition), expected, "{press}");
+        assert!(close.is_none_or(|v| v.kind == rust_native::VisitKind::Back));
     }
 }

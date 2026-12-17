@@ -354,6 +354,8 @@ pub struct Views {
     motions: HashMap<u64, crate::motion::Surface>,
     timers: HashMap<u64, crate::pointer::Timer>,
     pages: HashMap<u64, EventRevoker>,
+    swap: Option<crate::swap::Swap>,
+    playing: Option<crate::swap::Playing>,
     scrolled: Rc<dyn Fn(u64, u32, u32)>,
     edited: Rc<dyn Fn(u64, Edit)>,
 }
@@ -373,6 +375,8 @@ impl Views {
             motions: HashMap::new(),
             timers: HashMap::new(),
             pages: HashMap::new(),
+            swap: None,
+            playing: None,
             pointer: Rc::new(|_, _| {}),
             scrolled: Rc::new(|_, _, _| {}),
             edited: Rc::new(|_, _| {}),
@@ -427,6 +431,14 @@ impl Views {
                         .entry(*id)
                         .or_default()
                         .apply(element, *hook.get::<rnkit_renderer::Motion>().unwrap())?;
+                }
+                Command::Configure(id, hook)
+                    if hook.get::<rnkit_renderer::PageSwitch>().is_some() =>
+                {
+                    // A faster change ends the one before it.
+                    self.playing = None;
+                    let switch = hook.get::<rnkit_renderer::PageSwitch>().unwrap();
+                    self.swap = Some(crate::swap::Swap::new(*id, *switch));
                 }
                 Command::Configure(id, hook)
                     if hook.get::<rnkit_renderer::PageState>().is_some() =>
@@ -754,14 +766,33 @@ impl Views {
     fn page(&mut self, id: u64, state: &rnkit_renderer::PageState) -> Result<()> {
         use rnkit_windows_sdk::{Microsoft::UI::Xaml::Visibility, Windows::System::VirtualKey};
         self.pages.remove(&id);
-        let element = &self.control(id).element;
-        element.SetVisibility(if state.visible {
-            Visibility::Visible
-        } else {
-            Visibility::Collapsed
-        })?;
+        let element = self.control(id).element.clone();
+        let swap = self
+            .swap
+            .as_mut()
+            .filter(|swap| swap.deck == state.container.generation());
+        // An app's own transition still shows the old page while it leaves.
+        let leaving = !state.visible
+            && swap.is_some_and(|swap| swap.leave(id, state.tab_index, element.clone()));
+        if !leaving {
+            element.SetVisibility(if state.visible {
+                Visibility::Visible
+            } else {
+                Visibility::Collapsed
+            })?;
+        }
+        if state.visible
+            && let Some(swap) = self
+                .swap
+                .take_if(|swap| swap.deck == state.container.generation())
+        {
+            let Native::Overlay(deck) = &self.control(swap.deck).native else {
+                unreachable!("page container")
+            };
+            self.playing = Some(swap.play(deck, &element, state.tab_index)?);
+        }
         if !state.title.is_empty() {
-            AutomationProperties::SetName(element, &HSTRING::from(state.title.as_ref()))?;
+            AutomationProperties::SetName(&element, &HSTRING::from(state.title.as_ref()))?;
         }
         if state.system_back {
             let region = if let Some(layer) = state.presentation {
@@ -1317,6 +1348,24 @@ impl Views {
             && let Native::Scroll { view, .. } = &self.control(control.parent).native
         {
             return view.SetContent(None::<&windows_core::IInspectable>);
+        }
+        // The runtime retires children first. A page that is still leaving keeps
+        // them on screen, and its own transition removes it at the end.
+        if let Some((page, gone)) = self.playing.as_ref().and_then(|p| p.departing.as_ref()) {
+            if id == *page {
+                gone.set(true);
+                return Ok(());
+            }
+            let mut next = control.parent;
+            while next != 0 {
+                if next == *page {
+                    return Ok(());
+                }
+                let Some(entry) = self.controls.get(&next) else {
+                    break;
+                };
+                next = entry.parent;
+            }
         }
         // WinUI can return a null visual parent before the first layout pass
         // or while replacing a page. Remove from the collection used by create.
