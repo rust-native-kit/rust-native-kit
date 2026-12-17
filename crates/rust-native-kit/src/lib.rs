@@ -122,8 +122,9 @@ pub fn image_cache() -> ImageCache {
     cache()
 }
 pub use rnkit_input::{
-    Edit, IntoLevel, Progress, Slider, Switch, TextField, TextFieldHandle, progress, slider,
-    switch, text_area, text_field,
+    Checkbox, Edit, IntoLevel, Picker, Progress, Slider, Switch, TextField, TextFieldHandle,
+    checkbox, date_picker, progress, radio, select, slider, switch, text_area, text_field,
+    time_picker,
 };
 pub use rnkit_layout::{
     Alignment, AndroidScroll, Axis, Insets, IosScroll, Layout, MacScroll, OverScrollMode, Point,
@@ -289,9 +290,11 @@ pub use rnkit_list::{
 
 mod browser;
 pub mod device;
+mod toast;
 pub use browser::BrowserHistoryExt;
 pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserHistory};
 pub use rnkit_view::Attributes;
+pub use toast::{ToastMotion, Toaster, toaster};
 mod bars;
 mod haptic;
 pub use bars::{BarIcon, TabItem, TabScaffold, press_feedback, tab_scaffold};
@@ -329,6 +332,7 @@ pub mod prelude {
     pub use crate::{BarIcon, Haptic, TabItem, TabScaffold, press_feedback, tab_scaffold};
     #[cfg(feature = "canvas")]
     pub use crate::{Canvas, Drawing, canvas};
+    pub use crate::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};
     #[cfg(not(rnkit_vm_guest))]
     pub use crate::{
         ComputeError, Latest, Task, TaskStatus, compute, latest, sleep, task, worker_cancelled,
@@ -345,6 +349,7 @@ pub mod prelude {
         OpenWindow, PageVisit, Route, Tabs, TabsHandle, VisitKind, WindowError, WindowHandle,
         link_path, navigation_stack, on_open_url, open_window, route, tabs,
     };
+    pub use crate::{ToastMotion, Toaster, toaster};
 
     /// `with_native`, for the view types of the platform being built for.
     #[cfg(target_os = "android")]

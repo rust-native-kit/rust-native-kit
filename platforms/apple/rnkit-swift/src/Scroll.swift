@@ -90,7 +90,8 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
     }
     // A pan that starts over a control must still be able to scroll.
     override func touchesShouldCancel(in view: UIView) -> Bool {
-        view is UIButton || super.touchesShouldCancel(in: view)
+        // A slider keeps its drag.
+        (view is UIControl && !(view is UISlider)) || super.touchesShouldCancel(in: view)
     }
     func attach(_ child: UIView) {
         addSubview(child)

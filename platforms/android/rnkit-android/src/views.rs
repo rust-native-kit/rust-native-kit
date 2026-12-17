@@ -685,7 +685,7 @@ impl Inner {
                 match &control.native {
                     Native::Text(label) => label.get(env).set_text_char_sequence(&*value),
                     Native::Field(field) => field.write(env, &value),
-                    Native::Level(level) => level.view(env).set_content_description(&*value),
+                    Native::Level(level) => level.label(env, &value),
                     Native::Action(frame) => frame.get(env).set_content_description(&*value),
                     Native::Presentation {
                         dialog, heading, ..
@@ -756,16 +756,11 @@ impl Inner {
                 Native::Level(level)
             }
             Kind::Scroll(spec) => {
-                use rnkit_android_sdk::android::{
-                    view::{View_OnLayoutChangeListener, View_OnScrollChangeListener},
-                    widget::{HorizontalScrollView, ScrollView},
+                use rnkit_android_sdk::android::view::{
+                    View_OnLayoutChangeListener, View_OnScrollChangeListener,
                 };
                 let horizontal = spec.axis == Axis::Horizontal;
-                let frame: &FrameLayout = if horizontal {
-                    HorizontalScrollView::new_context(env, context.expect("context")).upcast()
-                } else {
-                    ScrollView::new_context(env, context.expect("context")).upcast()
-                };
+                let frame = crate::press::scroller(env, context.expect("context"), horizontal);
                 frame.set_horizontal_scroll_bar_enabled(horizontal && spec.indicators);
                 frame.set_vertical_scroll_bar_enabled(!horizontal && spec.indicators);
                 frame.set_nested_scrolling_enabled(spec.android.nested);

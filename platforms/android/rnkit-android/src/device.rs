@@ -81,7 +81,12 @@ fn menu(view: &View, items: &[String], selected: Option<u16>, reply: &Once) {
     let Some(context) = view.get_context() else {
         return answer(reply, Response::Unsupported);
     };
-    let popup = PopupMenu::new_context_view_int(env, context, view, Gravity::START);
+    let popup = PopupMenu::new_context_view_int(
+        env,
+        crate::typography::themed(env, context),
+        view,
+        Gravity::START,
+    );
     let Some(menu) = popup.get_menu() else {
         return answer(reply, Response::Unsupported);
     };
@@ -145,7 +150,7 @@ pub(super) fn granted(activity: &Activity, code: i32, results: &PrimitiveArray<i
     }
 }
 
-fn perform(request: Request, reply: Reply) {
+pub(super) fn perform(request: Request, reply: Reply) {
     let context =
         CONTEXT.with_borrow(|context| context.as_ref().map(|c| attach(|env| c.get(env).global())));
     let Some(context) = context else {
@@ -248,7 +253,7 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             let cancel = DialogInterface_OnCancelListener::from_fn_local(env, move |_, _| {
                 answer(&reply, Response::Nothing)
             });
-            let builder = AlertDialog_Builder::new(env, context);
+            let builder = AlertDialog_Builder::new(env, crate::typography::themed(env, context));
             if !title.is_empty() {
                 builder.set_title_char_sequence(&*title);
             }
@@ -275,7 +280,7 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             );
             let dialog = DatePickerDialog::new_context_on_date_set_listener_int_int_int(
                 env,
-                context,
+                crate::typography::themed(env, context),
                 set,
                 date.year,
                 i32::from(date.month) - 1,
@@ -294,7 +299,7 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             );
             let dialog = TimePickerDialog::new_context_on_time_set_listener_int_int_boolean(
                 env,
-                context,
+                crate::typography::themed(env, context),
                 set,
                 i32::from(minutes) / 60,
                 i32::from(minutes) % 60,

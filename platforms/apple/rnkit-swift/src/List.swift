@@ -96,6 +96,12 @@ private final class Row: NSCollectionViewItem {
     }
 }
 #else
+/// A press shows at once. A pan that starts over a control still scrolls.
+private final class Rows: UICollectionView {
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        (view is UIControl && !(view is UISlider)) || super.touchesShouldCancel(in: view)
+    }
+}
 private final class Row: UICollectionViewCell {
     var binding: RowBinding?
     override func prepareForReuse() {
@@ -181,7 +187,8 @@ private final class ListHost: BaseView, DataSource {
         scroll.documentView = rows
         addSubview(scroll)
         #else
-        rows = UICollectionView(frame:rect, collectionViewLayout:positions)
+        rows = Rows(frame:rect, collectionViewLayout:positions)
+        rows.delaysContentTouches = false
         super.init(frame:rect)
         rows.autoresizingMask = [.flexibleWidth,.flexibleHeight]
         rows.backgroundColor = .clear

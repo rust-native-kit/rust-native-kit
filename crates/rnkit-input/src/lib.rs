@@ -1,5 +1,7 @@
 //! Native single-line and multiline editing. The native control owns focus, selection and marked text.
+mod choice;
 mod level;
+pub use choice::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};
 pub use level::{IntoLevel, Progress, Slider, Switch, ValueControl, progress, slider, switch};
 pub use rnkit_platform::Edit;
 use rnkit_reactive::{State, Tracker};

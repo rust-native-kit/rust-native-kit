@@ -33,7 +33,7 @@ pub fn slider(label: impl IntoText) -> Slider {
 }
 impl<T> ValueControl<T> {
     #[cfg_attr(debug_assertions, track_caller)]
-    fn new(label: impl IntoText, spec: LevelSpec, initial: T) -> Self {
+    pub(crate) fn new(label: impl IntoText, spec: LevelSpec, initial: T) -> Self {
         Self {
             spec,
             label: label.into_text(),

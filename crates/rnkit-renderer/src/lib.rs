@@ -1,8 +1,8 @@
 //! Synchronous host mutations. Send input back to the runtime by ViewId.
 use rnkit_core::ViewId;
 pub use rnkit_core::{
-    Accessibility, FieldCommand, Hook, LevelSpec, PageState, PresentationSpec, PresentationStyle,
-    VisitKind,
+    Accessibility, FIRST_DAY, FieldCommand, Hook, ITEM_SEPARATOR, LevelSpec, PageState,
+    PresentationSpec, PresentationStyle, VisitKind,
 };
 pub use rnkit_layout::Axis;
 pub use rnkit_layout::{

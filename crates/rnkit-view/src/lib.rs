@@ -30,7 +30,7 @@ pub use attributes::{
 };
 pub use overlay::{InsetLayer, Layer, Overlay};
 pub use rnkit_animation::MotionTarget;
-pub use rnkit_core::{FieldCommand, Hook, LevelSpec};
+pub use rnkit_core::{FieldCommand, Hook, ITEM_SEPARATOR, LevelSpec};
 use rnkit_layout::Axis;
 pub use rnkit_layout::{Alignment, BoundSize, Insets, LIVE_SIZING, Point, Position};
 use rnkit_lifecycle::Dismiss;

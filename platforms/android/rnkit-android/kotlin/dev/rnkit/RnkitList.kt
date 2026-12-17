@@ -28,6 +28,9 @@ class RnkitList(context: Context, private val token: Long, width: Int, height: I
         hint?.let { info.tooltipText = it }
     }
 
+    // A button in a row shows its press at once. Scrolling still cancels it.
+    override fun shouldDelayChildPressedState() = false
+
     private external fun count(token: Long): Int
     private external fun key(token: Long, index: Int): Long
     private external fun height(token: Long, index: Int): Int

@@ -1,8 +1,13 @@
 //! Preserve native text measurement, user font scaling and RTL.
 use rnkit_android_sdk::{
-    Env, Null,
+    Env, Null, Reference,
     android::{
-        graphics::Typeface, os::Build_VERSION, text::TextUtils_TruncateAt, view::Gravity,
+        R_style,
+        content::Context,
+        graphics::Typeface,
+        os::Build_VERSION,
+        text::TextUtils_TruncateAt,
+        view::{ContextThemeWrapper, Gravity},
         widget::TextView,
     },
 };
@@ -12,6 +17,20 @@ use std::cell::Cell;
 thread_local! {
     /// What the app asked for, instead of the theme of the system.
     pub(super) static DARK: Cell<Option<bool>> = const { Cell::new(None) };
+}
+
+/// System controls take their colors from a theme. Use the light or dark one
+/// that the app asked for, or the theme of the activity.
+pub(super) fn themed<'a>(env: Env<'a>, context: &'a Context) -> &'a Context {
+    let Some(dark) = DARK.get() else {
+        return context;
+    };
+    let theme = if dark {
+        R_style::Theme_DeviceDefault
+    } else {
+        R_style::Theme_DeviceDefault_Light
+    };
+    ContextThemeWrapper::new_context_int(env, context, theme).upcast()
 }
 
 /// Text and nothing else: no surface, padding, minimum size or tint from the

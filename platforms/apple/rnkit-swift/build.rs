@@ -143,6 +143,8 @@ fn main() {
     if level {
         println!("cargo:rerun-if-changed=src/Level.swift");
         command.arg("src/Level.swift");
+        println!("cargo:rerun-if-changed=src/Choice.swift");
+        command.arg("src/Choice.swift");
     }
     if device {
         println!("cargo:rerun-if-changed=src/Device.swift");

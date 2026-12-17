@@ -232,13 +232,40 @@ pub fn with_context<T: 'static, R>(
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
 pub enum LevelSpec {
     Switch,
-    Slider { min: u16, max: u16 },
-    Progress { max: u16 },
+    Slider {
+        min: u16,
+        max: u16,
+    },
+    Progress {
+        max: u16,
+    },
+    Checkbox,
+    Radio,
+    /// The label carries the items. See [`ITEM_SEPARATOR`].
+    Select {
+        count: u16,
+    },
+    /// Days since 1900-01-01.
+    Date,
+    /// Minutes since midnight.
+    Time,
 }
+/// Separates the label of a select from its items, and the items.
+pub const ITEM_SEPARATOR: char = '\u{1f}';
+/// 1900-01-01 as days since 1970-01-01.
+pub const FIRST_DAY: i64 = -25_567;
+
 impl LevelSpec {
+    /// A boxless control that shows its label itself.
+    pub fn labelled(self) -> bool {
+        matches!(self, Self::Checkbox | Self::Radio)
+    }
     pub fn bounds(self) -> (u16, u16) {
         match self {
-            Self::Switch => (0, 1),
+            Self::Switch | Self::Checkbox | Self::Radio => (0, 1),
+            Self::Select { count } => (0, count.saturating_sub(1)),
+            Self::Date => (0, u16::MAX),
+            Self::Time => (0, 1439),
             Self::Slider { min, max } => (min, max),
             Self::Progress { max } => (0, max),
         }

@@ -20,7 +20,7 @@ fn notes() -> impl View {
     .viewport(264, 188)
     .background(Color::rgb(248, 249, 253))
     .radius(16)
-    .ios(|s| s.bounces(false).directional_lock(true).delays_content_touches(false))
+    .ios(|s| s.bounces(false).directional_lock(true).delays_content_touches(true))
     .android(|s| s.over_scroll_mode(OverScrollMode::Never).nested_scrolling(true))
     .macos(|s| s.elasticity(false))
     .windows(|s| s.chaining(false))
@@ -45,7 +45,7 @@ fn notes() -> impl View {
 - The [working example](../../examples/counter/src/scroll.rs) uses a horizontal toolbar inside vertical content. Jump to the last day and press the overlaid save button to change its palette and shape. Android also snapshots both offsets when replacing the Activity. Same-axis nested gesture behavior is platform-specific.
 - Run `cargo run --locked -p counter --example macos -- --scroll`, open `#scroll` on the counter site or launch the iOS counter with `-scroll`. For the installed Android debug APK use `python3 examples/counter/hosts/android/check.py emulator-5554 --scroll`. Run both `--scroll --check` and `--rust --scroll --check` on Windows.
 
-On iOS, `delays_content_touches(false)` opts into immediate button feedback, and `can_cancel_content_touches(false)` prevents the scroll view from cancelling a control already tracking a touch. Both options default to true. A fast flick can start and end within one control. The native pan recognizer resolves before delivering the touch-up to prevent an unintended button action.
+A button inside a scroll view shows its press at once on iOS and Android, and lets go when the finger starts to scroll. On iOS, `delays_content_touches(true)` brings back the short wait of UIKit, and `can_cancel_content_touches(false)` prevents the scroll view from cancelling a control already tracking a touch. A fast flick can start and end within one control. The native pan recognizer resolves before delivering the touch-up to prevent an unintended button action.
 
 ## Scroll adapter changes
 

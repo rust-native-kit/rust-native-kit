@@ -136,6 +136,40 @@ impl MountPoint {
 }
 
 /// The finished part of a range input has no style of its own in WebKit.
+/// Milliseconds, the unit of a date input.
+const DAY: f64 = 86_400_000.;
+
+/// A checkbox sits inside its label. Every other value control is the element.
+/// A select has the same `disabled` property as an input.
+fn value_field(element: &Element) -> HtmlInputElement {
+    element
+        .first_element_child()
+        .filter(|_| element.tag_name() == "LABEL")
+        .unwrap_or_else(|| element.clone())
+        .unchecked_into()
+}
+/// None while a date input is empty.
+fn read_value(spec: rnkit_core::LevelSpec, element: &Element) -> Option<u16> {
+    use rnkit_core::LevelSpec;
+    let field = value_field(element);
+    if field.disabled() {
+        return None;
+    }
+    let number = match spec {
+        LevelSpec::Switch | LevelSpec::Checkbox | LevelSpec::Radio => field.checked().into(),
+        LevelSpec::Select { .. } => {
+            let select = element.unchecked_ref::<web_sys::HtmlSelectElement>();
+            return u16::try_from(select.selected_index()).ok();
+        }
+        LevelSpec::Date => field.value_as_number() / DAY - rnkit_core::FIRST_DAY as f64,
+        LevelSpec::Time => field.value_as_number() / 60_000.,
+        LevelSpec::Slider { .. } | LevelSpec::Progress { .. } => {
+            show_position(&field);
+            field.value_as_number()
+        }
+    };
+    number.is_finite().then_some(number as u16)
+}
 fn show_position(field: &HtmlInputElement) {
     let read = |value: String| value.parse::<f64>().unwrap_or(0.);
     let (min, max) = (read(field.min()), read(field.max()));
@@ -434,6 +468,18 @@ impl Dom {
             Kind::Level(LevelSpec::Progress { .. }) => {
                 ("progress", "display:block;margin:0;border:0")
             }
+            Kind::Level(LevelSpec::Checkbox | LevelSpec::Radio) => (
+                "label",
+                "display:inline-flex;align-items:center;gap:8px;font-size:1.0625rem",
+            ),
+            Kind::Level(LevelSpec::Select { .. }) => (
+                "select",
+                "display:block;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:1.0625rem",
+            ),
+            Kind::Level(LevelSpec::Date | LevelSpec::Time) => (
+                "input",
+                "display:block;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:1.0625rem",
+            ),
             Kind::Level(_) => ("input", "display:block;margin:0"),
             Kind::Scroll(s) => (
                 "div",
@@ -616,6 +662,18 @@ impl Dom {
                     element.set_attribute("class", "rnkit-progress")?;
                     element.set_attribute("max", &max.to_string())?;
                 }
+                LevelSpec::Checkbox | LevelSpec::Radio => {
+                    let radio = spec == LevelSpec::Radio;
+                    let mark = self.mount.document.create_element("input")?;
+                    mark.set_attribute("type", if radio { "radio" } else { "checkbox" })?;
+                    mark.set_attribute("style", "margin:0;inline-size:1.1em;block-size:1.1em")?;
+                    let words = self.mount.document.create_element("span")?;
+                    element.append_child(&mark)?;
+                    element.append_child(&words)?;
+                }
+                LevelSpec::Select { .. } => {}
+                LevelSpec::Date => element.set_attribute("type", "date")?,
+                LevelSpec::Time => element.set_attribute("type", "time")?,
             }
             if spec.interactive() {
                 let events = self.events.clone();
@@ -623,14 +681,7 @@ impl Dom {
                     let Some(target) = event.current_target() else {
                         return;
                     };
-                    let field = target.unchecked_ref::<HtmlInputElement>();
-                    if !field.disabled() {
-                        let n = if spec == LevelSpec::Switch {
-                            u16::from(field.checked())
-                        } else {
-                            show_position(field);
-                            field.value_as_number() as u16
-                        };
+                    if let Some(n) = read_value(spec, target.unchecked_ref()) {
                         events.adjust(id, n);
                     }
                 });
@@ -1166,6 +1217,7 @@ impl Renderer for Dom {
         if self.controls[&id].level.is_some() {
             if let Some(color) = paint.foreground {
                 let color = format!("#{:06x}", color.argb() & 0xffffff);
+                css.set_property("accent-color", &color).unwrap();
                 css.set_property("--rnkit-tint", &color).unwrap();
             }
             return;
@@ -1225,6 +1277,26 @@ impl Renderer for Dom {
             };
             title.set_text_content(Some(value));
             return;
+        }
+        if let Some(rnkit_core::LevelSpec::Checkbox | rnkit_core::LevelSpec::Radio) = control.level
+        {
+            let words = element.last_element_child().expect("checkbox label");
+            words.set_text_content(Some(value));
+            return;
+        }
+        let mut value = value;
+        if let Some(rnkit_core::LevelSpec::Select { .. }) = control.level {
+            let field = element.unchecked_ref::<web_sys::HtmlSelectElement>();
+            let now = field.selected_index();
+            let mut parts = value.split(rnkit_core::ITEM_SEPARATOR);
+            value = parts.next().unwrap_or_default();
+            element.set_text_content(None);
+            for item in parts {
+                let option = self.mount.document.create_element("option").unwrap();
+                option.set_text_content(Some(item));
+                element.append_child(&option).expect("add an option");
+            }
+            field.set_selected_index(now.max(0));
         }
         if control.pressable || control.level.is_some() {
             element
@@ -1286,15 +1358,23 @@ impl Renderer for Dom {
             rnkit_core::LevelSpec::Progress { .. } => {
                 el.set_attribute("value", &n.to_string()).unwrap()
             }
+            rnkit_core::LevelSpec::Checkbox | rnkit_core::LevelSpec::Radio => {
+                value_field(el).set_checked(n != 0)
+            }
+            rnkit_core::LevelSpec::Select { .. } => el
+                .unchecked_ref::<web_sys::HtmlSelectElement>()
+                .set_selected_index(n.into()),
+            rnkit_core::LevelSpec::Date => value_field(el)
+                .set_value_as_number((rnkit_core::FIRST_DAY + i64::from(n)) as f64 * DAY),
+            rnkit_core::LevelSpec::Time => {
+                value_field(el).set_value_as_number(f64::from(n) * 60_000.)
+            }
         }
     }
     fn set_enabled(&mut self, id: ViewId, enabled: bool) {
         let control = &self.controls[&id];
         if control.level.is_some() {
-            control
-                .element
-                .unchecked_ref::<HtmlInputElement>()
-                .set_disabled(!enabled);
+            value_field(&control.element).set_disabled(!enabled);
             return;
         }
         self.controls[&id]

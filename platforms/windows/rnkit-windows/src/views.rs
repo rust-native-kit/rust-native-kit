@@ -12,9 +12,11 @@ use rnkit_windows_sdk::{
     Microsoft::UI::Xaml::{
         Automation::AutomationProperties,
         Controls::{
-            Button, Control, ControlTemplate, Grid, Orientation, Panel, Primitives::ButtonBase,
-            ProgressBar, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider, StackPanel,
-            TextBlock, TextBox, ToggleSwitch,
+            Button, CheckBox, ComboBox, Control, ControlTemplate, DatePicker, Grid, Orientation,
+            Panel,
+            Primitives::{ButtonBase, ToggleButton},
+            ProgressBar, RadioButton, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider,
+            StackPanel, TextBlock, TextBox, TimePicker, ToggleSwitch,
         },
         CornerRadius, DependencyObject, DependencyProperty, DependencyPropertyChangedCallback,
         FocusState, FrameworkElement, HorizontalAlignment,
@@ -232,6 +234,10 @@ enum ValueView {
     Toggle(ToggleSwitch),
     Slider(Slider),
     Progress(ProgressBar),
+    Mark(ToggleButton),
+    Select(ComboBox),
+    Date(DatePicker),
+    Time(TimePicker),
 }
 
 /// Every platform shows the same switch, track and knob. These resources set
@@ -241,6 +247,36 @@ fn level_resources(
     tint: u32,
 ) -> Result<rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary> {
     let xaml = include_str!("Level.xaml").replace("$TINT", &format!("#{tint:08X}"));
+    XamlReader::Load(&HSTRING::from(xaml))?.cast()
+}
+
+/// The parts of a checkbox and a radio button that show that it is on.
+const TINTED: &[&str] = &[
+    "CheckBoxCheckBackgroundFillChecked",
+    "CheckBoxCheckBackgroundFillCheckedPointerOver",
+    "CheckBoxCheckBackgroundFillCheckedPressed",
+    "CheckBoxCheckBackgroundStrokeChecked",
+    "CheckBoxCheckBackgroundStrokeCheckedPointerOver",
+    "CheckBoxCheckBackgroundStrokeCheckedPressed",
+    "RadioButtonOuterEllipseCheckedFill",
+    "RadioButtonOuterEllipseCheckedFillPointerOver",
+    "RadioButtonOuterEllipseCheckedFillPressed",
+    "RadioButtonOuterEllipseCheckedStroke",
+    "RadioButtonOuterEllipseCheckedStrokePointerOver",
+    "RadioButtonOuterEllipseCheckedStrokePressed",
+];
+/// The box of a select, date or time picker goes away: the app draws its own.
+/// The rest keeps the colors of the system until the app sets one.
+fn choice_resources(
+    tint: Option<u32>,
+) -> Result<rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary> {
+    let tinted = tint.map_or_else(String::new, |tint| {
+        TINTED
+            .iter()
+            .map(|key| format!(r##"<SolidColorBrush x:Key="{key}" Color="#{tint:08X}" />"##))
+            .collect()
+    });
+    let xaml = include_str!("Choice.xaml").replace("$TINTED", &tinted);
     XamlReader::Load(&HSTRING::from(xaml))?.cast()
 }
 
@@ -258,6 +294,85 @@ impl Level {
         use rnkit_renderer::LevelSpec;
         let writing = Rc::new(Cell::new(false));
         let (view, element, event): (_, FrameworkElement, _) = match spec {
+            LevelSpec::Checkbox | LevelSpec::Radio => {
+                let view: ToggleButton = if spec == LevelSpec::Radio {
+                    RadioButton::new()?.cast()?
+                } else {
+                    CheckBox::new()?.cast()?
+                };
+                view.SetFontSize(17.0)?;
+                view.SetMinWidth(0.0)?;
+                view.SetMinHeight(0.0)?;
+                let callback = Local::new((writing.clone(), send.clone()));
+                let event = view.Click(move |sender, _| {
+                    if let Some(c) = callback.try_get()
+                        && !c.0.get()
+                        && let Some(sender) = sender.as_ref()
+                        && let Ok(n) = sender.cast::<ToggleButton>().and_then(|s| s.IsChecked())
+                    {
+                        (c.1)(id, n.into());
+                    }
+                })?;
+                let element = view.cast()?;
+                (ValueView::Mark(view), element, Some(event))
+            }
+            LevelSpec::Select { .. } => {
+                let view = ComboBox::new()?;
+                view.SetFontSize(17.0)?;
+                view.SetMinWidth(0.0)?;
+                view.SetMinHeight(0.0)?;
+                let callback = Local::new((writing.clone(), send.clone()));
+                let event = view.SelectionChanged(move |sender, _| {
+                    if let Some(c) = callback.try_get()
+                        && !c.0.get()
+                        && let Some(sender) = sender.as_ref()
+                        && let Ok(n) = sender.cast::<ComboBox>().and_then(|s| s.SelectedIndex())
+                        && let Ok(n) = u16::try_from(n)
+                    {
+                        (c.1)(id, n);
+                    }
+                })?;
+                let element = view.cast()?;
+                (ValueView::Select(view), element, Some(event))
+            }
+            LevelSpec::Date => {
+                let view = DatePicker::new()?;
+                view.SetFontSize(17.0)?;
+                view.SetMinWidth(0.0)?;
+                view.SetMinHeight(0.0)?;
+                view.SetMinYear(ticks(0))?;
+                let callback = Local::new((writing.clone(), send.clone()));
+                let event = view.DateChanged(move |_, args| {
+                    if let Some(c) = callback.try_get()
+                        && !c.0.get()
+                        && let Some(args) = args.as_ref()
+                        && let Ok(date) = args.NewDate()
+                    {
+                        let days = date.universal_time.div_euclid(DAY) - DAYS_1900;
+                        (c.1)(id, days.clamp(0, i64::from(u16::MAX)) as u16);
+                    }
+                })?;
+                let element = view.cast()?;
+                (ValueView::Date(view), element, Some(event))
+            }
+            LevelSpec::Time => {
+                let view = TimePicker::new()?;
+                view.SetFontSize(17.0)?;
+                view.SetMinWidth(0.0)?;
+                view.SetMinHeight(0.0)?;
+                let callback = Local::new((writing.clone(), send.clone()));
+                let event = view.TimeChanged(move |_, args| {
+                    if let Some(c) = callback.try_get()
+                        && !c.0.get()
+                        && let Some(args) = args.as_ref()
+                        && let Ok(time) = args.NewTime()
+                    {
+                        (c.1)(id, (time.duration / MINUTE).clamp(0, 1439) as u16);
+                    }
+                })?;
+                let element = view.cast()?;
+                (ValueView::Time(view), element, Some(event))
+            }
             LevelSpec::Switch => {
                 let view = ToggleSwitch::new()?;
                 view.SetOnContent(None)?;
@@ -301,7 +416,12 @@ impl Level {
                 (ValueView::Progress(view), element, None)
             }
         };
-        element.SetResources(&level_resources(LEVEL_ON)?)?;
+        element.SetResources(&match spec {
+            LevelSpec::Switch | LevelSpec::Slider { .. } | LevelSpec::Progress { .. } => {
+                level_resources(LEVEL_ON)?
+            }
+            _ => choice_resources(None)?,
+        })?;
         Ok((
             Native::Level(Box::new(Self {
                 view,
@@ -317,9 +437,64 @@ impl Level {
             ValueView::Toggle(v) => v.SetIsOn(n != 0),
             ValueView::Slider(v) => v.SetValue2(n.into()),
             ValueView::Progress(v) => v.SetValue2(n.into()),
+            ValueView::Mark(v) => v.SetIsChecked(Some(n != 0)),
+            ValueView::Select(v) => v.SetSelectedIndex(n.into()),
+            ValueView::Date(v) => v.SetDate(ticks(n)),
+            ValueView::Time(v) => v.SetTime(windows_time::TimeSpan {
+                duration: i64::from(n) * MINUTE,
+            }),
         };
         self.writing.set(false);
         result
+    }
+    fn tinted(
+        &self,
+        tint: u32,
+    ) -> Result<rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary> {
+        match self.view {
+            ValueView::Toggle(_) | ValueView::Slider(_) | ValueView::Progress(_) => {
+                level_resources(tint)
+            }
+            _ => choice_resources(Some(tint)),
+        }
+    }
+    /// A checkbox shows its label, and a select takes its items from it.
+    fn label(&self, element: &FrameworkElement, label: &str) -> Result<()> {
+        let mut name = label;
+        match &self.view {
+            ValueView::Mark(v) => {
+                return v.SetContent(&PropertyValue::CreateString(&HSTRING::from(label))?);
+            }
+            ValueView::Select(v) => {
+                let mut parts = label.split(rnkit_renderer::ITEM_SEPARATOR);
+                name = parts.next().unwrap_or_default();
+                let now = v.SelectedIndex()?;
+                let items = v.Items()?;
+                self.writing.set(true);
+                let filled = (|| {
+                    items.Clear()?;
+                    for item in parts {
+                        items.Append(&PropertyValue::CreateString(&HSTRING::from(item))?)?;
+                    }
+                    v.SetSelectedIndex(now)
+                })();
+                self.writing.set(false);
+                filled?;
+            }
+            _ => {}
+        }
+        AutomationProperties::SetName(element, &HSTRING::from(name))
+    }
+}
+
+// Windows counts 100-nanosecond ticks from the year 1601.
+const MINUTE: i64 = 60 * 10_000_000;
+const DAY: i64 = 24 * 60 * MINUTE;
+const DAYS_1900: i64 = 134_774 + rnkit_renderer::FIRST_DAY;
+/// Noon, so that a time zone cannot move the day.
+fn ticks(day: u16) -> windows_time::DateTime {
+    windows_time::DateTime {
+        universal_time: (i64::from(day) + DAYS_1900) * DAY + DAY / 2,
     }
 }
 
@@ -734,8 +909,8 @@ impl Views {
                         Native::Presentation(page) => {
                             page.title.replace(value);
                         }
-                        Native::Level(_) => {
-                            AutomationProperties::SetName(&self.control(*id).element, &value)?
+                        Native::Level(level) => {
+                            level.label(&self.control(*id).element, &value.to_string_lossy())?
                         }
                         Native::Action(action) => {
                             AutomationProperties::SetName(&action.button, &value)?
@@ -1371,11 +1546,9 @@ impl Views {
                     button.ClearValue(&Control::CornerRadiusProperty()?)?;
                 }
             }
-            Native::Level(_) => {
+            Native::Level(level) => {
                 if let Some(tint) = paint.foreground {
-                    control
-                        .element
-                        .SetResources(&level_resources(tint.argb())?)?;
+                    control.element.SetResources(&level.tinted(tint.argb())?)?;
                 }
             }
             Native::Action(_)

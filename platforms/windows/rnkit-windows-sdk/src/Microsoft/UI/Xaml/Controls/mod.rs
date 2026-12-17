@@ -103482,7 +103482,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(all(feature = "UI_Composition", feature = "_rnkit_controls"))]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl CheckBox {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -116488,7 +116487,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(all(feature = "UI_Composition", feature = "_rnkit_controls"))]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl ComboBox {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -166292,7 +166290,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl DatePicker {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -179172,7 +179169,6 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IUnknown,
     windows_core::IInspectable
 );
-#[cfg(feature = "UI_Xaml_Controls")]
 impl DatePickerValueChangedEventArgs {
     pub fn OldDate(&self) -> windows_core::Result<windows_time::DateTime> {
         unsafe {
@@ -338157,7 +338153,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl ItemsControl {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -596873,7 +596868,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(all(feature = "UI_Composition", feature = "_rnkit_controls"))]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl RadioButton {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -621119,6 +621113,7 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
+#[cfg(feature = "UI_Xaml_Controls")]
 impl RefreshContainer {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -784107,7 +784102,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl TimePicker {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -796239,7 +796233,6 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IUnknown,
     windows_core::IInspectable
 );
-#[cfg(feature = "UI_Xaml_Controls")]
 impl TimePickerValueChangedEventArgs {
     pub fn OldTime(&self) -> windows_core::Result<windows_time::TimeSpan> {
         unsafe {

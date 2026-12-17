@@ -5,7 +5,7 @@ use rnkit_android_sdk::{
     android::{
         content::Context,
         view::{View, ViewGroup},
-        widget::{Button, FrameLayout},
+        widget::{Button, FrameLayout, HorizontalScrollView, ScrollView},
     },
     extend_local,
     java::lang::String as JavaString,
@@ -96,6 +96,27 @@ fn build<'a>(env: Env<'a>, context: &'a Context, action: Action) -> &'a FrameLay
         });
     });
     class.new_context(env, action, context)
+}
+
+/// The system waits before a button in a scroll view looks pressed, in case
+/// the finger scrolls. Show the press at once. Scrolling still cancels it.
+pub(super) fn scroller<'a>(
+    env: Env<'a>,
+    context: &'a Context,
+    horizontal: bool,
+) -> &'a FrameLayout {
+    struct Prompt;
+    if horizontal {
+        let class = extend_local::<HorizontalScrollView, Prompt>(env, |class| {
+            class.should_delay_child_pressed_state(|_, _| false);
+        });
+        class.new_context(env, Prompt, context).upcast()
+    } else {
+        let class = extend_local::<ScrollView, Prompt>(env, |class| {
+            class.should_delay_child_pressed_state(|_, _| false);
+        });
+        class.new_context(env, Prompt, context).upcast()
+    }
 }
 
 pub(super) fn create<'a>(

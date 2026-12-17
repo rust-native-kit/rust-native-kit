@@ -21,7 +21,7 @@ web-sys = { version = "0.3.107", features = [
     "Navigator", "Storage", "History", "Location", "Url", "RequestMode", "ResizeObserver", "console", "Request", "RequestInit", "RequestCredentials", "Headers", "Response", "AbortController", "AbortSignal",
     "Blob", "CanvasRenderingContext2d", "HtmlCanvasElement", "ImageBitmap",
     "Document", "DomTokenList", "Element", "HtmlCollection", "HtmlElement", "CssStyleDeclaration", "EventTarget", "HtmlDialogElement", "HtmlButtonElement",
-    "Node","Performance", "Window", "Event", "HtmlInputElement", "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "FocusOptions", "MediaQueryList", "MutationObserver", "MutationObserverInit", "PointerEvent", "MouseEvent", "DomRect",
+    "Node","Performance", "Window", "Event", "HtmlInputElement", "HtmlSelectElement", "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "FocusOptions", "MediaQueryList", "MutationObserver", "MutationObserverInit", "PointerEvent", "MouseEvent", "DomRect",
 ] }
 rnkit-web-sdk.workspace = true
 rnkit-core.workspace = true

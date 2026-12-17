@@ -36,6 +36,11 @@ impl Binding {
             LevelSpec::Switch => 0,
             LevelSpec::Slider { .. } => 1,
             LevelSpec::Progress { .. } => 2,
+            LevelSpec::Checkbox => 3,
+            LevelSpec::Radio => 4,
+            LevelSpec::Select { .. } => 5,
+            LevelSpec::Date => 6,
+            LevelSpec::Time => 7,
         };
         let token = if spec.interactive() {
             LISTENERS.with(|r| r.insert(listener))

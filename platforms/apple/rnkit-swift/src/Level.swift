@@ -152,6 +152,7 @@ private final class LevelOwner: NSObject {
             slider.minValue = Double(low)
             slider.isContinuous = true
             view = slider
+        case 3...7: view = makeChoice(kind)
         default:
             let bar = Bar(frame: .zero)
             bar.style = .bar
@@ -174,6 +175,9 @@ private final class LevelOwner: NSObject {
             for state in [UIControl.State.normal, .highlighted] { slider.setThumbImage(knobImage(), for: state) }
             view = slider
             control = slider
+        case 3...7:
+            view = makeChoice(kind)
+            control = view
         default:
             let bar = UIProgressView(progressViewStyle: .default)
             bar.trackTintColor = Look.off
@@ -182,7 +186,8 @@ private final class LevelOwner: NSObject {
         }
         #endif
         super.init()
-        tint(Look.on)
+        // The other controls keep the colors of the system until the app sets one.
+        if !(control is Choice) { tint(Look.on) }
         #if os(macOS)
         if let control = control as? NSControl {
             control.target = self
@@ -195,6 +200,7 @@ private final class LevelOwner: NSObject {
 
     func tint(_ argb: UInt32) {
         let color = Look.rgb(argb)
+        (control as? Choice)?.tint(color)
         #if os(macOS)
         (control as? Toggle)?.tint = color
         (control as? Bar)?.tint = color
@@ -213,14 +219,18 @@ private final class LevelOwner: NSObject {
         if sending { return }
         let n: UInt16
         #if os(macOS)
-        if let toggle = control as? Toggle {
+        if let picker = control as? Choice {
+            n = picker.choice
+        } else if let toggle = control as? Toggle {
             n = toggle.state == .on ? 1 : 0
         } else if let slider = control as? NSSlider {
             n = UInt16(slider.doubleValue.rounded())
             slider.doubleValue = Double(n)
         } else { return }
         #else
-        if let toggle = control as? UISwitch {
+        if let picker = control as? Choice {
+            n = picker.choice
+        } else if let toggle = control as? UISwitch {
             n = toggle.isOn ? 1 : 0
         } else if let slider = control as? UISlider {
             n = UInt16(slider.value.rounded())
@@ -235,6 +245,7 @@ private final class LevelOwner: NSObject {
         sending = true
         defer { sending = false }
         last = n
+        (control as? Choice)?.choice = n
         #if os(macOS)
         (control as? Toggle)?.state = n == 0 ? .off : .on
         (control as? NSSlider)?.doubleValue = Double(n)
@@ -271,6 +282,7 @@ public func enableLevel(_ owner: UnsafeMutableRawPointer, _ enabled: Bool) {
 public func labelLevel(_ owner: UnsafeMutableRawPointer, _ bytes: UnsafePointer<UInt8>, _ len: Int) {
     let view = Unmanaged<LevelOwner>.fromOpaque(owner).takeUnretainedValue().control
     let label = String(decoding: UnsafeBufferPointer(start: bytes, count: len), as: UTF8.self)
+    if let picker = view as? Choice { return picker.name(label) }
     #if os(macOS)
     view.setAccessibilityLabel(label)
     #else

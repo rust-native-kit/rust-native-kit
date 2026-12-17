@@ -303,7 +303,7 @@ impl Default for IosScroll {
         Self {
             bounces: true,
             directional_lock: true,
-            delays_content_touches: true,
+            delays_content_touches: false,
             can_cancel_content_touches: true,
         }
     }

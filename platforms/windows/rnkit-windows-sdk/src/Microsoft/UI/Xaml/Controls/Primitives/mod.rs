@@ -141399,7 +141399,6 @@ windows_core::imp::required_hierarchy!(
     super::super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls_Primitives")]
 impl Selector {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -170807,7 +170806,6 @@ windows_core::imp::required_hierarchy!(
     super::super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls_Primitives")]
 impl ToggleButton {
     pub fn PopulatePropertyInfo<P1>(
         &self,
