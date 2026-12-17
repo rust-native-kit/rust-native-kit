@@ -77,7 +77,7 @@ pub(crate) fn run(manifest: &Path, target: Option<Target>, dry_run: bool, yes: b
         println!("Nothing to clean.");
         return Ok(());
     }
-    println!("Build output of {}", root.display());
+    println!("Build output of {}", rnkit_dev::shown_path(root));
     for (bytes, path, kind) in &found {
         println!("  {:>9}  {:<26} {kind}", readable(*bytes), path.display());
     }

@@ -62,9 +62,9 @@ struct Preview {
     edits: Option<Vec<u8>>,
     health: Option<Rc<Cell<Option<bool>>>>,
     /// A guest that trapped takes no more input until the next update.
-    stopped: bool,
+    halted: bool,
     /// The last staged guest trapped before its first screen.
-    crashed: bool,
+    stopped: bool,
 }
 impl Preview {
     fn input(&mut self, r: &mut dyn Renderer, input: Input) -> Result<bool, String> {
@@ -72,13 +72,13 @@ impl Preview {
         let result = guest.with_dependent_mut(|_, screen| {
             let token = screen.attachment();
             #[cfg(feature = "dev")]
-            if self.stopped {
+            if self.halted {
                 return Ok(false);
             }
             let result = screen.input(&token, &input.bytes()).map(<[u8]>::to_vec);
             print(&screen.output());
             let batch = &result.map_err(|e| {
-                self.stopped = true;
+                self.halted = true;
                 format!("the app stopped: {e:?}. Save a fix, or press r to reload it")
             })?;
             let changed = !rnkit_vm_bridge::decode(batch)?.is_empty();
@@ -101,10 +101,10 @@ impl Session for Preview {
         self.health.as_ref().is_some_and(|h| h.get() == Some(false))
     }
     fn stopped(&self) -> bool {
-        self.crashed
+        self.stopped
     }
     fn stage(&mut self, image: &[u8]) -> Result<(), String> {
-        self.crashed = false;
+        self.stopped = false;
         let module = Module::load(image)?;
         if self.active.is_none() {
             mark_start();
@@ -126,7 +126,7 @@ impl Session for Preview {
             )
         })
         .map_err(|e| {
-            self.crashed = matches!(e, Error::Guest(_));
+            self.stopped = matches!(e, Error::Guest(_));
             format!("startup failed: {e:?}")
         })?;
         self.edits = None;
@@ -158,7 +158,7 @@ impl Session for Preview {
             health.set(Some(installed.is_ok()));
         }
         installed?;
-        self.stopped = false;
+        self.halted = false;
         self.active = Some(candidate);
         Ok(())
     }
@@ -192,8 +192,8 @@ pub fn register() {
             staged: None,
             edits: None,
             health: None,
+            halted: false,
             stopped: false,
-            crashed: false,
         })
     });
 }
@@ -208,8 +208,8 @@ pub fn launch(image: &[u8], health: Rc<Cell<Option<bool>>>) -> Result<(), String
         staged: None,
         edits: None,
         health: Some(health),
+        halted: false,
         stopped: false,
-        crashed: false,
     };
     app.stage(image)?;
     preview::queue(Box::new(move |ids| {

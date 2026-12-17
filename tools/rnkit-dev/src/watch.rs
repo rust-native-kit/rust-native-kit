@@ -87,6 +87,11 @@ impl Pending {
         }
         let mut changed = false;
         for path in &event.paths {
+            // A build that creates its output folder also changes the parent.
+            // Every source inside reports its own event.
+            if matches!(event.kind, EventKind::Modify(_)) && path.is_dir() {
+                continue;
+            }
             let extra_path = extra.iter().any(|base| {
                 path.strip_prefix(base)
                     .is_ok_and(|p| !p.starts_with("target"))

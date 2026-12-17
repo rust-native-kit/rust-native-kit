@@ -117,6 +117,11 @@ fn rust_targets(directory: &Path, code: &'static str, label: &str, triples: &[&s
         .copied()
         .filter(|triple| !installed(directory, triple))
         .collect::<Vec<_>>();
+    let hint = if present("rustc") {
+        "Install these targets with the toolchain that provides rustc"
+    } else {
+        "Install Rust first"
+    };
     let shown = if missing.is_empty() {
         triples
     } else {
@@ -126,7 +131,7 @@ fn rust_targets(directory: &Path, code: &'static str, label: &str, triples: &[&s
         code,
         format!("{label} ({})", shown.join(", ")),
         missing.is_empty(),
-        "Install these targets with the toolchain that provides rustc",
+        hint,
     )
     .fix(Fix::rust_targets(&missing))
 }

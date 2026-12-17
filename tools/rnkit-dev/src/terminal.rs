@@ -75,9 +75,17 @@ pub(crate) fn tool(line: &str) {
     lines(line);
 }
 
+/// A path without the prefix that Windows adds to a resolved one.
+pub fn shown(path: &Path) -> String {
+    let path = path.display().to_string();
+    match path.strip_prefix(r"\\?\") {
+        Some(rest) if !rest.starts_with("UNC") => rest.to_owned(),
+        _ => path,
+    }
+}
 /// Show source locations the way the developer knows them.
 pub(crate) fn project(root: &Path) {
-    let _ = PROJECT.set(format!("{}{}", root.display(), std::path::MAIN_SEPARATOR));
+    let _ = PROJECT.set(format!("{}{}", shown(root), std::path::MAIN_SEPARATOR));
 }
 
 /// The native build starts the app once before the reloadable build takes

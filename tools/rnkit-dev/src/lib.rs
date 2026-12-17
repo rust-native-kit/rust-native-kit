@@ -17,7 +17,7 @@ mod logs;
 mod mobile;
 mod session;
 mod terminal;
-pub use terminal::{can_ask, confirm};
+pub use terminal::{can_ask, confirm, shown as shown_path};
 mod vm;
 pub use vm::release_image;
 mod watch;
@@ -124,7 +124,11 @@ impl Launch {
                     "This rnkit CLI is a debug build. Use the installed release CLI for faster reloads."
                 );
             }
-            println!("Watching {} for {} changes", root.display(), target.name());
+            println!(
+                "Watching {} for {} changes",
+                terminal::shown(root),
+                target.name()
+            );
         }
         loop {
             if rebuild {

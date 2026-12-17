@@ -1,5 +1,22 @@
 # Command line
 
+| Command | What it does |
+| --- | --- |
+| `rnkit init my-app` | Creates an app |
+| `rnkit doctor` | Shows what each platform needs and offers to install it |
+| `rnkit devices` | Lists phones, simulators and emulators |
+| `rnkit dev ios` | Runs the app and reloads it when you save. See the [keys](../start/run.md#keys-while-rnkit-dev-runs) |
+| `rnkit run ios` | Runs the app once |
+| `rnkit build ios` | Builds a release |
+| `rnkit test` | Runs tests |
+| `rnkit target add web` | Adds a platform to an app |
+| `rnkit upgrade` | Updates the CLI and the kit version of the app together |
+| `rnkit clean` | Shows what build output takes up, then deletes it after a question |
+
+Add `--help` to any command for its options.
+
+## For editors, scripts and CI
+
 Search the API and read project information from an editor, a script or CI.
 
 ```sh
@@ -35,7 +52,7 @@ rnkit test --locked --filter changing_pages --json
 ```
 
 - `context` lists the configured targets, the selected host paths, and versions of `rust-native-kit` found in Cargo.lock. Multiple versions are reported together. The scan reads app metadata and file names, skips symbolic links and build output, and bounds the listing at 128 files. It never compiles code. Check `truncated` and the lock's `source` before relying on the results.
-- `doctor` validates project settings. JSON also reports tool availability for each target. Add `--tools` to require the reported tools. Use `--target ios --ios-device` for the device SDK. Tool presence alone cannot establish compiler compatibility or signing readiness.
+- `doctor` validates project settings and reports the tools of each target. Every entry in `checks` has a `name`, a `suggestion` and `required`. `buildsHere` is false for a platform that needs another operating system, and such a platform does not fail the report unless you select it. Add `--tools` to fail on missing tools, or `--install` to install them without a question. Use `--target ios --ios-device` for the device SDK. Tool presence alone cannot establish compiler compatibility or signing readiness.
 - On a failed type check, `check --json` can report up to 32 compiler codes, relative source locations and explanation links. The ordinary command shows the compiler's full diagnostic.
 - `build --json` reports the target, Rust triple, stage, elapsed time and relative artifact path. Both `check --release` and `build --release` reject active RNKit development dependencies, including indirect ones. Builds that write the same platform host run sequentially.
 - `test --json` reports counts for the standard Rust test harness and a separate host build result. Custom harness counts may be unavailable. A filter matching zero standard tests fails with `NO_MATCHING_TESTS`.

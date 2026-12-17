@@ -45,7 +45,11 @@ fn claim_in(dir: &Path, target: Target, device: &Device, project: &Path) -> Resu
         Ok(()) => {
             let _ = fs::write(
                 &note,
-                format!("{} (pid {})", project.display(), std::process::id()),
+                format!(
+                    "{} (pid {})",
+                    crate::terminal::shown(project),
+                    std::process::id()
+                ),
             );
             Ok(Some(Claim { _lock: lock, note }))
         }

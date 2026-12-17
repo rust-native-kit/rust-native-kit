@@ -17,7 +17,39 @@ rnkit test --target web --locked
 rnkit test reader_pages web --locked --json
 ```
 
-In an interactive terminal, `rnkit dev ios` and `rnkit run ios` list paired iPhones, iPads and available simulators. Type a model, OS version or ID prefix to filter and press Enter to select. Physical devices require Xcode pairing, Developer Mode, an Apple Development certificate and a matching local provisioning profile. The CLI signs a temporary copy. The iOS device service supports USB and Xcode-paired wireless devices.
+Every command works from any folder inside the app.
+
+## Keys while `rnkit dev` runs
+
+Saving a file reloads the app. These keys do the rest.
+
+| Key | What it does |
+| --- | --- |
+| `r` | Builds the source again and reloads the app, keeping its state |
+| `R` | Builds the native app again and starts it with fresh state |
+| `d` | Opens [DevTools](../devtools.md) for this app |
+| `h` | Shows the keys |
+| `q` | Stops the session |
+
+If the new code panics while it starts, the app keeps the last working screen. Fix the code and save again.
+
+## Print from the app
+
+`println!`, `eprintln!`, `dbg!` and panic messages appear in the same terminal on every platform, marked with `app |`. On the web, so do `console.log` and browser errors.
+
+```text
+app | count is 2
+app | panicked at src/app.rs:15:85:
+app | index out of bounds: the len is 0 but the index is 2
+```
+
+On a real iPhone the output needs the live connection that `rnkit dev` opens over USB or Wi-Fi. A release build prints nothing there.
+
+## Choose a device
+
+`rnkit devices` lists the phones, simulators and emulators that are ready. An emulator that runs without a window is marked. Only one `rnkit dev` can use a device at a time.
+
+In an interactive terminal, `rnkit dev ios` and `rnkit run ios` list paired iPhones, iPads and available simulators. Type a model, OS version or ID prefix to filter and press Enter to select. A real device needs Xcode pairing, Developer Mode and an Apple Development certificate. `rnkit doctor ios` checks all three. If no signing profile covers the app, the CLI offers to create one through Xcode. This registers the app and the device with your Apple account. With several teams, set `team` under [`[package.metadata.rnkit.ios]`](settings.md). The CLI signs a temporary copy. The iOS device service supports USB and Xcode-paired wireless devices.
 
 On Android, select an authorized adb device, running emulator or installed AVD. The CLI starts a stopped AVD when selected. Wireless devices must already be paired and visible to adb. Run `rnkit devices ios` or `rnkit devices android` to see the selection IDs. Pass `--device ID` for unattended operation. A running session stays pinned to the selected device. UI tests use booted simulators and authorized adb devices.
 

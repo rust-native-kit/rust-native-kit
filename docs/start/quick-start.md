@@ -11,7 +11,7 @@ cargo install rnkit
 rustup target add wasm32-unknown-unknown
 ```
 
-Run `rnkit doctor` to see which platform tools are installed and which are missing.
+Run `rnkit doctor` to see which platform tools are installed. For a missing one it shows the command that adds it and asks whether to run it.
 
 ## 2. Create an app
 

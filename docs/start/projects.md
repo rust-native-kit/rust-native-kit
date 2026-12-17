@@ -16,13 +16,13 @@ rnkit build web --locked
 
 Run `rnkit init my-app` in an interactive terminal to choose a starter and then platforms with the arrow keys, Space and Enter. Passing `--targets` skips the picker and uses the reader unless you specify `--example`. For the current directory use `rnkit init . --name reader --targets web`. Pass `--ai` to include AGENTS.md. Init checks for conflicts before writing. Use `--kit-path <checkout>` when the CLI was built elsewhere. Keep the SDK and app in the same relative locations or update the local workspace dependency paths in Cargo.toml.
 
-The first build suggestion in the CLI and generated README uses the first selected target if its host OS matches. Otherwise it looks for the local desktop and then another selected target supported on this OS. Tool availability is checked separately by `rnkit doctor --target <target> --tools`.
+The first build suggestion in the CLI and generated README uses the first selected target if its host OS matches. Otherwise it looks for the local desktop and then another selected target supported on this OS. `rnkit doctor <platform>` checks the tools.
 
 Start with the platforms you need. Later, run `rnkit target add ios,android` from the application directory. The command keeps existing hosts, source files and custom profile settings. If a new file would conflict, it stops before installing the requested hosts. Run `rnkit check --target ios` with the appropriate toolchain or `cargo generate-lockfile` to resolve new dependencies before using `--locked`. Review the resulting lockfile.
 
 The new application owns a Cargo workspace. Edit [the reader](../../tools/rnkit-build/templates/src/screens/reader.rs), its [model](../../tools/rnkit-build/templates/src/model.rs) and the selected [native entry points](../../tools/rnkit-build/templates/hosts). Each host links the same app crate. The template contains a single reader screen with two controls and a page label.
 
-Run `rnkit doctor` from any directory for an environment report. Inside an app, it checks that project's settings and host files. The install scripts add Cargo's binary directory to the user PATH when missing. Alternatively use `cargo install --locked --path tools/rnkit` with Cargo already on PATH.
+Run `rnkit doctor` from any directory to see what each platform needs. Inside an app it also checks that project's settings and host files. It finds the Android SDK, JDK and Gradle where Android Studio, Homebrew and the Gradle wrapper put them, so `ANDROID_HOME` and `JAVA_HOME` are optional. The install scripts add Cargo's binary directory to the user PATH when missing. Alternatively use `cargo install --locked --path tools/rnkit` with Cargo already on PATH.
 
 | Platform | Develop | Build release |
 | --- | --- | --- |

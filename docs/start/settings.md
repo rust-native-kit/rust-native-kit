@@ -17,6 +17,7 @@ schemes = ["rnkit-counter"]
 [package.metadata.rnkit.ios]
 supports_tablet = true
 # high_refresh_rate = false
+# team = "ABCDE12345"
 
 [package.metadata.rnkit.android]
 orientation = "unspecified"
@@ -25,6 +26,8 @@ shrink = true
 ```
 
 RNKit sets [`CADisableMinimumFrameDurationOnPhone`](https://developer.apple.com/documentation/bundleresources/information-property-list/cadisableminimumframedurationonphone) by default in iOS builds. This lets apps request the full ProMotion range on supported iPhones. iOS chooses the actual refresh rate. To opt out, set `high_refresh_rate = false` under `[package.metadata.rnkit.ios]` and rebuild the app.
+
+Set `team` to the ten-character ID of your Apple development team when this Mac has certificates of several teams. The environment variable `RNKIT_IOS_TEAM` takes precedence.
 
 For `rnkit run` and `rnkit dev`, the device picks the first compatible CPU in
 its preference order. Standalone builds default to ARM64. See
@@ -41,7 +44,7 @@ cargo run --locked -q -p rnkit -- doctor --manifest-path examples/counter/Cargo.
 cargo run --locked -q -p rnkit -- doctor --manifest-path examples/counter/Cargo.toml --target ios
 ```
 
-`config` prints JSON. `doctor` checks the metadata, icons, selected host directories, Android launcher declarations and the web template. It does not check SDK installations, signing identities or devices. The host adapters call `config --target <name> --out-dir <build-directory>` to prepare files in a dedicated generated directory. Do not point it at a source directory. The CLI refuses to adopt a nonempty unmarked directory.
+`config` prints JSON. `doctor` checks the metadata, icons, selected host directories, Android launcher declarations and the web template. It also reports the build tools, signing certificate and paired phones of this computer. The host adapters call `config --target <name> --out-dir <build-directory>` to prepare files in a dedicated generated directory. Do not point it at a source directory. The CLI refuses to adopt a nonempty unmarked directory.
 
 | Host | Build integration |
 | --- | --- |

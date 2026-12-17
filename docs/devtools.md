@@ -1,6 +1,6 @@
 # Inspect a running app
 
-In a generated project, start `rnkit dev web`, open the app, then run `rnkit devtools --target web` in a second terminal in the same directory. Replace `web` with `macos`, `ios`, `android` or `windows` to inspect a native host. The inspector UI runs in a local browser for each target.
+Press `d` in the terminal of `rnkit dev`. From another terminal, run `rnkit devtools --target web` in the same app. Replace `web` with `macos`, `ios`, `android` or `windows` to inspect a native host. The inspector UI runs in a local browser for each target.
 
 For a macOS VM session, wait for `VM ready` and run `rnkit inspect --target macos windows` from the same app. The process ID printed by the CLI stays the same during a successful guest swap. Refresh the tree after a structural edit. The inspector sees host controls, but guest-side bindings and subscriptions may be absent.
 
