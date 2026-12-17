@@ -78,6 +78,8 @@ pub mod area;
 pub mod canvas;
 #[cfg(feature = "destination")]
 pub mod destination;
+#[cfg(feature = "device")]
+pub mod device;
 #[cfg(feature = "environment")]
 pub mod environment;
 #[cfg(feature = "level")]

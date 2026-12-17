@@ -36,7 +36,7 @@ rnkit-list.workspace = true
 rnkit-image.workspace = true
 rnkit-canvas = { workspace = true, optional = true }
 rnkit-runtime.workspace = true
-rnkit-swift = { workspace = true, features = ["list","image","scroll","press","level","area","typography","accessibility","decoration","destination","pointer","environment","motion"] }
+rnkit-swift = { workspace = true, features = ["list","image","scroll","press","level","area","typography","accessibility","decoration","destination","pointer","environment","motion","device"] }
 rnkit-platform.workspace = true
 rnkit-layout.workspace = true
 rnkit-renderer.workspace = true

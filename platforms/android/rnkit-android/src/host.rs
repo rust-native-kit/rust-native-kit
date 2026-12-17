@@ -69,6 +69,7 @@ pub fn open<V: View>(root: &FrameLayout, previous: u64, screen: impl FnOnce() ->
         }
     }
     crate::motion::install_dispatcher();
+    crate::device::connect(root);
     if previous != 0 {
         disconnect(root.env(), previous);
     }

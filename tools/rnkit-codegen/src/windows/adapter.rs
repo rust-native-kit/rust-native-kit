@@ -14,6 +14,7 @@ const GROUPS: [(&str, &str); 3] = [(CONTROLS, HOST), (PRIMITIVES, HOST), (PEERS,
 // interface definitions, inheritance, vtables and layouts stay identical.
 // Collection iterators call First and must retain their implementations too.
 const HOST_CLASSES: &[&str] = &[
+    "Border",
     "Button",
     "ButtonBase",
     "Canvas",
@@ -22,9 +23,15 @@ const HOST_CLASSES: &[&str] = &[
     "ContentDialogClosingEventArgs",
     "Control",
     "ControlTemplate",
+    "DatePickedEventArgs",
+    "DatePickerFlyout",
+    "FlyoutBase",
     "Grid",
     "Image",
+    "MenuFlyout",
+    "MenuFlyoutItem",
     "Panel",
+    "Popup",
     "ProgressBar",
     "RangeBaseValueChangedEventArgs",
     "RowDefinition",
@@ -33,6 +40,8 @@ const HOST_CLASSES: &[&str] = &[
     "StackPanel",
     "TextBlock",
     "TextBox",
+    "TimePickedEventArgs",
+    "TimePickerFlyout",
     "ToggleSwitch",
     "Viewbox",
 ];

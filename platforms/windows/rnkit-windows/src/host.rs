@@ -62,6 +62,7 @@ pub(super) fn open_configured<V: View>(
     screen: impl FnOnce() -> V,
     configure: impl FnOnce(&mut rnkit_runtime::Runtime<rnkit_renderer::commands::Commands>),
 ) -> Result<u64> {
+    crate::device::connect(root);
     if !rnkit_runtime::dispatch::is_installed() {
         use rnkit_windows_sdk::Microsoft::UI::Dispatching::DispatcherQueueHandler;
         let queue = root.DispatcherQueue()?;

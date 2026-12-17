@@ -44,6 +44,12 @@ rnkit-list-bridge.workspace = true
 rnkit-android-sdk = { workspace = true, features = [
     "android",
     "android-app",
+    "android-content-pm",
+    "android-database",
+    "android-location",
+    "android-net",
+    "java-io",
+    "java-util-function",
     "android-animation",
     "android-view-animation",
     "android-transition",

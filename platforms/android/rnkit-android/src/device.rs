@@ -1,0 +1,501 @@
+//! System features through the platform's own services, dialogs and apps.
+//! Screens of other apps answer through the Activity that Rust writes.
+use rnkit_android_sdk::{
+    Env, Exception, Global, Null, ObjectArray, PrimitiveArray, Reference,
+    android::{
+        app::{
+            Activity, AlertDialog_Builder, DatePickerDialog, DatePickerDialog_OnDateSetListener,
+            KeyguardManager, Notification_Builder, NotificationChannel, NotificationManager,
+            TimePickerDialog, TimePickerDialog_OnTimeSetListener,
+        },
+        content::{
+            ClipData, ClipboardManager, Context, DialogInterface, DialogInterface_OnCancelListener,
+            DialogInterface_OnClickListener, Intent, SharedPreferences, pm::PackageManager,
+        },
+        graphics::{Bitmap, Bitmap_CompressFormat},
+        location::{Location, LocationManager},
+        net::Uri,
+        os::Build_VERSION,
+        widget::{FrameLayout, Toast},
+    },
+    attach, catch,
+    java::{io::ByteArrayOutputStream, lang::CharSequence, util::function::Consumer},
+};
+use rnkit_platform::device::{Date, FILE_LIMIT, Permission, Reply, Request, Response};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+};
+
+type Once = Rc<RefCell<Option<Reply>>>;
+fn once(reply: Reply) -> Once {
+    Rc::new(RefCell::new(Some(reply)))
+}
+fn answer(reply: &Once, response: Response) {
+    // A dialog reports a choice and then that it closed. The first counts.
+    let reply = reply.borrow_mut().take();
+    if let Some(reply) = reply {
+        reply(response);
+    }
+}
+
+/// What to do with the result of another screen.
+type Screen = Box<dyn for<'a> FnOnce(Env<'a>, &'a Activity, bool, Option<&'a Intent>)>;
+type Granted = Box<dyn for<'a> FnOnce(Env<'a>, &'a Activity, bool)>;
+thread_local! {
+    static CONTEXT: RefCell<Option<Global<Context>>> = const { RefCell::new(None) };
+    static NEXT: Cell<i32> = const { Cell::new(0x4b00) };
+    static SCREENS: RefCell<HashMap<i32, Screen>> = RefCell::default();
+    static GRANTS: RefCell<HashMap<i32, Granted>> = RefCell::default();
+}
+fn code() -> i32 {
+    // Android only accepts codes of 16 bits here.
+    let code = NEXT.get();
+    NEXT.set(if code >= 0x4bff { 0x4b00 } else { code + 1 });
+    code
+}
+
+pub(super) fn connect(root: &FrameLayout) {
+    CONTEXT.set(root.get_context().map(Reference::global));
+    rnkit_platform::device::install(perform);
+}
+pub(super) fn finished(
+    activity: &Activity,
+    code: i32,
+    result: i32,
+    intent: Option<&Intent>,
+) -> bool {
+    let Some(run) = SCREENS.with_borrow_mut(|all| all.remove(&code)) else {
+        return false;
+    };
+    run(
+        activity.env(),
+        activity,
+        result == Activity::RESULT_OK,
+        intent,
+    );
+    true
+}
+pub(super) fn granted(activity: &Activity, code: i32, results: &PrimitiveArray<i32>) {
+    if let Some(run) = GRANTS.with_borrow_mut(|all| all.remove(&code)) {
+        let ok = results
+            .to_vec()
+            .contains(&PackageManager::PERMISSION_GRANTED);
+        run(activity.env(), activity, ok);
+    }
+}
+
+fn perform(request: Request, reply: Reply) {
+    let context =
+        CONTEXT.with_borrow(|context| context.as_ref().map(|c| attach(|env| c.get(env).global())));
+    let Some(context) = context else {
+        return reply(Response::Unsupported);
+    };
+    let reply = once(reply);
+    attach(|env| {
+        // Another app can be missing or refuse. That is an answer, not a crash.
+        let result: Result<(), Exception> =
+            catch(|| run(env, context.get(env), request, reply.clone()));
+        if result.is_err() {
+            answer(&reply, Response::Unsupported);
+        }
+    });
+}
+
+fn preferences(context: &Context) -> Option<&SharedPreferences> {
+    context.get_shared_preferences("rnkit", Context::MODE_PRIVATE)
+}
+fn service<'a, T: Reference>(context: &'a Context, name: &str) -> Option<&'a T> {
+    context.get_system_service(name)?.as_any().cast::<T>()
+}
+
+fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
+    let activity = context.as_any().cast::<Activity>();
+    match request {
+        Request::Copy(text) => {
+            let clip = ClipData::new_plain_text(env, "", &*text);
+            if let Some(board) = service::<ClipboardManager>(context, Context::CLIPBOARD_SERVICE)
+                && let Some(clip) = clip
+            {
+                board.set_primary_clip(clip);
+            }
+            answer(&reply, Response::Done);
+        }
+        Request::Paste => {
+            let text = service::<ClipboardManager>(context, Context::CLIPBOARD_SERVICE)
+                .and_then(|board| board.get_primary_clip())
+                .and_then(|clip| clip.get_item_at(0))
+                .and_then(|item| item.coerce_to_text(context))
+                .map(|text| text.to_string())
+                .filter(|text| !text.is_empty());
+            answer(&reply, text.map_or(Response::Nothing, Response::Text));
+        }
+        Request::Open(url) => {
+            let intent = Intent::new_string_uri(env, Intent::ACTION_VIEW, Uri::parse(env, &*url));
+            context.start_activity(intent);
+            answer(&reply, Response::Done);
+        }
+        Request::Share(text) => {
+            let intent = Intent::new_string(env, Intent::ACTION_SEND);
+            intent.set_type("text/plain");
+            intent.put_extra_string_string(Intent::EXTRA_TEXT, &*text);
+            context.start_activity(Intent::create_chooser(env, intent, Null));
+            answer(&reply, Response::Done);
+        }
+        // Plain preferences are no keychain, so say so.
+        Request::Save { secure: true, .. }
+        | Request::Load { secure: true, .. }
+        | Request::Remove { secure: true, .. } => answer(&reply, Response::Unsupported),
+        Request::Save { key, value, .. } => {
+            let saved = preferences(context).and_then(|p| p.edit()).map(|edit| {
+                edit.put_string(&*key, &*value);
+                edit.apply();
+            });
+            answer(&reply, saved.map_or(Response::Denied, |()| Response::Done));
+        }
+        Request::Load { key, .. } => {
+            let value = preferences(context)
+                .and_then(|p| p.get_string(&*key, Null))
+                .map(|text| text.to_string());
+            answer(&reply, value.map_or(Response::Nothing, Response::Text));
+        }
+        Request::Remove { key, .. } => {
+            if let Some(edit) = preferences(context).and_then(|p| p.edit()) {
+                edit.remove(&*key);
+                edit.apply();
+            }
+            answer(&reply, Response::Done);
+        }
+        Request::Choose {
+            title,
+            items,
+            selected,
+        } => {
+            let list = ObjectArray::<CharSequence>::new(env, items.len());
+            for (index, item) in items.iter().enumerate() {
+                list.set(index, &**item);
+            }
+            let picked = reply.clone();
+            let click = DialogInterface_OnClickListener::from_fn_local(env, move |_, dialog, n| {
+                answer(&picked, Response::Index(n.max(0) as u16));
+                if let Some(dialog) = dialog {
+                    dialog.dismiss();
+                }
+            });
+            let cancel = DialogInterface_OnCancelListener::from_fn_local(env, move |_, _| {
+                answer(&reply, Response::Nothing)
+            });
+            let builder = AlertDialog_Builder::new(env, context);
+            if !title.is_empty() {
+                builder.set_title_char_sequence(&*title);
+            }
+            match selected {
+                Some(n) => builder
+                    .set_single_choice_items_char_sequence_array_int_on_click_listener(
+                        list,
+                        n.into(),
+                        click,
+                    ),
+                None => builder.set_items_char_sequence_array_on_click_listener(list, click),
+            };
+            builder.set_on_cancel_listener(cancel);
+            builder.show();
+        }
+        Request::PickDate(date) => {
+            let picked = reply.clone();
+            let set = DatePickerDialog_OnDateSetListener::from_fn_local(
+                env,
+                move |_, _, year, month, day| {
+                    let date = Date::new(year, month as u8 + 1, day as u8);
+                    answer(&picked, Response::Date(date));
+                },
+            );
+            let dialog = DatePickerDialog::new_context_on_date_set_listener_int_int_int(
+                env,
+                context,
+                set,
+                date.year,
+                i32::from(date.month) - 1,
+                date.day.into(),
+            );
+            dialog.set_on_cancel_listener(cancelled(env, reply));
+            dialog.show();
+        }
+        Request::PickTime(minutes) => {
+            let picked = reply.clone();
+            let set = TimePickerDialog_OnTimeSetListener::from_fn_local(
+                env,
+                move |_, _, hour, minute| {
+                    answer(&picked, Response::Minutes((hour * 60 + minute) as u16));
+                },
+            );
+            let dialog = TimePickerDialog::new_context_on_time_set_listener_int_int_boolean(
+                env,
+                context,
+                set,
+                i32::from(minutes) / 60,
+                i32::from(minutes) % 60,
+                true,
+            );
+            dialog.set_on_cancel_listener(cancelled(env, reply));
+            dialog.show();
+        }
+        Request::Toast(text) => {
+            let toast = Toast::make_text_context_char_sequence_int(
+                env,
+                context,
+                &*text,
+                Toast::LENGTH_SHORT,
+            );
+            if let Some(toast) = toast {
+                toast.show();
+            }
+            answer(&reply, Response::Done);
+        }
+        Request::Notify { title, body } => {
+            let show = move |env: Env<'_>, context: &Context| {
+                notify(env, context, &title, &body)
+                    .map_or(Response::Unsupported, |()| Response::Done)
+            };
+            if Build_VERSION::sdk_int(env) < 33 {
+                return answer(&reply, show(env, context));
+            }
+            allow(
+                env,
+                context,
+                activity,
+                &[NOTIFICATIONS],
+                move |env, activity, ok| {
+                    answer(
+                        &reply,
+                        if ok {
+                            show(env, activity.upcast())
+                        } else {
+                            Response::Denied
+                        },
+                    )
+                },
+            );
+        }
+        Request::PickFile => {
+            let intent = Intent::new_string(env, Intent::ACTION_OPEN_DOCUMENT);
+            intent.add_category(Intent::CATEGORY_OPENABLE);
+            intent.set_type("*/*");
+            screen(activity, intent, reply, |activity, ok, intent| {
+                let uri = intent.filter(|_| ok).and_then(|intent| intent.get_data());
+                uri.map_or(Response::Nothing, |uri| {
+                    read(activity, uri).unwrap_or(Response::Unsupported)
+                })
+            });
+        }
+        Request::TakePhoto => {
+            let intent = Intent::new_string(env, "android.media.action.IMAGE_CAPTURE");
+            // Without a shared file the camera returns a small picture.
+            screen(activity, intent, reply, |activity, ok, intent| {
+                #[allow(deprecated)] // The typed call needs API 33.
+                let picture = intent
+                    .filter(|_| ok)
+                    .and_then(|intent| intent.get_extras())
+                    .and_then(|extras| extras.get_parcelable("data"))
+                    .and_then(|data| data.as_any().cast::<Bitmap>());
+                let Some(picture) = picture else {
+                    return Response::Nothing;
+                };
+                let out = ByteArrayOutputStream::new(activity.env());
+                picture.compress(Bitmap_CompressFormat::jpeg(activity.env()), 90, out);
+                Response::File {
+                    name: "photo.jpg".into(),
+                    bytes: out.to_byte_array().map_or_else(Vec::new, unsigned),
+                }
+            });
+        }
+        Request::Allow(permission) => {
+            let names: &[&str] = match permission {
+                Permission::Notifications if Build_VERSION::sdk_int(env) < 33 => {
+                    return answer(&reply, Response::Done);
+                }
+                Permission::Notifications => &[NOTIFICATIONS],
+                Permission::Location => &LOCATION,
+                Permission::Camera => &["android.permission.CAMERA"],
+            };
+            allow(env, context, activity, names, move |_, _, ok| {
+                answer(&reply, if ok { Response::Done } else { Response::Denied })
+            });
+        }
+        Request::Locate => allow(
+            env,
+            context,
+            activity,
+            &LOCATION,
+            move |env, activity, ok| {
+                if ok {
+                    locate(env, activity.upcast(), reply)
+                } else {
+                    answer(&reply, Response::Denied)
+                }
+            },
+        ),
+        Request::Authenticate(reason) => {
+            #[allow(deprecated)] // Its successor needs an abstract callback class.
+            let intent = service::<KeyguardManager>(context, Context::KEYGUARD_SERVICE)
+                .and_then(|lock| lock.create_confirm_device_credential_intent(&*reason, Null));
+            // No intent means that the device has no lock.
+            let Some(intent) = intent else {
+                return answer(&reply, Response::Unsupported);
+            };
+            screen(activity, intent, reply, |_, ok, _| {
+                if ok { Response::Done } else { Response::Denied }
+            });
+        }
+    }
+}
+
+const NOTIFICATIONS: &str = "android.permission.POST_NOTIFICATIONS";
+const LOCATION: [&str; 2] = [
+    "android.permission.ACCESS_FINE_LOCATION",
+    "android.permission.ACCESS_COARSE_LOCATION",
+];
+
+fn cancelled(env: Env<'_>, reply: Once) -> &DialogInterface_OnCancelListener {
+    DialogInterface_OnCancelListener::from_fn_local(env, move |_, _: Option<&DialogInterface>| {
+        answer(&reply, Response::Nothing)
+    })
+}
+
+fn screen(
+    activity: Option<&Activity>,
+    intent: &Intent,
+    reply: Once,
+    read: impl for<'a> FnOnce(&'a Activity, bool, Option<&'a Intent>) -> Response + 'static,
+) {
+    let Some(activity) = activity else {
+        return answer(&reply, Response::Unsupported);
+    };
+    let code = code();
+    activity.start_activity_for_result(intent, code);
+    let run: Screen = Box::new(move |_, activity, ok, intent| {
+        answer(&reply, read(activity, ok, intent));
+    });
+    SCREENS.with_borrow_mut(|all| all.insert(code, run));
+}
+
+fn allow(
+    env: Env<'_>,
+    context: &Context,
+    activity: Option<&Activity>,
+    names: &[&str],
+    then: impl for<'a> FnOnce(Env<'a>, &'a Activity, bool) + 'static,
+) {
+    let Some(activity) = activity else { return };
+    let has =
+        |name: &&str| context.check_self_permission(*name) == PackageManager::PERMISSION_GRANTED;
+    if names.iter().any(has) {
+        return then(env, activity, true);
+    }
+    let list = ObjectArray::<rnkit_android_sdk::java::lang::String>::new(env, names.len());
+    for (index, name) in names.iter().enumerate() {
+        list.set(index, *name);
+    }
+    let code = code();
+    GRANTS.with_borrow_mut(|all| all.insert(code, Box::new(then) as Granted));
+    // A permission that the manifest does not name is refused at once.
+    activity.request_permissions(list, code);
+}
+
+fn notify(env: Env<'_>, context: &Context, title: &str, body: &str) -> Option<()> {
+    const CHANNEL: &str = "rnkit";
+    let manager = service::<NotificationManager>(context, Context::NOTIFICATION_SERVICE)?;
+    let info = context.get_application_info()?;
+    let label = context
+        .get_package_manager()
+        .map_or_else(String::new, |manager| {
+            manager.get_application_label(info).to_string()
+        });
+    manager.create_notification_channel(NotificationChannel::new(
+        env,
+        CHANNEL,
+        &*label,
+        NotificationManager::IMPORTANCE_DEFAULT,
+    ));
+    let icon = match info.icon() {
+        0 => 0x0108_0093, // android.R.drawable.sym_def_app_icon
+        icon => icon,
+    };
+    let builder = Notification_Builder::new_context_string(env, context, CHANNEL);
+    builder.set_small_icon_int(icon);
+    builder.set_content_title(title);
+    builder.set_content_text(body);
+    manager.notify_int_notification(code(), builder.build());
+    Some(())
+}
+
+fn locate(env: Env<'_>, context: &Context, reply: Once) {
+    let Some(manager) = service::<LocationManager>(context, Context::LOCATION_SERVICE) else {
+        return answer(&reply, Response::Unsupported);
+    };
+    let provider = ["fused", "network", "gps"]
+        .into_iter()
+        .find(|name| catch(|| manager.is_provider_enabled(*name)).unwrap_or(false));
+    let Some(provider) = provider else {
+        return answer(&reply, Response::Nothing);
+    };
+    fn point(place: Option<&Location>) -> Response {
+        place.map_or(Response::Nothing, |place| Response::Point {
+            latitude: place.get_latitude(),
+            longitude: place.get_longitude(),
+        })
+    }
+    if Build_VERSION::sdk_int(env) < 30 {
+        return answer(&reply, point(manager.get_last_known_location(provider)));
+    }
+    let Some(executor) = context.get_main_executor() else {
+        return answer(&reply, Response::Unsupported);
+    };
+    let found = Consumer::from_fn_local(env, move |_, place| {
+        answer(
+            &reply,
+            point(place.and_then(|p| p.as_any().cast::<Location>())),
+        )
+    });
+    manager.get_current_location(provider, Null, executor, found);
+}
+
+fn unsigned(bytes: &PrimitiveArray<i8>) -> Vec<u8> {
+    bytes.to_vec().into_iter().map(|b| b as u8).collect()
+}
+
+fn read(activity: &Activity, uri: &Uri) -> Option<Response> {
+    let env = activity.env();
+    let resolver = activity.get_content_resolver()?;
+    let name = catch(|| {
+        let rows =
+            resolver.query_uri_string_array_bundle_cancellation_signal(uri, Null, Null, Null)?;
+        let name = rows.move_to_first().then(|| {
+            let column = rows.get_column_index("_display_name");
+            (column >= 0).then(|| rows.get_string(column)).flatten()
+        });
+        let name = name.flatten().map(|name| name.to_string());
+        rows.close();
+        name
+    })
+    .ok()
+    .flatten()
+    .or_else(|| uri.get_last_path_segment().map(|name| name.to_string()))
+    .unwrap_or_default();
+    let input = resolver.open_input_stream(uri).ok()??;
+    let buffer = PrimitiveArray::<i8>::new(env, 64 * 1024);
+    let mut bytes = Vec::new();
+    while let Ok(n) = input.read_byte_array(buffer) {
+        let Ok(n) = usize::try_from(n) else { break };
+        let mut part = vec![0_i8; n];
+        buffer.read(0, &mut part);
+        bytes.extend(part.into_iter().map(|b| b as u8));
+        if bytes.len() > FILE_LIMIT {
+            let _ = input.close();
+            return None;
+        }
+    }
+    let _ = input.close();
+    Some(Response::File { name, bytes })
+}

@@ -10,6 +10,8 @@ mod canvas;
 #[cfg(windows)]
 mod desktop;
 #[cfg(windows)]
+mod device;
+#[cfg(windows)]
 pub use desktop::{CreateWindow, WindowAction, mount_window, mount_window_with_options};
 #[cfg(windows)]
 mod dialogs;

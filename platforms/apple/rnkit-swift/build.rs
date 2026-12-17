@@ -33,6 +33,7 @@ fn main() {
     let decoration = cfg!(feature = "decoration");
     let level = cfg!(feature = "level");
     let press = cfg!(feature = "press");
+    let device = cfg!(feature = "device");
     if !pointer
         && !destination
         && !motion
@@ -42,6 +43,7 @@ fn main() {
         && !images
         && !scroll
         && !press
+        && !device
         && !level
         && !area
         && !typography
@@ -141,6 +143,19 @@ fn main() {
     if level {
         println!("cargo:rerun-if-changed=src/Level.swift");
         command.arg("src/Level.swift");
+    }
+    if device {
+        println!("cargo:rerun-if-changed=src/Device.swift");
+        command.arg("src/Device.swift");
+        for framework in [
+            "AVFoundation",
+            "CoreLocation",
+            "LocalAuthentication",
+            "Security",
+            "UserNotifications",
+        ] {
+            println!("cargo:rustc-link-lib=framework={framework}");
+        }
     }
     if press {
         println!("cargo:rerun-if-changed=src/Press.swift");

@@ -37307,7 +37307,6 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IInspectable
 );
 windows_core::imp::required_hierarchy!(FlyoutBase, super::super::DependencyObject);
-#[cfg(feature = "UI_Xaml_Controls_Primitives")]
 impl FlyoutBase {
     pub fn GetValue<P0>(&self, dp: P0) -> windows_core::Result<windows_core::IInspectable>
     where
@@ -112354,7 +112353,6 @@ windows_core::imp::required_hierarchy!(
     super::super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls_Primitives")]
 impl Popup {
     pub fn new() -> windows_core::Result<Self> {
         Self::IActivationFactory(|f| f.ActivateInstance::<Self>())

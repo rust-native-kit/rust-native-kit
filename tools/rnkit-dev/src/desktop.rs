@@ -53,6 +53,8 @@ impl Desktop {
             }
             command.env("RNKIT_LIVE_FILE", dir.path().join("rnkit-live.json"));
         }
+        // Each launch runs from a new temporary folder. Keep the app's storage.
+        command.env("RNKIT_APP_ID", artifact);
         let mut child = command
             .current_dir(path.parent().context("host directory")?)
             .stdin(Stdio::null())

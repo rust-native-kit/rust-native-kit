@@ -113,6 +113,7 @@ impl MountPoint {
         }
         image::capture_base(&document);
         base_style(&document)?;
+        rnkit_platform::device::install(device::perform);
         Ok(Self { document, root })
     }
     pub fn connect(self, events: EventSink) -> Dom {
@@ -167,6 +168,7 @@ fn base_style(document: &Document) -> Result<(), JsValue> {
 #[cfg(feature = "canvas")]
 mod canvas;
 mod decoration;
+mod device;
 mod environment;
 mod image;
 pub use image::image_cache;

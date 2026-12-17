@@ -1,0 +1,116 @@
+//! Encode a request for Swift and find its reply again by number.
+use rnkit_platform::device::{Date, Permission, Reply, Request, Response};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    ffi::c_int,
+};
+
+type Report = extern "C" fn(u64, u8, *const u8, usize, f64, f64);
+unsafe extern "C" {
+    fn rnkit_device_call(
+        op: c_int,
+        a: *const u8,
+        a_len: usize,
+        b: *const u8,
+        b_len: usize,
+        number: i64,
+        token: u64,
+        report: Report,
+    );
+}
+thread_local! {
+    static WAITING: RefCell<HashMap<u64, Reply>> = RefCell::default();
+    static NEXT: Cell<u64> = const { Cell::new(1) };
+}
+
+extern "C" fn report(token: u64, code: u8, bytes: *const u8, len: usize, x: f64, y: f64) {
+    let bytes = if bytes.is_null() || len == 0 {
+        &[]
+    } else {
+        // SAFETY: Swift lends this buffer for the duration of the call.
+        unsafe { std::slice::from_raw_parts(bytes, len) }
+    };
+    let response = match code {
+        0 => Response::Done,
+        1 => Response::Text(String::from_utf8_lossy(bytes).into_owned()),
+        3 => Response::Index(x as u16),
+        4 => Response::Date(Date::from_days(x as i64)),
+        5 => Response::Minutes(x as u16),
+        6 => Response::Point {
+            latitude: x,
+            longitude: y,
+        },
+        7 => {
+            let (name, data) = bytes.split_at((x as usize).min(len));
+            Response::File {
+                name: String::from_utf8_lossy(name).into_owned(),
+                bytes: data.to_vec(),
+            }
+        }
+        8 => Response::Denied,
+        9 => Response::Unsupported,
+        _ => Response::Nothing,
+    };
+    let reply = WAITING.with_borrow_mut(|all| all.remove(&token));
+    if let Some(reply) = reply {
+        reply(response);
+    }
+}
+
+/// Call on the main thread.
+pub fn perform(request: Request, reply: Reply) {
+    let none = String::new;
+    let (op, a, b, number) = match request {
+        Request::Copy(text) => (0, text, none(), 0),
+        Request::Paste => (1, none(), none(), 0),
+        Request::Open(url) => (2, url, none(), 0),
+        Request::Share(text) => (3, text, none(), 0),
+        Request::Save { key, value, secure } => (if secure { 7 } else { 4 }, key, value, 0),
+        Request::Load { key, secure } => (if secure { 8 } else { 5 }, key, none(), 0),
+        Request::Remove { key, secure } => (if secure { 9 } else { 6 }, key, none(), 0),
+        Request::Choose {
+            title,
+            items,
+            selected,
+        } => (
+            10,
+            title,
+            items.join("\u{1f}"),
+            selected.map_or(-1, i64::from),
+        ),
+        Request::PickDate(date) => (11, none(), none(), date.days()),
+        Request::PickTime(minutes) => (12, none(), none(), minutes.into()),
+        Request::Toast(text) => (13, text, none(), 0),
+        Request::Notify { title, body } => (14, title, body, 0),
+        Request::PickFile => (15, none(), none(), 0),
+        Request::TakePhoto => (16, none(), none(), 0),
+        Request::Allow(permission) => (
+            17,
+            none(),
+            none(),
+            match permission {
+                Permission::Notifications => 0,
+                Permission::Location => 1,
+                Permission::Camera => 2,
+            },
+        ),
+        Request::Locate => (18, none(), none(), 0),
+        Request::Authenticate(reason) => (19, reason, none(), 0),
+    };
+    let token = NEXT.replace(NEXT.get() + 1);
+    WAITING.with_borrow_mut(|all| all.insert(token, reply));
+    // SAFETY: Called on the main thread. Swift copies both strings before it returns.
+    unsafe {
+        rnkit_device_call(
+            op,
+            a.as_ptr(),
+            a.len(),
+            b.as_ptr(),
+            b.len(),
+            number,
+            token,
+            report,
+        )
+    }
+}

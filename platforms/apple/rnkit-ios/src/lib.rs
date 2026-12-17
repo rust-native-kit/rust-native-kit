@@ -517,6 +517,7 @@ pub struct UIKit {
 impl UIKit {
     pub fn new(events: EventSink) -> Self {
         let mtm = MainThreadMarker::new().expect("mount UIKit on the main thread");
+        rnkit_platform::device::install(rnkit_swift::device::perform);
         let root = UIView::new(mtm);
         // SAFETY: UIKit owns this UIView until after extension cleanup.
         let extensions = unsafe {

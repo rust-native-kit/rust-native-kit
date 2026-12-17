@@ -18,6 +18,7 @@ pub use rnkit_android_image::image_cache;
 mod activity;
 #[cfg(feature = "canvas")]
 mod canvas;
+mod device;
 mod dialog;
 mod environment;
 #[cfg(feature = "folds")]

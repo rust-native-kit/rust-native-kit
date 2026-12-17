@@ -57010,7 +57010,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl Border {
     pub fn new() -> windows_core::Result<Self> {
         Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
@@ -166077,7 +166076,6 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IInspectable
 );
 windows_core::imp::required_hierarchy!(DatePickedEventArgs, super::DependencyObject);
-#[cfg(feature = "UI_Xaml_Controls")]
 impl DatePickedEventArgs {
     pub fn new() -> windows_core::Result<Self> {
         Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
@@ -172283,7 +172281,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "_rnkit_controls")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl DatePickerFlyout {
     pub fn new() -> windows_core::Result<Self> {
         Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
@@ -461052,7 +461049,6 @@ windows_core::imp::interface_hierarchy!(
 #[cfg(feature = "_rnkit_controls")]
 windows_core::imp::required_hierarchy!(MenuFlyout, Primitives::FlyoutBase, super::DependencyObject);
 #[cfg(feature = "_rnkit_controls")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl MenuFlyout {
     pub fn GetValue<P0>(&self, dp: P0) -> windows_core::Result<windows_core::IInspectable>
     where
@@ -461839,7 +461835,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl MenuFlyoutItem {
     pub fn PopulatePropertyInfo<P1>(
         &self,
@@ -783897,7 +783892,6 @@ windows_core::imp::interface_hierarchy!(
     windows_core::IInspectable
 );
 windows_core::imp::required_hierarchy!(TimePickedEventArgs, super::DependencyObject);
-#[cfg(feature = "UI_Xaml_Controls")]
 impl TimePickedEventArgs {
     pub fn new() -> windows_core::Result<Self> {
         Self::IActivationFactory(|f| f.ActivateInstance::<Self>())
@@ -789871,7 +789865,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "_rnkit_controls")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl TimePickerFlyout {
     pub fn new() -> windows_core::Result<Self> {
         Self::IActivationFactory(|f| f.ActivateInstance::<Self>())

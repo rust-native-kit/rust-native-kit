@@ -109,6 +109,15 @@ fn class(env: Env<'_>) -> Subclass<Activity, Window> {
                 forward_link(window.key.get(), intent);
             }
         });
+        class.on_activity_result_int_int_intent(|_, this, code, result, intent| {
+            if !crate::device::finished(this.object(), code, result, intent) {
+                this.above()
+                    .on_activity_result_int_int_intent(code, result, intent);
+            }
+        });
+        class.on_request_permissions_result(|_, this, code, _, results| {
+            crate::device::granted(this.object(), code, results);
+        });
         class.on_retain_non_configuration_instance(|window, this| {
             // The views go away with this Activity. The state stays for the next one.
             let key = window.key.replace(0);
