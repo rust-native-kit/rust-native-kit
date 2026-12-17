@@ -60,8 +60,14 @@ fn page() -> impl View {
 
 ## Permissions
 
-The system refuses a feature that the app does not declare.
+Name what the app uses in `Cargo.toml`. The [permissions guide](permissions.md) lists every name and shows how to add any other entry.
 
-- iOS: add `INFOPLIST_KEY_NSCameraUsageDescription`, `INFOPLIST_KEY_NSLocationWhenInUseUsageDescription` and `INFOPLIST_KEY_NSFaceIDUsageDescription` to the build settings in `hosts/ios`.
-- macOS: add `NSLocationUsageDescription` to `hosts/macos/Info.plist`.
-- Android: add `POST_NOTIFICATIONS`, `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` to the manifest in `hosts/android`. `take_photo` opens the camera app and needs no permission.
+```toml
+[package.metadata.rnkit.permissions]
+camera = "Take pictures for your diary."
+location = "Remember where you were."
+biometrics = "Open your diary."
+notifications = true
+```
+
+Without its line, `take_photo`, `locate` and `authenticate` answer `Answer::Unsupported` on Apple platforms, and the app does not contain their code.

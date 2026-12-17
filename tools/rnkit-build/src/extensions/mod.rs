@@ -271,9 +271,9 @@ impl Plan {
                     package.id,
                     package.via,
                     if self.target == Target::Android {
-                        "AndroidManifest.xml"
+                        "Cargo.toml under [package.metadata.rnkit.permissions] or android.permissions"
                     } else {
-                        "package.metadata.rnkit.app.usage"
+                        "Cargo.toml under [package.metadata.rnkit.permissions] or app.usage"
                     }
                 );
             }

@@ -17,6 +17,9 @@ undocumented_unsafe_blocks = "deny"
 
 [features]
 canvas = ["dep:rnkit-canvas", "rnkit-swift/canvas"]
+camera = ["rnkit-swift/camera"]
+location = ["rnkit-swift/location"]
+biometrics = ["rnkit-swift/biometrics"]
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6.5"

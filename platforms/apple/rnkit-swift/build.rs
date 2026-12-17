@@ -149,14 +149,24 @@ fn main() {
     if device {
         println!("cargo:rerun-if-changed=src/Device.swift");
         command.arg("src/Device.swift");
-        for framework in [
-            "AVFoundation",
-            "CoreLocation",
-            "LocalAuthentication",
-            "Security",
-            "UserNotifications",
-        ] {
+        for framework in ["Security", "UserNotifications"] {
             println!("cargo:rustc-link-lib=framework={framework}");
+        }
+        // The App Store looks for a reason in the plist of every app that
+        // contains this code, whether it runs or not.
+        for (used, define, framework) in [
+            (cfg!(feature = "camera"), "RNKIT_CAMERA", "AVFoundation"),
+            (cfg!(feature = "location"), "RNKIT_LOCATION", "CoreLocation"),
+            (
+                cfg!(feature = "biometrics"),
+                "RNKIT_BIOMETRICS",
+                "LocalAuthentication",
+            ),
+        ] {
+            if used {
+                command.arg("-D").arg(define);
+                println!("cargo:rustc-link-lib=framework={framework}");
+            }
         }
     }
     if press {

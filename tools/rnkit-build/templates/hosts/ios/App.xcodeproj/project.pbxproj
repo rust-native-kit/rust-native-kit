@@ -145,6 +145,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				DEPLOYMENT_POSTPROCESSING = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(RNKIT_GENERATED)/App.entitlements";
 				INFOPLIST_FILE = "$(RNKIT_GENERATED)/Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -227,6 +228,7 @@
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				GENERATE_INFOPLIST_FILE = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(RNKIT_GENERATED)/App.entitlements";
 				INFOPLIST_FILE = "$(RNKIT_GENERATED)/Info.plist";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

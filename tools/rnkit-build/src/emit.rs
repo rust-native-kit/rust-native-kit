@@ -1,4 +1,4 @@
-use super::{Project, Target, android, icons};
+use super::{Project, Target, android, icons, permissions};
 use anyhow::{Context, Result, ensure};
 use std::{fs, path::Path};
 
@@ -11,7 +11,7 @@ pub(super) fn escape(value: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-fn plist(project: &Project, target: Target) -> String {
+fn plist(project: &Project, target: Target) -> Result<String> {
     let app = &project.config.app;
     let name = escape(&app.display_name);
     let mut body = format!("<key>CFBundleDisplayName</key><string>{name}</string>");
@@ -39,11 +39,26 @@ fn plist(project: &Project, target: Target) -> String {
         }
         body.push_str("</array></dict></array>");
     }
-    format!(
-        r#"<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>{body}</dict></plist>"#
-    )
+    let own = match target {
+        Target::Ios => &project.config.ios.plist,
+        _ => &project.config.macos.plist,
+    };
+    for key in own.keys() {
+        ensure!(
+            !body.contains(&format!("<key>{}</key>", escape(key))),
+            "{key} already comes from another setting in Cargo.toml"
+        );
+    }
+    body.push_str(&permissions::entries(
+        own.iter().map(|(key, value)| (key.as_str(), value)),
+    ));
+    Ok(permissions::document(&body))
+}
+/// Xcode and codesign read this. An app without capabilities has an empty one.
+fn entitlements(table: &crate::Table) -> String {
+    permissions::document(&permissions::entries(
+        table.iter().map(|(key, value)| (key.as_str(), value)),
+    ))
 }
 
 pub(super) fn web_page(project: &Project) -> Result<String> {
@@ -100,7 +115,14 @@ impl Project {
         let mut text = |file: &'static str, s: String| files.push((file, s.into_bytes()));
         match target {
             Target::Ios | Target::Macos => {
-                text("Info.plist", plist(self, target));
+                text("Info.plist", plist(self, target)?);
+                text(
+                    "App.entitlements",
+                    entitlements(match target {
+                        Target::Ios => &self.config.ios.entitlements,
+                        _ => &self.config.macos.entitlements,
+                    }),
+                );
                 if adds_icon && target == Target::Ios {
                     text(
                         "App.xcassets/Contents.json",

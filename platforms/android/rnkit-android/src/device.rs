@@ -356,6 +356,31 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
                 })
             });
         }
+        // An app that names the camera permission needs it for the camera app
+        // as well. Others open that app without asking.
+        Request::TakePhoto
+            if context.check_self_permission("android.permission.CAMERA")
+                != PackageManager::PERMISSION_GRANTED
+                && names_permission(context, "android.permission.CAMERA") =>
+        {
+            let next = reply.clone();
+            allow(
+                env,
+                context,
+                activity,
+                &["android.permission.CAMERA"],
+                move |env, activity, ok| {
+                    let opened: Result<(), Exception> = catch(|| {
+                        if ok {
+                            run(env, activity.upcast(), Request::TakePhoto, next.clone());
+                        }
+                    });
+                    if !ok || opened.is_err() {
+                        answer(&next, Response::Denied);
+                    }
+                },
+            );
+        }
         Request::TakePhoto => {
             let intent = Intent::new_string(env, "android.media.action.IMAGE_CAPTURE");
             // Without a shared file the camera returns a small picture.
@@ -467,6 +492,17 @@ fn screen(
         answer(&reply, read(activity, ok, intent));
     });
     SCREENS.with_borrow_mut(|all| all.insert(code, run));
+}
+
+fn names_permission(context: &Context, name: &str) -> bool {
+    let all = context.get_package_manager().and_then(|manager| {
+        let package = context.get_package_name()?;
+        let info = manager.get_package_info(package, PackageManager::GET_PERMISSIONS);
+        info.ok().flatten()?.requested_permissions()
+    });
+    all.is_some_and(|all| {
+        (0..all.len()).any(|n| all.get(n).is_some_and(|one| one.to_string() == name))
+    })
 }
 
 fn allow(

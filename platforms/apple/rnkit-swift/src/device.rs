@@ -58,9 +58,29 @@ extern "C" fn report(token: u64, code: u8, bytes: *const u8, len: usize, x: f64,
     }
 }
 
+/// The code for these is only in an app that asks for the permission.
+fn missing(request: &Request) {
+    let (present, name) = match request {
+        Request::TakePhoto | Request::Allow(Permission::Camera) => {
+            (cfg!(feature = "camera"), "camera")
+        }
+        Request::Locate | Request::Allow(Permission::Location) => {
+            (cfg!(feature = "location"), "location")
+        }
+        Request::Authenticate(_) => (cfg!(feature = "biometrics"), "biometrics"),
+        _ => return,
+    };
+    if !present {
+        eprintln!(
+            "rnkit: add {name} = \"why the app needs it\" to [package.metadata.rnkit.permissions] in Cargo.toml"
+        );
+    }
+}
+
 /// Call on the main thread.
 pub fn perform(request: Request, reply: Reply) {
     let none = String::new;
+    missing(&request);
     let (op, a, b, number) = match request {
         Request::Copy(text) => (0, text, none(), 0),
         Request::Paste => (1, none(), none(), 0),

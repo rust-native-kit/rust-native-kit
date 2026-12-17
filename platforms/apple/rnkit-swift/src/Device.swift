@@ -1,9 +1,15 @@
 // The system features behind rnkit's device module. One call in, one answer
 // out, both on the main thread.
+#if RNKIT_CAMERA
 import AVFoundation
+#endif
+#if RNKIT_LOCATION
 import CoreLocation
+#endif
 import Foundation
+#if RNKIT_BIOMETRICS
 import LocalAuthentication
+#endif
 import Security
 import UserNotifications
 #if os(macOS)
@@ -70,10 +76,16 @@ private final class Device: NSObject {
         case 13: toast(a); send(token, .done)
         case 14: notify(a, b, token)
         case 15: file(token)
+        #if RNKIT_CAMERA
         case 16: photo(token)
+        #endif
         case 17: allow(n, token)
+        #if RNKIT_LOCATION
         case 18: locate(token)
+        #endif
+        #if RNKIT_BIOMETRICS
         case 19: authenticate(a, token)
+        #endif
         #if os(iOS)
         case 20: pressFeedback(n == 1); send(token, .done)
         #endif
@@ -132,16 +144,22 @@ private final class Device: NSObject {
     private func allow(_ kind: Int64, _ token: UInt64) {
         switch kind {
         case 0: notifications { self.send(token, $0 ? .done : .denied) }
+        #if RNKIT_LOCATION
         case 1:
             guard let finder = finder(token, find: false) else { return }
             finder.start()
-        default:
+        #endif
+        #if RNKIT_CAMERA
+        case 2:
             guard has("NSCameraUsageDescription") else { return send(token, .unsupported) }
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async { self.send(token, ok ? .done : .denied) }
             }
+        #endif
+        default: send(token, .unsupported)
         }
     }
+    #if RNKIT_LOCATION
     private func finder(_ token: UInt64, find: Bool) -> Finder? {
         // Without the text for its question the system ends the app.
         guard has("NSLocationWhenInUseUsageDescription") || has("NSLocationUsageDescription") else {
@@ -153,6 +171,8 @@ private final class Device: NSObject {
         return finder
     }
     private func locate(_ token: UInt64) { finder(token, find: true)?.start() }
+    #endif
+    #if RNKIT_BIOMETRICS
     private func authenticate(_ reason: String, _ token: UInt64) {
         let context = LAContext()
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return send(token, .unsupported) }
@@ -160,6 +180,7 @@ private final class Device: NSObject {
             DispatchQueue.main.async { self.send(token, ok ? .done : .denied) }
         }
     }
+    #endif
     fileprivate func read(_ url: URL, _ token: UInt64) {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -171,6 +192,7 @@ private final class Device: NSObject {
     }
 }
 
+#if RNKIT_LOCATION
 @MainActor
 private final class Finder: NSObject, @preconcurrency CLLocationManagerDelegate {
     let token: UInt64
@@ -207,6 +229,7 @@ private final class Finder: NSObject, @preconcurrency CLLocationManagerDelegate 
     }
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) { finish(.nothing) }
 }
+#endif
 
 /// Without a delegate the system hides a notification of the open app.
 private final class Banner: NSObject, UNUserNotificationCenterDelegate {
@@ -294,7 +317,9 @@ extension Device {
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: finish) } else { finish(panel.runModal()) }
     }
+    #if RNKIT_CAMERA
     private func photo(_ token: UInt64) { send(token, .unsupported) }
+    #endif
     private func toast(_ text: String) {
         guard let view = window?.contentView else { return }
         let label = NSTextField(labelWithString: text)
@@ -387,6 +412,7 @@ extension Device {
         picker.delegate = owner
         if !show(picker, token) { drop(owner) }
     }
+    #if RNKIT_CAMERA
     private func photo(_ token: UInt64) {
         guard has("NSCameraUsageDescription"), UIImagePickerController.isSourceTypeAvailable(.camera) else { return send(token, .unsupported) }
         let picker = UIImagePickerController()
@@ -396,6 +422,7 @@ extension Device {
         picker.delegate = owner
         if !show(picker, token) { drop(owner) }
     }
+    #endif
     private func toast(_ text: String) {
         guard let window else { return }
         let label = UILabel()
@@ -469,10 +496,10 @@ private final class ChoiceList: UITableViewController, UIPopoverPresentationCont
     func presentationControllerDidDismiss(_ controller: UIPresentationController) { Device.shared.send(token, .nothing) }
 }
 @MainActor
-private final class FilePicker: NSObject, UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+private final class FilePicker: NSObject, UIDocumentPickerDelegate {
     let token: UInt64
     init(_ token: UInt64) { self.token = token }
-    private func finish(_ answer: Answer) {
+    fileprivate func finish(_ answer: Answer) {
         Device.shared.send(token, answer)
         Device.shared.drop(self)
     }
@@ -482,6 +509,9 @@ private final class FilePicker: NSObject, UIDocumentPickerDelegate, UIImagePicke
         Device.shared.drop(self)
     }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(.nothing) }
+}
+#if RNKIT_CAMERA
+extension FilePicker: UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
         picker.dismiss(animated: true)
         finish(.nothing)
@@ -499,6 +529,7 @@ private final class FilePicker: NSObject, UIDocumentPickerDelegate, UIImagePicke
         finish(.file("photo.jpg", data))
     }
 }
+#endif
 @MainActor
 private final class DatePage: UIViewController, UIAdaptivePresentationControllerDelegate {
     private let picker = UIDatePicker()

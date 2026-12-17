@@ -1,4 +1,4 @@
-use super::{Project, Target, emit::escape};
+use super::{Project, Target, emit::escape, permissions};
 use anyhow::{Context, Result, ensure};
 
 /// Android package directory names, distinct from the Rust and NDK targets.
@@ -120,6 +120,17 @@ impl super::Android {
 const NS: &str = "http://schemas.android.com/apk/res/android";
 
 pub(super) fn has_permission(project: &Project, permission: &str) -> Result<bool> {
+    if project
+        .config
+        .android_permissions()
+        .iter()
+        .any(|one| one.name() == permission)
+    {
+        return Ok(true);
+    }
+    in_manifest(project, permission)
+}
+fn in_manifest(project: &Project, permission: &str) -> Result<bool> {
     let path = project
         .root
         .join("hosts/android/src/main/AndroidManifest.xml");
@@ -168,7 +179,10 @@ pub(super) fn manifest(project: &Project) -> Result<String> {
         attrs.push_str(r#" android:icon="@mipmap/rnkit_icon""#);
     }
     let mut activity = String::new();
-    if !cfg.app.schemes.is_empty() || cfg.android.orientation.is_some() {
+    if !cfg.app.schemes.is_empty()
+        || cfg.android.orientation.is_some()
+        || !cfg.android.activity.is_empty()
+    {
         let mut matches = app.children().filter(|a| {
             a.has_tag_name("activity")
                 && a.children()
@@ -206,6 +220,7 @@ pub(super) fn manifest(project: &Project) -> Result<String> {
                 serde_json::to_string(&orientation)?
             );
         }
+        options.push_str(&settings(launcher, &cfg.android.activity)?);
         if !cfg.app.schemes.is_empty() {
             ensure!(
                 launcher.attribute((NS, "exported")) == Some("true"),
@@ -241,11 +256,42 @@ pub(super) fn manifest(project: &Project) -> Result<String> {
     } else {
         ""
     };
-    Ok(format!(
-        r#"<manifest xmlns:android="{NS}">
-    {internet}<application {attrs}>{activity}</application>
+    let mut asked = cfg.android_permissions();
+    let mut declared = Vec::new();
+    for one in &asked {
+        if in_manifest(project, one.name())? {
+            declared.push(one.name().to_owned());
+        }
+    }
+    asked.retain(|one| !declared.iter().any(|name| name == one.name()));
+    let before = permissions::elements("uses-permission", &asked)?
+        + &permissions::elements("uses-feature", &cfg.android.features)?
+        + cfg.android.manifest_xml.as_deref().unwrap_or_default();
+    attrs.push_str(&settings(app, &cfg.android.application)?);
+    let inside = permissions::meta_data(&cfg.android.meta_data)?
+        + cfg.android.application_xml.as_deref().unwrap_or_default();
+    let text = format!(
+        r#"<manifest xmlns:android="{NS}" xmlns:tools="http://schemas.android.com/tools">
+    {internet}{before}<application {attrs}>{activity}{inside}</application>
 </manifest>"#
-    ))
+    );
+    roxmltree::Document::parse(&text)
+        .context("android.manifest_xml or android.application_xml is not valid XML")?;
+    Ok(text)
+}
+
+/// Cargo.toml wins over an attribute that the host's own manifest sets.
+fn settings(node: roxmltree::Node<'_, '_>, table: &crate::Table) -> Result<String> {
+    let mut all = permissions::attributes_of(table)?;
+    let twice: Vec<String> = table
+        .keys()
+        .filter(|key| node.attribute((NS, key.as_str())).is_some())
+        .map(|key| format!("android:{key}"))
+        .collect();
+    if !twice.is_empty() {
+        all.push_str(&format!(r#" tools:replace="{}""#, twice.join(",")));
+    }
+    Ok(all)
 }
 
 pub(super) fn strings(name: &str) -> String {

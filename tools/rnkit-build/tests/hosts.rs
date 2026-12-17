@@ -595,3 +595,103 @@ android = "https://example.org/updates/android"
     );
     assert!(manifest(dir.path(), &config.replace("https://", "http://")).is_err());
 }
+
+#[test]
+fn one_permission_reaches_the_plist_the_manifest_and_the_code() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fixture(root);
+    let out = |name: &str| root.join("out").join(name);
+    let app = manifest(
+        root,
+        &format!(
+            r#"{CONFIG}
+permissions = ["android.permission.FUTURE_THING", {{ name = "com.example.OLD", maxSdkVersion = 30 }}]
+features = [{{ name = "android.hardware.camera", required = false }}]
+application_xml = '<service android:name=".Sync"/>'
+[package.metadata.rnkit.android.application]
+allowBackup = true
+usesCleartextTraffic = false
+[package.metadata.rnkit.android.activity]
+windowSoftInputMode = "adjustResize"
+[package.metadata.rnkit.android.meta_data]
+"com.example.key" = "a & b"
+[package.metadata.rnkit.permissions]
+camera = "Take <pictures>"
+photos = "Pick pictures"
+notifications = true
+internet = false
+[package.metadata.rnkit.ios.plist]
+UIBackgroundModes = ["audio", "voip"]
+NSFutureThing = {{ Enabled = true, Count = 3 }}
+[package.metadata.rnkit.ios.entitlements]
+aps-environment = "production"
+"#
+        ),
+    )
+    .unwrap();
+
+    app.emit(Target::Ios, &out("ios")).unwrap();
+    let plist = fs::read_to_string(out("ios").join("Info.plist")).unwrap();
+    for part in [
+        "<key>NSCameraUsageDescription</key><string>Take &lt;pictures&gt;</string>",
+        "<key>NSPhotoLibraryUsageDescription</key><string>Pick pictures</string>",
+        "<key>UIBackgroundModes</key><array><string>audio</string><string>voip</string></array>",
+        "<key>NSFutureThing</key><dict><key>Count</key><integer>3</integer><key>Enabled</key><true/></dict>",
+    ] {
+        assert!(plist.contains(part), "{part}\n{plist}");
+    }
+    assert!(!plist.contains("NSLocation"));
+    let rights = fs::read_to_string(out("ios").join("App.entitlements")).unwrap();
+    assert!(rights.contains("<key>aps-environment</key><string>production</string>"));
+    // A Mac app has the reasons as well, but nothing that belongs to the phone.
+    app.emit(Target::Macos, &out("macos")).unwrap();
+    let mac = fs::read_to_string(out("macos").join("Info.plist")).unwrap();
+    assert!(mac.contains("NSCameraUsageDescription") && !mac.contains("UIBackgroundModes"));
+
+    app.emit(Target::Android, &out("android")).unwrap();
+    let text = fs::read_to_string(out("android").join("AndroidManifest.xml")).unwrap();
+    for part in [
+        r#"<uses-permission android:name="android.permission.FUTURE_THING"/>"#,
+        r#"<uses-permission android:name="com.example.OLD" android:maxSdkVersion="30"/>"#,
+        r#"<uses-permission android:name="android.permission.CAMERA"/>"#,
+        r#"<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>"#,
+        r#"<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>"#,
+        r#"<uses-feature android:name="android.hardware.camera" android:required="false"/>"#,
+        r#"android:usesCleartextTraffic="false""#,
+        // The host already sets this one.
+        r#"android:allowBackup="true""#,
+        r#"tools:replace="android:allowBackup""#,
+        r#"android:windowSoftInputMode="adjustResize""#,
+        r#"<meta-data android:name="com.example.key" android:value="a &amp; b"/>"#,
+        r#"<service android:name=".Sync"/>"#,
+    ] {
+        assert!(text.contains(part), "{part}\n{text}");
+    }
+    assert!(!text.contains("INTERNET"));
+}
+
+#[test]
+fn unclear_permissions_stop_the_build() {
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    fixture(root);
+    let error = |extra: &str| {
+        let text = format!("{CONFIG}\n{extra}");
+        manifest(root, &text)
+            .err()
+            .map(|e| format!("{e:#}"))
+            .unwrap_or_default()
+    };
+    let table = "[package.metadata.rnkit.permissions]\n";
+    assert!(error(&format!("{table}camera = true")).contains("needs the reason"));
+    assert!(error(&format!("{table}camera = ' '")).contains("readable reason"));
+    assert!(error(&format!("{table}camrea = 'x'")).contains("unknown permission camrea"));
+    assert!(
+        error(&format!(
+            "{table}camera = 'x'\n[package.metadata.rnkit.ios.plist]\nNSCameraUsageDescription = 'y'"
+        ))
+        .contains("set twice")
+    );
+    assert_eq!(error(&format!("{table}camera = false")), "");
+}

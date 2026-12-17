@@ -57,13 +57,20 @@ impl Signer {
         command
     }
     /// False when a new profile could help.
-    fn sign(&self, app: &Path, device: &Device) -> Result<bool> {
+    fn sign(&self, app: &Path, device: &Device, capabilities: &Path) -> Result<bool> {
         let result = crate::device_io::capture(
-            self.command(&["sign"]).arg(app).arg(&device.id),
+            self.command(&["sign"])
+                .arg(app)
+                .arg(&device.id)
+                .arg(capabilities),
             None,
             Duration::from_secs(45),
         )?;
         if result.status.success() {
+            let note = String::from_utf8_lossy(&result.stderr);
+            for line in note.lines().filter(|line| line.contains("does not allow")) {
+                eprintln!("{line}");
+            }
             return Ok(true);
         }
         if result.status.code() == Some(Self::NO_PROFILE) && super::provision::possible() {
@@ -95,10 +102,11 @@ impl Phone {
         let signed = dir.path().join("App.app");
         output(Command::new("ditto").arg(app).arg(&signed))?;
         let signer = Signer::new(self.team.as_deref())?;
-        if !signer.sign(&signed, &self.device)? {
+        let capabilities = app.with_extension("entitlements");
+        if !signer.sign(&signed, &self.device, &capabilities)? {
             super::provision::create(&signer, &self.device, &bundle)?;
             ensure!(
-                signer.sign(&signed, &self.device)?,
+                signer.sign(&signed, &self.device, &capabilities)?,
                 "The new signing profile does not cover {bundle} on {}",
                 self.device.name
             );

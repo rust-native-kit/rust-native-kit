@@ -429,6 +429,9 @@ impl HostBuild<'_> {
         for feature in &self.options.features {
             cmd.arg("--features").arg(format!("app/{feature}"));
         }
+        for feature in self.project.config.kit_features() {
+            cmd.arg("--features").arg(feature);
+        }
         if let Some(stamp) = self.live {
             // Keep app diagnostics enabled. Only the interpreter and its wire
             // codecs execute in a tight loop on every dev-mode UI event.
@@ -704,9 +707,13 @@ impl HostBuild<'_> {
         } else if icon.is_file() {
             fs::remove_file(icon)?;
         }
-        run(Command::new("codesign")
-            .args(["--force", "--sign", "-"])
-            .arg(&bundle))?;
+        let mut sign = Command::new("codesign");
+        sign.args(["--force", "--sign", "-"]);
+        if !self.project.config.macos.entitlements.is_empty() {
+            sign.arg("--entitlements")
+                .arg(self.generated.join("App.entitlements"));
+        }
+        run(sign.arg(&bundle))?;
         Ok((bundle, "macOS, ad hoc signed"))
     }
 
@@ -751,6 +758,13 @@ impl HostBuild<'_> {
             .arg(format!("RNKIT_GENERATED={}", self.generated.display()))
             .arg(format!("RNKIT_STATIC_LIB={}", library.display()))
             .args(["ARCHS=arm64", "CODE_SIGNING_ALLOWED=NO"]);
+        let entitlements = self.generated.join("App.entitlements");
+        if !self.project.config.ios.entitlements.is_empty() {
+            cmd.arg(format!("CODE_SIGN_ENTITLEMENTS={}", entitlements.display()));
+        }
+        for (key, value) in &self.project.config.ios.settings {
+            cmd.arg(format!("{key}={value}"));
+        }
         if let Some(tablet) = self.project.config.ios.supports_tablet {
             cmd.arg(if tablet {
                 "TARGETED_DEVICE_FAMILY=1,2"
@@ -771,6 +785,8 @@ impl HostBuild<'_> {
         run(cmd.arg("build"))?;
         let app = products.join("App.app");
         self.project.images.stage(&self.project.root, &app)?;
+        // Whoever signs the app next finds its capabilities beside it.
+        fs::copy(&entitlements, app.with_extension("entitlements"))?;
         Ok((app, description))
     }
 

@@ -18,6 +18,8 @@ mod icons;
 mod images;
 mod locks;
 mod msix;
+mod permissions;
+pub use permissions::{Named, Permission, Table};
 mod release_flags;
 mod scaffold;
 mod web;
@@ -103,6 +105,11 @@ pub struct Config {
     /// Main window defaults for desktop hosts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub window: Option<rnkit_layout::WindowOptions>,
+    /// What the app may ask the person for, in one place for all platforms.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub permissions: std::collections::BTreeMap<String, Permission>,
+    #[serde(default)]
+    pub macos: Macos,
     #[serde(default)]
     pub ios: Ios,
     #[serde(default)]
@@ -112,6 +119,16 @@ pub struct Config {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ota: Option<rnkit_ota::Config>,
 }
+/// Entries for a Mac app, by Apple's own names.
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Macos {
+    #[serde(skip_serializing_if = "Table::is_empty")]
+    pub plist: Table,
+    #[serde(skip_serializing_if = "Table::is_empty")]
+    pub entitlements: Table,
+}
+
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Web {
@@ -161,6 +178,15 @@ pub struct Ios {
     /// The Apple development team that signs builds for a real device.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team: Option<String>,
+    /// Any entry of the Info.plist.
+    #[serde(skip_serializing_if = "Table::is_empty")]
+    pub plist: Table,
+    /// Capabilities such as push, app groups or associated domains.
+    #[serde(skip_serializing_if = "Table::is_empty")]
+    pub entitlements: Table,
+    /// Build settings of Xcode, such as `MARKETING_VERSION`.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub settings: std::collections::BTreeMap<String, String>,
 }
 impl Default for Ios {
     fn default() -> Self {
@@ -168,6 +194,9 @@ impl Default for Ios {
             supports_tablet: None,
             high_refresh_rate: true,
             team: None,
+            plist: Table::new(),
+            entitlements: Table::new(),
+            settings: Default::default(),
         }
     }
 }
@@ -183,6 +212,24 @@ pub struct Android {
     /// Configure R8 for release artifacts. Omission preserves the Gradle host.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shrink: Option<bool>,
+    /// `uses-permission`, by Android's own names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub permissions: Vec<Named>,
+    /// `uses-feature`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub features: Vec<Named>,
+    /// Attributes of `application` and of the activity that starts the app.
+    #[serde(default, skip_serializing_if = "Table::is_empty")]
+    pub application: Table,
+    #[serde(default, skip_serializing_if = "Table::is_empty")]
+    pub activity: Table,
+    #[serde(default, skip_serializing_if = "Table::is_empty")]
+    pub meta_data: Table,
+    /// XML for anything else: services, receivers, providers or queries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub manifest_xml: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub application_xml: Option<String>,
 }
 #[derive(Debug, Copy, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -255,7 +302,7 @@ impl Project {
             );
             let parsed = toml::from_str::<Manifest>(&text)?;
             let web_profile = parsed.profile.contains_key("rnkit-web");
-            let config = parsed.package.metadata.rnkit;
+            let mut config = parsed.package.metadata.rnkit;
             ensure!(!config.targets.is_empty(), "targets cannot be empty");
             for (i, t) in config.targets.iter().enumerate() {
                 ensure!(
@@ -282,9 +329,19 @@ impl Project {
             if let Some(window) = config.window {
                 window.validate().map_err(anyhow::Error::msg)?;
             }
+            config.join_permissions()?;
+            for (key, value) in &config.ios.settings {
+                ensure!(
+                    !key.is_empty()
+                        && key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                        && !key.starts_with("RNKIT_")
+                        && !value.chars().any(char::is_control),
+                    "invalid ios.settings entry {key:?}"
+                );
+            }
             for (key, description) in &config.app.usage {
                 ensure!(
-                    key.starts_with("NS")
+                    (key.starts_with("NS") || key.starts_with("NFC"))
                         && key.ends_with("UsageDescription")
                         && key.bytes().all(|c| c.is_ascii_alphanumeric())
                         && !description.trim().is_empty()

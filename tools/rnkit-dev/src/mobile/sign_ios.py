@@ -89,7 +89,34 @@ def profile_for(bundle, device):
     return max(matches)[3:]
 
 
-def sign(app, device):
+def capabilities(wanted, profile, prefix):
+    """What the app asks for and this profile allows. The device refuses the rest."""
+    if not wanted or not Path(wanted).is_file():
+        return {}
+    allowed = plistlib.loads(
+        subprocess.check_output(["security", "cms", "-D", "-i", profile]))["Entitlements"]
+
+    def resolve(value):
+        if isinstance(value, str):
+            return value.replace("$(AppIdentifierPrefix)", prefix + ".")
+        if isinstance(value, list):
+            return [resolve(one) for one in value]
+        return value
+
+    found = {}
+    for key, value in plistlib.loads(Path(wanted).read_bytes()).items():
+        if key not in allowed:
+            print(f"The signing profile does not allow {key}. Turn it on for this app in Xcode or "
+                  "at developer.apple.com. This build runs without it.", file=sys.stderr)
+        elif key == "aps-environment":
+            # A development profile only reaches the test service.
+            found[key] = allowed[key]
+        else:
+            found[key] = resolve(value)
+    return found
+
+
+def sign(app, device, wanted=None):
     info = plistlib.loads((app / "Info.plist").read_bytes())
     if info.get("DTPlatformName") != "iphoneos":
         sys.exit("Expected an iPhoneOS app")
@@ -98,6 +125,7 @@ def sign(app, device):
     shutil.copyfile(profile, app / "embedded.mobileprovision")
     entitlements = app.parent / "dev.plist"
     entitlements.write_bytes(plistlib.dumps({
+        **capabilities(wanted, profile, prefix),
         "application-identifier": prefix + "." + bundle,
         "com.apple.developer.team-identifier": team,
         "get-task-allow": True,
@@ -115,4 +143,4 @@ if __name__ == "__main__":
     if sys.argv[1] == "teams":
         teams()
     else:
-        sign(Path(sys.argv[2]), sys.argv[3])
+        sign(Path(sys.argv[2]), sys.argv[3], *sys.argv[4:])
