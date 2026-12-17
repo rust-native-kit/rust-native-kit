@@ -7,6 +7,8 @@ use crate::{
 use std::rc::Rc;
 
 type Content = Rc<dyn Fn() -> Node>;
+/// The timer counts in steps, so that a new duration needs no new layer.
+const STEP: u32 = 100;
 
 /// Where a toast comes from and goes to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,7 +51,8 @@ pub struct Toaster {
     content: State<(u64, Option<Content>)>,
     motion: State<ToastMotion>,
     timer: State<Option<Timeline>>,
-    clock: State<f32>,
+    /// How long a toast stays, and what is left of it, in steps of the timer.
+    time: State<(u32, u32)>,
 }
 
 #[cfg_attr(debug_assertions, track_caller)]
@@ -66,13 +69,14 @@ pub fn toaster() -> Toaster {
             exit: Animation::ease_in().duration_ms(180),
         }),
         timer: state(|| None),
-        clock: state(|| 2600.),
+        time: state(|| (2600 / STEP, 0)),
     }
 }
 impl Toaster {
-    /// How long a toast stays, 2.6 seconds unless set.
+    /// How long a toast stays, 2.6 seconds unless set. The next toast uses a
+    /// new value.
     pub fn duration_ms(self, ms: u32) -> Self {
-        self.clock.set(ms.max(1) as f32);
+        self.time.set((ms.div_ceil(STEP).max(1), 0));
         self
     }
     pub fn motion(self, change: impl FnOnce(ToastMotion) -> ToastMotion) -> Self {
@@ -85,8 +89,22 @@ impl Toaster {
         self.content
             .set((next, Some(Rc::new(move || content().into_node()))));
         animate(self.motion.get().enter, || self.shown.set(true));
+        let (whole, _) = self.time.get();
+        self.time.set((whole, whole));
         if let Some(timer) = self.timer.get() {
             timer.play();
+        }
+    }
+    fn tick(self) {
+        let (whole, left) = self.time.get();
+        if left > 1 {
+            self.time.set((whole, left - 1));
+            if let Some(timer) = self.timer.get() {
+                timer.play();
+            }
+        } else if left == 1 {
+            self.time.set((whole, 0));
+            self.hide();
         }
     }
     pub fn hide(self) {
@@ -100,13 +118,12 @@ impl Toaster {
         // The timeline runs on a point that nobody sees.
         let mut point = view().size(1).opacity(0.);
         let wait = point.handle().motion();
-        let ms = crate::untracked(|| self.clock.get()) as u32;
         let timer = Timeline::new()
             .then(
                 wait.offset_x(0., 1.)
-                    .using(Animation::linear().duration_ms(ms)),
+                    .using(Animation::linear().duration_ms(STEP)),
             )
-            .on_finish(move || self.hide());
+            .on_finish(move || self.tick());
         self.timer.set(Some(timer));
         let content = keyed(
             move || self.content.with(|(n, _)| *n),

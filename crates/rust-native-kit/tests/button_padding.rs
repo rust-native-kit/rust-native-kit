@@ -53,3 +53,34 @@ fn a_drawn_button_has_room_around_its_title_unless_the_app_says_otherwise() {
     // An exact size leaves no room to add.
     assert_eq!(padding(filled().size(32)), sides(0, 0));
 }
+
+#[test]
+fn a_changing_border_keeps_every_control_in_place() {
+    #[screen]
+    fn page() -> impl View {
+        let width = state(|| 1_u16);
+        col! {
+            button("Save").border(move || width.get(), Color::WHITE).radius(10),
+            text_field().border(move || width.get(), Color::WHITE).padding_x(move || width.get()),
+            col! { text("Box") }.border(move || width.get(), Color::WHITE).padding(4),
+            button("More").on_press(move || width.set(width.get() + 1)),
+        }
+    }
+    let mut ui = Runtime::new(rnkit_test::TestRenderer::default());
+    ui.mount(page());
+    let ids = |ui: &Runtime<rnkit_test::TestRenderer>| -> Vec<_> {
+        ui.renderer().controls().iter().map(|c| c.id).collect()
+    };
+    let before = ids(&ui);
+    let more = ui
+        .renderer()
+        .controls()
+        .iter()
+        .find(|c| c.text == "More")
+        .unwrap()
+        .id;
+    for _ in 0..3 {
+        ui.press(more);
+    }
+    assert_eq!(ids(&ui), before);
+}

@@ -28,6 +28,24 @@ where
     }
 }
 
+/// The width of a border. It moves the content and the corners inside it.
+#[derive(Clone)]
+enum Stroke {
+    Fixed(u16),
+    Dynamic(std::rc::Rc<dyn Fn() -> u16>),
+}
+impl Stroke {
+    fn read(&self) -> u16 {
+        match self {
+            Self::Fixed(width) => *width,
+            Self::Dynamic(read) => read(),
+        }
+    }
+    fn dynamic(&self) -> bool {
+        matches!(self, Self::Dynamic(_))
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Layers {
     padding: Option<Padding>,
@@ -35,7 +53,7 @@ pub(crate) struct Layers {
     padded: [bool; 2],
     gap: Option<Box<dyn Fn() -> u16>>,
     align: Position,
-    border: Option<(u16, Prop<Color>)>,
+    border: Option<(Stroke, Prop<Color>)>,
     gradient: Option<Prop<Option<LinearGradient>>>,
     elevation: Option<Prop<u16>>,
 }
@@ -115,12 +133,18 @@ impl PaddingExt for Overlay {}
 /// On containers, padding starts inside the border. Use a decorated view
 /// as the content of a custom pressable instead of restyling an OS button.
 pub trait DecorationExt: SurfaceExt {
-    /// A stroke inside the box. Only its color can change without relayout.
-    fn border(mut self, width: u16, color: impl IntoColor) -> Self {
+    /// A stroke inside the box. Both values can follow a state. A changing
+    /// width also moves the content, so animate the color where that is enough.
+    fn border(mut self, width: impl IntoLength, color: impl IntoColor) -> Self {
+        let stroke = match width.into_length() {
+            Prop::Fixed(0) => None,
+            Prop::Fixed(width) => Some(Stroke::Fixed(width)),
+            Prop::Dynamic(read) => Some(Stroke::Dynamic(read.into())),
+        };
         self.attributes()
             .layers
             .get_or_insert_with(Default::default)
-            .border = (width > 0).then(|| (width, color.into_color()));
+            .border = stroke.map(|stroke| (stroke, color.into_color()));
         self
     }
     /// A dynamic gradient may return None to reveal the solid background.
@@ -232,23 +256,27 @@ impl Attributes {
             layers.border.is_some() || layers.gradient.is_some() || layers.elevation.is_some()
         })?;
         // Both the frame and the button need the corners.
-        let stroke = layers.border.as_ref().map_or(0, |(width, _)| *width);
+        let stroke = layers
+            .border
+            .as_ref()
+            .map_or(Stroke::Fixed(0), |(width, _)| width.clone());
         let (outer, inner) = match self.radius.take() {
             None => (None, None),
-            Some(Prop::Fixed(n)) => (
+            Some(Prop::Fixed(n)) if !stroke.dynamic() => (
                 Some(Prop::Fixed(n)),
-                Some(Prop::Fixed(n.saturating_sub(stroke))),
+                Some(Prop::Fixed(n.saturating_sub(stroke.read()))),
             ),
-            Some(Prop::Dynamic(read)) => {
-                let read = std::rc::Rc::new(read);
-                let same = read.clone();
+            Some(radius) => {
+                let radius = std::rc::Rc::new(radius);
+                let same = radius.clone();
                 (
                     Some(Prop::Dynamic(
-                        Box::new(move || read()) as Box<dyn Fn() -> u16>
+                        Box::new(move || resolve(&radius)) as Box<dyn Fn() -> u16>
                     )),
-                    Some(Prop::Dynamic(
-                        Box::new(move || same().saturating_sub(stroke)) as Box<dyn Fn() -> u16>,
-                    )),
+                    Some(Prop::Dynamic(Box::new(move || {
+                        resolve(&same).saturating_sub(stroke.read())
+                    })
+                        as Box<dyn Fn() -> u16>)),
                 )
             }
         };
@@ -328,14 +356,20 @@ impl Attributes {
             align,
             padded: _,
         } = *layers;
-        let stroke = border.as_ref().map_or(0, |(width, _)| *width);
-        let tracked = gap.is_some() || padding.as_ref().is_some_and(Padding::dynamic);
+        let stroke = border
+            .as_ref()
+            .map_or(Stroke::Fixed(0), |(width, _)| width.clone());
+        let tracked =
+            gap.is_some() || stroke.dynamic() || padding.as_ref().is_some_and(Padding::dynamic);
         let initial_gap = self.layout.gap;
         let base = Insets::all(self.layout.padding);
         let content = move || ContentLayout {
             align,
             gap: gap.as_ref().map_or(initial_gap, |read| read()),
-            padding: padding.as_ref().map_or(base, Padding::read).inset(stroke),
+            padding: padding
+                .as_ref()
+                .map_or(base, Padding::read)
+                .inset(stroke.read()),
         };
         let custom = if tracked {
             self.layout.padding = 0;
@@ -361,7 +395,9 @@ impl Attributes {
             || dynamic(&corners)
             || dynamic(&gradient)
             || dynamic(&elevation)
-            || matches!(border, Some((_, Prop::Dynamic(_))));
+            || border
+                .as_ref()
+                .is_some_and(|(width, color)| width.dynamic() || matches!(color, Prop::Dynamic(_)));
         let read = move || {
             let gradient = gradient.as_ref().and_then(resolve);
             Decoration {
@@ -373,7 +409,8 @@ impl Attributes {
                 gradient,
                 border: border
                     .as_ref()
-                    .map(|(width, color)| (*width, resolve(color))),
+                    .map(|(width, color)| (width.read(), resolve(color)))
+                    .filter(|(width, _)| *width > 0),
                 radius: corners.as_ref().map_or(0, resolve),
                 elevation: elevation.as_ref().map_or(0, resolve),
             }
