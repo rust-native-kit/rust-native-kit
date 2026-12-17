@@ -1,12 +1,13 @@
 //! Decorations stay on the existing StackPanel or Grid. A border participates
 //! in native measurement, so remove its reserved space from panel padding once.
-use super::{Argb, CornerRadius, Entry, Native, Thickness};
+use super::{Argb, CornerRadius, Entry, FrameworkElement, Native, Thickness};
 use rnkit_renderer::{Color, Decoration, GradientDirection};
 use rnkit_windows_sdk::{
     Microsoft::UI::Xaml::Media::{
-        Brush, GradientStop, LinearGradientBrush, Shadow, SolidColorBrush, ThemeShadow,
+        Brush, GradientStop, LinearGradientBrush, RectangleGeometry, Shadow, SolidColorBrush,
+        ThemeShadow,
     },
-    Windows::Foundation::Point,
+    Windows::Foundation::{Point, Rect},
 };
 use windows_core::{Interface, Result};
 
@@ -65,6 +66,18 @@ fn background(layers: Decoration) -> Result<Brush> {
     brush.cast()
 }
 
+/// A panel rounds its own background. The geometry stops what moves outside.
+fn cut(element: &FrameworkElement, width: f64, height: f64) -> Result<()> {
+    let edge = RectangleGeometry::new()?;
+    edge.SetRect(Rect {
+        X: 0.,
+        Y: 0.,
+        Width: width as f32,
+        Height: height as f32,
+    })?;
+    element.SetClip(&edge)
+}
+
 pub(super) fn apply(entry: &Entry, layers: Decoration) -> Result<()> {
     let background = background(layers)?;
     let radius = f64::from(layers.radius);
@@ -98,6 +111,19 @@ pub(super) fn apply(entry: &Entry, layers: Decoration) -> Result<()> {
         _ => return Ok(()),
     }
     let element = &entry.element;
+    if layers.clip && element.Clip().is_err() {
+        cut(element, element.ActualWidth()?, element.ActualHeight()?)?;
+        element
+            .SizeChanged(|sender, args| {
+                if let (Some(sender), Some(args)) = (sender.as_ref(), args.as_ref())
+                    && let Ok(element) = sender.cast::<FrameworkElement>()
+                    && let Ok(size) = args.NewSize()
+                {
+                    let _ = cut(&element, size.Width.into(), size.Height.into());
+                }
+            })?
+            .into_token();
+    }
     let mut position = element.Translation()?;
     let z = f32::from(layers.elevation);
     if position.z != z {

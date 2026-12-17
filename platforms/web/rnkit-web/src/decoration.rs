@@ -24,6 +24,7 @@ pub(super) fn apply(node: &HtmlElement, layers: Decoration) -> Result<(), JsValu
         "transparent".into()
     };
     css.set_property("background", &fill)?;
+    css.set_property("overflow", if layers.clip { "clip" } else { "visible" })?;
     // The stroke's space already belongs to the logical padding. An inset
     // shadow keeps the content box and CSS border measurements unchanged.
     let mut effects = String::new();

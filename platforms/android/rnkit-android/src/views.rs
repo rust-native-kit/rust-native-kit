@@ -399,6 +399,13 @@ impl Views {
     }
 }
 
+/// Android cuts each view at its own bounds. That leaves only the corners of a
+/// shadow and hides a child that moves out, unlike every other platform.
+fn show_outside(group: &ViewGroup) {
+    group.set_clip_children(false);
+    group.set_clip_to_padding(false);
+}
+
 // FrameLayout offsets a centered child by the *full* difference of
 // margins. Preserve the measured sum while halving that difference.
 fn margins(a: i32, b: i32, position: Position) -> (i32, i32) {
@@ -773,6 +780,8 @@ impl Inner {
                         rnkit_layout::OverScrollMode::Never => View::OVER_SCROLL_NEVER,
                     });
                 }
+                // The containers around it no longer cut off what it scrolls out.
+                frame.set_clip_to_outline(true);
                 let owner = ListenerScope::default();
                 let density = self.density;
                 if spec.observe {
@@ -828,12 +837,14 @@ impl Inner {
                 let frame = FrameLayout::new_context(env, context.expect("root context"));
                 let inset = self.dp(layout.padding);
                 frame.set_padding(inset, inset, inset, inset);
+                show_outside(frame.upcast());
                 Native::Overlay(frame.global())
             }
             Kind::Stack(axis) => {
                 let stack = LinearLayout::new_context(env, context);
                 let inset = self.dp(layout.padding);
                 stack.set_padding(inset, inset, inset, inset);
+                show_outside(stack.upcast());
                 let vertical = axis == Axis::Vertical;
                 stack.set_orientation(if vertical {
                     LinearLayout::VERTICAL
@@ -887,6 +898,7 @@ impl Inner {
                     })
                 });
                 frame.set_on_click_listener(click);
+                show_outside(frame.upcast());
                 listeners = Some(owner);
                 Native::Action(frame.global())
             }
@@ -943,6 +955,7 @@ impl Inner {
                     |root, row| crate::open(root, 0, || row),
                     crate::close,
                 );
+                view.view(env).set_clip_to_outline(true);
                 Native::List {
                     view,
                     _mount: mount,
@@ -1132,6 +1145,7 @@ impl Inner {
         drawable.set_corner_radius(radius);
         drawable.set_stroke_int_int(stroke, edge);
         view.set_elevation(elevation);
+        view.set_clip_to_outline(layers.clip);
         cached.gradient = layers.gradient.is_some();
         cached.color = color;
         cached.radius = radius;
@@ -1190,11 +1204,6 @@ impl Inner {
                 if (fill.radius > 0.) != (radius > 0.) && matches!(control.native, Native::Image(_))
                 {
                     control.native.view(env).set_clip_to_outline(radius > 0.);
-                }
-                if (fill.radius > 0.) != (radius > 0.)
-                    && let Native::Scroll { frame, .. } = &control.native
-                {
-                    frame.get(env).set_clip_to_outline(radius > 0.);
                 }
                 fill.radius = radius;
             }

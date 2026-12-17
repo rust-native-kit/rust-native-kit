@@ -70,6 +70,10 @@ public func decoration(_ raw: UnsafeMutableRawPointer, _ colors: UInt64, _ edge:
 
     let base = color(UInt32(truncatingIfNeeded: colors))
     layer.cornerRadius = radius
+    #if os(macOS)
+    if #available(macOS 14, *) { view.clipsToBounds = options >> 24 & 1 == 1 }
+    #endif
+    layer.masksToBounds = options >> 24 & 1 == 1
     layer.backgroundColor = axis == 0 ? base : nil
     layer.borderColor = color(UInt32(truncatingIfNeeded: edge))
     layer.borderWidth = CGFloat((edge >> 32) & 65535)

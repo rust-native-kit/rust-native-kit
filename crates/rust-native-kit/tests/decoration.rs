@@ -71,7 +71,8 @@ fn content_reserves_stroke_once_and_reconnect_keeps_exactly_one_fill() {
             gradient: None,
             border: Some((2, LEAF)),
             radius: 18,
-            elevation: 0
+            elevation: 0,
+            clip: false,
         }
     );
     let (next, commands) = host.reconnect(key).unwrap();
@@ -111,4 +112,18 @@ fn static_overlay_uses_no_states_or_subscriptions() {
         (counts.states, counts.bindings, counts.subscriptions),
         (0, 0, 0)
     );
+}
+
+#[test]
+fn clipping_alone_makes_a_decoration_and_keeps_the_radius() {
+    #[screen]
+    fn page() -> impl View {
+        col! { text("inside") }.radius(20).clip()
+    }
+    let host = Connections::default();
+    let (key, commands) = host.open(page());
+    let (_, found) = read(&commands);
+    assert!(found.clip && found.radius == 20);
+    assert_eq!(found.wire()[2] >> 24, 1);
+    assert!(host.close(key));
 }

@@ -37,3 +37,15 @@ fn preview() -> impl View {
 - For portable work use `#[worker]` on a safe, synchronous, single-argument function of owned values. Use a tuple or a struct for multiple inputs. Inputs and outputs must be `Send` on native hosts and support Serde on the web. The generated constant also exposes `.call(input)` for unit tests. Native-only code may supply a plain function or a `Send` closure to `compute`.
 - The web build emits `rnkit-worker.js`. Serve it alongside the generated HTML and `pkg/` directory. A worker receives a compiled Wasm module, an export name and a transferable buffer. Raw byte vectors bypass serialization. Other types use Postcard. Up to two workers serve one page. Cancelling running work terminates that worker. A blocked worker or a full queue reports an error. The UI thread never takes over a worker calculation.
 - Platform dispatchers coalesce wakes, poll at most 32 initially ready signals per turn, check a 2 ms budget between polls and group renders per window. The budget cannot interrupt a single slow poll. Custom test renderers can drive one turn with `rust_native::dispatch::drain()` and then call `Runtime::flush()`. A custom event loop installs a thread-safe notification with `dispatch::install` that queues `drain` on the original UI thread.
+
+## Children at the edge
+
+A radius rounds the box, not what lies inside it. Add `.clip()` to cut the children at the rounded edge.
+
+```rust
+stack! { image("assets/cover.jpg").dimensions(240, 160) }
+    .radius(20)
+    .clip();
+```
+
+Apple platforms cut the shadow of the same box as well. Put `.elevation(...)` on a box around it.

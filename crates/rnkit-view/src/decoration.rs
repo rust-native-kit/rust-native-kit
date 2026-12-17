@@ -56,6 +56,7 @@ pub(crate) struct Layers {
     border: Option<(Stroke, Prop<Color>)>,
     gradient: Option<Prop<Option<LinearGradient>>>,
     elevation: Option<Prop<u16>>,
+    clip: bool,
 }
 
 impl Stack {
@@ -162,6 +163,16 @@ pub trait DecorationExt: SurfaceExt {
             .layers
             .get_or_insert_with(Default::default)
             .elevation = Some(height.into_radius());
+        self
+    }
+    /// Cut everything inside at the edge of the box, with its radius. Without
+    /// it a child can reach over the edge. Apple platforms cut the shadow of
+    /// the same box as well, so put `elevation` on a box around it.
+    fn clip(mut self) -> Self {
+        self.attributes()
+            .layers
+            .get_or_insert_with(Default::default)
+            .clip = true;
         self
     }
 }
@@ -355,6 +366,7 @@ impl Attributes {
             gap,
             align,
             padded: _,
+            clip,
         } = *layers;
         let stroke = border
             .as_ref()
@@ -386,7 +398,7 @@ impl Attributes {
             }
             custom
         };
-        if border.is_none() && gradient.is_none() && elevation.is_none() {
+        if border.is_none() && gradient.is_none() && elevation.is_none() && !clip {
             return;
         }
         let background = self.background.take();
@@ -413,6 +425,7 @@ impl Attributes {
                     .filter(|(width, _)| *width > 0),
                 radius: corners.as_ref().map_or(0, resolve),
                 elevation: elevation.as_ref().map_or(0, resolve),
+                clip,
             }
         };
         let hook = if bound {
