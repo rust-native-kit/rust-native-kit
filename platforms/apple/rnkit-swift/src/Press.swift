@@ -19,9 +19,7 @@ private final class ActionSurface: NSButton {
     var customFill = false
     override func draw(_ dirtyRect: NSRect) {
         guard styled else { return }
-        guard customFill || ink != nil else { super.draw(dirtyRect); return }
-        if !customFill { (cell as? NSButtonCell)?.drawBezel(withFrame: bounds, in: self) }
-        let color = ink ?? (isEnabled ? .controlTextColor : .disabledControlTextColor)
+        let color = ink ?? .textColor
         let style = NSMutableParagraphStyle()
         style.alignment = .center
         style.lineBreakMode = .byTruncatingTail
@@ -37,8 +35,8 @@ private final class ActionSurface: NSButton {
     }
     func setup() {
         title = ""
-        isBordered = styled
-        if styled { bezelStyle = .rounded }
+        isBordered = false
+        if styled { font = NSFont.systemFont(ofSize: 17) }
         setButtonType(.momentaryChange)
         target = self
         action = #selector(activate)
@@ -121,8 +119,11 @@ private final class ActionSurface: UIButton {
     }
     func setup() {
         if styled, let label = titleLabel {
-            label.font = UIFontMetrics.default.scaledFont(for: label.font)
+            label.font = UIFontMetrics.default.scaledFont(for: .systemFont(ofSize: 17))
             label.adjustsFontForContentSizeCategory = true
+            setTitleColor(.label, for: .normal)
+            // UIKit replaces insets of exactly zero with its own.
+            contentEdgeInsets = UIEdgeInsets(top: 0.01, left: 0.01, bottom: 0.01, right: 0.01)
         }
         isAccessibilityElement = true
         addTarget(self, action: #selector(activate), for: .primaryActionTriggered)
@@ -231,8 +232,8 @@ public func paintPress(_ raw: UnsafeMutableRawPointer, _ background: UInt32, _ f
     button.backgroundColor = color(background)
     button.layer.cornerRadius = CGFloat(radius)
     let ink = color(foreground)
-    button.setTitleColor(ink ?? button.tintColor, for: .normal)
-    button.setTitleColor(ink ?? .tertiaryLabel, for: .disabled)
-    button.setTitleColor(ink ?? button.tintColor, for: .highlighted)
+    for state in [UIControl.State.normal, .disabled, .highlighted] {
+        button.setTitleColor(ink ?? .label, for: state)
+    }
     #endif
 }

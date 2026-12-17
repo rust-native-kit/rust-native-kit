@@ -136,6 +136,12 @@ fn action_template() -> Result<Rc<ControlTemplate>> {
     Ok(template)
 }
 
+/// The theme's shape of a text box, taken away. Its own template still owns
+/// the selection, the caret and the input method.
+fn field_resources() -> Result<rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary> {
+    XamlReader::Load(&HSTRING::from(include_str!("Field.xaml")))?.cast()
+}
+
 struct ActionSurface {
     button: Button,
     _click: EventRevoker,
@@ -983,6 +989,13 @@ impl Views {
             }
             Kind::TextField(hint) | Kind::TextArea(hint) => {
                 let view = TextBox::new()?;
+                view.cast::<FrameworkElement>()?
+                    .SetResources(&field_resources()?)?;
+                view.SetFontSize(17.0)?;
+                view.SetPadding(Thickness::default())?;
+                view.SetBorderThickness(Thickness::default())?;
+                view.SetMinWidth(0.0)?;
+                view.SetMinHeight(0.0)?;
                 view.SetPlaceholderText(&HSTRING::from(hint.as_ref()))?;
                 if matches!(kind, Kind::TextArea(_)) {
                     use rnkit_windows_sdk::Microsoft::UI::Xaml::TextWrapping;
@@ -1051,14 +1064,18 @@ impl Views {
             }
             Kind::Button | Kind::StyledButton { .. } | Kind::Pressable { .. } => {
                 let button = Button::new()?;
-                if !matches!(kind, Kind::Button) {
-                    if self.action_template.is_none() {
-                        self.action_template = Some(action_template()?);
-                    }
-                    button
-                        .SetTemplate(self.action_template.as_deref().expect("template assigned"))?;
-                    button.SetUseSystemFocusVisuals(true)?;
-                    button.SetBorderThickness(Thickness::default())?;
+                if self.action_template.is_none() {
+                    self.action_template = Some(action_template()?);
+                }
+                button.SetTemplate(self.action_template.as_deref().expect("template assigned"))?;
+                button.SetUseSystemFocusVisuals(true)?;
+                button.SetBorderThickness(Thickness::default())?;
+                button.SetPadding(Thickness::default())?;
+                button.SetFontSize(17.0)?;
+                if !matches!(kind, Kind::Pressable { .. }) {
+                    button.SetBackground(&SolidColorBrush::CreateInstanceWithColor(
+                        Argb::default(),
+                    )?)?;
                 }
                 let pressed = Local::new(self.pressed.clone());
                 let click = button.Click(move |_, _| {
@@ -1068,7 +1085,6 @@ impl Views {
                 })?;
                 let element = button.cast()?;
                 let native = if let Kind::Pressable { observe } = kind {
-                    button.SetPadding(Thickness::default())?;
                     button.SetHorizontalContentAlignment(HorizontalAlignment::Center)?;
                     button.SetVerticalContentAlignment(VerticalAlignment::Center)?;
                     button.SetBackground(&SolidColorBrush::CreateInstanceWithColor(

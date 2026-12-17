@@ -6,23 +6,33 @@ pub use tabs::TabBar;
 mod input;
 mod reuse;
 
-// Standard actions use UIKit's adaptive material. Custom surfaces and
-// stateful styled buttons own their own background.
-fn system_button(button: &UIButton) {
-    if objc2::available!(ios = 26.0) {
-        button.setConfiguration(Some(&UIButtonConfiguration::glassButtonConfiguration(
-            button.mtm(),
-        )));
+/// A button shows its title and nothing else until the app styles it.
+fn plain_button(button: &UIButton) {
+    let font = UIFont::systemFontOfSize(17.);
+    let font = objc2_ui_kit::UIFontMetrics::defaultMetrics().scaledFontForFont(&font);
+    if let Some(label) = button.titleLabel() {
+        // SAFETY: The label and the font belong to the main thread.
+        unsafe { label.setFont(Some(&font)) };
+        label.setAdjustsFontForContentSizeCategory(true);
     }
+    button.setTitleColor_forState(Some(&UIColor::labelColor()), UIControlState::Normal);
+    // UIKit replaces insets of exactly zero with its own.
+    let edge = 0.01;
+    #[allow(deprecated)]
+    button.setContentEdgeInsets(UIEdgeInsets {
+        top: edge,
+        left: edge,
+        bottom: edge,
+        right: edge,
+    });
 }
 
 use objc2::{DowncastTarget, MainThreadOnly, Message, rc::Retained, sel};
 use objc2_foundation::{MainThreadMarker, NSString};
 use objc2_ui_kit::{
-    NSTextAlignment, UIButton, UIButtonConfiguration, UIButtonType, UIContentSizeCategoryAdjusting,
-    UIControl, UIControlEvents, UIControlState, UIFont, UIFontTextStyleBody,
-    UIFontTextStyleSubheadline, UILabel, UILayoutConstraintAxis, UIScrollView, UIStackView,
-    UIStackViewAlignment, UIView,
+    NSTextAlignment, UIButton, UIButtonType, UIContentSizeCategoryAdjusting, UIControl,
+    UIControlEvents, UIControlState, UIFont, UIFontTextStyleBody, UILabel, UILayoutConstraintAxis,
+    UIScrollView, UIStackView, UIStackViewAlignment, UIView,
 };
 /// The bindings for what the SDK declares and the crates of `objc2` leave
 /// out, behind the features of `rnkit-apple-sdk`.
@@ -399,17 +409,8 @@ impl Control {
             }
             Kind::TextField(hint) => Self::Field(input::Field::new(mtm, &hint, id, events.clone())),
             Kind::Button => {
-                let button = UIButton::buttonWithType(UIButtonType::System, mtm);
-                system_button(&button);
-                if let Some(label) = button.titleLabel() {
-                    // SAFETY: UIKit provides a non-null preferred 15pt style.
-                    unsafe {
-                        label.setFont(Some(&UIFont::preferredFontForTextStyle(
-                            UIFontTextStyleSubheadline,
-                        )));
-                    }
-                    label.setAdjustsFontForContentSizeCategory(true);
-                }
+                let button = UIButton::buttonWithType(UIButtonType::Custom, mtm);
+                plain_button(&button);
                 let target = Self::connect(&button, id, events);
                 Self::Button(button, Some(target))
             }
@@ -638,14 +639,6 @@ impl Renderer for UIKit {
                 return;
             }
         }
-        let floor = if matches!(
-            kind,
-            Kind::Button | Kind::StyledButton { .. } | Kind::TextField(_)
-        ) {
-            44
-        } else {
-            0
-        };
         let control = Control::new(self.root.mtm(), id, kind, layout, &self.events);
         if matches!(control, Control::Presentation { .. }) {
             self.controls.insert(id, control);
@@ -666,8 +659,8 @@ impl Renderer for UIKit {
                 stack.setLayoutMarginsRelativeArrangement(true);
             }
         }
-        let width = layout.min_width.max(floor);
-        let height = layout.min_height.max(floor);
+        let width = layout.min_width;
+        let height = layout.min_height;
         let viewport = matches!(control, Control::Scroll { .. });
         if (viewport && layout.grow == 0 && !layout.fill_width) || layout.fixed_width {
             view.widthAnchor()

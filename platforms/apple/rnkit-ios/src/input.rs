@@ -1,8 +1,8 @@
 use objc2::{DefinedClass, MainThreadOnly, Message, define_class, msg_send, rc::Retained};
 use objc2_foundation::{MainThreadMarker, NSRange, NSString};
 use objc2_ui_kit::{
-    UIContentSizeCategoryAdjusting, UIControlEvents, UIFontMetrics, UITextBorderStyle, UITextField,
-    UITextInput,
+    UIContentSizeCategoryAdjusting, UIControlEvents, UIFont, UIFontMetrics, UITextBorderStyle,
+    UITextField, UITextInput,
 };
 use rnkit_apple::ActionTarget;
 use rnkit_core::ViewId;
@@ -72,12 +72,11 @@ impl Field {
         let field: Retained<NativeField> = unsafe { msg_send![super(object), init] };
         let view = field.into_super();
         view.setPlaceholder(Some(&NSString::from_str(hint)));
-        view.setBorderStyle(UITextBorderStyle::RoundedRect);
-        if let Some(font) = view.font() {
-            let scaled = UIFontMetrics::defaultMetrics().scaledFontForFont(&font);
-            view.setFont(Some(&scaled));
-            view.setAdjustsFontForContentSizeCategory(true);
-        }
+        view.setBorderStyle(UITextBorderStyle::None);
+        let font = UIFont::systemFontOfSize(17.);
+        let scaled = UIFontMetrics::defaultMetrics().scaledFontForFont(&font);
+        view.setFont(Some(&scaled));
+        view.setAdjustsFontForContentSizeCategory(true);
         let target = ActionTarget::new(mtm, move |sender| {
             if let Some(field) = sender.downcast_ref::<NativeField>() {
                 field.retain().report();

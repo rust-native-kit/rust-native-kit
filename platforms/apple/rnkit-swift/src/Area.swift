@@ -30,7 +30,7 @@ private final class Area: NSTextView {
     override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         if string.isEmpty && !hint.isEmpty {
-            (hint as NSString).draw(in: bounds.insetBy(dx: 10,dy: 8),
+            (hint as NSString).draw(in: bounds,
                 withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 17), .foregroundColor: NSColor.placeholderTextColor])
         }
     }
@@ -52,7 +52,7 @@ private final class Area: UITextView {
     override func draw(_ rect: CGRect) {
         super.draw(rect)
         if !hasText && !hint.isEmpty {
-            (hint as NSString).draw(in: bounds.insetBy(dx: 10,dy: 8),
+            (hint as NSString).draw(in: bounds,
                 withAttributes: [.font: font ?? UIFont.preferredFont(forTextStyle: .body), .foregroundColor: UIColor.placeholderText])
         }
     }
@@ -102,7 +102,10 @@ private final class AreaOwner: NSObject, AreaDelegate {
         editor.autoresizingMask=[.width]
         editor.maxSize=NSSize(width:CGFloat.greatestFiniteMagnitude,height:CGFloat.greatestFiniteMagnitude)
         editor.textContainer?.widthTracksTextView=true
-        editor.textContainerInset=NSSize(width:5,height:8)
+        editor.textContainerInset = .zero
+        editor.textContainer?.lineFragmentPadding=0
+        editor.textColor = .textColor
+        root.borderType = .noBorder
         editor.font=NSFont.systemFont(ofSize:17)
         editor.setAccessibilityPlaceholderValue(hint)
         root.documentView=editor
@@ -110,9 +113,11 @@ private final class AreaOwner: NSObject, AreaDelegate {
         let area=Area(frame:.zero)
         root=area
         editor=area
-        editor.font=UIFont.preferredFont(forTextStyle:.body)
+        editor.font=UIFontMetrics.default.scaledFont(for:.systemFont(ofSize:17))
+        editor.backgroundColor = .clear
         editor.adjustsFontForContentSizeCategory=true
-        editor.textContainerInset=UIEdgeInsets(top:8,left:5,bottom:8,right:5)
+        editor.textContainerInset = .zero
+        editor.textContainer.lineFragmentPadding=0
         editor.accessibilityLabel=hint
         #endif
         super.init()

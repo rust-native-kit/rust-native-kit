@@ -293,6 +293,7 @@ impl Control {
                 };
                 text.setFont(Some(&NSFont::systemFontOfSize(17.)));
                 text.setAlignment(NSTextAlignment::Center);
+                text.setTextColor(Some(&objc2_app_kit::NSColor::textColor()));
                 Self::Label(text)
             }
             Kind::TextField(hint) => Self::Field(input::Field::new(mtm, &hint, id, sink.clone())),
@@ -309,6 +310,9 @@ impl Control {
                     )
                 };
                 view.setRefusesFirstResponder(false);
+                view.setBordered(false);
+                view.setFont(Some(&NSFont::systemFontOfSize(17.)));
+                view.setContentTintColor(Some(&objc2_app_kit::NSColor::textColor()));
                 Self::Button {
                     view,
                     _target: target,
@@ -928,9 +932,6 @@ impl Renderer for AppKit {
             return;
         }
         if let Some(fill) = paint.background {
-            if let Control::Button { view, .. } = control {
-                view.setBordered(false);
-            }
             let view = control.view();
             view.setWantsLayer(true);
             let layer = view.layer().expect("layer-backed view");

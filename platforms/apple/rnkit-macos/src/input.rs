@@ -4,8 +4,8 @@ use objc2::{
     runtime::{ProtocolObject, Sel},
 };
 use objc2_app_kit::{
-    NSControl, NSControlTextEditingDelegate, NSTextField, NSTextFieldCell, NSTextFieldDelegate,
-    NSTextInputClient, NSTextView,
+    NSColor, NSControl, NSControlTextEditingDelegate, NSFocusRingType, NSFont, NSTextField,
+    NSTextFieldCell, NSTextFieldDelegate, NSTextInputClient, NSTextView,
 };
 use objc2_foundation::{
     MainThreadMarker, NSNotification, NSObject, NSObjectProtocol, NSRange, NSRect, NSString,
@@ -29,6 +29,9 @@ define_class!(
         fn drawing_rect(&self, bounds:NSRect) -> NSRect {
             // SAFETY: Same selector, argument and return type as NSCell.
             let mut rect:NSRect=unsafe {msg_send![super(self),drawingRectForBounds: bounds]};
+            // The cell keeps two points on each side for its bezel.
+            rect.origin.x -= 2.0;
+            rect.size.width += 4.0;
             if let Some(font)=self.font() {
                 let height=(font.ascender()-font.descender()+font.leading()).ceil();
                 if rect.size.height > height {
@@ -152,6 +155,13 @@ impl Field {
         let field: Retained<SingleLineField> = unsafe { msg_send![SingleLineField::class(), new] };
         let view = field.into_super();
         view.setUsesSingleLineMode(true);
+        view.setBezeled(false);
+        view.setBordered(false);
+        // AppKit fills a field with its own color, black in dark mode.
+        view.setDrawsBackground(false);
+        view.setFocusRingType(NSFocusRingType::None);
+        view.setFont(Some(&NSFont::systemFontOfSize(17.)));
+        view.setTextColor(Some(&NSColor::textColor()));
         view.setPlaceholderString(Some(&NSString::from_str(hint)));
         let delegate = Delegate::alloc(mtm).set_ivars(State {
             id,

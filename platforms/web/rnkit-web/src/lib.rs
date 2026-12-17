@@ -422,9 +422,18 @@ impl Dom {
                 "button",
                 "display:flex;align-items:center;justify-content:center;padding:0;border:0;background:transparent;color:inherit;font:inherit;appearance:none;user-select:none;touch-action:manipulation",
             ),
-            Kind::Button | Kind::StyledButton { .. } => ("button", "font:inherit"),
-            Kind::TextArea(_) => ("textarea", "font:inherit;resize:none;overflow:auto"),
-            Kind::TextField(_) => ("input", "font:inherit"),
+            Kind::Button | Kind::StyledButton { .. } => (
+                "button",
+                "margin:0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;font-size:1.0625rem;appearance:none;user-select:none;touch-action:manipulation",
+            ),
+            Kind::TextArea(_) => (
+                "textarea",
+                "display:block;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:1.0625rem;appearance:none;resize:none;overflow:auto",
+            ),
+            Kind::TextField(_) => (
+                "input",
+                "display:block;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:1.0625rem;appearance:none",
+            ),
             Kind::Native(_) => unreachable!(),
         };
         let semantics = match &kind {
@@ -1112,16 +1121,13 @@ impl Renderer for Dom {
         let element = &self.controls[&id].element;
         let css = element.unchecked_ref::<HtmlElement>().style();
         if self.controls[&id].styled {
-            // Keep the metrics of a browser button through color-only changes.
-            if paint.background.is_some() {
-                css.set_property("border-color", "transparent").unwrap();
-            } else {
-                for prop in ["border-color", "background-color", "border-radius"] {
-                    css.remove_property(prop).unwrap();
-                }
+            // Removing a property would bring the browser's own button back.
+            if paint.background.is_none() {
+                css.set_property("background-color", "transparent").unwrap();
+                css.set_property("border-radius", "0").unwrap();
             }
             if paint.foreground.is_none() {
-                css.remove_property("color").unwrap();
+                css.set_property("color", "inherit").unwrap();
             }
         }
         if let Some(fill) = paint.background {

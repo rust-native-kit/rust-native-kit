@@ -82,8 +82,6 @@ fn cast<T: Reference>(view: &View) -> &T {
 }
 impl<V: SizeExt> NativeExt for V {}
 
-/// The smallest side of a button, in dp.
-const TOUCH: u16 = 48;
 const RIPPLE: i32 = 0x3200_0000;
 
 pub(super) type Clicked = Rc<dyn for<'env> Fn(Env<'env>, u64)>;
@@ -713,14 +711,6 @@ impl Inner {
         assert!(!self.controls.contains_key(&id), "view {id} exists");
         let root = self.root.get(env);
         let context = root.get_context();
-        let floor = if matches!(
-            kind,
-            Kind::Button | Kind::StyledButton { .. } | Kind::TextField(_)
-        ) {
-            self.dp(TOUCH)
-        } else {
-            0
-        };
         let multiline = matches!(kind, Kind::TextArea(_));
         let mut listeners = None;
         let native = match kind {
@@ -860,13 +850,16 @@ impl Inner {
             }
             Kind::Text => {
                 let text = TextView::new_context(env, context);
+                crate::typography::plain(text);
                 text.set_gravity(Gravity::CENTER);
-                text.set_text_size_float(17.0);
                 text.set_max_lines(1);
                 Native::Text(text.global())
             }
             Kind::TextField(hint) | Kind::TextArea(hint) => {
                 let view = EditText::new_context(env, context);
+                crate::typography::plain(view.upcast());
+                let faint = (view.get_current_text_color() & 0x00ff_ffff) | 0x4d00_0000;
+                view.set_hint_text_color_int(faint);
                 view.set_single_line_boolean(!multiline);
                 if multiline {
                     view.set_gravity(Gravity::START | Gravity::TOP);
@@ -902,12 +895,9 @@ impl Inner {
                     Button::new_context(env, context)
                 };
                 button.set_all_caps(false);
-                if layout.placement.is_some() {
-                    // Material's state animator can lift an earlier button above
-                    // the next layer. Keep the normal click ripple.
-                    button.set_state_list_animator(Null);
-                    button.set_elevation(0.);
-                }
+                button.set_state_list_animator(Null);
+                button.set_elevation(0.);
+                crate::typography::plain(button.upcast());
                 let clicked = self.clicked.clone();
                 let owner = ListenerScope::default();
                 let click = owner.install(|| {
@@ -974,8 +964,8 @@ impl Inner {
             return;
         }
         let view = control.view(env);
-        let width = floor.max(self.dp(layout.min_width));
-        let height = floor.max(self.dp(layout.min_height));
+        let width = self.dp(layout.min_width);
+        let height = self.dp(layout.min_height);
         if let Some(text) = control.text(env) {
             if width > 0 {
                 text.set_min_width(width);

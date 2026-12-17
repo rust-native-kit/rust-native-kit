@@ -8,6 +8,25 @@ use rnkit_android_sdk::{
 };
 use rnkit_renderer::{Position, TextAlign, TextStyle};
 
+/// Text and nothing else: no surface, padding, minimum size or tint from the
+/// theme. Only whether the theme is dark decides the color.
+pub(super) fn plain(text: &TextView) {
+    let env = text.env();
+    text.set_background(Null);
+    text.set_padding_relative(0, 0, 0, 0);
+    text.set_min_width(0);
+    text.set_min_height(0);
+    text.set_minimum_width(0);
+    text.set_minimum_height(0);
+    text.set_include_font_padding(false);
+    text.set_text_size_float(17.0);
+    text.set_letter_spacing(0.);
+    text.set_typeface_typeface_int(Typeface::default(env), Typeface::NORMAL);
+    let [_, r, g, b] = text.get_current_text_color().to_be_bytes().map(u32::from);
+    let light = r * 3 + g * 6 + b > 1275;
+    text.set_text_color_int(if light { -1 } else { 0xff00_0000_u32 as i32 });
+}
+
 pub(super) fn apply(env: Env<'_>, text: &TextView, style: TextStyle) {
     text.set_text_size_float(f32::from(style.size.max(1)));
     let weight = style.weight as i32;

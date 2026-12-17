@@ -284,7 +284,7 @@ impl Row {
         if (paint.background.is_some() || paint.foreground.is_some())
             && let Control::Button(button, _) = &control
         {
-            super::system_button(button);
+            super::plain_button(button);
         }
         slot.idle = Some(control);
     }

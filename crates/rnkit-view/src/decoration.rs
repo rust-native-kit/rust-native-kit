@@ -151,6 +151,50 @@ fn resolve<T: Copy>(p: &Prop<T>) -> T {
 }
 
 impl Attributes {
+    #[doc(hidden)]
+    pub fn pad(&mut self, amount: impl IntoLength) {
+        self.set_padding(amount.into_length());
+    }
+
+    /// Take the size and everything that is drawn around a native editor.
+    /// None when the app set nothing to draw. The rest stays on the editor,
+    /// which then fills the returned container.
+    #[doc(hidden)]
+    pub fn surface(&mut self) -> Option<Self> {
+        if self.layers.is_none()
+            && self.background.is_none()
+            && self.radius.is_none()
+            && self.layout.padding == 0
+        {
+            return None;
+        }
+        let (outer, inner) = std::mem::take(&mut self.native)
+            .into_iter()
+            .partition(|hook| match hook {
+                NativeHook::Motion(_) | NativeHook::Pointer(_) => true,
+                // A bound size belongs to the box that the app can see.
+                NativeHook::Bound(read) => rnkit_reactive::untracked(read)
+                    .get::<rnkit_layout::BoundSize>()
+                    .is_some(),
+                _ => false,
+            });
+        self.native = inner;
+        let mut frame = Self {
+            #[cfg(all(feature = "live", debug_assertions))]
+            caller: self.caller,
+            layers: self.layers.take(),
+            layout: std::mem::take(&mut self.layout),
+            background: self.background.take(),
+            radius: self.radius.take(),
+            native: outer,
+            ..Default::default()
+        };
+        self.layout.stretch_width();
+        self.layout.stretch_height();
+        frame.decorate();
+        Some(frame)
+    }
+
     pub(crate) fn decorate(&mut self) {
         let Some(layers) = self.layers.take() else {
             return;

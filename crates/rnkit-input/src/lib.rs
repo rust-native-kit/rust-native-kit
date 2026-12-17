@@ -4,7 +4,10 @@ pub use level::{IntoLevel, Progress, Slider, Switch, ValueControl, progress, sli
 pub use rnkit_platform::Edit;
 use rnkit_reactive::{State, Tracker};
 use rnkit_view::IntoColor;
-use rnkit_view::{Attributes, Hook, NativeHook, Node, SizeExt, SurfaceExt, View};
+use rnkit_view::{
+    Alignment, Attributes, DecorationExt, Hook, IntoLength, Layer, NativeHook, Node, PaddingExt,
+    SizeExt, SurfaceExt, View,
+};
 use rnkit_view::{CommandHandle, CommandReceiver, FieldCommand, command_handle};
 use std::{cell::OnceCell, rc::Rc};
 
@@ -45,13 +48,20 @@ pub struct TextField {
     attributes: Attributes,
 }
 
+/// One line of the default 17-unit text, with room for tall scripts.
+const LINE: u16 = 22;
+
 /// A native single-line editor. Without a value it retains its own text.
+/// It shows text and nothing else on every platform. Add a background,
+/// border, radius or padding to give it a shape.
 #[cfg_attr(debug_assertions, track_caller)]
 pub fn text_field() -> TextField {
     TextField {
         attributes: Attributes::at_caller(),
         ..Default::default()
     }
+    .min_width(160)
+    .min_height(LINE)
 }
 
 /// Native, scrollable multiline editing. The viewport is 240 by 112
@@ -102,6 +112,11 @@ impl TextField {
         }
         self
     }
+    /// Space between the box and the text.
+    pub fn padding(mut self, value: impl IntoLength) -> Self {
+        self.attributes.pad(value);
+        self
+    }
     pub fn foreground(mut self, color: impl IntoColor) -> Self {
         self.attributes.foreground = Some(color.into_color());
         self
@@ -113,6 +128,8 @@ impl SizeExt for TextField {
     }
 }
 impl SurfaceExt for TextField {}
+impl DecorationExt for TextField {}
+impl PaddingExt for TextField {}
 impl View for TextField {
     fn into_node(mut self) -> Node {
         if let Some((_, receiver)) = self.handle.into_inner() {
@@ -123,13 +140,22 @@ impl View for TextField {
                 .native
                 .push(NativeHook::Once(Hook::new(FieldCommand::EnableSubmit)));
         }
-        Node::TextField {
+        let frame = self.attributes.surface();
+        let editor = Node::TextField {
             multiline: self.multiline,
             placeholder: self.placeholder,
             value: self.value,
             change: self.change,
             submit: self.submit,
             attributes: self.attributes,
+        };
+        match frame {
+            Some(attributes) => Node::Overlay {
+                children: vec![Layer::from(editor)],
+                alignment: Alignment::Center,
+                attributes,
+            },
+            None => editor,
         }
     }
 }
