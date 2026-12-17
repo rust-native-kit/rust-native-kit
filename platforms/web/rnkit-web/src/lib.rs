@@ -219,7 +219,7 @@ impl Drop for Control {
             } else if self.pressable || self.styled {
                 PRESS_EVENTS
             } else if self.scroll_axis.is_some() {
-                &["scroll"]
+                &["scroll", "touchstart", "touchend"]
             } else {
                 &FIELD_EVENTS
             };
@@ -536,6 +536,10 @@ impl Dom {
             if !spec.indicators {
                 css.push_str(";scrollbar-width:none");
             }
+            // The browser must not reload the whole page on the same pull.
+            if spec.refresh {
+                css.push_str(";overscroll-behavior-y:contain");
+            }
         }
         element.set_attribute("style", &css)?;
         let pressable = matches!(kind, Kind::Pressable { .. });
@@ -544,7 +548,9 @@ impl Dom {
             let button = element.dyn_ref::<HtmlButtonElement>().expect("HTML button");
             button.set_type("button");
             let clicks = self.clicks.clone();
+            let pressed = element.clone();
             let handler = Closure::<dyn Fn()>::own_aborting(move || {
+                device::pressed(&pressed);
                 let previous = clicks.active.replace(true);
                 clicks.events.press(id);
                 clicks.active.set(previous);
@@ -648,11 +654,25 @@ impl Dom {
         {
             let events = self.events.clone();
             let horizontal = spec.axis == Axis::Horizontal;
+            // Where a finger went down while the view was at its start.
+            let start = Cell::new(None);
             let handler = Closure::<dyn Fn(Event)>::own_aborting(move |event: Event| {
                 let Some(target) = event.current_target() else {
                     return;
                 };
                 let el = target.unchecked_ref::<Element>();
+                if let Some(touch) = event.dyn_ref::<web_sys::TouchEvent>() {
+                    let y = touch.changed_touches().get(0).map(|t| t.client_y());
+                    let at_start = el.scroll_top() <= 0;
+                    if event.type_() == "touchstart" {
+                        start.set(y.filter(|_| at_start));
+                    } else if let (Some(from), Some(y), true) = (start.take(), y, at_start)
+                        && y - from >= i32::from(rnkit_layout::PULL_DISTANCE)
+                    {
+                        events.scroll(id, rnkit_layout::PULLED, 0);
+                    }
+                    return;
+                }
                 let (offset, max) = if horizontal {
                     (
                         el.scroll_left().unsigned_abs(),
@@ -667,6 +687,12 @@ impl Dom {
                 events.scroll(id, offset, max.max(0) as u32);
             });
             element.add_event_listener_with_callback("scroll", handler.as_ref().unchecked_ref())?;
+            if spec.refresh {
+                for name in ["touchstart", "touchend"] {
+                    element
+                        .add_event_listener_with_callback(name, handler.as_ref().unchecked_ref())?;
+                }
+            }
             Some(handler)
         } else if let Kind::TextField(hint) | Kind::TextArea(hint) = kind {
             element.set_attribute("placeholder", &hint)?;

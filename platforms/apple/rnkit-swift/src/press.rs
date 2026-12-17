@@ -14,6 +14,8 @@ unsafe extern "C" {
     ) -> *mut c_void;
     #[cfg(target_os = "ios")]
     fn rnkit_press_rebind(view: *mut c_void, token: u64);
+    #[cfg(target_os = "ios")]
+    fn rnkit_press_watch(view: *mut c_void);
     fn rnkit_press_attach(view: *mut c_void, child: *mut c_void, width: bool, height: bool);
     fn rnkit_press_label(view: *mut c_void, bytes: *const u8, len: usize);
 }
@@ -25,6 +27,14 @@ extern "C" fn report(token: u64, code: u8) {
             callback(Some(change))
         }
     }
+}
+/// Remember a control of UIKit as the place for the next menu when it is pressed.
+/// # Safety
+/// Supply a live UIControl on the main thread.
+#[cfg(target_os = "ios")]
+pub unsafe fn watch(control: *mut c_void) {
+    // SAFETY: The caller owns the control. UIKit does not retain the shared target.
+    unsafe { rnkit_press_watch(control) }
 }
 pub struct Binding {
     view: *mut c_void,

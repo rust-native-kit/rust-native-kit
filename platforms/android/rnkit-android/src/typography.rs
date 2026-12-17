@@ -7,6 +7,12 @@ use rnkit_android_sdk::{
     },
 };
 use rnkit_renderer::{Position, TextAlign, TextStyle};
+use std::cell::Cell;
+
+thread_local! {
+    /// What the app asked for, instead of the theme of the system.
+    pub(super) static DARK: Cell<Option<bool>> = const { Cell::new(None) };
+}
 
 /// Text and nothing else: no surface, padding, minimum size or tint from the
 /// theme. Only whether the theme is dark decides the color.
@@ -23,7 +29,7 @@ pub(super) fn plain(text: &TextView) {
     text.set_letter_spacing(0.);
     text.set_typeface_typeface_int(Typeface::default(env), Typeface::NORMAL);
     let [_, r, g, b] = text.get_current_text_color().to_be_bytes().map(u32::from);
-    let light = r * 3 + g * 6 + b > 1275;
+    let light = DARK.get().unwrap_or(r * 3 + g * 6 + b > 1275);
     text.set_text_color_int(if light { -1 } else { 0xff00_0000_u32 as i32 });
 }
 

@@ -191,7 +191,17 @@ pub(super) fn perform(request: Request, reply: Reply) {
         // The browser asks when the camera opens.
         Request::Allow(Permission::Camera) => reply(Response::Done),
         Request::Locate => locate(&navigator, reply),
-        Request::Authenticate(_) => reply(Response::Unsupported),
+        Request::Appearance { dark } => {
+            let scheme = if dark { "dark" } else { "light" };
+            let root = document
+                .document_element()
+                .and_then(|root| root.dyn_into::<HtmlElement>().ok());
+            if let Some(root) = root {
+                let _ = root.style().set_property("color-scheme", scheme);
+            }
+            reply(Response::Done);
+        }
+        Request::Authenticate(_) | Request::Haptic { .. } => reply(Response::Unsupported),
     }
 }
 
@@ -245,6 +255,45 @@ fn locate(navigator: &JsValue, reply: Reply) {
 const PANEL: &str = "padding:8px;border:0;border-radius:14px;background:Canvas;color:CanvasText;box-shadow:0 14px 54px #0003;font:inherit;min-width:220px;max-width:calc(100vw - 48px);max-height:70vh;overflow:auto";
 const ROW: &str = "display:block;width:100%;padding:11px 14px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:1.0625rem;text-align:start;cursor:pointer";
 
+thread_local! {
+    static PRESSED: RefCell<Option<Element>> = const { RefCell::new(None) };
+}
+/// Menus open next to the control that was pressed last.
+pub(super) fn pressed(element: &Element) {
+    PRESSED.set(Some(element.clone()));
+}
+/// Put a panel of about `height` below the control, or above it when there is
+/// more room. The browser centers a panel that nothing was pressed for.
+fn beside(dialog: &Element, height: f64) {
+    let Some(control) = PRESSED.take().filter(|element| element.is_connected()) else {
+        return;
+    };
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let size = |value: Result<JsValue, JsValue>| value.ok().and_then(|v| v.as_f64());
+    let (Some(width), Some(tall)) = (size(window.inner_width()), size(window.inner_height()))
+    else {
+        return;
+    };
+    let rect = control.get_bounding_client_rect();
+    let (below, above) = (tall - rect.bottom(), rect.top());
+    let (edge, room) = if below < height + 16. && above > below {
+        (format!("bottom:{}px;top:auto", below + 4.), above)
+    } else {
+        (format!("top:{}px;bottom:auto", rect.bottom() + 4.), below)
+    };
+    let least = rect.width().max(220.);
+    let left = rect.left().min(width - least - 8.).max(8.);
+    let _ = dialog.set_attribute(
+        "style",
+        &format!(
+            "{PANEL};position:fixed;margin:0;right:auto;left:{left}px;{edge};box-sizing:border-box;min-width:{least}px;max-height:{}px",
+            (room - 12.).max(80.)
+        ),
+    );
+}
+
 /// A modal element of the browser. It keeps the focus and closes on Escape.
 fn panel(document: &Document, reply: &Once) -> Option<Element> {
     let dialog = document.create_element("dialog").ok()?;
@@ -295,6 +344,7 @@ fn choose(document: &Document, title: &str, items: &[String], selected: Option<u
         });
         let _ = dialog.append_child(&row);
     }
+    beside(&dialog, items.len() as f64 * 44. + 16.);
     open(&dialog);
 }
 
@@ -332,6 +382,7 @@ fn ask(
         answer(&done, read(&input.value()).unwrap_or(Response::Nothing));
         let _ = call(&panel, "close", &[]);
     });
+    beside(&dialog, 108.);
     open(&dialog);
 }
 

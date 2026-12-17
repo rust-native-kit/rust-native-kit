@@ -85,8 +85,10 @@ impl Sample {
                 .accessibility
                 .as_ref()
                 .is_some_and(|a| a.get(env).is_high_contrast_text_enabled());
-        let dark = config.ui_mode() & Configuration::UI_MODE_NIGHT_MASK
-            == Configuration::UI_MODE_NIGHT_YES;
+        let dark = crate::typography::DARK.get().unwrap_or(
+            config.ui_mode() & Configuration::UI_MODE_NIGHT_MASK
+                == Configuration::UI_MODE_NIGHT_YES,
+        );
         (self.send)(WindowMetrics {
             size,
             safe_area,

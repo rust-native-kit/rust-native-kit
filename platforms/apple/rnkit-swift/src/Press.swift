@@ -2,7 +2,7 @@ public typealias PressReport = @convention(c) (UInt64, UInt8) -> Void
 
 #if os(macOS)
 import AppKit
-private typealias ContentView = NSView
+typealias ContentView = NSView
 
 // NSButton keeps keyboard activation, accessibility and native mouse tracking.
 // Its title, bezel and cell drawing are replaced by the declared content.
@@ -57,6 +57,7 @@ private final class ActionSurface: NSButton {
         if observe { updateTrackingAreas() }
     }
     @objc private func activate() {
+        Pressed.view = self
         if isEnabled { report?(token, 0) }
     }
     override func mouseDown(with event: NSEvent) {
@@ -105,7 +106,7 @@ private final class ActionSurface: NSButton {
 }
 #else
 import UIKit
-private typealias ContentView = UIView
+typealias ContentView = UIView
 
 @MainActor private enum Feedback {
     static let selection = UISelectionFeedbackGenerator()
@@ -139,6 +140,7 @@ private final class ActionSurface: UIButton {
         if observe { addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hover))) }
     }
     @objc private func activate() {
+        Pressed.view = self
         if isEnabled { report?(token, 0) }
     }
     override var isHighlighted: Bool {
@@ -169,7 +171,22 @@ public func createPress(_ token: UInt64, _ observe: Bool, _ styled: Bool, _ repo
     return Unmanaged.passRetained(control).toOpaque()
 }
 
+/// The control that the user pressed last. Menus open next to it.
+@MainActor enum Pressed {
+    static weak var view: ContentView?
+}
+
 #if os(iOS)
+@MainActor private final class PressWatcher: NSObject {
+    static let shared = PressWatcher()
+    @objc func pressed(_ control: UIControl) { Pressed.view = control }
+}
+/// A plain button reports to Rust directly. Remember it as well.
+@MainActor @_cdecl("rnkit_press_watch")
+public func watchPress(_ raw: UnsafeMutableRawPointer) {
+    let control = Unmanaged<UIControl>.fromOpaque(raw).takeUnretainedValue()
+    control.addTarget(PressWatcher.shared, action: #selector(PressWatcher.pressed), for: [.touchDown, .primaryActionTriggered])
+}
 @_cdecl("rnkit_press_rebind")
 public func rebindPress(_ raw: UnsafeMutableRawPointer, _ token: UInt64) {
     let control = Unmanaged<ActionSurface>.fromOpaque(raw).takeUnretainedValue()

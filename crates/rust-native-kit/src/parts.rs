@@ -29,32 +29,31 @@ fn mark(
     color: Tint,
     press: impl Fn() + 'static,
 ) -> Pressable {
-    let radius = if round { 11 } else { 6 };
-    let (edge, checked) = (on.clone(), on.clone());
-    let (edge_color, fill) = (color.clone(), color);
-    let inner = when(
-        move || checked(),
-        move || {
-            let fill = fill.clone();
-            if round {
-                view()
-                    .size(12)
-                    .radius(6)
-                    .background(move || fill())
-                    .into_node()
-            } else {
-                stack! { text("✓").bold().font_size(14).foreground(Color::WHITE) }
+    // A checked box is one filled shape. A fill inside a border would leave the
+    // corners between the two open.
+    let mark = crate::keyed(
+        move || on(),
+        move |on| {
+            let (edge, fill) = (color.clone(), color.clone());
+            match (on, round) {
+                (false, _) => view()
+                    .size(22)
+                    .radius(if round { 11 } else { 6 })
+                    .border(2, EDGE)
+                    .into_node(),
+                (true, false) => stack! { text("✓").bold().font_size(15).foreground(Color::WHITE) }
                     .size(22)
                     .radius(6)
                     .background(move || fill())
-                    .into_node()
+                    .into_node(),
+                (true, true) => stack! { view().size(10).radius(5).background(move || fill()) }
+                    .size(22)
+                    .radius(11)
+                    .border(2, move || edge())
+                    .into_node(),
             }
         },
     );
-    let mark = stack! { inner }
-        .size(22)
-        .radius(radius)
-        .border(2, move || if edge() { edge_color() } else { EDGE });
     pressable(label.clone(), row! { mark, text(label) }.gap(10))
         .min_height(24)
         .on_press(press)
@@ -203,7 +202,7 @@ impl View for Segmented {
                     let fill = fill.clone();
                     stack! { title.foreground(Color::WHITE) }
                         .background(move || fill())
-                        .radius(8)
+                        .radius(7)
                 } else {
                     stack! { title }
                 };
@@ -257,22 +256,28 @@ fn field(
     mut attributes: Attributes,
     press: impl Fn() + 'static,
 ) -> Node {
-    let frame = attributes.surface();
     let content = row! {
         text(shown).lines(1).ellipsis().text_align(TextAlign::Start).fill_width().grow(1),
         text("⌄").foreground(EDGE),
     }
     .gap(8)
     .fill_width();
-    let button = outer(attributes, pressable(label, content).on_press(press));
-    match frame {
-        Some(attributes) => Node::Overlay {
-            children: vec![button.into()],
-            alignment: Alignment::Center,
-            attributes,
-        },
-        None => button,
-    }
+    // The box is inside the press area, so its padding opens the menu as well.
+    let Some(frame) = attributes.surface() else {
+        return outer(attributes, pressable(label, content).on_press(press));
+    };
+    let size = frame.layout;
+    let content = Node::Overlay {
+        children: vec![content.into_node().into()],
+        alignment: Alignment::Center,
+        attributes: frame,
+    };
+    let mut button = pressable(label, content).on_press(press);
+    let area = &mut button.attributes().layout;
+    area.fill_width = size.fill_width;
+    area.fill_height = size.fill_height;
+    area.grow = size.grow;
+    button.into_node()
 }
 impl View for Select {
     fn into_node(self) -> Node {
@@ -447,4 +452,31 @@ pub fn divider() -> crate::Stack {
         .height(1)
         .fill_width()
         .background(Color::rgb(198, 198, 200))
+}
+
+/// A vertical scroll view that loads again when a finger pulls it down.
+/// `title` shows above the content while `loading` is true. Set `loading` to
+/// false when the new content is there. A mouse cannot pull, so offer a button
+/// as well on a desktop.
+pub fn refreshable(
+    title: impl Into<String>,
+    loading: State<bool>,
+    content: impl View,
+    refresh: impl Fn() + 'static,
+) -> crate::ScrollView {
+    let title = title.into();
+    let busy = when(
+        move || loading.get(),
+        move || {
+            stack! { text(title.clone()).font_size(14).foreground(EDGE) }
+                .height(44)
+                .into_node()
+        },
+    );
+    crate::scroll_view(col! { busy, content }.fill_width()).on_pull(move || {
+        if !loading.get() {
+            loading.set(true);
+            refresh();
+        }
+    })
 }

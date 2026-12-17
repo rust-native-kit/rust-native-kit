@@ -31,6 +31,8 @@ where
 #[derive(Default)]
 pub(crate) struct Layers {
     padding: Option<Padding>,
+    /// The app chose the horizontal and vertical padding itself.
+    padded: [bool; 2],
     gap: Option<Box<dyn Fn() -> u16>>,
     align: Position,
     border: Option<(u16, Prop<Color>)>,
@@ -93,10 +95,12 @@ pub trait PaddingExt: SurfaceExt {
         end: impl IntoLength,
         bottom: impl IntoLength,
     ) -> Self {
-        self.attributes()
+        let layers = self
+            .attributes()
             .layers
-            .get_or_insert_with(Default::default)
-            .padding = Some(Padding::edges(
+            .get_or_insert_with(Default::default);
+        layers.padded = [true; 2];
+        layers.padding = Some(Padding::edges(
             start.into_length(),
             top.into_length(),
             end.into_length(),
@@ -150,10 +154,45 @@ fn resolve<T: Copy>(p: &Prop<T>) -> T {
     }
 }
 
+/// Space around the title of a button that has a background, border, gradient
+/// or shadow, unless the app sets its own.
+const BUTTON_PADDING: [u16; 2] = [16, 10];
+
 impl Attributes {
     #[doc(hidden)]
     pub fn pad(&mut self, amount: impl IntoLength) {
         self.set_padding(amount.into_length());
+        self.layers.get_or_insert_with(Default::default).padded = [true; 2];
+    }
+
+    /// A drawn button needs room around its title. A side that has an exact
+    /// size keeps it: padding there could only cut the title off.
+    fn button_padding(&mut self) {
+        let drawn = self.background.is_some()
+            || self.layers.as_ref().is_some_and(|layers| {
+                layers.border.is_some() || layers.gradient.is_some() || layers.elevation.is_some()
+            });
+        if !drawn {
+            return;
+        }
+        let mut sized = [
+            self.layout.fixed_width,
+            self.layout.fixed_height || self.layout.fill_height,
+        ];
+        for hook in &self.native {
+            if let NativeHook::Bound(read) = hook
+                && let Some(size) = rnkit_reactive::untracked(read).get::<rnkit_layout::BoundSize>()
+            {
+                sized[0] = true;
+                sized[1] |= size.height.is_some();
+            }
+        }
+        let padded = self.layers.as_ref().map_or([false; 2], |l| l.padded);
+        for (axis, amount) in BUTTON_PADDING.into_iter().enumerate() {
+            if !padded[axis] && !sized[axis] {
+                self.set_axis(axis, Prop::Fixed(amount));
+            }
+        }
     }
 
     /// Split a native button into its own part and a frame for the border,
@@ -161,6 +200,7 @@ impl Attributes {
     /// press area. A frame without any of these is None.
     #[doc(hidden)]
     pub fn button_frame(&mut self) -> Option<Self> {
+        self.button_padding();
         let mut layers = self.layers.take();
         let padding = layers.as_mut().and_then(|layers| layers.padding.take());
         let base = Insets::all(std::mem::take(&mut self.layout.padding));
@@ -286,6 +326,7 @@ impl Attributes {
             padding,
             gap,
             align,
+            padded: _,
         } = *layers;
         let stroke = border.as_ref().map_or(0, |(width, _)| *width);
         let tracked = gap.is_some() || padding.as_ref().is_some_and(Padding::dynamic);

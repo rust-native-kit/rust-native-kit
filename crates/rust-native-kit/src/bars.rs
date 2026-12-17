@@ -190,6 +190,7 @@ impl<K> TabScaffold<K> {
         self.tint = color;
         self
     }
+    /// Show the whole app light or dark. Without it the app follows the system.
     pub fn appearance(mut self, scheme: ColorScheme) -> Self {
         self.appearance = Some(scheme);
         self
@@ -213,6 +214,15 @@ impl<K: Eq + Clone + 'static> View for TabScaffold<K> {
                     run(key);
                 });
             }
+        }
+        // Text without a color follows the window, so the bars cannot be the
+        // only part that changes.
+        if let Some(scheme) = self.appearance {
+            let dark = scheme == ColorScheme::Dark;
+            rnkit_platform::device::request(
+                rnkit_platform::device::Request::Appearance { dark },
+                |_| {},
+            );
         }
         if let Some(enabled) = self.animated {
             self.pages = self.pages.animated(enabled);

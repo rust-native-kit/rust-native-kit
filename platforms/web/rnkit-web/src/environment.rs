@@ -64,7 +64,12 @@ impl Sample {
                 right: pad("padding-right"),
             },
             appearance: Appearance {
-                scheme: if matches(&q.dark) {
+                // A page that names one scheme decides. Its style is observed.
+                scheme: if match read(&html, "color-scheme").as_str() {
+                    "light" => false,
+                    "dark" => true,
+                    _ => matches(&q.dark),
+                } {
                     ColorScheme::Dark
                 } else {
                     ColorScheme::Light

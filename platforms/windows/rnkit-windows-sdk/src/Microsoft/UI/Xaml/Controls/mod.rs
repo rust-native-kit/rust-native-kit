@@ -621119,7 +621119,6 @@ windows_core::imp::required_hierarchy!(
     super::DependencyObject
 );
 #[cfg(feature = "UI_Composition")]
-#[cfg(feature = "UI_Xaml_Controls")]
 impl RefreshContainer {
     pub fn PopulatePropertyInfo<P1>(
         &self,

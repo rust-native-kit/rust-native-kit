@@ -33,6 +33,7 @@ const HOST_CLASSES: &[&str] = &[
     "Panel",
     "Popup",
     "ProgressBar",
+    "RefreshContainer",
     "RangeBaseValueChangedEventArgs",
     "RowDefinition",
     "ScrollViewer",

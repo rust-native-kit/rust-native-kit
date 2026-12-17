@@ -379,6 +379,7 @@ impl Control {
                         spec.indicators,
                         spec.ios.bounces,
                         spec.ios.directional_lock,
+                        spec.refresh.then_some(rnkit_layout::PULL_DISTANCE),
                         callback,
                     )
                 };
@@ -455,6 +456,8 @@ impl Control {
 
     fn connect(button: &UIButton, id: ViewId, events: &EventSink) -> Retained<ButtonTarget> {
         let target = ButtonTarget::new(button.mtm(), events.clone(), id);
+        // SAFETY: The button is live and this is the main thread.
+        unsafe { rnkit_swift::press::watch(std::ptr::from_ref(button).cast_mut().cast()) };
         // SAFETY: ButtonTarget implements this selector and is retained until disconnect.
         unsafe {
             button.addTarget_action_forControlEvents(

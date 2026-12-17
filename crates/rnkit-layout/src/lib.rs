@@ -234,11 +234,18 @@ pub struct ScrollSpec {
     pub axis: Axis,
     pub indicators: bool,
     pub observe: bool,
+    /// Report a pull past the start as the offset [`PULLED`].
+    pub refresh: bool,
     pub ios: IosScroll,
     pub android: AndroidScroll,
     pub macos: MacScroll,
     pub windows: WindowsScroll,
 }
+
+/// The offset that a host reports when a finger lets go of a pulled view.
+pub const PULLED: u32 = u32::MAX;
+/// How far the finger must pull, in logical units.
+pub const PULL_DISTANCE: u16 = 72;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]

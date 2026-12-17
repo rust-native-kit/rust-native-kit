@@ -93,6 +93,14 @@ pub enum Request {
     Allow(Permission),
     Locate,
     Authenticate(String),
+    /// Show the whole window light or dark, whatever the system shows.
+    Appearance {
+        dark: bool,
+    },
+    /// A short tick for a changed selection, or a light tap.
+    Haptic {
+        selection: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

@@ -13,13 +13,13 @@ use rnkit_windows_sdk::{
         Automation::AutomationProperties,
         Controls::{
             Button, Control, ControlTemplate, Grid, Orientation, Panel, Primitives::ButtonBase,
-            ProgressBar, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider, StackPanel,
-            TextBlock, TextBox, ToggleSwitch,
+            ProgressBar, RefreshContainer, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider,
+            StackPanel, TextBlock, TextBox, ToggleSwitch,
         },
-        CornerRadius, DependencyProperty, DependencyPropertyChangedCallback, FocusState,
-        FrameworkElement, HorizontalAlignment,
+        CornerRadius, DependencyObject, DependencyProperty, DependencyPropertyChangedCallback,
+        FocusState, FrameworkElement, HorizontalAlignment,
         Markup::XamlReader,
-        Media::SolidColorBrush,
+        Media::{SolidColorBrush, VisualTreeHelper},
         TextAlignment, Thickness, UIElement, VerticalAlignment,
     },
     Windows::{Foundation::PropertyValue, UI::Color as Argb},
@@ -140,6 +140,25 @@ fn action_template() -> Result<Rc<ControlTemplate>> {
 /// the selection, the caret and the input method.
 fn field_resources() -> Result<rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary> {
     XamlReader::Load(&HSTRING::from(include_str!("Field.xaml")))?.cast()
+}
+
+/// The theme adds a button that clears a focused field. Its width is the only
+/// thing that the template's own states leave alone.
+fn hide_clear_button(node: &DependencyObject) -> Result<bool> {
+    for index in 0..VisualTreeHelper::GetChildrenCount(node)? {
+        let child = VisualTreeHelper::GetChild(node, index)?;
+        if let Ok(element) = child.cast::<FrameworkElement>()
+            && element.Name()? == "DeleteButton"
+        {
+            element.SetMinWidth(0.0)?;
+            element.SetWidth(0.0)?;
+            return Ok(true);
+        }
+        if hide_clear_button(&child)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 struct ActionSurface {
@@ -314,6 +333,7 @@ enum Native {
         pending: Rc<Cell<Option<rnkit_renderer::ScrollTarget>>>,
         _loaded: EventRevoker,
         _changed: Option<EventRevoker>,
+        _pulled: Option<EventRevoker>,
     },
     Stack(StackPanel, Axis, Position),
     Weighted(Grid, Axis, Position),
@@ -323,7 +343,7 @@ enum Native {
     Text(TextBlock, Option<FrameworkElement>),
     Field {
         view: TextBox,
-        _events: [EventRevoker; 3],
+        _events: [EventRevoker; 4],
         marked: Rc<Cell<bool>>,
         submit: Option<EventRevoker>,
     },
@@ -944,7 +964,20 @@ impl Views {
                 } else {
                     None
                 };
-                let element = view.cast()?;
+                // The system's own container tells a pull from a scroll.
+                let (pulled, element) = if spec.refresh {
+                    let container = RefreshContainer::new()?;
+                    container.SetContent(&view)?;
+                    let notify = Local::new(self.scrolled.clone());
+                    let pulled = container.RefreshRequested(move |_, _| {
+                        if let Some(notify) = notify.try_get() {
+                            notify(id, rnkit_layout::PULLED, 0);
+                        }
+                    })?;
+                    (Some(pulled), container.cast()?)
+                } else {
+                    (None, view.cast()?)
+                };
                 (
                     Native::Scroll {
                         view,
@@ -952,6 +985,7 @@ impl Views {
                         pending,
                         _loaded: loaded,
                         _changed: changed,
+                        _pulled: pulled,
                     },
                     element,
                 )
@@ -1019,6 +1053,13 @@ impl Views {
                 } else {
                     view.SetVerticalContentAlignment(VerticalAlignment::Center)?;
                 }
+                let loaded = view.Loaded(|sender, _| {
+                    if let Some(sender) = sender.as_ref()
+                        && let Ok(node) = sender.cast::<DependencyObject>()
+                    {
+                        let _ = hide_clear_button(&node);
+                    }
+                })?;
                 let marked = Rc::new(Cell::new(false));
                 let start = Local::new((marked.clone(), self.edited.clone()));
                 let started = view.TextCompositionStarted(move |_, _| {
@@ -1069,7 +1110,7 @@ impl Views {
                 (
                     Native::Field {
                         view,
-                        _events: [started, ended, changed],
+                        _events: [started, ended, changed, loaded],
                         marked,
                         submit: None,
                     },
@@ -1092,8 +1133,10 @@ impl Views {
                     )?)?;
                 }
                 let pressed = Local::new(self.pressed.clone());
-                let click = button.Click(move |_, _| {
+                let click = button.Click(move |sender, _| {
                     if let Some(pressed) = pressed.try_get() {
+                        let control = sender.as_ref().and_then(|sender| sender.cast().ok());
+                        let _anchor = crate::device::Anchor::new(control);
                         pressed(id);
                     }
                 })?;

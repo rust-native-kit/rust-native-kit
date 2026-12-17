@@ -809,6 +809,12 @@ impl Inner {
                     });
                     frame.set_on_scroll_change_listener(listener);
                 }
+                if spec.refresh {
+                    crate::pull::watch(frame.upcast(), &owner, density, {
+                        let notify = self.scrolled.clone();
+                        move |env| notify(env, id, rnkit_layout::PULLED, 0)
+                    });
+                }
                 let pending = PendingScroll::default();
                 let after = pending.clone();
                 let layout = owner.install(|| {
@@ -886,7 +892,10 @@ impl Inner {
                 let clicked = self.clicked.clone();
                 let owner = ListenerScope::default();
                 let click = owner.install(|| {
-                    View_OnClickListener::from_fn_local(env, move |this, _| clicked(this.env(), id))
+                    View_OnClickListener::from_fn_local(env, move |this, view| {
+                        let _anchor = crate::device::Anchor::new(view);
+                        clicked(this.env(), id)
+                    })
                 });
                 frame.set_on_click_listener(click);
                 listeners = Some(owner);
@@ -905,7 +914,10 @@ impl Inner {
                 let clicked = self.clicked.clone();
                 let owner = ListenerScope::default();
                 let click = owner.install(|| {
-                    View_OnClickListener::from_fn_local(env, move |this, _| clicked(this.env(), id))
+                    View_OnClickListener::from_fn_local(env, move |this, view| {
+                        let _anchor = crate::device::Anchor::new(view);
+                        clicked(this.env(), id)
+                    })
                 });
                 button.set_on_click_listener(click);
                 listeners = Some(owner);

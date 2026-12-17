@@ -8,16 +8,11 @@ pub enum Haptic {
 
 impl Haptic {
     pub fn play(self) {
-        #[cfg(target_os = "ios")]
-        rnkit_ios::press_feedback(self == Self::Selection);
-
-        #[cfg(target_os = "android")]
-        {
-            use rnkit_android::sdk::android::view::HapticFeedbackConstants as Feedback;
-            rnkit_android::request_click_feedback(match self {
-                Self::Selection => Feedback::CLOCK_TICK,
-                Self::Light => Feedback::VIRTUAL_KEY,
-            });
-        }
+        // The device channel reaches the phone from a development guest too.
+        let selection = self == Self::Selection;
+        rnkit_platform::device::request(
+            rnkit_platform::device::Request::Haptic { selection },
+            |_| {},
+        );
     }
 }

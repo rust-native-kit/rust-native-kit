@@ -74,6 +74,15 @@ private final class Device: NSObject {
         case 17: allow(n, token)
         case 18: locate(token)
         case 19: authenticate(a, token)
+        #if os(iOS)
+        case 20: pressFeedback(n == 1); send(token, .done)
+        #endif
+        #if os(macOS)
+        case 21: NSApp.appearance = NSAppearance(named: n == 1 ? .darkAqua : .aqua); send(token, .done)
+        #else
+        // The tab controller sets its own window.
+        case 21: send(token, .done)
+        #endif
         default: send(token, .unsupported)
         }
     }
@@ -246,7 +255,12 @@ extension Device {
         }
         // The press that asked for the menu has to finish first.
         DispatchQueue.main.async {
-            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            if let view = Pressed.view, view.window != nil {
+                menu.minimumWidth = view.bounds.width
+                menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4), in: view)
+            } else {
+                menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+            }
             // The action runs after tracking ends.
             DispatchQueue.main.async { target.finish(.nothing) }
         }
@@ -327,9 +341,15 @@ extension Device {
         guard let window, var host = window.rootViewController else { send(token, .unsupported); return false }
         while let next = host.presentedViewController, !next.isBeingDismissed { host = next }
         if let popover = controller.popoverPresentationController {
-            popover.sourceView = host.view
-            popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
-            popover.permittedArrowDirections = []
+            if let view = Pressed.view, view.window === window {
+                popover.sourceView = view
+                popover.sourceRect = view.bounds
+                popover.permittedArrowDirections = [.up, .down]
+            } else {
+                popover.sourceView = host.view
+                popover.sourceRect = CGRect(x: host.view.bounds.midX, y: host.view.bounds.midY, width: 1, height: 1)
+                popover.permittedArrowDirections = []
+            }
         }
         host.present(controller, animated: true)
         return true
@@ -345,16 +365,11 @@ extension Device {
         if show(UIActivityViewController(activityItems: [item], applicationActivities: nil), token) { send(token, .done) }
     }
     private func choose(_ title: String, _ items: [String], _ selected: Int, _ token: UInt64) {
-        let sheet = UIAlertController(title: title.isEmpty ? nil : title, message: nil, preferredStyle: .actionSheet)
-        for (index, text) in items.enumerated() {
-            let action = UIAlertAction(title: index == selected ? "✓ " + text : text, style: .default) { _ in self.send(token, .index(index)) }
-            sheet.addAction(action)
-        }
-        sheet.addAction(UIAlertAction(title: systemWord("Cancel"), style: .cancel) { _ in self.send(token, .nothing) })
-        _ = show(sheet, token)
-    }
-    private func systemWord(_ key: String) -> String {
-        Bundle(for: UIApplication.self).localizedString(forKey: key, value: key, table: nil)
+        let list = ChoiceList(items, selected, Pressed.view?.bounds.width ?? 0, token)
+        list.modalPresentationStyle = .popover
+        list.popoverPresentationController?.delegate = list
+        list.view.accessibilityLabel = title
+        _ = show(list, token)
     }
     private func pick(_ start: Date, time: Bool, _ token: UInt64) {
         let page = DatePage(start, time, token)
@@ -408,6 +423,50 @@ extension Device {
         UIAccessibility.post(notification: .announcement, argument: text)
         UIView.animate(withDuration: 0.2, delay: 2, options: []) { box.alpha = 0 } completion: { _ in box.removeFromSuperview() }
     }
+}
+/// The items in a popover next to the control, on a phone as well.
+@MainActor
+private final class ChoiceList: UITableViewController, UIPopoverPresentationControllerDelegate {
+    private let items: [String]
+    private let selected: Int
+    private let token: UInt64
+    private static let row: CGFloat = 44
+    init(_ items: [String], _ selected: Int, _ width: CGFloat, _ token: UInt64) {
+        self.items = items
+        self.selected = selected
+        self.token = token
+        super.init(style: .plain)
+        let font = UIFont.preferredFont(forTextStyle: .body)
+        let widest = items.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        preferredContentSize = CGSize(width: min(340, max(180, width, ceil(widest) + 76)),
+                                      height: min(8.5, CGFloat(items.count)) * Self.row)
+    }
+    required init?(coder: NSCoder) { fatalError("Use programmatic initialization") }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        tableView.rowHeight = Self.row
+        tableView.backgroundColor = .clear
+        tableView.separatorInset = .zero
+        tableView.alwaysBounceVertical = false
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "item")
+    }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { items.count }
+    override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "item", for: path)
+        cell.textLabel?.text = items[path.row]
+        cell.textLabel?.font = .preferredFont(forTextStyle: .body)
+        cell.backgroundColor = .clear
+        cell.tintColor = .label
+        cell.accessoryType = path.row == selected ? .checkmark : .none
+        return cell
+    }
+    override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        dismiss(animated: true)
+        Device.shared.send(token, .index(path.row))
+    }
+    // Without this a phone shows the list as a full sheet.
+    func adaptivePresentationStyle(for controller: UIPresentationController, traitCollection: UITraitCollection) -> UIModalPresentationStyle { .none }
+    func presentationControllerDidDismiss(_ controller: UIPresentationController) { Device.shared.send(token, .nothing) }
 }
 @MainActor
 private final class FilePicker: NSObject, UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate {

@@ -16,9 +16,30 @@ text_field()
     .background(Color::WHITE);
 ```
 
+A button with a background, border, gradient or shadow gets 16 units of space at the sides of its title and 10 above and below. Set `.padding(...)` to change it, or `.padding(0)` to remove it. A side with an exact size gets none.
+
 A switch, slider or progress bar needs a shape to be visible. All platforms use the same one, in neutral gray. Change its color with `.tint(...)`.
 
 iOS fixes the proportions of its switch, so it can be slightly narrower or lower than 44 × 24 there.
+
+## Choices, pickers and search
+
+```rust
+checkbox("I agree", agree);                        // State<bool>
+radio_group(["Small", "Large"], size);             // State<usize>
+segmented(["Day", "Week"], range);                 // State<usize>
+select("City", ["Kyoto", "Paris"], city);          // State<usize>
+date_field("Start", day);                          // State<device::Date>
+time_field("At", time);                            // State<(u8, u8)>
+search_field("Search", "Clear", query);            // State<String>
+menu("More", ["Edit", "Delete"], |index| { /* ... */ });
+badge(text("Inbox"), move || count.get());         // hidden at zero
+refreshable("Loading", loading, content, reload);  // pull down on a touch screen
+```
+
+`select` and `menu` open the system's list next to the control. `select`, `date_field` and `time_field` draw no box of their own: add `.border`, `.radius`, `.background` and `.padding` as for a text field. Color the part that is on with `.tint(...)`.
+
+## Grids
 
 Use a grid without a key for a small section of a page. A keyed grid has its own viewport and builds only requested rows. [Both examples](../../examples/counter/src/grid.rs) use the same cell renderer.
 

@@ -11,7 +11,7 @@ use std::rc::Rc;
 
 // New messages are append-only and negotiated before the initial render.
 // A host without system tab support never receives a Bars message.
-pub const VERSION: u16 = 3;
+pub const VERSION: u16 = 4;
 #[derive(Serialize, Deserialize)]
 pub enum Op {
     Standard(Command),

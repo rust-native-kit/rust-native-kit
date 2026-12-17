@@ -139,6 +139,7 @@ impl Attributes {
 
     pub(super) fn set_axis(&mut self, index: usize, amount: Prop<u16>) {
         let layers = self.layers.get_or_insert_with(Default::default);
+        layers.padded[index] = true;
         let previous = layers
             .padding
             .take()

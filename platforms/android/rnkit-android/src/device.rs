@@ -16,7 +16,11 @@ use rnkit_android_sdk::{
         location::{Location, LocationManager},
         net::Uri,
         os::Build_VERSION,
-        widget::{FrameLayout, Toast},
+        view::{Gravity, HapticFeedbackConstants, View},
+        widget::{
+            FrameLayout, PopupMenu, PopupMenu_OnDismissListener, PopupMenu_OnMenuItemClickListener,
+            Toast,
+        },
     },
     attach, catch,
     java::{io::ByteArrayOutputStream, lang::CharSequence, util::function::Consumer},
@@ -54,6 +58,61 @@ fn code() -> i32 {
     let code = NEXT.get();
     NEXT.set(if code >= 0x4bff { 0x4b00 } else { code + 1 });
     code
+}
+
+thread_local! {
+    static PRESSED: RefCell<Option<Global<View>>> = const { RefCell::new(None) };
+}
+/// A menu that a press asks for opens next to the pressed control.
+pub(super) struct Anchor;
+impl Anchor {
+    pub fn new(view: Option<&View>) -> Self {
+        PRESSED.set(view.map(Reference::global));
+        Self
+    }
+}
+impl Drop for Anchor {
+    fn drop(&mut self) {
+        PRESSED.take();
+    }
+}
+fn menu(view: &View, items: &[String], selected: Option<u16>, reply: &Once) {
+    let env = view.env();
+    let Some(context) = view.get_context() else {
+        return answer(reply, Response::Unsupported);
+    };
+    let popup = PopupMenu::new_context_view_int(env, context, view, Gravity::START);
+    let Some(menu) = popup.get_menu() else {
+        return answer(reply, Response::Unsupported);
+    };
+    for (index, text) in items.iter().enumerate() {
+        let index = index as i32;
+        if let Some(item) = menu.add_int_int_int_char_sequence(0, index, index, &**text)
+            && let Some(selected) = selected
+        {
+            item.set_checkable(true);
+            item.set_checked(i32::from(selected) == index);
+        }
+    }
+    if selected.is_some() {
+        menu.set_group_checkable(0, true, true);
+    }
+    let picked = reply.clone();
+    popup.set_on_menu_item_click_listener(PopupMenu_OnMenuItemClickListener::from_fn_local(
+        env,
+        move |_, item| {
+            if let Some(item) = item {
+                answer(&picked, Response::Index(item.get_item_id().max(0) as u16));
+            }
+            true
+        },
+    ));
+    let reply = reply.clone();
+    popup.set_on_dismiss_listener(PopupMenu_OnDismissListener::from_fn_local(
+        env,
+        move |_, _| answer(&reply, Response::Nothing),
+    ));
+    popup.show();
 }
 
 pub(super) fn connect(root: &FrameLayout) {
@@ -172,6 +231,9 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             items,
             selected,
         } => {
+            if let Some(view) = PRESSED.take() {
+                return menu(view.get(env), &items, selected, &reply);
+            }
             let list = ObjectArray::<CharSequence>::new(env, items.len());
             for (index, item) in items.iter().enumerate() {
                 list.set(index, &**item);
@@ -336,6 +398,28 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
                 }
             },
         ),
+        Request::Appearance { dark } => {
+            crate::typography::DARK.set(Some(dark));
+            answer(&reply, Response::Done);
+        }
+        Request::Haptic { selection } => {
+            let effect = if selection {
+                HapticFeedbackConstants::CLOCK_TICK
+            } else {
+                HapticFeedbackConstants::VIRTUAL_KEY
+            };
+            // Android stays still when touch feedback is off in its settings.
+            let played = activity
+                .and_then(|activity| activity.get_window())
+                .map(|window| window.get_decor_view())
+                .is_some_and(|view| view.perform_haptic_feedback_int(effect));
+            let response = if played {
+                Response::Done
+            } else {
+                Response::Unsupported
+            };
+            answer(&reply, response);
+        }
         Request::Authenticate(reason) => {
             #[allow(deprecated)] // Its successor needs an abstract callback class.
             let intent = service::<KeyguardManager>(context, Context::KEYGUARD_SERVICE)

@@ -81,6 +81,7 @@ export default defineConfig({
           { text: 'State', link: '/guide/state' },
           { text: 'Layout', link: '/guide/layout' },
           { text: 'Controls', link: '/guide/controls' },
+          { text: 'Device features', link: '/guide/device' },
           { text: 'Text input', link: '/guide/text-input' },
           { text: 'Lists', link: '/guide/lists' },
           { text: 'Images', link: '/guide/images' },

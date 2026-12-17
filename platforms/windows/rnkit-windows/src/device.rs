@@ -7,10 +7,11 @@ use rnkit_platform::device::{Date, Permission, Reply, Request, Response};
 use rnkit_windows_sdk::{
     Microsoft::UI::Xaml::{
         Controls::{
-            Border, DatePickerFlyout, MenuFlyout, MenuFlyoutItem, Panel, Primitives::Popup,
+            Border, DatePickerFlyout, MenuFlyout, MenuFlyoutItem, Panel,
+            Primitives::{FlyoutPlacementMode, Popup},
             TextBlock, TimePickerFlyout,
         },
-        CornerRadius, FrameworkElement,
+        CornerRadius, ElementTheme, FrameworkElement,
         Media::SolidColorBrush,
         Thickness,
     },
@@ -49,6 +50,23 @@ thread_local! {
     static ROOT: RefCell<Option<FrameworkElement>> = const { RefCell::new(None) };
     static WAITING: RefCell<HashMap<u64, rnkit_runtime::dispatch::Subscription>> = RefCell::default();
 }
+thread_local! {
+    static PRESSED: RefCell<Option<FrameworkElement>> = const { RefCell::new(None) };
+}
+/// A menu that a press asks for opens next to the pressed control.
+pub(super) struct Anchor;
+impl Anchor {
+    pub fn new(control: Option<FrameworkElement>) -> Self {
+        PRESSED.set(control);
+        Self
+    }
+}
+impl Drop for Anchor {
+    fn drop(&mut self) {
+        PRESSED.take();
+    }
+}
+
 pub(super) fn connect(root: &Panel) {
     ROOT.set(root.cast().ok());
     rnkit_platform::device::install(perform);
@@ -104,6 +122,7 @@ fn perform(request: Request, reply: Reply) {
 
 fn run(request: Request, reply: &Once) -> Result<()> {
     let root = ROOT.with_borrow(Clone::clone);
+    let anchor = PRESSED.with_borrow(Clone::clone).or_else(|| root.clone());
     match request {
         Request::Copy(text) => {
             let package = DataPackage::new()?;
@@ -200,7 +219,7 @@ fn run(request: Request, reply: &Once) -> Result<()> {
         Request::Choose {
             items, selected, ..
         } => {
-            let Some(root) = root else {
+            let Some(anchor) = anchor else {
                 return Err(windows_core::Error::empty());
             };
             let menu = MenuFlyout::new()?;
@@ -221,11 +240,12 @@ fn run(request: Request, reply: &Once) -> Result<()> {
                 .into_token();
                 menu.Items()?.Append(&row)?;
             }
+            menu.SetPlacement(FlyoutPlacementMode::BottomEdgeAlignedLeft)?;
             closed(&menu.cast()?, reply)?;
-            menu.ShowAt(&root)?;
+            menu.ShowAt(&anchor)?;
         }
         Request::PickDate(date) => {
-            let Some(root) = root else {
+            let Some(anchor) = anchor else {
                 return Err(windows_core::Error::empty());
             };
             let picker = DatePickerFlyout::new()?;
@@ -244,11 +264,12 @@ fn run(request: Request, reply: &Once) -> Result<()> {
                     }
                 })?
                 .into_token();
+            picker.SetPlacement(FlyoutPlacementMode::BottomEdgeAlignedLeft)?;
             closed(&picker.cast()?, reply)?;
-            picker.ShowAt(&root)?;
+            picker.ShowAt(&anchor)?;
         }
         Request::PickTime(minutes) => {
-            let Some(root) = root else {
+            let Some(anchor) = anchor else {
                 return Err(windows_core::Error::empty());
             };
             let picker = TimePickerFlyout::new()?;
@@ -266,8 +287,9 @@ fn run(request: Request, reply: &Once) -> Result<()> {
                     }
                 })?
                 .into_token();
+            picker.SetPlacement(FlyoutPlacementMode::BottomEdgeAlignedLeft)?;
             closed(&picker.cast()?, reply)?;
-            picker.ShowAt(&root)?;
+            picker.ShowAt(&anchor)?;
         }
         Request::Toast(text) => {
             if let Some(root) = root {
@@ -319,9 +341,20 @@ fn run(request: Request, reply: &Once) -> Result<()> {
                 },
             )?;
         }
+        Request::Appearance { dark } => {
+            if let Some(root) = root {
+                root.SetRequestedTheme(if dark {
+                    ElementTheme::Dark
+                } else {
+                    ElementTheme::Light
+                })?;
+            }
+            answer(reply, Response::Done);
+        }
         Request::Share(_)
         | Request::Notify { .. }
         | Request::PickFile
+        | Request::Haptic { .. }
         | Request::TakePhoto
         | Request::Allow(_) => answer(reply, Response::Unsupported),
     }

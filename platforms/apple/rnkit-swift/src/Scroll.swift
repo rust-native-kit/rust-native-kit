@@ -13,7 +13,7 @@ private final class Document: NSView {
 private final class Clip: NSClipView {
     override var isFlipped: Bool { true }
 }
-private final class Viewport: NSScrollView {
+private class Viewport: NSScrollView {
     var horizontal = false
     var token: UInt64 = 0
     var report: ScrollReport?
@@ -57,12 +57,24 @@ private final class Viewport: NSScrollView {
         let pt = contentView.bounds.origin
         report?(token, horizontal ? pt.x : pt.y, maximum)
     }
+    func pulled(_ distance: CGFloat) {
+        if -contentView.bounds.origin.y >= distance { report?(token, .infinity, maximum) }
+    }
     func jump(_ target: Int64) {
         window?.contentView?.layoutSubtreeIfNeeded()
         layoutSubtreeIfNeeded()
         let value = target < 0 ? maximum : min(maximum, CGFloat(target))
         contentView.scroll(to: horizontal ? CGPoint(x: value, y: 0) : CGPoint(x: 0, y: value))
         reflectScrolledClipView(contentView)
+    }
+}
+// A view that handles wheel events itself loses responsive scrolling, so only
+// a view that refreshes pays for it. The elastic pull is shorter than the finger.
+private final class PullViewport: Viewport {
+    var distance: CGFloat = 0
+    override func scrollWheel(with event: NSEvent) {
+        if event.phase == .ended { pulled(distance / 2) }
+        super.scrollWheel(with: event)
     }
 }
 #else
@@ -77,6 +89,7 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
     var horizontal = false
     var token: UInt64 = 0
     var report: ScrollReport?
+    var pull: CGFloat = 0
     func setup(_ indicators: Bool) {
         contentInsetAdjustmentBehavior = .never
         showsHorizontalScrollIndicator = indicators && horizontal
@@ -117,6 +130,9 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
         let position = (horizontal ? contentOffset.x : contentOffset.y) - origin
         report?(token, position, maximum)
     }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        if pull > 0, origin - contentOffset.y >= pull { report?(token, .infinity, maximum) }
+    }
     func jump(_ target: Int64) {
         superview?.layoutIfNeeded()
         layoutIfNeeded()
@@ -127,9 +143,17 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
 #endif
 
 @_cdecl("rnkit_scroll_create")
-public func makeViewport(_ horizontal: Bool, _ indicators: Bool, _ bounce: Bool, _ lock: Bool, _ token: UInt64,
+public func makeViewport(_ horizontal: Bool, _ indicators: Bool, _ bounce: Bool, _ lock: Bool, _ pull: Double, _ token: UInt64,
                          _ report: ScrollReport?) -> UnsafeMutableRawPointer {
+    #if os(macOS)
+    let view = pull > 0 ? PullViewport(frame: .zero) : Viewport(frame: .zero)
+    (view as? PullViewport)?.distance = pull
+    #else
     let view = Viewport(frame: .zero)
+    view.pull = pull
+    // Short content does not bounce on its own.
+    if pull > 0 { view.alwaysBounceVertical = true }
+    #endif
     view.horizontal = horizontal
     view.report = report
     view.token = token

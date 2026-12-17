@@ -12,6 +12,7 @@ unsafe extern "C" {
         indicators: bool,
         bounce: bool,
         lock: bool,
+        pull: f64,
         token: u64,
         report: Option<Report>,
     ) -> *mut c_void;
@@ -21,6 +22,7 @@ unsafe extern "C" {
 
 extern "C" fn report(token: u64, offset: f64, max: f64) {
     if let Some(callback) = LISTENERS.with(|r| r.get(token)) {
+        // An infinite offset saturates to the value that means a pull.
         callback(offset.round() as u32, max.round() as u32);
     }
 }
@@ -37,6 +39,7 @@ impl Binding {
         indicators: bool,
         bounce: bool,
         lock: bool,
+        pull: Option<u16>,
         callback: Option<Listener>,
     ) -> (*mut c_void, Self) {
         let token = callback.map_or(0, |f| LISTENERS.with(|r| r.insert(f)));
@@ -47,6 +50,7 @@ impl Binding {
                 indicators,
                 bounce,
                 lock,
+                pull.map_or(0., Into::into),
                 token,
                 (token != 0).then_some(report),
             )

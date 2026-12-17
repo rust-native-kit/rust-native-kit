@@ -34,11 +34,17 @@ fn publish(slot: &'static LocalKey<Slot>, bytes: Vec<u8>) -> u64 {
 
 /// Requests leave with the commands of the turn that made them.
 fn with_requests(mut commands: Vec<rnkit_renderer::commands::Command>) -> Vec<u8> {
-    commands.extend(
-        rnkit_platform::device::guest::take()
-            .into_iter()
-            .map(|call| rnkit_renderer::commands::Command::Configure(0, crate::Hook::new(call))),
-    );
+    for call in rnkit_platform::device::guest::take() {
+        use rnkit_platform::device::Request;
+        // Controls take their first colors from the appearance.
+        let first = matches!(call.request, Request::Appearance { .. });
+        let command = rnkit_renderer::commands::Command::Configure(0, crate::Hook::new(call));
+        if first {
+            commands.insert(0, command);
+        } else {
+            commands.push(command);
+        }
+    }
     encode(commands)
 }
 

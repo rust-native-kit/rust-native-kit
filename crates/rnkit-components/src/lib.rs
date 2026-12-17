@@ -191,7 +191,9 @@ impl Button {
         self.attributes.foreground = Some(color.into_color());
         self
     }
-    /// Space around the title. It is a part of the press area.
+    /// Space around the title. It is a part of the press area. A button with a
+    /// background, border, gradient or shadow starts with 16 at the sides and
+    /// 10 above and below.
     pub fn padding(mut self, value: impl IntoLength) -> Self {
         self.attributes.pad(value);
         self
