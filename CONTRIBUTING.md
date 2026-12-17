@@ -17,7 +17,7 @@ The test commands include compile-fail documentation examples. The [workflow](.g
 
 | Area | Crates |
 | --- | --- |
-| Project setup, build, launch and watching | `tools/rnkit-cli`, `tools/rnkit-build`, `tools/rnkit-dev` |
+| Project setup, build, launch and watching | `tools/rnkit`, `tools/rnkit-build`, `tools/rnkit-dev` |
 | Live editing in debug hosts | `tools/rnkit-live-syntax`, `rnkit-live-protocol`, `rnkit-live` |
 | App interface and attributes | `rust-native-kit`, `rnkit-macros` |
 | Declarations, controls, layout and paint | `rnkit-view`, `rnkit-components`, `rnkit-layout`, `rnkit-style` |

@@ -5,7 +5,7 @@ hinge. This sample keeps the field and button mounted while the window
 switches between a single area, two panes and a cover display.
 
 ```sh
-cargo build --locked -p rnkit-cli
+cargo build --locked -p rnkit
 cli="$PWD/target/debug/rnkit"
 work="$(mktemp -d)/Fold Notes"
 "$cli" init "$work" --name foldnotes --targets android

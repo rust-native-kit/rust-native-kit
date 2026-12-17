@@ -8,7 +8,7 @@ Run `rnkit dev ios`, `rnkit dev android`, `rnkit dev macos`, `rnkit dev windows`
 
 ## Local macOS preview
 
-Build the CLI in the kit checkout with `cargo build --locked -p rnkit-cli`. On a Mac with Xcode and a graphical login, use the following commands from the kit root.
+Build the CLI in the kit checkout with `cargo build --locked -p rnkit`. On a Mac with Xcode and a graphical login, use the following commands from the kit root.
 
 ```sh
 rustup target add wasm32-unknown-unknown

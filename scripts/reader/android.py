@@ -28,9 +28,9 @@ def check(serial):
         for step in range(23):
             page = step + 1 if step < 11 else 23 - step
             nodes = controls(serial)
-            previous = nodes.get("이전 쪽", {})
-            following = nodes.get("다음 쪽", {})
-            if (f"{page} / 12쪽" not in nodes or
+            previous = nodes.get("Previous page", {})
+            following = nodes.get("Next page", {})
+            if (f"{page} / 12" not in nodes or
                     previous.get("enabled") != str(page > 1).lower() or
                     following.get("enabled") != str(page < 12).lower()):
                 raise ValueError(f"Expected page {page}, got {nodes!r}")

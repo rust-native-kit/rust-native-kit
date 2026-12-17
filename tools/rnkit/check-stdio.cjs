@@ -9,7 +9,7 @@ module.exports = async function checkStdio(cli, root, profile) {
       cwd:root, timeout:25000, encoding:'utf8',
       input: calls.map(c=>typeof c === 'string'?c:JSON.stringify(c)).join('\n')+'\n',
     });
-    assert.doesNotMatch(buf,/다음 쪽|이전 쪽|\/Users\/|C:\\|\/home\//);
+    assert.doesNotMatch(buf,/Next page|Previous page|\/Users\/|C:\\|\/home\//);
     return buf.trim().split('\n').map(line=>JSON.parse(line));
   }
   const args = [{}, {run}, {run,window}, {run,window,view}, {run,window,view}, {run}];

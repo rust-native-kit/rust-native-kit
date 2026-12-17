@@ -44,7 +44,7 @@ an ARM64 Android device with API 31 or later. Set `ANDROID_HOME` and
 gradle -p examples/counter/hosts/android buildRustCounterRelease
 gradle -p "$mobile/android" assembleRelease
 apk="$mobile/android/build/outputs/apk/release/InputComparison-release.apk"
-python3 tools/rnkit-cli/check-android.py --host libcounter_native.so --stripped "$apk" arm64-v8a
+python3 tools/rnkit/check-android.py --host libcounter_native.so --stripped "$apk" arm64-v8a
 python3 "$mobile/run.py" android "$SERIAL" target/bench/android-input
 python3 "$mobile/report.py" target/bench/android-input > target/bench/android-input.json
 ```

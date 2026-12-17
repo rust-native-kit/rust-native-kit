@@ -3,7 +3,7 @@
 set -eu
 host=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$host/../../../.." && pwd)
-settings=$(cargo run --locked -q --manifest-path "$root/Cargo.toml" -p rnkit-cli -- config \
+settings=$(cargo run --locked -q --manifest-path "$root/Cargo.toml" -p rnkit -- config \
     --manifest-path "$host/../../Cargo.toml" --target ios)
 tablet=null
 if [ "$(printf '%s' "$settings" | plutil -type ios.supports_tablet -)" = bool ]; then

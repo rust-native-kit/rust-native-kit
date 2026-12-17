@@ -42,8 +42,8 @@ async function test(enabled) {
     page.on("pageerror", e => errors.push(e.message));
     await page.goto(url);
     const status = () => page.locator("#app").getAttribute("data-extension");
-    await page.getByText("다음 쪽", { exact: true }).click({ timeout: 5000 });
-    await page.getByText(/^2 \/ \d+쪽$/).waitFor({ timeout: 5000 });
+    await page.getByText("Next page", { exact: true }).click({ timeout: 5000 });
+    await page.getByText(/^2 \/ \d+$/).waitFor({ timeout: 5000 });
     const expected = enabled ? "rnkit.observer" : null;
     assert.equal(await status(), expected);
     if (edit) {
@@ -57,7 +57,7 @@ async function test(enabled) {
         writeFileSync(file + ".tmp", original.replace("rnkit.observer", label));
         renameSync(file + ".tmp", file);
         await page.locator('#app[data-extension="' + label + '"]').waitFor({ state: "attached", timeout: 45000 });
-        await page.getByText("다음 쪽", { exact: true }).waitFor({ timeout: 10000 });
+        await page.getByText("Next page", { exact: true }).waitFor({ timeout: 10000 });
       }
     }
     const hide = persisted => page.evaluate(persisted => {

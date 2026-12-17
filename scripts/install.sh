@@ -3,7 +3,7 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 bin=${CARGO_INSTALL_ROOT:-${CARGO_HOME:-"$HOME/.cargo"}}/bin
-cargo install --locked --path "$root/tools/rnkit-cli" --root "${bin%/bin}"
+cargo install --locked --path "$root/tools/rnkit" --root "${bin%/bin}"
 case ":${PATH:-}:" in
   *":$bin:"*) ;;
   *)

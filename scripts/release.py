@@ -20,7 +20,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 TARGETS = ("macos", "ios", "android", "windows", "web")
 LIB = "rust-native-kit"
-CLI = "rnkit-cli"
+CLI = "rnkit"
 
 
 def check(condition, message):
@@ -97,7 +97,7 @@ def members():
         if relative.startswith("examples/") or relative == "platforms/web/rnkit-web-sdk/tests/browser":
             private.append(name)
             continue
-        check(name == LIB or name.startswith("rnkit-"), f"Unexpected SDK package {name}")
+        check(name in (LIB, CLI) or name.startswith("rnkit-"), f"Unexpected SDK package {name}")
         check(name not in packages, f"Duplicate SDK package {name}")
         check(p["description"] and p["repository"], f"Missing package metadata for {name}")
         check(p["version"] == version, f"Mixed SDK versions in {name}")
@@ -163,7 +163,7 @@ def unpack(archives, working):
     working.mkdir(parents=True)
     paths = {}
     for name, info in manifest["packages"].items():
-        check((name == LIB or name.startswith("rnkit-")) and name.isascii()
+        check((name in (LIB, CLI) or name.startswith("rnkit-")) and name.isascii()
               and all(c.isalnum() or c == "-" for c in name), "Invalid package name")
         prefix = f"{name}-{version}"
         source = archives / (prefix + ".crate")

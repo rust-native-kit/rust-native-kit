@@ -39,7 +39,7 @@ jobs:
       - run: cargo test --workspace --locked
       - name: Keep the inspector and normal bindings compatible
         run: cargo test --locked -p rust-native-kit --features live
-      - run: cargo run --locked -q -p rnkit-cli -- doctor --manifest-path examples/counter/Cargo.toml
+      - run: cargo run --locked -q -p rnkit -- doctor --manifest-path examples/counter/Cargo.toml
       - run: cargo run --locked -p counter --example headless
       - name: Run the generated Java bindings on the runner's Java VM
         if: runner.os != 'Windows'
@@ -104,10 +104,10 @@ jobs:
       - run: target/browser-tests/node_modules/.bin/playwright install --with-deps chromium
       - name: Verify JSON results and failures on a generated app
         run: |
-          cargo build --locked -p rnkit-cli
-          NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 python3 tools/rnkit-cli/check-reports.py target/debug/rnkit
+          cargo build --locked -p rnkit
+          NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 python3 tools/rnkit/check-reports.py target/debug/rnkit
       - name: Build, launch, patch and restart the generated reader
-        run: NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 RNKIT_CHECK_LAYOUT=1 RNKIT_CHECK_SNAPSHOTS=1 sh tools/rnkit-cli/check-build.sh web
+        run: NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 RNKIT_CHECK_LAYOUT=1 RNKIT_CHECK_SNAPSHOTS=1 sh tools/rnkit/check-build.sh web
       - run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test examples/counter/hosts/web/check.cjs
       - name: Exercise direct links and browser history
         run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test examples/counter/hosts/web/check-history.cjs
@@ -159,7 +159,7 @@ jobs:
       - run: dotnet build examples/counter/hosts/windows/Counter.csproj -c Release -warnaserror
       - name: Build a new WinUI app
         shell: bash
-        run: sh tools/rnkit-cli/check-build.sh windows
+        run: sh tools/rnkit/check-build.sh windows
       - name: Check the MSIX, portable ZIP and unpackaged rebuild
         run: dotnet run --project scripts/msix/Check.csproj -c Release -- target/debug/rnkit.exe "target/MSIX Reader"
       - name: Check the WinUI host output
@@ -275,8 +275,8 @@ jobs:
       - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
       - name: Build new AppKit and iOS simulator apps
         run: |
-          sh tools/rnkit-cli/check-build.sh macos
-          sh tools/rnkit-cli/check-build.sh ios
+          sh tools/rnkit/check-build.sh macos
+          sh tools/rnkit/check-build.sh ios
       - name: Keep visible row actions correct during AppKit collection updates
         run: RNKIT_LIST_TRIAL=1 cargo run --release --locked -p counter-native --example appkit_history
       - name: Call Swift through the optional CryptoKit bridge
@@ -357,13 +357,13 @@ jobs:
       - name: Check native library stripping and 16 KB page compatibility
         run: |
           for mode in debug release; do
-            python3 tools/rnkit-cli/check-android.py --host libcounter_native.so --stripped \
+            python3 tools/rnkit/check-android.py --host libcounter_native.so --stripped \
               examples/counter/hosts/android/build/outputs/apk/"$mode"/*.apk arm64-v8a
           done
       - name: Check the APK and a multi-ABI Android app bundle
         env:
           RNKIT_CHECK_ANDROID_ABIS: "1"
-        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006" sh tools/rnkit-cli/check-build.sh android
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006" sh tools/rnkit/check-build.sh android
       - name: Compile all Core and Material packages
         run: cargo check --locked -p rnkit-android-libraries --features all --target aarch64-linux-android
       - name: Compare the Android host's resolved AAR hierarchy

@@ -62,5 +62,5 @@ pub fn counter() -> impl View {
 ```
 
 ::: warning Early development
-The API still changes between commits and nothing is published to crates.io yet.
+The API still changes between versions.
 :::

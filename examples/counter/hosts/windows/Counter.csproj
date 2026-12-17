@@ -22,7 +22,7 @@
     <PropertyGroup>
       <RnkitOutput>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)rnkit</RnkitOutput>
     </PropertyGroup>
-    <Exec WorkingDirectory="$(KitRoot)" Command="cargo run -q --locked -p rnkit-cli -- config --manifest-path examples/counter/Cargo.toml --target windows --out-dir &quot;$(RnkitOutput)&quot;" />
+    <Exec WorkingDirectory="$(KitRoot)" Command="cargo run -q --locked -p rnkit -- config --manifest-path examples/counter/Cargo.toml --target windows --out-dir &quot;$(RnkitOutput)&quot;" />
     <ItemGroup>
       <Compile Include="$(RnkitOutput)\RnkitApp.g.cs" />
       <Content Include="$(RnkitOutput)\rnkit.ico" Condition="Exists('$(RnkitOutput)\rnkit.ico')" Link="rnkit.ico" CopyToOutputDirectory="PreserveNewest" />

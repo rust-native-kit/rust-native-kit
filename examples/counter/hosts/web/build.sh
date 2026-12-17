@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/../../../.."
 host=examples/counter/hosts/web
 site=target/counter-web
-cargo run --locked -q -p rnkit-cli -- config --manifest-path examples/counter/Cargo.toml \
+cargo run --locked -q -p rnkit -- config --manifest-path examples/counter/Cargo.toml \
     --target web --out-dir "$site"
 wasm-pack build "$host" --target web --release --out-name counter --out-dir "$PWD/$site/pkg" --no-pack --locked
 cp "$host/main.js" "$site/main.js"

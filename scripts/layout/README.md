@@ -9,7 +9,7 @@ Create a disposable app, then copy the screen and its Rust test into it.
 The following commands run on a Mac with the required desktop permissions.
 
 ```sh
-cargo build --locked -p rnkit-cli
+cargo build --locked -p rnkit
 app="$(mktemp -d)/Layout App"
 cli="$PWD/target/debug/rnkit"
 "$cli" init "$app" --name measurebook --targets macos,ios,android,web,windows
@@ -32,7 +32,7 @@ The smoke test also checks the change between measurements, so the expansion
 must still add twelve units within one unit of device rounding.
 
 To run the example and two negative tests from this checkout, run
-`RNKIT_CHECK_UI=1 RNKIT_CHECK_LAYOUT=1 sh tools/rnkit-cli/check-build.sh web`
+`RNKIT_CHECK_UI=1 RNKIT_CHECK_LAYOUT=1 sh tools/rnkit/check-build.sh web`
 with Playwright available, or replace `web` with the desired target.
 An incorrect distance must report the observed gap and the step number.
 A missing anchor must fail without inventing a distance.

@@ -2,10 +2,10 @@
 
 What `rnkit init` writes, the build tools of each platform and the starter templates.
 
-Install the CLI from this checkout. By default the app uses local paths to the SDK. Keep that directory available or supply an installed SDK with `rnkit init --kit-path PATH`. See the [release rehearsal](../release.md) to try exact Cargo versions with locally packaged crates. The development version has publishing disabled.
+Install the CLI with `cargo install rnkit`. New apps then use the published crates of the same version. A CLI built from a checkout with `./scripts/install.sh` uses local paths to that checkout instead, so keep the directory available. Choose one with `--registry` or `--kit-path PATH`. See the [release rehearsal](../release.md) to try exact Cargo versions with locally packaged crates.
 
 ```sh
-./scripts/install.sh  # Windows PowerShell users can run ./scripts/install.ps1
+cargo install rnkit
 rnkit init reader --targets macos,ios,android,windows,web
 cd reader
 cargo test
@@ -22,7 +22,7 @@ Start with the platforms you need. Later, run `rnkit target add ios,android` fro
 
 The new application owns a Cargo workspace. Edit [the reader](../../tools/rnkit-build/templates/src/screens/reader.rs), its [model](../../tools/rnkit-build/templates/src/model.rs) and the selected [native entry points](../../tools/rnkit-build/templates/hosts). Each host links the same app crate. The template contains a single reader screen with two controls and a page label.
 
-Run `rnkit doctor` from any directory for an environment report. Inside an app, it checks that project's settings and host files. The install scripts add Cargo's binary directory to the user PATH when missing. Alternatively use `cargo install --locked --path tools/rnkit-cli` with Cargo already on PATH.
+Run `rnkit doctor` from any directory for an environment report. Inside an app, it checks that project's settings and host files. The install scripts add Cargo's binary directory to the user PATH when missing. Alternatively use `cargo install --locked --path tools/rnkit` with Cargo already on PATH.
 
 | Platform | Develop | Build release |
 | --- | --- | --- |

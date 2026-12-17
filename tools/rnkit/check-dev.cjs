@@ -14,7 +14,7 @@ assert.equal(
   original,
   fs.readFileSync("tools/rnkit-build/templates/src/screens/reader.rs", "utf8"),
 );
-const edited = original.replace('button("다음 쪽")', 'button("계속 읽기")');
+const edited = original.replace('button("Next page")', 'button("Keep reading")');
 assert.notEqual(edited, original);
 const delay = (t) => new Promise((r) => setTimeout(r, t));
 const { execFileSync } = require("node:child_process");
@@ -24,7 +24,7 @@ function inspect(query, ...flags) {
     timeout: 10000,
     encoding: "utf8",
   });
-  assert.doesNotMatch(output, /이전 쪽|다음 쪽|C:\\|\/Users\/|\/home\//);
+  assert.doesNotMatch(output, /Previous page|Next page|C:\\|\/Users\/|\/home\//);
   const response = JSON.parse(output);
   assert.equal(response.jsonrpc, "2.0");
   return response.result;
@@ -121,12 +121,12 @@ async function test(dev) {
       if (e.type() === "error") console.log(e.text().slice(0, 240));
     });
     await page.goto(url);
-    const next = page.getByRole("button", { name: "다음 쪽" });
+    const next = page.getByRole("button", { name: "Next page" });
     await next.waitFor();
     assert.equal(await page.evaluate(() => typeof globalThis.__rnkitInspect), dev ? "function" : "undefined");
     const profile = dev ? await inspectStart(page) : null;
     await next.click();
-    await page.getByText("2 / 12쪽").waitFor();
+    await page.getByText("2 / 12").waitFor();
     if (dev) {
       inspectEnd(profile);
       await require('./check-stdio.cjs')(cli, root, profile);
@@ -140,34 +140,34 @@ async function test(dev) {
       await wait(/Waiting for the next edit/);
       await page.getByRole("status").waitFor();
       await next.click();
-      await page.getByText("3 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("3 / 12", { exact: true }).waitFor();
       console.log("Compiler error, old window still interactive");
       fs.writeFileSync(file + ".tmp", edited);
       fs.renameSync(file + ".tmp", file);
       await wait(/Patched web #1/);
-      await page.getByRole("button", { name: "계속 읽기" }).waitFor();
+      await page.getByRole("button", { name: "Keep reading" }).waitFor();
       await page.getByRole("status").waitFor({ state: "detached" });
-      assert.equal(await button.textContent(), "계속 읽기");
+      assert.equal(await button.textContent(), "Keep reading");
       await button.click();
-      await page.getByText("4 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("4 / 12", { exact: true }).waitFor();
       const other = await browser.newPage();
       await other.goto(url);
       await other
-        .getByRole("button", { name: "계속 읽기" })
+        .getByRole("button", { name: "Keep reading" })
         .waitFor({ timeout: 6500 });
-      await other.getByText("1 / 12쪽", { exact: true }).waitFor();
+      await other.getByText("1 / 12", { exact: true }).waitFor();
       fs.writeFileSync(file, original);
       await wait(/Patched web #2/);
       await next.waitFor();
-      assert.equal(await button.textContent(), "다음 쪽");
+      assert.equal(await button.textContent(), "Next page");
       await other
-        .getByRole("button", { name: "다음 쪽" })
+        .getByRole("button", { name: "Next page" })
         .waitFor({ timeout: 6500 });
       const selected = inspect("view", ...profile.selection);
       assert.equal(selected.node.id, profile.title.id);
       await other.close();
       await button.click();
-      await page.getByText("5 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("5 / 12", { exact: true }).waitFor();
       console.log(
         "Patched, opened a second tab and reverted on the same control",
       );
@@ -176,14 +176,14 @@ async function test(dev) {
         original.replace("page.get(), 1)", "page.get(), 2)"),
       );
       await wait(/Ready web #2/);
-      await page.getByText("1 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("1 / 12", { exact: true }).waitFor();
       await next.click();
-      await page.getByText("3 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("3 / 12", { exact: true }).waitFor();
       fs.writeFileSync(file, original);
       await wait(/Ready web #3/);
-      await page.getByText("1 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("1 / 12", { exact: true }).waitFor();
       await next.click();
-      await page.getByText("2 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("2 / 12", { exact: true }).waitFor();
       await delay(900);
       assert(!logs.join("").includes("Ready web #4"));
       // Start a real browser IME composition, change only presentation
@@ -280,24 +280,24 @@ async function test(dev) {
       assert.notEqual(saved, original);
       fs.writeFileSync(file, saved);
       await wait(/Ready web #5/);
-      await page.getByText("1 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("1 / 12", { exact: true }).waitFor();
       await next.click();
       await next.click();
-      await page.getByText("3 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("3 / 12", { exact: true }).waitFor();
       await page.evaluate(() => (globalThis.__rnkitTestBefore = true));
       const double = saved.replace("page.get(), 1)", "page.get(), 2)");
       fs.writeFileSync(file, double);
       await wait(/Ready web #6/);
       await page.waitForFunction(() => !globalThis.__rnkitTestBefore);
-      await page.getByText("3 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("3 / 12", { exact: true }).waitFor();
       await next.click();
-      await page.getByText("5 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("5 / 12", { exact: true }).waitFor();
       fs.writeFileSync(
         file,
         double.replace('"reader.page", 1', '"reader.page", 2'),
       );
       await wait(/Ready web #7/);
-      await page.getByText("1 / 12쪽", { exact: true }).waitFor();
+      await page.getByText("1 / 12", { exact: true }).waitFor();
       assert.equal(
         await page.evaluate(() => sessionStorage.getItem("rnkit-dev:restart")),
         null,

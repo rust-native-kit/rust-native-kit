@@ -1,5 +1,5 @@
 [package]
-name = "rnkit-cli"
+name = "rnkit"
 description = "Rust Native Kit project tools"
 version.workspace = true
 edition.workspace = true

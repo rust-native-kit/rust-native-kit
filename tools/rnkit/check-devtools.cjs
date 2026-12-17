@@ -43,7 +43,7 @@ module.exports = async function checkPanel(cli, root, browser, page, shotDir) {
     assert.equal(await ui.locator('#details h1').innerText(),'text');
     assert.match(await ui.locator('#details').innerText(),/reader\.rs:11/);
     assert.match(await ui.locator('#details').innerText(),/reader\.rs:9/);
-    assert.doesNotMatch(await ui.locator('body').innerText(),/다음 쪽|이전 쪽|12쪽/);
+    assert.doesNotMatch(await ui.locator('body').innerText(),/Next page|Previous page|12/);
     await screenshot('inspect');
     await ui.locator('#search').fill('button');
     assert.equal(await ui.locator('.entry .label').getByText('text',{exact:true}).count(),0);
@@ -59,8 +59,8 @@ module.exports = async function checkPanel(cli, root, browser, page, shotDir) {
     await ui.locator('#hierarchy .record').click();
     await ready();
     await ui.locator('#history .record.active').waitFor();
-    await page.getByRole('button',{name:'다음 쪽'}).click();
-    await page.getByText('3 / 12쪽').waitFor();
+    await page.getByRole('button',{name:'Next page'}).click();
+    await page.getByText('3 / 12').waitFor();
     await ui.locator('#history .record.active').click();
     await ready();
     await ui.locator('#events .tag.apply').first().waitFor();
@@ -83,8 +83,8 @@ module.exports = async function checkPanel(cli, root, browser, page, shotDir) {
     await ui.reload();
     await ready();
     assert.deepEqual(errors,[]);
-    await page.getByRole('button',{name:'이전 쪽'}).click();
-    await page.getByText('2 / 12쪽').waitFor();
+    await page.getByRole('button',{name:'Previous page'}).click();
+    await page.getByText('2 / 12').waitFor();
     console.log('DevTools tree, bindings, trace, refresh, compact layout and access checks OK');
   } catch(e) {
     if(ui) console.error((await ui.locator('body').innerText().catch(()=>'' )).slice(0,500));

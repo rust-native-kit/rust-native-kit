@@ -26,7 +26,7 @@ The Android test manifest requests internet access and permits HTTP only to
 127.0.0.1. It leaves the production host template untouched.
 
 ```sh
-cargo build --locked -p rnkit-cli
+cargo build --locked -p rnkit
 cli="$PWD/target/debug/rnkit"
 app="$(mktemp -d)/River Notes"
 python3 scripts/inbox/prepare.py "$app" --cli "$cli"

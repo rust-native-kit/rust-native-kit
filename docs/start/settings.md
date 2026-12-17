@@ -2,7 +2,7 @@
 
 Name, icon, URL schemes, images and window size, in the application's Cargo.toml.
 
-The [counter manifest](../../examples/counter/Cargo.toml) owns shared display settings. The host build invokes [rnkit-cli](../../tools/rnkit-cli) automatically. [rnkit-build](../../tools/rnkit-build) reads the application manifest on the build machine. Neither tool belongs to the runtime dependency graph.
+The [counter manifest](../../examples/counter/Cargo.toml) owns shared display settings. The host build invokes [rnkit](../../tools/rnkit) automatically. [rnkit-build](../../tools/rnkit-build) reads the application manifest on the build machine. Neither tool belongs to the runtime dependency graph.
 
 ```toml
 [package.metadata.rnkit]
@@ -36,9 +36,9 @@ New Android hosts enable [R8 optimization](https://developer.android.com/topic/p
 Use a nonempty display name. Optional URL schemes are distinct lowercase names without `://`. The optional icon is a square PNG relative to the application's Cargo.toml, up to 4096 pixels on a side. For iOS use an opaque image of at least 1024 × 1024. An app without this setting gets the [RNKit icon](../../tools/rnkit-build/assets/icon.png). A host that names an icon in its own files keeps it.
 
 ```sh
-cargo run --locked -q -p rnkit-cli -- config --manifest-path examples/counter/Cargo.toml
-cargo run --locked -q -p rnkit-cli -- doctor --manifest-path examples/counter/Cargo.toml
-cargo run --locked -q -p rnkit-cli -- doctor --manifest-path examples/counter/Cargo.toml --target ios
+cargo run --locked -q -p rnkit -- config --manifest-path examples/counter/Cargo.toml
+cargo run --locked -q -p rnkit -- doctor --manifest-path examples/counter/Cargo.toml
+cargo run --locked -q -p rnkit -- doctor --manifest-path examples/counter/Cargo.toml --target ios
 ```
 
 `config` prints JSON. `doctor` checks the metadata, icons, selected host directories, Android launcher declarations and the web template. It does not check SDK installations, signing identities or devices. The host adapters call `config --target <name> --out-dir <build-directory>` to prepare files in a dedicated generated directory. Do not point it at a source directory. The CLI refuses to adopt a nonempty unmarked directory.

@@ -31,18 +31,18 @@ def check(cli, manifest, target):
     try:
         selectors = steps
         duplicates = screen
-        for label, key in [("이전 쪽", "previous"), ("다음 쪽", "next")]:
+        for label, key in [("Previous page", "previous"), ("Next page", "next")]:
             button = f'button("{label}")'
             assert button in duplicates and button in selectors
             identifier = f'.test_id("reader.{key}")'
-            duplicates = duplicates.replace(button, button + identifier + '.accessibility_label("쪽 변경")', 1)
-            selectors = selectors.replace(button, 'button("쪽 변경")' + identifier)
+            duplicates = duplicates.replace(button, button + identifier + '.accessibility_label("Change page")', 1)
+            selectors = selectors.replace(button, 'button("Change page")' + identifier)
         source.write_text(duplicates, encoding="utf-8")
         ui.write_text(selectors + """
 #[rnkit_test::ui]
 fn ambiguous(app: &App) {
-    app.expect_text("1 / 12쪽");
-    app.button("쪽 변경").expect_enabled();
+    app.expect_text("1 / 12");
+    app.button("Change page").expect_enabled();
 }
 """, encoding="utf-8")
         good = observe("reader_pages", True)

@@ -29,11 +29,11 @@ fn toolbar(title: &'static str, width: u16, theme: Theme) -> Button {
 
 fn count(n: u64) -> String {
     if n < 1000 {
-        format!("{n}개")
+        format!("{n} messages")
     } else if n < 1_000_000 {
-        format!("{},{:03}개", n / 1000, n % 1000)
+        format!("{},{:03} messages", n / 1000, n % 1000)
     } else {
-        format!("{},{:03},{:03}개", n / 1_000_000, n / 1000 % 1000, n % 1000)
+        format!("{},{:03},{:03} messages", n / 1_000_000, n / 1000 % 1000, n % 1000)
     }
 }
 
@@ -48,10 +48,10 @@ impl Message {
     }
     fn line(&self) -> String {
         let lines = [
-            "강가를 걷다가 찍었어",
-            "저녁 구름이 예쁘다",
-            "다음엔 같이 걷자",
-            "벤치에서 잠깐 쉬었어",
+            "I took this by the river",
+            "The evening clouds are lovely",
+            "Walk with me next time",
+            "I rested on a bench",
         ];
         self.body.as_ref().map_or_else(
             || lines[(self.id % 4) as usize].to_owned(),
@@ -65,11 +65,11 @@ fn detail(message: Message) -> impl View {
     let save = navigation();
     let cancel = save.clone();
     col! {
-        text("산책 기록").heading(1).bold().font_size(19),
+        text("Walk notes").heading(1).bold().font_size(19),
         text(message.line()).width(246).lines(4).ellipsis(),
         row!{
-            button("돌아가기").min_height(44).on_press(move||cancel.back()),
-            button("보관하기").min_height(44).on_press(move||save.finish(message.clone()))
+            button("Go back").min_height(44).on_press(move||cancel.back()),
+            button("Save").min_height(44).on_press(move||save.finish(message.clone()))
         }.gap(16),
     }
     .gap(14)
@@ -79,8 +79,8 @@ fn detail(message: Message) -> impl View {
 #[screen]
 fn archive(saved: State<Option<Message>>) -> impl View {
     col!{
-        text("마지막으로 보관한 문장").heading(1).bold(),
-        text(move||saved.with(|v|v.as_ref().map_or_else(||"아직 보관한 문장이 없어요".into(),Message::line)))
+        text("Last saved message").heading(1).bold(),
+        text(move||saved.with(|v|v.as_ref().map_or_else(||"No saved message yet".into(),Message::line)))
             .width(268).lines(4).ellipsis().test_id("archive-line"),
     }.gap(14).dimensions(300,320)
 }
@@ -101,7 +101,7 @@ fn thread(saved: State<Option<Message>>) -> impl View {
             let nav=nav.clone();
             let id=m.id;
             let mine=m.body.is_some();
-            let author=if mine{"나"}else{"하늘"};
+            let author=if mine{"Me"}else{"Sky"};
             let minutes=(id + 24*60-(FIRST % (24*60)) + 17*60 + 20)%(24*60);
             let time=format!("{:02}:{:02}",minutes/60,minutes%60);
             let line=m.line();
@@ -112,7 +112,7 @@ fn thread(saved: State<Option<Message>>) -> impl View {
                 // outstanding decode for the older asset must be ignored.
                 let i=if id==FIRST && first.get()!=FIRST{3}else{(id%16) as usize};
                 photos[i].clone()
-            }).dimensions(54,48).alt("산책 사진");
+            }).dimensions(54,48).alt("Photo from the walk");
             let card=row!{
                 thumb,
                 col!{
@@ -124,7 +124,7 @@ fn thread(saved: State<Option<Message>>) -> impl View {
             }.gap(12);
             pressable(label,card).test_id(format!("message-{id}"))
                 .dimensions(288,64).radius(14).background(theme.bind(PAPER))
-                .on_press(move||nav.push(detail(message.clone())).title("메시지")
+                .on_press(move||nav.push(detail(message.clone())).title("Message")
                     .on_result(move|result|{if let Some(line)=result{saved.set(Some(line))}}))
         })
         .min_height(216).preserve_scroll_position(true).follow_end(Follow::WhenAtEnd);
@@ -165,24 +165,24 @@ fn thread(saved: State<Option<Message>>) -> impl View {
     let submit = send.clone();
     col!{
         row!{
-            toolbar("이전 대화",98,theme)
+            toolbar("Earlier",98,theme)
                 .enabled(move|| !load.is_pending() && first.get()!=0)
                 .on_press(move||{load.run(first.get());}),
             text(move||load.with(|s|match s {
-                AsyncState::Pending=>"불러오는 중".to_owned(),
-                AsyncState::Failed(_)|AsyncState::Interrupted(_)=>"다시 시도".to_owned(),
+                AsyncState::Pending=>"Loading".to_owned(),
+                AsyncState::Failed(_)|AsyncState::Interrupted(_)=>"Retry".to_owned(),
                 _=>count(next.get()-first.get()),
             })).width(94).font_size(14).foreground(theme.bind(MUTED)).test_id("inbox-count"),
-            toolbar("최근",80,theme).on_press(move||end.scroll_to_end())
+            toolbar("Latest",80,theme).on_press(move||end.scroll_to_end())
         }.gap(8),
         messages,
         row!{
-            text_field().placeholder("메시지 쓰기").value(draft).width(206).min_height(44)
+            text_field().placeholder("Write a message").value(draft).width(206).min_height(44)
                 .background(theme.bind(PAPER)).radius(14)
                 .web(|w|w.css("padding-inline","14px").css("border","none").css("box-sizing","border-box"))
                 .on_submit(move |_|submit())
                 .test_id("inbox-draft"),
-            button("전송").style(|s|s.width(72).height(44).radius(14)
+            button("Send").style(|s|s.width(72).height(44).radius(14)
                     .foreground(theme.bind(PAPER)).background(theme.bind(ACCENT))
                     .disabled(|s|s.foreground(theme.bind(MUTED)).background(theme.bind(PAPER))))
                 .enabled(move||draft.with(|v|!v.trim().is_empty()))
@@ -215,10 +215,10 @@ pub fn inbox() -> impl View {
     };
     col!{
         row!{
-            text("오후 산책").heading(1).bold().font_size(19).width(120).text_align(TextAlign::Start)
+            text("Sunday walk").heading(1).bold().font_size(19).width(120).text_align(TextAlign::Start)
                 .foreground(theme.bind(INK)),
-            tab(0,"대화"),
-            tab(1,"보관함")
+            tab(0,"Chat"),
+            tab(1,"Saved")
         }.gap(8),
         sections
     }.gap(10)

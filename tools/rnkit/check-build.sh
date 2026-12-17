@@ -2,7 +2,7 @@
 # Run from the SDK root with the requested target's tools installed.
 set -eu
 export CARGO_PROFILE_DEV_DEBUG=0
-cargo build --locked -q -p rnkit-cli
+cargo build --locked -q -p rnkit
 work=$(mktemp -d target/reader.XXXXXX)
 fixture=$(mktemp -d target/observer.XXXXXX)
 trap 'rm -rf "$work" "$fixture"' EXIT
@@ -13,10 +13,10 @@ manifest="$work/Cargo.toml"
 cargo generate-lockfile --manifest-path "$manifest"
 "$cli" test --target "$1" --manifest-path "$manifest" --locked
 if [ "${RNKIT_CHECK_UI:-0}" = 1 ]; then
-    python3 tools/rnkit-cli/check-ui.py "$cli" "$manifest" "$1"
+    python3 tools/rnkit/check-ui.py "$cli" "$manifest" "$1"
 fi
 if [ "$1" = web ] && [ "${RNKIT_CHECK_BROWSER:-0}" = 1 ]; then
-    RNKIT_APP="$work" RNKIT="$cli" node tools/rnkit-cli/check-dev.cjs
+    RNKIT_APP="$work" RNKIT="$cli" node tools/rnkit/check-dev.cjs
 fi
 
 cp -R tools/rnkit-build/tests/fixtures/observer/. "$fixture/"
@@ -34,7 +34,7 @@ cargo generate-lockfile --manifest-path "$manifest"
 "$cli" check --target "$1" --locked --features observer --manifest-path "$manifest" --json >"$work/plan.json"
 grep -q 'dev.rnkit.observer' "$work/plan.json"
 if [ "$1" = web ] && [ "${RNKIT_CHECK_BROWSER:-0}" = 1 ]; then
-    RNKIT_FIXTURE="$fixture" RNKIT_APP="$work" RNKIT="$cli" node tools/rnkit-cli/check-extensions.cjs
+    RNKIT_FIXTURE="$fixture" RNKIT_APP="$work" RNKIT="$cli" node tools/rnkit/check-extensions.cjs
 else
     "$cli" build --target "$1" --features observer --locked --manifest-path "$manifest"
     "$cli" build --target "$1" --locked --manifest-path "$manifest"
@@ -46,12 +46,12 @@ fi
 if [ "$1" = ios ]; then
     "$cli" build --target ios --locked --release --manifest-path "$manifest"
     "$cli" build --target ios --locked --release --ios-device --manifest-path "$manifest"
-    python3 tools/rnkit-cli/check-ios-release.py \
+    python3 tools/rnkit/check-ios-release.py \
         "$work/target/rnkit/ios/release/products/App.app" \
         "$work/target/rnkit/ios-device/release/products/App.app"
 fi
 if [ "$1" = android ]; then
-    python3 tools/rnkit-cli/check-android.py "$work/target/rnkit/android/debug/App.apk" arm64-v8a
+    python3 tools/rnkit/check-android.py "$work/target/rnkit/android/debug/App.apk" arm64-v8a
     if [ "${RNKIT_CHECK_ANDROID_ABIS:-0}" = 1 ]; then
         # Keep the original ARM64 debug host and exercise an emulator ABI in release too.
         python3 - "$manifest" <<'RNKIT_CONFIG'
@@ -70,7 +70,7 @@ RNKIT_CONFIG
         set -- arm64-v8a
     fi
     "$cli" build --target android --release --locked --android-bundle --json --manifest-path "$manifest" > "$work/bundle.json"
-    python3 tools/rnkit-cli/check-android.py --stripped "$work/target/rnkit/android/release/App.aab" "$@"
+    python3 tools/rnkit/check-android.py --stripped "$work/target/rnkit/android/release/App.aab" "$@"
     python3 - "$work" "$@" <<'PY'
 import json, sys, zipfile
 from pathlib import Path

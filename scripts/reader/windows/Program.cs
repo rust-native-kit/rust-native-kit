@@ -26,12 +26,12 @@ internal static class Reader
                     var controls = window.FindAll(TreeScope.Descendants, Condition.TrueCondition)
                         .Cast<AutomationElement>().ToList();
                     var buttons = controls.Where(x => x.Current.ControlType == ControlType.Button);
-                    var previous = buttons.SingleOrDefault(x => x.Current.Name == "이전 쪽");
-                    var next = buttons.SingleOrDefault(x => x.Current.Name == "다음 쪽");
+                    var previous = buttons.SingleOrDefault(x => x.Current.Name == "Previous page");
+                    var next = buttons.SingleOrDefault(x => x.Current.Name == "Next page");
                     seen = string.Join(", ", controls.Select(x =>
                         $"{x.Current.ControlType.ProgrammaticName} {x.Current.Name} enabled={x.Current.IsEnabled}"));
                     if (previous != null && next != null &&
-                        controls.Any(x => x.Current.Name == $"{page} / 12쪽") &&
+                        controls.Any(x => x.Current.Name == $"{page} / 12") &&
                         previous.Current.IsEnabled == (page > 1) &&
                         next.Current.IsEnabled == (page < 12))
                         return forward ? next : previous;

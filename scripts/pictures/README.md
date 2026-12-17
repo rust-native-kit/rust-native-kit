@@ -13,7 +13,7 @@ and one has an uppercase extension. The [app](app.rs) uses a cache
 observation to wait for loading. Ordinary apps can bind `image()` directly.
 
 ```sh
-cargo build -p rnkit-cli --locked
+cargo build -p rnkit --locked
 cli="$PWD/target/debug/rnkit"
 app="$(mktemp -d)/Pictures App"
 python3 scripts/pictures/prepare.py "$app" --cli "$cli"

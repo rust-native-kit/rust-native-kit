@@ -12,7 +12,7 @@ if [ "$CONFIGURATION" = Release ]; then profile=release; folder=release; fi
 export CARGO_TARGET_DIR="$PWD/target"
 # The host's plist build settings (scene, launch screen, signing) stay in Xcode.
 inputs="$DERIVED_FILE_DIR/rnkit"
-cargo run --locked -q -p rnkit-cli -- config --manifest-path "$SRCROOT/../../Cargo.toml" \
+cargo run --locked -q -p rnkit -- config --manifest-path "$SRCROOT/../../Cargo.toml" \
     --target ios --out-dir "$inputs"
 icons="$inputs/App.xcassets"
 resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"

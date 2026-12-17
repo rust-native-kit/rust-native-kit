@@ -8,13 +8,13 @@ const BUTTON_HEIGHT: u16 = 48;
 pub fn reader() -> impl View {
     let page = state(|| 1_u32);
     col! {
-        text(move || format!("{} / {PAGE_COUNT}쪽", page.get())),
+        text(move || format!("{} / {PAGE_COUNT}", page.get())),
         row! {
-            button("이전 쪽")
+            button("Previous page")
                 .min_height(BUTTON_HEIGHT)
                 .enabled(move || page.get() > 1)
                 .on_press(move || page.set(move_page(page.get(), -1))),
-            button("다음 쪽")
+            button("Next page")
                 .min_height(BUTTON_HEIGHT)
                 .enabled(move || page.get() < PAGE_COUNT)
                 .on_press(move || page.set(move_page(page.get(), 1))),
@@ -39,13 +39,13 @@ mod tests {
                 _ => None,
             }).expect("screen label")
         };
-        let first = format!("1 / {PAGE_COUNT}쪽");
+        let first = format!("1 / {PAGE_COUNT}");
         let title = find(&first);
-        let next = find("다음 쪽");
-        let previous = find("이전 쪽");
+        let next = find("Next page");
+        let previous = find("Previous page");
         assert!(initial.contains(&Command::Enabled(previous, false)));
         let delta = ui.press(window, next).unwrap();
-        assert!(delta.contains(&Command::Text(title, format!("2 / {PAGE_COUNT}쪽").into())));
+        assert!(delta.contains(&Command::Text(title, format!("2 / {PAGE_COUNT}").into())));
         assert!(delta.contains(&Command::Enabled(previous, true)));
         assert!(delta.iter().all(|op| !matches!(op, Command::Create(..) | Command::Remove(_))));
         let delta = ui.press(window, previous).unwrap();

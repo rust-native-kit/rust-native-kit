@@ -30,7 +30,7 @@ and reports missing references. A repeat run compares the pixels to the
 reviewed images. The [layout sample](../../scripts/layout/README.md) includes both
 distance checks and cropped comparisons.
 
-`rnkit dev` watches the app source, resources, manifest, lockfile and selected host. Add `--watch PATH` for a local dependency. To try an in-place update, advance the reader twice, then edit just the title in `button("다음 쪽")` in `src/screens/reader.rs`. Keep the test assertions unchanged for this experiment. The button should keep its identity and the reader should stay on page 3.
+`rnkit dev` watches the app source, resources, manifest, lockfile and selected host. Add `--watch PATH` for a local dependency. To try an in-place update, advance the reader twice, then edit just the title in `button("Next page")` in `src/screens/reader.rs`. Keep the test assertions unchanged for this experiment. The button should keep its identity and the reader should stay on page 3.
 
 - Direct literal labels on `text`, `button` and `pressable`, RGB paint, radius, elevation, label font size and uniform row/column spacing and padding can change in place inside `#[screen]` and `#[component]`. This path supports direct constructors and the built-in container macros. A closure or constant used as the value stays under the control of Rust.
 - `Patched` sends typed property changes to the mounted guest. `Updated` replaces a guest after recompiling an action, helper or view structure. Both preserve the running host. Native host, dependency and asset changes can trigger a full rebuild. Fix a compiler error and save again to resume.
@@ -39,11 +39,11 @@ distance checks and cropped comparisons.
 - A save rechecks the changed Rust files and any previously unresolved edits. The native host acknowledges a patch with the number of changed mounted slots, including reversions. This acknowledgment precedes the system compositor.
 - Only the developer command enables the `live` feature. The release entry points exclude live registration. `rnkit run` and `rnkit build` use the regular host without a watcher. The application keeps ownership of its native source files.
 
-To exercise the generated web reader locally, install the Playwright setup in the [browser workflow](../../.github/workflows/ci.yml) and run `NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 sh tools/rnkit-cli/check-build.sh web` from the kit root.
+To exercise the generated web reader locally, install the Playwright setup in the [browser workflow](../../.github/workflows/ci.yml) and run `NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 sh tools/rnkit/check-build.sh web` from the kit root.
 
 ## Preview structural changes
 
-Install the `wasm32-unknown-unknown` Rust target. Run `rnkit dev ios`, `rnkit dev android`, `rnkit dev macos`, `rnkit dev windows` or `rnkit dev web` in a project using a local SDK. After `VM ready`, try editing a callback, adding a button or rearranging the layout. The CLI reports native fallback when the app requires a different host. Use [the device guide](../sdk.md#choose-a-development-device) to select a phone.
+Install the `wasm32-unknown-unknown` Rust target. Run `rnkit dev ios`, `rnkit dev android`, `rnkit dev macos`, `rnkit dev windows` or `rnkit dev web`. After `VM ready`, try editing a callback, adding a button or rearranging the layout. The CLI reports native fallback when the app requires a different host. Use [the device guide](../sdk.md#choose-a-development-device) to select a phone.
 
 Compatible guest swaps can retain a selected tab, detail route, supported screen arguments and uniquely identified scroll offsets. Native focus, arbitrary objects, typed result routes and ambiguous scroll views can reset. Test the intended state handoff on the target platform.
 

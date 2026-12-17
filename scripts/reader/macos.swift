@@ -32,8 +32,8 @@ func waitForPage(in app: AXUIElement, process: Process, page: Int, forward: Bool
         func button(_ name: String) -> AXUIElement? {
             buttons.first { value($0, kAXTitleAttribute) as? String == name }
         }
-        if let previous = button("이전 쪽"), let next = button("다음 쪽"),
-           controls.contains(where: { value($0, kAXValueAttribute) as? String == "\(page) / 12쪽" }),
+        if let previous = button("Previous page"), let next = button("Next page"),
+           controls.contains(where: { value($0, kAXValueAttribute) as? String == "\(page) / 12" }),
            value(previous, kAXEnabledAttribute) as? Bool == (page > 1),
            value(next, kAXEnabledAttribute) as? Bool == (page < 12) {
             return forward ? next : previous

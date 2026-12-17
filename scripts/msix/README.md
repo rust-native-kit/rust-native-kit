@@ -5,7 +5,7 @@ On Windows x64, install the Windows SDK, MSVC, .NET 8 SDK, Rust for
 Run these commands in the repository root with default Cargo compiler flags.
 
 ```powershell
-cargo build --locked -p rnkit-cli
+cargo build --locked -p rnkit
 dotnet run --project scripts/msix/Check.csproj -c Release -- target/debug/rnkit.exe "target/MSIX Reader"
 ```
 

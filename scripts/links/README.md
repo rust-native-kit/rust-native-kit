@@ -6,7 +6,7 @@ the [linked screens](../../examples/counter/src/links.rs) and a separate
 [14-step UI test](ui.rs). It requests the scheme `rnkit-routebook`.
 
 ```sh
-cargo build --locked -p rnkit-cli
+cargo build --locked -p rnkit
 export PATH="$PWD/target/debug:$PATH"
 kit="$PWD"
 project="$(mktemp -d)/Route Book"

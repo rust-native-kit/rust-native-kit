@@ -1,4 +1,4 @@
-//! Automatic hot reload for local SDKs. Keep one watcher and one dev session
+//! Automatic hot reload. Keep one watcher and one dev session
 //! across VM changes and native builds.
 use super::{Launch, Target};
 use anyhow::{Context, Result, ensure};
@@ -12,8 +12,36 @@ use std::{
 const TARGET: &str = "wasm32-unknown-unknown";
 const MAX_WASM: usize = 16 * 1024 * 1024;
 
+/// Where the guest finds the kit. It must match the application's own copy, or
+/// Cargo would compile two kits into one guest.
+enum Kit {
+    Checkout(PathBuf),
+    Registry(String),
+}
+
+impl Kit {
+    /// The value of a dependency in the wrapper's manifest.
+    fn dependency(&self, folder: &str) -> Result<String> {
+        Ok(match self {
+            Self::Checkout(root) => format!(
+                "{{ path = {} }}",
+                serde_json::to_string(&root.join(folder))?
+            ),
+            Self::Registry(version) => format!("\"={version}\""),
+        })
+    }
+}
+
+fn locked_version<'a>(lock: &'a str, package: &str) -> Option<&'a str> {
+    let name = format!("name = \"{package}\"");
+    lock.split("[[package]]")
+        .find(|entry| entry.lines().any(|line| line == name))?
+        .lines()
+        .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
+}
+
 struct Source {
-    kit: PathBuf,
+    kit: Kit,
     package: String,
     lock: PathBuf,
 }
@@ -43,27 +71,42 @@ impl Source {
             .context("expected dependencies")?
             .iter()
             .find(|p| p["name"] == "rust-native-kit" && p["kind"].is_null())
-            .and_then(|p| p["path"].as_str())
-            .context("VM needs a local SDK checkout")?;
-        let kit = Path::new(sdk)
-            .parent()
-            .and_then(Path::parent)
-            .context("missing SDK root")?
-            .canonicalize()?;
-        ensure!(
-            kit.join("vm/bridge/Cargo.toml").is_file(),
-            "missing vm workspace under {}",
-            kit.display()
-        );
+            .context("expected a rust-native-kit dependency")?;
+        let lock = Path::new(
+            meta["workspace_root"]
+                .as_str()
+                .context("missing workspace root")?,
+        )
+        .join("Cargo.lock");
+        let kit = if let Some(path) = sdk["path"].as_str() {
+            let root = Path::new(path)
+                .parent()
+                .and_then(Path::parent)
+                .context("missing SDK root")?
+                .canonicalize()?;
+            for folder in ["vm/bridge", "vm/embedded"] {
+                ensure!(
+                    root.join(folder).join("Cargo.toml").is_file(),
+                    "missing {folder} under {}",
+                    root.display()
+                );
+            }
+            Kit::Checkout(root)
+        } else {
+            // This command translates the guest and the app's kit runs it.
+            let ours = env!("CARGO_PKG_VERSION");
+            let text = fs::read_to_string(&lock).unwrap_or_default();
+            let theirs = locked_version(&text, "rust-native-kit").unwrap_or(ours);
+            ensure!(
+                theirs == ours,
+                "this app uses rust-native-kit {theirs} and rnkit is {ours}. Use the same version of both"
+            );
+            Kit::Registry(ours.to_owned())
+        };
         Ok(Self {
             kit,
             package: app["name"].as_str().context("missing package name")?.into(),
-            lock: Path::new(
-                meta["workspace_root"]
-                    .as_str()
-                    .context("missing workspace root")?,
-            )
-            .join("Cargo.lock"),
+            lock,
         })
     }
 }
@@ -107,8 +150,8 @@ crate-type = ["cdylib"]
 properties = ["rust-native-kit/guest-live"]
 [dependencies]
 app = {{ package = {}, path = {}, features = {} }}
-rust-native-kit = {{ path = {} }}
-rnkit-vm-bridge = {{ path = {} }}
+rust-native-kit = {}
+rnkit-vm-bridge = {}
 [profile.release]
 opt-level = 1
 incremental = true
@@ -122,8 +165,8 @@ overflow-checks = true
             serde_json::to_string(&source.package)?,
             serde_json::to_string(root)?,
             serde_json::to_string(features)?,
-            serde_json::to_string(&source.kit.join("crates/rust-native-kit"))?,
-            serde_json::to_string(&source.kit.join("vm/bridge"))?,
+            source.kit.dependency("crates/rust-native-kit")?,
+            source.kit.dependency("vm/bridge")?,
             serde_json::to_string(&source.package)?,
         );
         let config = if self.production {
@@ -234,10 +277,6 @@ pub(super) struct Embedded {
 impl Embedded {
     pub fn prepare(launch: &Launch, manifest: &Path, root: &Path) -> Result<Self> {
         let source = Source::read(manifest)?;
-        ensure!(
-            source.kit.join("vm/embedded/Cargo.toml").is_file(),
-            "SDK does not include an embedded VM"
-        );
         let guest = Guest::new(root)?;
         guest.configure(root, &source, &launch.features)?;
         Ok(Self {
@@ -337,4 +376,18 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Vec<u8>> {
     rnkit_vm_engine::Module::compile(&wasm)
         .and_then(|m| m.image())
         .map_err(anyhow::Error::msg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registry_apps_pin_the_version_in_their_lockfile() {
+        let lock = "version = 4\n\n[[package]]\nname = \"rust-native-kit-extra\"\nversion = \"9.0.0\"\n\n[[package]]\nname = \"rust-native-kit\"\nversion = \"0.1.0\"\n";
+        assert_eq!(locked_version(lock, "rust-native-kit"), Some("0.1.0"));
+        assert_eq!(locked_version(lock, "missing"), None);
+        let kit = Kit::Registry("0.1.0".into());
+        assert_eq!(kit.dependency("vm/bridge").unwrap(), "\"=0.1.0\"");
+    }
 }

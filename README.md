@@ -58,8 +58,8 @@ pub fn counter() -> impl View {
 ## Quick start
 
 ```sh
-git clone https://github.com/rust-native-kit/rust-native-kit
-cd rust-native-kit && ./scripts/install.sh && cd ..
+cargo install rnkit
+rnkit doctor       # shows which platform tools are missing
 
 rnkit init my-app
 cd my-app
@@ -77,7 +77,7 @@ The [quick start](https://rust-native-kit.github.io/rust-native-kit/start/quick-
 
 ## Status
 
-The project is in early development. The API still changes, and nothing is published to crates.io yet. Try it, and tell us what breaks in an [issue](https://github.com/rust-native-kit/rust-native-kit/issues).
+The project is in early development. The API still changes between versions. Try it, and tell us what breaks in an [issue](https://github.com/rust-native-kit/rust-native-kit/issues).
 
 ## License
 

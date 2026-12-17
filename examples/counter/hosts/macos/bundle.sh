@@ -11,7 +11,7 @@ cargo build --locked -p counter --example "$name"
 output="${CARGO_TARGET_DIR:-target}/debug"
 app="$output/RNKit-$name.app"
 inputs="$output/rnkit-config/counter/$name"
-cargo run --locked -q -p rnkit-cli -- config --manifest-path examples/counter/Cargo.toml \
+cargo run --locked -q -p rnkit -- config --manifest-path examples/counter/Cargo.toml \
     --target macos --out-dir "$inputs"
 if [ -f "$inputs/rnkit.icns" ]; then
     mkdir -p "$app/Contents/Resources"

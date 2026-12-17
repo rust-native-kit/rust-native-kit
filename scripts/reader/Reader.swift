@@ -8,12 +8,12 @@ final class Reader: XCTestCase {
         let app = XCUIApplication(bundleIdentifier: "dev.rnkit.reader")
         app.launch()
         defer { app.terminate() }
-        let previous = app.buttons["이전 쪽"]
-        let next = app.buttons["다음 쪽"]
+        let previous = app.buttons["Previous page"]
+        let next = app.buttons["Next page"]
         XCTAssertTrue(next.waitForExistence(timeout: 12))
         for step in 0...22 {
             let page = step < 11 ? step + 1 : 23 - step
-            let label = app.staticTexts["\(page) / 12쪽"]
+            let label = app.staticTexts["\(page) / 12"]
             XCTAssertTrue(label.waitForExistence(timeout: 3))
             XCTAssertEqual(previous.isEnabled, page > 1)
             XCTAssertEqual(next.isEnabled, page < 12)

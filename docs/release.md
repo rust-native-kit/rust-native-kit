@@ -235,7 +235,7 @@ The check compares architectures and UUIDs and looks for debug map records
 and local paths in the executable.
 
 ```sh
-python3 tools/rnkit-cli/check-ios-release.py \
+python3 tools/rnkit/check-ios-release.py \
   "$APP/target/rnkit/ios/release/products/App.app" \
   "$APP/target/rnkit/ios-device/release/products/App.app"
 ```
@@ -288,7 +288,7 @@ agree on native extensions because they share a JVM and manifest.
 The CLI passes the [16 KB page size linker options](https://developer.android.com/guide/practices/page-sizes)
 to the final Rust library. When shipping third-party libraries, also
 check their ELF segments and the final APK. From the SDK source checkout,
-run `python3 tools/rnkit-cli/check-android.py path/to/App.apk arm64-v8a x86_64`
+run `python3 tools/rnkit/check-android.py path/to/App.apk arm64-v8a x86_64`
 with the ABIs you selected. The same command accepts an AAB. It checks
 the ABI set of the host, each host library's architecture and load
 segments, other 64-bit libraries in the base module and the alignment of

@@ -5,7 +5,7 @@ or more installed targets. For example, on a Mac with Xcode and a simulator
 already running, use the following commands.
 
 ```sh
-cargo build --locked -p rnkit-cli
+cargo build --locked -p rnkit
 app="$(mktemp -d)/Daily Notes"
 cli="$PWD/target/debug/rnkit"
 "$cli" init "$app" --name fieldbook --targets macos,ios,android,web,windows
@@ -37,7 +37,7 @@ To verify the failure cases, run the following in the SDK checkout with the
 desired platform, using a disposable test device.
 
 ```sh
-RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 sh tools/rnkit-cli/check-build.sh macos
+RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 sh tools/rnkit/check-build.sh macos
 ```
 
 This runs the reader scenario and the note scenario. It also expects a

@@ -59,11 +59,11 @@ Use the returned `result.run` on all further calls. Protocol version 1 exposes t
 | `profile.stop` | run | none |
 | `trace.since` | run | after, limit |
 
-Use a page size of 1–128. Pass a non-null `next` as the next page's `after`. For a tree, also pass the revision from the first response. Discard partial pages on `STALE_SNAPSHOT`. Refresh the relevant window or instance on `STALE_VIEW` or `STALE_WINDOW`. On `STALE_RUN`, start again with `session.open`. A dependency report includes totals and up to 128 bindings and 512 edges. Check totals before concluding that all reads have been listed. See the [wire types](../crates/rnkit-inspect-protocol/src/lib.rs) and [client test](../tools/rnkit-cli/check-stdio.cjs).
+Use a page size of 1–128. Pass a non-null `next` as the next page's `after`. For a tree, also pass the revision from the first response. Discard partial pages on `STALE_SNAPSHOT`. Refresh the relevant window or instance on `STALE_VIEW` or `STALE_WINDOW`. On `STALE_RUN`, start again with `session.open`. A dependency report includes totals and up to 128 bindings and 512 edges. Check totals before concluding that all reads have been listed. See the [wire types](../crates/rnkit-inspect-protocol/src/lib.rs) and [client test](../tools/rnkit/check-stdio.cjs).
 
 ## AI integration
 
-Configure an [MCP stdio client](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) to launch `rnkit` with arguments `["mcp", "--target", "web"]` in the project directory. The [tool list](../tools/rnkit-cli/src/stdio/tools.rs) contains eight read-only calls. Two work even when the app is closed.
+Configure an [MCP stdio client](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) to launch `rnkit` with arguments `["mcp", "--target", "web"]` in the project directory. The [tool list](../tools/rnkit/src/stdio/tools.rs) contains eight read-only calls. Two work even when the app is closed.
 
 - `rnkit_context` returns selected targets, the SDK versions in Cargo.lock and relative project paths. The host listing is restricted to the configured platform.
 - `rnkit_api` accepts a `query`, an optional `scope` of `common` or `native`, and bounded `limit` and `offset` values. Pass `simulator: true` for iOS native tables. A native search needs the installed SDK tables. Both calls use the project and target chosen when starting the server. Neither accepts arbitrary paths.

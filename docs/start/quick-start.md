@@ -7,18 +7,15 @@ Create an app and open it in a few commands. The web target needs the fewest too
 You need [Rust](https://rustup.rs) and, for the web target, [wasm-pack](https://wasm-bindgen.github.io/wasm-pack/installer/).
 
 ```sh
-git clone https://github.com/rust-native-kit/rust-native-kit
-cd rust-native-kit
-./scripts/install.sh
+cargo install rnkit
 rustup target add wasm32-unknown-unknown
 ```
 
-On Windows run `./scripts/install.ps1` in PowerShell. Keep the checkout, because new projects use the kit from there.
+Run `rnkit doctor` to see which platform tools are installed and which are missing.
 
 ## 2. Create an app
 
 ```sh
-cd ..
 rnkit init my-app
 cd my-app
 ```
@@ -43,7 +40,7 @@ Use `ios`, `android`, `macos` or `windows` in place of `web`. On iOS and Android
 | Android | JDK 17, Android SDK 36, NDK 27.1 and Gradle 9.4.1 |
 | Windows | Windows x64 with MSVC, the Windows SDK and the .NET 8 SDK |
 
-`rnkit doctor` lists what is installed and what is missing. See [Create a project](projects.md) for exact versions and build outputs.
+See [Create a project](projects.md) for exact versions and build outputs.
 
 ## Next
 

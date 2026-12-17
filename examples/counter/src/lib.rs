@@ -38,7 +38,6 @@ mod work;
 pub use work::work;
 mod reading;
 pub use reading::reading;
-#[path = "../../../tools/rnkit-build/templates/conversation/src/screens/inbox.rs"]
 mod inbox;
 mod photo_source;
 pub use inbox::inbox;

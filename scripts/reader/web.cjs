@@ -40,13 +40,13 @@ async function main() {
       if (!r.url().startsWith(url)) errors.push("Unexpected external request");
     });
     await page.goto(url);
-    const previous = page.getByRole("button", { name: "이전 쪽", exact: true });
-    const next = page.getByRole("button", { name: "다음 쪽", exact: true });
+    const previous = page.getByRole("button", { name: "Previous page", exact: true });
+    const next = page.getByRole("button", { name: "Next page", exact: true });
     await next.waitFor({ state: "visible" });
     const mounted = await next.elementHandle();
     for (let step = 0; step <= 22; ++step) {
       const current = step < 11 ? step + 1 : 23 - step;
-      await page.getByText(current + " / 12쪽", { exact: true }).waitFor({ state: "visible" });
+      await page.getByText(current + " / 12", { exact: true }).waitFor({ state: "visible" });
       assert.equal(await previous.isEnabled(), current > 1);
       assert.equal(await next.isEnabled(), current < 12);
       assert.ok(await mounted.evaluate(element => element.isConnected));

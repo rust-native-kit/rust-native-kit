@@ -24,11 +24,11 @@ use rnkit_test::ui::App;
 
 #[rnkit_test::ui]
 fn first_page(app: &App) {
-    app.expect_text("1 / 12쪽");
-    app.button("이전 쪽").expect_disabled();
-    app.button("다음 쪽").press();
-    app.expect_text("2 / 12쪽");
-    app.button("이전 쪽").expect_enabled();
+    app.expect_text("1 / 12");
+    app.button("Previous page").expect_disabled();
+    app.button("Next page").press();
+    app.expect_text("2 / 12");
+    app.button("Previous page").expect_enabled();
 }
 ```
 
@@ -45,7 +45,7 @@ buttons share a name, assign a stable ID in the app with `.test_id("reader.next"
 and match **both** values in the test.
 
 ```rust
-app.button("쪽 변경").test_id("reader.next").press();
+app.button("Change page").test_id("reader.next").press();
 ```
 
 A matching button must be enabled before a press. The driver stops on
@@ -404,6 +404,6 @@ matches and a control that never reached the requested state. An unavailable
 device, driver, permission or unsupported host does not count as a pass.
 
 To exercise ID matching and ambiguity on a disposable app from the SDK source
-tree, run `RNKIT_CHECK_UI=1 sh tools/rnkit-cli/check-build.sh macos`. Choose another
+tree, run `RNKIT_CHECK_UI=1 sh tools/rnkit/check-build.sh macos`. Choose another
 platform as needed. `RNKIT_DEVICE` and `RNKIT_BROWSER` select the test device or
 browser for that script.

@@ -61,8 +61,8 @@ async function observe(browser, url, shaped) {
         wasmBytes: wasm.encodedBodySize,
       };
     });
-    await page.getByRole("button", { name: "다음 쪽", exact: true }).click();
-    await page.getByText("2 / 12쪽", { exact: true }).waitFor({ state: "visible" });
+    await page.getByRole("button", { name: "Next page", exact: true }).click();
+    await page.getByText("2 / 12", { exact: true }).waitFor({ state: "visible" });
     assert.deepEqual(errors, []);
     assert.equal(wasmRequests, 1, "Unexpected repeated Wasm transfer");
     return metrics;

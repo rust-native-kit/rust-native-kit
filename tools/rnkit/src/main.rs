@@ -480,8 +480,8 @@ fn run(cli: Cli) -> Result<()> {
             let kit = if registry {
                 None
             } else {
-                Some(kit_path.or_else(rnkit_api::sdk_root)
-                    .ok_or_else(|| anyhow::anyhow!("SDK not found. Use --kit-path PATH or --registry with published or locally patched crates"))?)
+                // Without a checkout or SDK bundle, use the published crates.
+                kit_path.or_else(rnkit_api::sdk_root)
             };
             let init = rnkit_build::Init {
                 directory: &directory,

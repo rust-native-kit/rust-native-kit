@@ -80,7 +80,7 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     def config = tasks.register("prepareRnkit${mode.capitalize()}", RnkitConfigTask) {
         workingDir kit
         def generated = layout.buildDirectory.dir("rnkit/$mode").get().asFile
-        commandLine 'cargo','run','-q','--locked','-p','rnkit-cli','--','config',
+        commandLine 'cargo','run','-q','--locked','-p','rnkit','--','config',
             '--manifest-path',file('../../Cargo.toml'),'--target','android','--out-dir', generated
         // The icon may live outside the Gradle project.
         outputs.upToDateWhen { false }
