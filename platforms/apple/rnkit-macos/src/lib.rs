@@ -946,6 +946,7 @@ impl Renderer for AppKit {
             let color = native_color(color);
             match control {
                 Control::Presentation { .. } => {}
+                Control::Level { binding, .. } => binding.tint(argb),
                 Control::Area { binding, .. } => binding.ink(argb),
                 Control::Field(field) => field.view.setTextColor(Some(&color)),
                 Control::Label(label) => label.setTextColor(Some(&color)),
@@ -953,7 +954,6 @@ impl Renderer for AppKit {
                 #[cfg(feature = "canvas")]
                 Control::Canvas { .. } => unreachable!("foreground on a canvas"),
                 Control::Stack(_)
-                | Control::Level { .. }
                 | Control::Pressable { .. }
                 | Control::Scroll { .. }
                 | Control::Overlay(_)

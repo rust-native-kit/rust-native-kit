@@ -1,16 +1,133 @@
 #if os(macOS)
 import AppKit
 private typealias LevelView = NSView
+private typealias LevelColor = NSColor
 #else
 import UIKit
 private typealias LevelView = UIView
+private typealias LevelColor = UIColor
+#endif
+
+// Every platform shows the same switch, track and knob. Only size and color
+// are set here. The system control still owns touch, keyboard and voice access.
+private enum Look {
+    static let on: UInt32 = 0xff636366
+    static let knob: CGFloat = 20
+    static let track: CGFloat = 4
+    static func rgb(_ argb: UInt32, _ alpha: CGFloat = 1) -> LevelColor {
+        LevelColor(red: CGFloat((argb >> 16) & 255) / 255, green: CGFloat((argb >> 8) & 255) / 255,
+                   blue: CGFloat(argb & 255) / 255, alpha: alpha)
+    }
+    static let off = rgb(0x8e8e93, 0.36)
+}
+
+#if os(macOS)
+private final class Toggle: NSButton {
+    var tint = Look.rgb(Look.on) { didSet { needsDisplay = true } }
+    override var intrinsicContentSize: NSSize { NSSize(width: 44, height: 24) }
+    override func draw(_ dirtyRect: NSRect) {
+        let box = NSRect(x: 0, y: (bounds.height - 24) / 2, width: 44, height: 24)
+        let alpha: CGFloat = isEnabled ? 1 : 0.4
+        (state == .on ? tint : Look.off).withAlphaComponent((state == .on ? 1 : 0.36) * alpha).setFill()
+        NSBezierPath(roundedRect: box, xRadius: 12, yRadius: 12).fill()
+        NSColor.white.withAlphaComponent(isEnabled ? 1 : 0.7).setFill()
+        let x = (state == .on) != (userInterfaceLayoutDirection == .rightToLeft) ? box.maxX - 22 : box.minX + 2
+        NSBezierPath(ovalIn: NSRect(x: x, y: box.minY + 2, width: 20, height: 20)).fill()
+    }
+}
+private final class TrackCell: NSSliderCell {
+    var tint = Look.rgb(Look.on)
+    override var knobThickness: CGFloat { Look.knob }
+    override func barRect(flipped: Bool) -> NSRect {
+        let box = controlView?.bounds ?? .zero
+        return NSRect(x: box.minX, y: box.midY - Look.track / 2, width: box.width, height: Look.track)
+    }
+    override func knobRect(flipped: Bool) -> NSRect {
+        let box = controlView?.bounds ?? .zero
+        var part = maxValue > minValue ? (doubleValue - minValue) / (maxValue - minValue) : 0
+        if controlView?.userInterfaceLayoutDirection == .rightToLeft { part = 1 - part }
+        return NSRect(x: box.minX + (box.width - Look.knob) * part, y: box.midY - Look.knob / 2,
+                      width: Look.knob, height: Look.knob)
+    }
+    override func drawBar(inside rect: NSRect, flipped: Bool) {
+        let bar = barRect(flipped: flipped)
+        Look.off.setFill()
+        NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
+        let knob = knobRect(flipped: flipped).midX
+        var done = bar
+        if controlView?.userInterfaceLayoutDirection == .rightToLeft {
+            done.origin.x = knob
+            done.size.width = bar.maxX - knob
+        } else {
+            done.size.width = knob - bar.minX
+        }
+        tint.withAlphaComponent(isEnabled ? 1 : 0.4).setFill()
+        NSBezierPath(roundedRect: done, xRadius: 2, yRadius: 2).fill()
+    }
+    override func drawKnob(_ rect: NSRect) {
+        NSGraphicsContext.saveGraphicsState()
+        let shadow = NSShadow()
+        shadow.shadowColor = NSColor.black.withAlphaComponent(0.25)
+        shadow.shadowBlurRadius = 2
+        shadow.shadowOffset = NSSize(width: 0, height: -0.5)
+        shadow.set()
+        NSColor.white.setFill()
+        NSBezierPath(ovalIn: knobRect(flipped: false).insetBy(dx: 1, dy: 1)).fill()
+        NSGraphicsContext.restoreGraphicsState()
+    }
+}
+private final class Bar: NSProgressIndicator {
+    var tint = Look.rgb(Look.on) { didSet { needsDisplay = true } }
+    override var intrinsicContentSize: NSSize { NSSize(width: NSView.noIntrinsicMetric, height: Look.track) }
+    override func draw(_ dirtyRect: NSRect) {
+        Look.off.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: 2, yRadius: 2).fill()
+        var done = bounds
+        done.size.width *= maxValue > 0 ? max(0, min(1, doubleValue / maxValue)) : 0
+        if userInterfaceLayoutDirection == .rightToLeft { done.origin.x = bounds.maxX - done.width }
+        tint.setFill()
+        NSBezierPath(roundedRect: done, xRadius: 2, yRadius: 2).fill()
+    }
+}
+#else
+/// UIKit fixes the size of a switch. Scale it into the shared one.
+private final class ToggleBox: UIView {
+    let toggle = UISwitch(frame: .zero)
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        addSubview(toggle)
+    }
+    required init?(coder: NSCoder) { fatalError("Use programmatic initialization") }
+    override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 24) }
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let size = toggle.intrinsicContentSize
+        guard size.width > 0, size.height > 0 else { return }
+        toggle.transform = .identity
+        toggle.bounds = CGRect(origin: .zero, size: size)
+        let scale = min(bounds.width / size.width, bounds.height / size.height)
+        toggle.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        toggle.transform = CGAffineTransform(scaleX: scale, y: scale)
+    }
+}
+private func knobImage() -> UIImage {
+    let size = CGSize(width: Look.knob + 4, height: Look.knob + 4)
+    return UIGraphicsImageRenderer(size: size).image { context in
+        context.cgContext.setShadow(offset: CGSize(width: 0, height: 0.5), blur: 2,
+                                    color: UIColor.black.withAlphaComponent(0.25).cgColor)
+        UIColor.white.setFill()
+        context.cgContext.fillEllipse(in: CGRect(x: 3, y: 3, width: Look.knob - 2, height: Look.knob - 2))
+    }
+}
 #endif
 
 public typealias LevelReport = @convention(c) (UInt64, UInt16) -> Void
 
 @MainActor
 private final class LevelOwner: NSObject {
+    /// What the layout places. A switch on iOS has a box around it.
     let view: LevelView
+    let control: LevelView
     let token: UInt64
     let report: LevelReport
     private var last: UInt16?
@@ -21,39 +138,74 @@ private final class LevelOwner: NSObject {
         self.report = report
         #if os(macOS)
         switch kind {
-        case 0: view = NSSwitch(frame: .zero)
+        case 0:
+            let toggle = Toggle(frame: .zero)
+            toggle.setButtonType(.toggle)
+            toggle.isBordered = false
+            toggle.title = ""
+            toggle.setAccessibilitySubrole(.switch)
+            view = toggle
         case 1:
             let slider = NSSlider(frame: .zero)
+            slider.cell = TrackCell()
             slider.maxValue = Double(high)
             slider.minValue = Double(low)
             slider.isContinuous = true
             view = slider
         default:
-            let bar = NSProgressIndicator(frame: .zero)
+            let bar = Bar(frame: .zero)
             bar.style = .bar
             bar.isIndeterminate = false
             bar.maxValue = Double(high)
             view = bar
         }
+        control = view
         #else
         switch kind {
-        case 0: view = UISwitch(frame: .zero)
+        case 0:
+            let box = ToggleBox(frame: .zero)
+            view = box
+            control = box.toggle
         case 1:
             let slider = UISlider(frame: .zero)
             slider.maximumValue = Float(high)
             slider.minimumValue = Float(low)
+            slider.maximumTrackTintColor = Look.off
+            for state in [UIControl.State.normal, .highlighted] { slider.setThumbImage(knobImage(), for: state) }
             view = slider
-        default: view = UIProgressView(progressViewStyle: .default)
+            control = slider
+        default:
+            let bar = UIProgressView(progressViewStyle: .default)
+            bar.trackTintColor = Look.off
+            view = bar
+            control = bar
         }
         #endif
         super.init()
+        tint(Look.on)
         #if os(macOS)
-        if let control = view as? NSControl {
+        if let control = control as? NSControl {
             control.target = self
             control.action = #selector(changed)
         }
         #else
-        (view as? UIControl)?.addTarget(self, action: #selector(changed), for: .valueChanged)
+        (control as? UIControl)?.addTarget(self, action: #selector(changed), for: .valueChanged)
+        #endif
+    }
+
+    func tint(_ argb: UInt32) {
+        let color = Look.rgb(argb)
+        #if os(macOS)
+        (control as? Toggle)?.tint = color
+        (control as? Bar)?.tint = color
+        if let slider = control as? NSSlider {
+            (slider.cell as? TrackCell)?.tint = color
+            slider.needsDisplay = true
+        }
+        #else
+        (control as? UISwitch)?.onTintColor = color
+        (control as? UISlider)?.minimumTrackTintColor = color
+        (control as? UIProgressView)?.progressTintColor = color
         #endif
     }
 
@@ -61,16 +213,16 @@ private final class LevelOwner: NSObject {
         if sending { return }
         let n: UInt16
         #if os(macOS)
-        if let toggle = view as? NSSwitch {
+        if let toggle = control as? Toggle {
             n = toggle.state == .on ? 1 : 0
-        } else if let slider = view as? NSSlider {
+        } else if let slider = control as? NSSlider {
             n = UInt16(slider.doubleValue.rounded())
             slider.doubleValue = Double(n)
         } else { return }
         #else
-        if let toggle = view as? UISwitch {
+        if let toggle = control as? UISwitch {
             n = toggle.isOn ? 1 : 0
-        } else if let slider = view as? UISlider {
+        } else if let slider = control as? UISlider {
             n = UInt16(slider.value.rounded())
             slider.value = Float(n)
         } else { return }
@@ -84,13 +236,13 @@ private final class LevelOwner: NSObject {
         defer { sending = false }
         last = n
         #if os(macOS)
-        (view as? NSSwitch)?.state = n == 0 ? .off : .on
-        (view as? NSSlider)?.doubleValue = Double(n)
-        (view as? NSProgressIndicator)?.doubleValue = Double(n)
+        (control as? Toggle)?.state = n == 0 ? .off : .on
+        (control as? NSSlider)?.doubleValue = Double(n)
+        (control as? NSProgressIndicator)?.doubleValue = Double(n)
         #else
-        (view as? UISwitch)?.isOn = n != 0
-        (view as? UISlider)?.value = Float(n)
-        (view as? UIProgressView)?.progress = Float(n) / Float(max)
+        (control as? UISwitch)?.isOn = n != 0
+        (control as? UISlider)?.value = Float(n)
+        (control as? UIProgressView)?.progress = Float(n) / Float(max)
         #endif
     }
 }
@@ -108,7 +260,7 @@ public func setLevel(_ owner: UnsafeMutableRawPointer, _ n: UInt16, _ max: UInt1
 }
 @MainActor @_cdecl("rnkit_level_enable")
 public func enableLevel(_ owner: UnsafeMutableRawPointer, _ enabled: Bool) {
-    let view = Unmanaged<LevelOwner>.fromOpaque(owner).takeUnretainedValue().view
+    let view = Unmanaged<LevelOwner>.fromOpaque(owner).takeUnretainedValue().control
     #if os(macOS)
     (view as? NSControl)?.isEnabled = enabled
     #else
@@ -117,7 +269,7 @@ public func enableLevel(_ owner: UnsafeMutableRawPointer, _ enabled: Bool) {
 }
 @MainActor @_cdecl("rnkit_level_label")
 public func labelLevel(_ owner: UnsafeMutableRawPointer, _ bytes: UnsafePointer<UInt8>, _ len: Int) {
-    let view = Unmanaged<LevelOwner>.fromOpaque(owner).takeUnretainedValue().view
+    let view = Unmanaged<LevelOwner>.fromOpaque(owner).takeUnretainedValue().control
     let label = String(decoding: UnsafeBufferPointer(start: bytes, count: len), as: UTF8.self)
     #if os(macOS)
     view.setAccessibilityLabel(label)
@@ -129,11 +281,15 @@ public func labelLevel(_ owner: UnsafeMutableRawPointer, _ bytes: UnsafePointer<
 public func releaseLevel(_ owner: UnsafeMutableRawPointer) {
     let binding = Unmanaged<LevelOwner>.fromOpaque(owner).takeRetainedValue()
     #if os(macOS)
-    if let control = binding.view as? NSControl, control.target === binding {
+    if let control = binding.control as? NSControl, control.target === binding {
         control.action = nil
         control.target = nil
     }
     #else
-    (binding.view as? UIControl)?.removeTarget(binding, action: nil, for: .valueChanged)
+    (binding.control as? UIControl)?.removeTarget(binding, action: nil, for: .valueChanged)
     #endif
+}
+@MainActor @_cdecl("rnkit_level_tint")
+public func tintLevel(_ owner: UnsafeMutableRawPointer, _ argb: UInt32) {
+    Unmanaged<LevelOwner>.fromOpaque(owner).takeUnretainedValue().tint(argb)
 }

@@ -317,6 +317,13 @@ impl Controls {
             let key = op.id();
             let id = || self.native[&key];
             match op {
+                Op::Web(_, property) => {
+                    // The same guest runs on every host. Others skip it.
+                    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+                    r.perform(id(), &Hook::new(property));
+                    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+                    let _ = property;
+                }
                 Op::Image(_, parent, frame, layout) => {
                     self.create(r, key, parent, Kind::Native(Hook::new(frame)), layout)
                 }

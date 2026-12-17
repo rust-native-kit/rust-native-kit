@@ -1101,6 +1101,7 @@ impl Renderer for UIKit {
             let color = native_color(color);
             match control {
                 Control::Presentation { .. } => {}
+                Control::Level { binding, .. } => binding.tint(argb),
                 Control::Area { binding, .. } => binding.ink(argb),
                 // SAFETY: UILabel requires a non-nil UIColor. This is a retained color.
                 Control::Label(label) => unsafe { label.setTextColor(Some(&color)) },
@@ -1118,7 +1119,6 @@ impl Renderer for UIKit {
                 #[cfg(feature = "canvas")]
                 Control::Canvas { .. } => unreachable!("foreground on a canvas"),
                 Control::Stack(_)
-                | Control::Level { .. }
                 | Control::Pressable { .. }
                 | Control::Scroll { .. }
                 | Control::Overlay(_)

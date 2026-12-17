@@ -303,3 +303,14 @@ pub struct PageState {
     /// A detail that takes the whole window, above the tab bar.
     pub covers: bool,
 }
+
+/// One setting of a browser element. Only the web host applies it.
+#[doc(hidden)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub enum WebProperty {
+    Class(String),
+    Toggle(String, bool),
+    Attribute(String, String),
+    Css(String, String),
+}

@@ -215,6 +215,16 @@ enum ValueView {
     Progress(ProgressBar),
 }
 
+/// Every platform shows the same switch, track and knob. These resources set
+/// their colors and sizes. The control's own template keeps its behavior.
+const LEVEL_ON: u32 = 0xff63_6366;
+fn level_resources(
+    tint: u32,
+) -> Result<rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary> {
+    let xaml = include_str!("Level.xaml").replace("$TINT", &format!("#{tint:08X}"));
+    XamlReader::Load(&HSTRING::from(xaml))?.cast()
+}
+
 struct Level {
     view: ValueView,
     writing: Rc<Cell<bool>>,
@@ -228,11 +238,12 @@ impl Level {
     ) -> Result<(Native, FrameworkElement)> {
         use rnkit_renderer::LevelSpec;
         let writing = Rc::new(Cell::new(false));
-        let (view, element, event) = match spec {
+        let (view, element, event): (_, FrameworkElement, _) = match spec {
             LevelSpec::Switch => {
                 let view = ToggleSwitch::new()?;
                 view.SetOnContent(None)?;
                 view.SetOffContent(None)?;
+                view.SetMinWidth(0.0)?;
                 let callback = Local::new((writing.clone(), send.clone()));
                 let event = view.Toggled(move |sender, _| {
                     if let Some(c) = callback.try_get()
@@ -271,6 +282,7 @@ impl Level {
                 (ValueView::Progress(view), element, None)
             }
         };
+        element.SetResources(&level_resources(LEVEL_ON)?)?;
         Ok((
             Native::Level(Box::new(Self {
                 view,
@@ -1317,8 +1329,14 @@ impl Views {
                     button.ClearValue(&Control::CornerRadiusProperty()?)?;
                 }
             }
-            Native::Level(_)
-            | Native::Action(_)
+            Native::Level(_) => {
+                if let Some(tint) = paint.foreground {
+                    control
+                        .element
+                        .SetResources(&level_resources(tint.argb())?)?;
+                }
+            }
+            Native::Action(_)
             | Native::Scroll { .. }
             | Native::Button { .. }
             | Native::Field { .. }

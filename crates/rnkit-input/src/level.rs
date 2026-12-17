@@ -1,7 +1,9 @@
 //! All values crossing the UI boundary are integer ticks. There is no
 //! floating-point equality test or string parsing during a drag.
 use rnkit_reactive::State;
-use rnkit_view::{Attributes, IntoEnabled, IntoText, Level, LevelSpec, Node, Prop, SizeExt, View};
+use rnkit_view::{
+    Attributes, IntoColor, IntoEnabled, IntoText, Level, LevelSpec, Node, Prop, SizeExt, View,
+};
 use std::ops::RangeInclusive;
 
 #[must_use]
@@ -20,12 +22,14 @@ pub type Slider = ValueControl<u16>;
 /// A native on/off control. The label is its accessible name.
 #[cfg_attr(debug_assertions, track_caller)]
 pub fn switch(label: impl IntoText) -> Switch {
-    ValueControl::new(label, LevelSpec::Switch, false)
+    ValueControl::new(label, LevelSpec::Switch, false).dimensions(44, 24)
 }
 /// A native integer slider with inclusive bounds, by default 0 through 100.
 #[cfg_attr(debug_assertions, track_caller)]
 pub fn slider(label: impl IntoText) -> Slider {
-    ValueControl::new(label, LevelSpec::Slider { min: 0, max: 100 }, 0).min_width(160)
+    ValueControl::new(label, LevelSpec::Slider { min: 0, max: 100 }, 0)
+        .min_width(160)
+        .height(24)
 }
 impl<T> ValueControl<T> {
     #[cfg_attr(debug_assertions, track_caller)]
@@ -58,6 +62,11 @@ impl<T> ValueControl<T> {
     }
     pub fn enabled(mut self, enabled: impl IntoEnabled) -> Self {
         self.enabled = enabled.into_enabled();
+        self
+    }
+    /// Color of the part that is on. Without one it is a neutral gray.
+    pub fn tint(mut self, color: impl IntoColor) -> Self {
+        self.attributes.foreground = Some(color.into_color());
         self
     }
 }
@@ -130,6 +139,7 @@ pub fn progress(label: impl IntoText) -> Progress {
         max: 100,
     }
     .min_width(160)
+    .height(4)
 }
 pub trait IntoLevel {
     fn into_level(self) -> Prop<u16>;
@@ -155,6 +165,11 @@ impl<F: Fn() -> u16 + 'static> IntoLevel for F {
     }
 }
 impl Progress {
+    /// Color of the finished part. Without one it is a neutral gray.
+    pub fn tint(mut self, color: impl IntoColor) -> Self {
+        self.attributes.foreground = Some(color.into_color());
+        self
+    }
     pub fn max(mut self, max: u16) -> Self {
         assert!(max > 0, "progress maximum must be positive");
         self.max = max;

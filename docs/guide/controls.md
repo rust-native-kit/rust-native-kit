@@ -2,6 +2,24 @@
 
 Grids, built-in controls, custom pressable content and its appearance.
 
+## What a control looks like before you style it
+
+A control draws nothing that you did not ask for. `button("Save")` and `text_field()` are plain 17-unit text on every platform, without the box, underline, padding or color that each system would add. The system's own control still handles input.
+
+```rust
+text_field()
+    .value(name)
+    .padding_x(12)
+    .height(44)
+    .border(1, Color::rgb(210, 214, 222))
+    .radius(10)
+    .background(Color::WHITE);
+```
+
+A switch, slider or progress bar needs a shape to be visible. All platforms use the same one, in neutral gray. Change its color with `.tint(...)`.
+
+iOS fixes the proportions of its switch, so it can be slightly narrower or lower than 44 × 24 there.
+
 Use a grid without a key for a small section of a page. A keyed grid has its own viewport and builds only requested rows. [Both examples](../../examples/counter/src/grid.rs) use the same cell renderer.
 
 ```rust

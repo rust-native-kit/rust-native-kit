@@ -16,6 +16,7 @@ unsafe extern "C" {
     fn rnkit_level_enable(owner: *mut c_void, enabled: bool);
     fn rnkit_level_label(owner: *mut c_void, p: *const u8, len: usize);
     fn rnkit_level_release(owner: *mut c_void);
+    fn rnkit_level_tint(owner: *mut c_void, argb: u32);
 }
 extern "C" fn report(token: u64, value: u16) {
     if let Some(f) = LISTENERS.with(|r| r.get(token)) {
@@ -50,6 +51,10 @@ impl Binding {
     pub fn set(&self, n: u16) {
         // SAFETY: This binding holds the Swift owner on the main thread.
         unsafe { rnkit_level_set(self.owner, n, self.max) }
+    }
+    pub fn tint(&self, argb: u32) {
+        // SAFETY: This binding holds the Swift owner on the main thread.
+        unsafe { rnkit_level_tint(self.owner, argb) }
     }
     pub fn enable(&self, enabled: bool) {
         // SAFETY: The Swift owner is retained until drop on the main thread.

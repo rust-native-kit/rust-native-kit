@@ -35,6 +35,7 @@ pub enum Op {
     Bars(u64, rnkit_platform::bars::Bars),
     History(u64, rnkit_platform::browser::Update),
     PageSwitch(u64, rnkit_core::VisitKind, u64, rnkit_renderer::Transition),
+    Web(u64, rnkit_core::WebProperty),
 }
 
 impl Op {
@@ -44,6 +45,7 @@ impl Op {
             Self::Bars(id, ..)
             | Self::History(id, ..)
             | Self::PageSwitch(id, ..)
+            | Self::Web(id, ..)
             | Self::Image(id, ..)
             | Self::Pointer(id, _)
             | Self::Timer(id, _)
@@ -72,6 +74,8 @@ impl Op {
                     ))
                 } else if let Some(route) = h.get::<rnkit_platform::browser::Update>() {
                     Ok(Self::History(id, route.clone()))
+                } else if let Some(property) = h.get::<rnkit_core::WebProperty>() {
+                    Ok(Self::Web(id, property.clone()))
                 } else if let Some(m) = h.get::<Motion>() {
                     Ok(Self::Motion(id, *m))
                 } else if let Some(p) = h.get::<PointerTarget>() {

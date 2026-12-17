@@ -1,0 +1,18 @@
+input::placeholder, textarea::placeholder { color: color-mix(in srgb, currentColor 30%, transparent); opacity: 1; }
+.rnkit-switch, .rnkit-slider, .rnkit-progress { appearance: none; -webkit-appearance: none; padding: 0; background: none; --off: rgb(142 142 147 / 36%); }
+.rnkit-switch { position: relative; border-radius: 12px; background: var(--off); }
+.rnkit-switch:checked { background: var(--rnkit-tint, #636366); }
+.rnkit-switch::before { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 20px; block-size: 20px; border-radius: 10px; background: #fff; }
+.rnkit-switch:checked::before { inset-inline-start: 22px; }
+.rnkit-switch:disabled, .rnkit-slider:disabled { opacity: .4; }
+.rnkit-slider { --done: calc(10px + (100% - 20px) * var(--rnkit-part, 0)); }
+.rnkit-slider::-webkit-slider-runnable-track { block-size: 4px; border-radius: 2px; background: linear-gradient(to right, var(--rnkit-tint, #636366) var(--done), var(--off) var(--done)); }
+.rnkit-slider:dir(rtl)::-webkit-slider-runnable-track { background: linear-gradient(to left, var(--rnkit-tint, #636366) var(--done), var(--off) var(--done)); }
+.rnkit-slider::-webkit-slider-thumb { -webkit-appearance: none; inline-size: 20px; block-size: 20px; margin-block-start: -8px; border: 1px solid transparent; background-clip: padding-box; border-radius: 10px; background-color: #fff; box-shadow: 0 .5px 2px rgb(0 0 0 / 25%); }
+.rnkit-slider::-moz-range-track { block-size: 4px; border-radius: 2px; background: var(--off); }
+.rnkit-slider::-moz-range-progress { block-size: 4px; border-radius: 2px; background: var(--rnkit-tint, #636366); }
+.rnkit-slider::-moz-range-thumb { inline-size: 20px; block-size: 20px; box-sizing: border-box; border: 0; border-radius: 10px; background: #fff; box-shadow: 0 .5px 2px rgb(0 0 0 / 25%); }
+.rnkit-progress { overflow: hidden; border-radius: 2px; background: var(--off); }
+.rnkit-progress::-webkit-progress-bar { background: none; }
+.rnkit-progress::-webkit-progress-value { border-radius: 2px; background: var(--rnkit-tint, #636366); }
+.rnkit-progress::-moz-progress-bar { border-radius: 2px; background: var(--rnkit-tint, #636366); }

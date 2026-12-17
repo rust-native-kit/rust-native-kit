@@ -747,6 +747,7 @@ impl Inner {
                     spec,
                     self.adjust.clone(),
                     &owner,
+                    &|value| self.dp(value),
                 );
                 listeners = Some(owner);
                 Native::Level(level)
@@ -1156,6 +1157,8 @@ impl Inner {
             if paint.background.is_none() && control.fill.take().is_some() {
                 style.reset(env);
             }
+        } else if let (Some(color), Native::Level(level)) = (paint.foreground, &control.native) {
+            level.tint(env, color.argb() as i32);
         } else if let (Some(color), Some(text)) = (paint.foreground, control.text(env)) {
             let color = color.argb() as i32;
             if text.get_current_text_color() != color {

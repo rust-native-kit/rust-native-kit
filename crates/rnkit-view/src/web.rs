@@ -1,13 +1,6 @@
 //! Portable declarations. The closure runs only for browser builds.
 use super::{Hook, NativeHook};
-
-#[doc(hidden)]
-pub enum WebProperty {
-    Class(String),
-    Toggle(String, bool),
-    Attribute(String, String),
-    Css(String, String),
-}
+pub use rnkit_core::WebProperty;
 
 #[derive(Default)]
 pub struct WebOptions {

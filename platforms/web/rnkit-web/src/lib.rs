@@ -112,6 +112,7 @@ impl MountPoint {
             return Err(JsValue::from_str("mount element already contains controls"));
         }
         image::capture_base(&document);
+        base_style(&document)?;
         Ok(Self { document, root })
     }
     pub fn connect(self, events: EventSink) -> Dom {
@@ -131,6 +132,36 @@ impl MountPoint {
             history: None,
         }
     }
+}
+
+/// The finished part of a range input has no style of its own in WebKit.
+fn show_position(field: &HtmlInputElement) {
+    let read = |value: String| value.parse::<f64>().unwrap_or(0.);
+    let (min, max) = (read(field.min()), read(field.max()));
+    let part = if max > min {
+        (field.value_as_number() - min) / (max - min)
+    } else {
+        0.
+    };
+    let _ = field
+        .style()
+        .set_property("--rnkit-part", &format!("{part:.5}"));
+}
+
+/// Parts of native inputs that inline styles cannot reach. The page's own
+/// style sheets come later and win.
+fn base_style(document: &Document) -> Result<(), JsValue> {
+    const ID: &str = "rnkit-controls";
+    if document.get_element_by_id(ID).is_some() {
+        return Ok(());
+    }
+    let sheet = document.create_element("style")?;
+    sheet.set_id(ID);
+    sheet.set_text_content(Some(include_str!("controls.css")));
+    if let Some(head) = document.query_selector("head")? {
+        head.insert_before(&sheet, head.first_child().as_ref())?;
+    }
+    Ok(())
 }
 
 #[cfg(feature = "canvas")]
@@ -398,8 +429,10 @@ impl Dom {
                 "dialog",
                 "padding:24px;border:0;border-radius:18px;box-shadow:0 14px 54px #0003;min-width:min(288px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;font:inherit;background:Canvas;color:CanvasText",
             ),
-            Kind::Level(LevelSpec::Progress { .. }) => ("progress", "display:block;margin:0"),
-            Kind::Level(_) => ("input", "margin:0"),
+            Kind::Level(LevelSpec::Progress { .. }) => {
+                ("progress", "display:block;margin:0;border:0")
+            }
+            Kind::Level(_) => ("input", "display:block;margin:0"),
             Kind::Scroll(s) => (
                 "div",
                 if s.axis == Axis::Horizontal {
@@ -563,17 +596,22 @@ impl Dom {
         } else if let Some(spec) = level {
             match spec {
                 LevelSpec::Switch => {
+                    element.set_attribute("class", "rnkit-switch")?;
                     element.set_attribute("type", "checkbox")?;
                     element.set_attribute("role", "switch")?;
                     element.set_attribute("switch", "")?;
                 }
                 LevelSpec::Slider { min, max } => {
+                    element.set_attribute("class", "rnkit-slider")?;
                     element.set_attribute("type", "range")?;
                     element.set_attribute("max", &max.to_string())?;
                     element.set_attribute("min", &min.to_string())?;
                     element.set_attribute("step", "1")?;
                 }
-                LevelSpec::Progress { max } => element.set_attribute("max", &max.to_string())?,
+                LevelSpec::Progress { max } => {
+                    element.set_attribute("class", "rnkit-progress")?;
+                    element.set_attribute("max", &max.to_string())?;
+                }
             }
             if spec.interactive() {
                 let events = self.events.clone();
@@ -586,6 +624,7 @@ impl Dom {
                         let n = if spec == LevelSpec::Switch {
                             u16::from(field.checked())
                         } else {
+                            show_position(field);
                             field.value_as_number() as u16
                         };
                         events.adjust(id, n);
@@ -1120,6 +1159,13 @@ impl Renderer for Dom {
     fn set_paint(&mut self, id: ViewId, paint: Paint) {
         let element = &self.controls[&id].element;
         let css = element.unchecked_ref::<HtmlElement>().style();
+        if self.controls[&id].level.is_some() {
+            if let Some(color) = paint.foreground {
+                let color = format!("#{:06x}", color.argb() & 0xffffff);
+                css.set_property("--rnkit-tint", &color).unwrap();
+            }
+            return;
+        }
         if self.controls[&id].styled {
             // Removing a property would bring the browser's own button back.
             if paint.background.is_none() {
@@ -1228,9 +1274,11 @@ impl Renderer for Dom {
             rnkit_core::LevelSpec::Switch => {
                 el.unchecked_ref::<HtmlInputElement>().set_checked(n != 0)
             }
-            rnkit_core::LevelSpec::Slider { .. } => el
-                .unchecked_ref::<HtmlInputElement>()
-                .set_value_as_number(n.into()),
+            rnkit_core::LevelSpec::Slider { .. } => {
+                let field = el.unchecked_ref::<HtmlInputElement>();
+                field.set_value_as_number(n.into());
+                show_position(field);
+            }
             rnkit_core::LevelSpec::Progress { .. } => {
                 el.set_attribute("value", &n.to_string()).unwrap()
             }
