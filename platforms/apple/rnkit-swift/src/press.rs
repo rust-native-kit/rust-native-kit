@@ -14,7 +14,7 @@ unsafe extern "C" {
     ) -> *mut c_void;
     #[cfg(target_os = "ios")]
     fn rnkit_press_rebind(view: *mut c_void, token: u64);
-    fn rnkit_press_attach(view: *mut c_void, child: *mut c_void);
+    fn rnkit_press_attach(view: *mut c_void, child: *mut c_void, width: bool, height: bool);
     fn rnkit_press_label(view: *mut c_void, bytes: *const u8, len: usize);
 }
 extern "C" fn report(token: u64, code: u8) {
@@ -83,9 +83,9 @@ impl Binding {
     }
     /// # Safety
     /// Supply a live native view of the same toolkit on the UI thread.
-    pub unsafe fn attach(&self, child: *mut c_void) {
+    pub unsafe fn attach(&self, child: *mut c_void, fill_width: bool, fill_height: bool) {
         // SAFETY: Both views are live and the button retains its child.
-        unsafe { rnkit_press_attach(self.view, child) }
+        unsafe { rnkit_press_attach(self.view, child, fill_width, fill_height) }
     }
     pub fn label(&self, value: &str) {
         // SAFETY: The button outlives us and Swift copies the string synchronously.

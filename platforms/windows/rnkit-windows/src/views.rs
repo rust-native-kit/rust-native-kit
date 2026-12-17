@@ -1233,6 +1233,18 @@ impl Views {
             match &self.control(parent).native {
                 Native::Action(action) => {
                     element.SetIsHitTestVisible(false)?;
+                    if layout.fill_width {
+                        element.SetHorizontalAlignment(HorizontalAlignment::Stretch)?;
+                        action
+                            .button
+                            .SetHorizontalContentAlignment(HorizontalAlignment::Stretch)?;
+                    }
+                    if layout.fill_height {
+                        element.SetVerticalAlignment(VerticalAlignment::Stretch)?;
+                        action
+                            .button
+                            .SetVerticalContentAlignment(VerticalAlignment::Stretch)?;
+                    }
                     action.button.SetContent(&element)?;
                 }
                 Native::Scroll { view, .. } => view.SetContent(&element)?,

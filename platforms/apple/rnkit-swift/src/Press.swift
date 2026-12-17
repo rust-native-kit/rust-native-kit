@@ -178,7 +178,7 @@ public func rebindPress(_ raw: UnsafeMutableRawPointer, _ token: UInt64) {
 #endif
 
 @_cdecl("rnkit_press_attach")
-public func attachPress(_ raw: UnsafeMutableRawPointer, _ content: UnsafeMutableRawPointer) {
+public func attachPress(_ raw: UnsafeMutableRawPointer, _ content: UnsafeMutableRawPointer, _ width: Bool, _ height: Bool) {
     let control = Unmanaged<ActionSurface>.fromOpaque(raw).takeUnretainedValue()
     let child = Unmanaged<ContentView>.fromOpaque(content).takeUnretainedValue()
     #if !os(macOS)
@@ -195,6 +195,12 @@ public func attachPress(_ raw: UnsafeMutableRawPointer, _ content: UnsafeMutable
     for constraint in [control.widthAnchor.constraint(equalTo: child.widthAnchor),
                        control.heightAnchor.constraint(equalTo: child.heightAnchor)] {
         constraint.priority = .defaultLow
+        constraint.isActive = true
+    }
+    // Content that asks to fill takes the size that the press area got.
+    for (fill, constraint) in [(width, child.widthAnchor.constraint(equalTo: control.widthAnchor)),
+                               (height, child.heightAnchor.constraint(equalTo: control.heightAnchor))] where fill {
+        constraint.priority = .defaultHigh
         constraint.isActive = true
     }
 }

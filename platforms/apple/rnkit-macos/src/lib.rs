@@ -535,7 +535,13 @@ impl AppKit {
             match &self.controls[&parent] {
                 Control::Pressable { binding, .. } => {
                     // SAFETY: Both objects belong to this native UI thread.
-                    unsafe { binding.attach(std::ptr::from_ref(view).cast_mut().cast()) };
+                    unsafe {
+                        binding.attach(
+                            std::ptr::from_ref(view).cast_mut().cast(),
+                            layout.fill_width,
+                            layout.fill_height,
+                        )
+                    };
                 }
                 Control::Presentation { binding, .. } => {
                     // SAFETY: The renderer holds this native child during the call.
