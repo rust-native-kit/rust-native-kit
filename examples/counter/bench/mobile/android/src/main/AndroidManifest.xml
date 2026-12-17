@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:label="Input Comparison" android:allowBackup="false">
+        <activity android:name=".History" android:permission="android.permission.DUMP" android:exported="true"/>
+        <activity android:name=".Trial" android:exported="true"/>
+    </application>
+</manifest>

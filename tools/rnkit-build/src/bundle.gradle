@@ -1,0 +1,25 @@
+// The init script is outside the editable host, so resolve the public
+// SingleArtifact.BUNDLE singleton from that host's own Android plugin.
+gradle.beforeProject { host ->
+    if (host != host.rootProject) return
+    host.pluginManager.withPlugin('com.android.application') {
+        def plugin = host.plugins.getPlugin('com.android.application')
+        def type = plugin.class.classLoader.loadClass('com.android.build.api.artifact.SingleArtifact$BUNDLE')
+        def artifact = type.getField('INSTANCE').get(null)
+        def output = new File(host.property('rnkitGenerated').toString(), 'bundle')
+        def id = new File(output, 'application-id.txt')
+        def components = host.extensions.getByName('androidComponents')
+        components.onVariants(components.selector().withName('release')) { variant ->
+            def source = variant.artifacts.get(artifact)
+            def applicationId = variant.applicationId
+            host.tasks.register('rnkitAppBundle', Copy) { task ->
+                task.from(source)
+                task.into(output)
+                task.rename { 'App.aab' }
+                task.inputs.property('rnkitAppId', applicationId)
+                task.outputs.file(id)
+                task.doLast { id.setText(applicationId.get(), 'UTF-8') }
+            }
+        }
+    }
+}

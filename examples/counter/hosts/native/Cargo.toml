@@ -1,0 +1,76 @@
+[package]
+name = "counter-native"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[dependencies]
+counter = { path = "../.." }
+rust-native-kit.workspace = true
+rnkit-platform.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android.workspace = true
+jni.workspace = true
+rnkit-jni.workspace = true
+rnkit-android-sdk.workspace = true
+rnkit-android-libraries = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+rnkit-windows-sdk = { workspace = true, features = ["UI_Xaml_Controls"] }
+
+[features]
+# Debug APK only: checks and timings that call the platform bindings directly.
+jni-probe = [
+    "rnkit-android/material",
+    "dep:rnkit-android-libraries",
+    "rnkit-android-libraries/extend",
+    "rnkit-android-libraries/androidx-core-graphics",
+    "rnkit-android-libraries/androidx-core-text",
+    "rnkit-android-libraries/androidx-core-util",
+    "rnkit-android-libraries/com-google-android-material-button",
+    "rnkit-android-libraries/com-google-android-material-slider",
+    "rnkit-android-libraries/com-google-android-material-color",
+    "rnkit-android-sdk/android",
+    "rnkit-android-sdk/android-app",
+    "rnkit-android-sdk/android-content",
+    "rnkit-android-sdk/android-database",
+    "rnkit-android-sdk/android-graphics",
+    "rnkit-android-sdk/android-net",
+    "rnkit-android-sdk/android-os",
+    "rnkit-android-sdk/android-util",
+    "rnkit-android-sdk/android-view",
+    "rnkit-android-sdk/android-widget",
+    "rnkit-android-sdk/extend",
+    "rnkit-android-sdk/java-io",
+    "rnkit-android-sdk/java-lang",
+    "rnkit-android-sdk/java-util",
+]
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "NSAccessibilityProtocols", "NSLayoutConstraint", "NSScrollView", "NSClipView", "NSCollectionView", "NSViewController", "NSApplication", "NSAppearance", "NSButton", "NSBitmapImageRep", "NSImageRep", "NSStackView",
+    "NSTextField", "NSTextView", "NSTextInputClient", "NSWindow", "NSView", "NSResponder",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSIndexPath", "NSDictionary", "NSData", "NSString", "NSRange", "NSGeometry", "NSDate", "NSRunLoop",
+] }
+
+[target.'cfg(target_os = "ios")'.dev-dependencies]
+objc2="0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSArray", "NSRange", "NSString", "NSGeometry", "objc2-core-foundation"] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "UIAccessibilityIdentification", "UIButton", "UIImage", "UIImageView", "objc2-core-graphics", "NSIndexPath_UIKitAdditions", "UICollectionView", "UICollectionViewCell", "UIScrollView", "UITextField", "UITextInput", "UITextInputTraits", "UIControl", "UIView", "UIStackView", "UILabel"
+] }
+
+[[test]]
+name = "uikit_input"
+harness = false

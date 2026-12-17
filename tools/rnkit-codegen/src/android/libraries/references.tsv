@@ -1,0 +1,84 @@
+artifact	kind	class	parent	interfaces
+-	via	androidx/core/graphics/drawable/IconCompat	java/lang/Object	
+-	via	com/google/android/material/appbar/AppBarLayout$Behavior	androidx/coordinatorlayout/widget/CoordinatorLayout$Behavior	
+-	via	com/google/android/material/appbar/AppBarLayout$Behavior$DragCallback	java/lang/Object	
+-	via	com/google/android/material/appbar/AppBarLayout$ScrollingViewBehavior	androidx/coordinatorlayout/widget/CoordinatorLayout$Behavior	
+-	via	com/google/android/material/chip/ChipGroup	android/view/ViewGroup	
+-	via	com/google/android/material/floatingactionbutton/FloatingActionButton	android/widget/ImageButton	
+-	via	com/google/android/material/floatingactionbutton/FloatingActionButton$Behavior	androidx/coordinatorlayout/widget/CoordinatorLayout$Behavior	
+-	via	com/google/android/material/navigation/NavigationView	android/widget/FrameLayout	
+-	via	com/google/android/material/progressindicator/DeterminateDrawable	android/graphics/drawable/Drawable	
+-	via	com/google/android/material/progressindicator/IndeterminateDrawable	android/graphics/drawable/Drawable	
+-	via	com/google/android/material/sidesheet/SideSheetDialog	androidx/appcompat/app/AppCompatDialog	
+-	via	com/google/android/material/slider/RangeSlider	android/view/View	
+-	via	com/google/android/material/slider/Slider	android/view/View	
+-	via	com/google/android/material/transition/MaterialElevationScale	androidx/transition/Visibility	
+-	via	com/google/android/material/transition/MaterialFade	androidx/transition/Visibility	
+-	via	com/google/android/material/transition/MaterialFadeThrough	androidx/transition/Visibility	
+-	via	com/google/android/material/transition/MaterialSharedAxis	androidx/transition/Visibility	
+-	via	com/google/android/material/transition/platform/MaterialElevationScale	android/transition/Visibility	
+-	via	com/google/android/material/transition/platform/MaterialFade	android/transition/Visibility	
+-	via	com/google/android/material/transition/platform/MaterialFadeThrough	android/transition/Visibility	
+-	via	com/google/android/material/transition/platform/MaterialSharedAxis	android/transition/Visibility	
+androidx.activity:activity:1.8.0	Class	androidx/activity/BackEventCompat	java/lang/Object	
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/app/AlertDialog	androidx/appcompat/app/AppCompatDialog	android/content/DialogInterface
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/app/AlertDialog$Builder	java/lang/Object	
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/app/AppCompatDialog	androidx/activity/ComponentDialog	androidx/appcompat/app/AppCompatCallback
+androidx.activity:activity:1.8.0	Class	androidx/activity/ComponentDialog	android/app/Dialog	androidx/lifecycle/LifecycleOwner,androidx/activity/OnBackPressedDispatcherOwner,androidx/savedstate/SavedStateRegistryOwner
+androidx.activity:activity:1.8.0	Interface	androidx/activity/OnBackPressedDispatcherOwner	java/lang/Object	androidx/lifecycle/LifecycleOwner
+androidx.appcompat:appcompat:1.7.0	Interface	androidx/appcompat/app/AppCompatCallback	java/lang/Object	
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/app/AppCompatDialogFragment	androidx/fragment/app/DialogFragment	
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/app/AppCompatViewInflater	java/lang/Object	
+androidx.appcompat:appcompat-resources:1.7.0	Class	androidx/appcompat/graphics/drawable/DrawableWrapperCompat	android/graphics/drawable/Drawable	android/graphics/drawable/Drawable$Callback
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/ActionMenuView	androidx/appcompat/widget/LinearLayoutCompat	
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/AppCompatAutoCompleteTextView	android/widget/AutoCompleteTextView	androidx/core/view/TintableBackgroundView,androidx/appcompat/widget/EmojiCompatConfigurationView,androidx/core/widget/TintableCompoundDrawablesView
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/AppCompatButton	android/widget/Button	androidx/core/view/TintableBackgroundView,androidx/core/widget/AutoSizeableTextView,androidx/core/widget/TintableCompoundDrawablesView,androidx/appcompat/widget/EmojiCompatConfigurationView
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/AppCompatCheckBox	android/widget/CheckBox	androidx/core/widget/TintableCompoundButton,androidx/core/view/TintableBackgroundView,androidx/appcompat/widget/EmojiCompatConfigurationView,androidx/core/widget/TintableCompoundDrawablesView
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/AppCompatEditText	android/widget/EditText	androidx/core/view/TintableBackgroundView,androidx/core/view/OnReceiveContentViewBehavior,androidx/appcompat/widget/EmojiCompatConfigurationView,androidx/core/widget/TintableCompoundDrawablesView
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/AppCompatImageView	android/widget/ImageView	androidx/core/view/TintableBackgroundView,androidx/core/widget/TintableImageSourceView
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/AppCompatRadioButton	android/widget/RadioButton	androidx/core/widget/TintableCompoundButton,androidx/core/view/TintableBackgroundView,androidx/appcompat/widget/EmojiCompatConfigurationView,androidx/core/widget/TintableCompoundDrawablesView
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/AppCompatTextView	android/widget/TextView	androidx/core/view/TintableBackgroundView,androidx/core/widget/TintableCompoundDrawablesView,androidx/core/widget/AutoSizeableTextView,androidx/appcompat/widget/EmojiCompatConfigurationView
+androidx.appcompat:appcompat:1.7.0	Interface	androidx/appcompat/widget/EmojiCompatConfigurationView	java/lang/Object	
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/LinearLayoutCompat	android/view/ViewGroup	
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/SwitchCompat	android/widget/CompoundButton	androidx/appcompat/widget/EmojiCompatConfigurationView
+androidx.appcompat:appcompat:1.7.0	Class	androidx/appcompat/widget/Toolbar	android/view/ViewGroup	androidx/core/view/MenuHost
+androidx.appcompat:appcompat:1.7.0	Interface	androidx/appcompat/widget/Toolbar$OnMenuItemClickListener	java/lang/Object	
+androidx.cardview:cardview:1.0.0	Class	androidx/cardview/widget/CardView	android/widget/FrameLayout	
+androidx.collection:collection-jvm:1.4.2	Class	androidx/collection/SimpleArrayMap	java/lang/Object	
+androidx.coordinatorlayout:coordinatorlayout:1.1.0	Class	androidx/coordinatorlayout/widget/CoordinatorLayout	android/view/ViewGroup	androidx/core/view/NestedScrollingParent2,androidx/core/view/NestedScrollingParent3
+androidx.coordinatorlayout:coordinatorlayout:1.1.0	Interface	androidx/coordinatorlayout/widget/CoordinatorLayout$AttachedBehavior	java/lang/Object	
+androidx.coordinatorlayout:coordinatorlayout:1.1.0	Class	androidx/coordinatorlayout/widget/CoordinatorLayout$Behavior	java/lang/Object	
+androidx.coordinatorlayout:coordinatorlayout:1.1.0	Class	androidx/coordinatorlayout/widget/CoordinatorLayout$LayoutParams	android/view/ViewGroup$MarginLayoutParams	
+androidx.customview:customview:1.1.0	Class	androidx/customview/view/AbsSavedState	java/lang/Object	android/os/Parcelable
+androidx.dynamicanimation:dynamicanimation:1.1.0	Interface	androidx/dynamicanimation/animation/DynamicAnimation$OnAnimationEndListener	java/lang/Object	
+androidx.dynamicanimation:dynamicanimation:1.1.0	Class	androidx/dynamicanimation/animation/SpringForce	java/lang/Object	
+androidx.fragment:fragment:1.5.4	Class	androidx/fragment/app/DialogFragment	androidx/fragment/app/Fragment	android/content/DialogInterface$OnCancelListener,android/content/DialogInterface$OnDismissListener
+androidx.fragment:fragment:1.5.4	Class	androidx/fragment/app/Fragment	java/lang/Object	android/content/ComponentCallbacks,android/view/View$OnCreateContextMenuListener,androidx/lifecycle/LifecycleOwner,androidx/lifecycle/ViewModelStoreOwner,androidx/lifecycle/HasDefaultViewModelProviderFactory,androidx/savedstate/SavedStateRegistryOwner,androidx/activity/result/ActivityResultCaller
+androidx.activity:activity:1.8.0	Interface	androidx/activity/result/ActivityResultCaller	java/lang/Object	
+androidx.lifecycle:lifecycle-viewmodel:2.6.2	Interface	androidx/lifecycle/HasDefaultViewModelProviderFactory	java/lang/Object	
+androidx.lifecycle:lifecycle-common:2.6.2	Enum	androidx/lifecycle/Lifecycle$State	java/lang/Enum	
+androidx.lifecycle:lifecycle-common:2.6.2	Interface	androidx/lifecycle/LifecycleOwner	java/lang/Object	
+androidx.lifecycle:lifecycle-viewmodel:2.6.2	Interface	androidx/lifecycle/ViewModelStoreOwner	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView	android/view/ViewGroup	androidx/core/view/ScrollingView,androidx/core/view/NestedScrollingChild2,androidx/core/view/NestedScrollingChild3
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$Adapter	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$ItemDecoration	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$LayoutManager	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$LayoutParams	android/view/ViewGroup$MarginLayoutParams	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$Recycler	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$SmoothScroller	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Interface	androidx/recyclerview/widget/RecyclerView$SmoothScroller$ScrollVectorProvider	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$State	java/lang/Object	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/SnapHelper	androidx/recyclerview/widget/RecyclerView$OnFlingListener	
+androidx.recyclerview:recyclerview:1.3.2	Class	androidx/recyclerview/widget/RecyclerView$OnFlingListener	java/lang/Object	
+androidx.savedstate:savedstate:1.2.1	Interface	androidx/savedstate/SavedStateRegistryOwner	java/lang/Object	androidx/lifecycle/LifecycleOwner
+androidx.transition:transition:1.5.0	Class	androidx/transition/PathMotion	java/lang/Object	
+androidx.transition:transition:1.5.0	Class	androidx/transition/Transition	java/lang/Object	java/lang/Cloneable
+androidx.transition:transition:1.5.0	Class	androidx/transition/TransitionValues	java/lang/Object	
+androidx.transition:transition:1.5.0	Class	androidx/transition/Visibility	androidx/transition/Transition	
+androidx.versionedparcelable:versionedparcelable:1.1.1	Interface	androidx/versionedparcelable/VersionedParcelable	java/lang/Object	
+androidx.viewpager:viewpager:1.0.0	Class	androidx/viewpager/widget/PagerAdapter	java/lang/Object	
+androidx.viewpager:viewpager:1.0.0	Class	androidx/viewpager/widget/ViewPager	android/view/ViewGroup	
+androidx.viewpager:viewpager:1.0.0	Interface	androidx/viewpager/widget/ViewPager$OnPageChangeListener	java/lang/Object	
+androidx.viewpager2:viewpager2:1.1.0-beta02	Class	androidx/viewpager2/widget/ViewPager2	android/view/ViewGroup	
+com.google.guava:listenablefuture:1.0	Interface	com/google/common/util/concurrent/ListenableFuture	java/lang/Object	java/util/concurrent/Future
+org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0	Interface	kotlinx/coroutines/flow/Flow	java/lang/Object	

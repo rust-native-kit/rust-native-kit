@@ -1,0 +1,10 @@
+[package]
+name = "rnkit-swift-bindgen"
+description = "Build-time Swift and Rust emitters for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

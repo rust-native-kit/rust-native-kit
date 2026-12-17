@@ -1,0 +1,64 @@
+[package]
+name = "counter"
+version = "0.0.0"
+edition.workspace = true
+publish.workspace = true
+
+[package.metadata.rnkit]
+targets = ["ios", "android", "macos", "windows", "web"]
+
+[package.metadata.rnkit.app]
+display_name = "RNKit Counter"
+schemes = ["rnkit-counter"]
+
+[package.metadata.rnkit.ios]
+supports_tablet = true
+
+[package.metadata.rnkit.android]
+orientation = "unspecified"
+
+[lints]
+workspace = true
+
+[dependencies]
+rust-native-kit = { workspace = true, features = ["canvas"] }
+
+[dev-dependencies]
+rnkit-test.workspace = true
+rnkit-renderer.workspace = true
+
+# The switch screen places one class of each platform. See src/platform.rs.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "NSCell", "NSControl", "NSResponder", "NSSwitch", "NSSlider", "NSProgressIndicator", "NSTextView", "NSText", "NSTextField", "NSView",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "UIAccessibilityIdentification", "UIControl", "UILabel", "UIResponder", "UISwitch",
+    "UIView",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+wasm-bindgen.workspace = true
+web-sys = { version = "0.3.107", features = [
+    "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "PointerEvent", "MouseEvent",
+] }
+rnkit-web-sdk = { workspace = true, features = ["Element"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android-sdk = { workspace = true, features = ["android-view", "android-widget", "java-lang"] }
+
+[target.'cfg(windows)'.dependencies]
+rnkit-windows-sdk = { workspace = true, features = ["UI_Xaml_Automation", "UI_Xaml_Controls"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "NSApplication", "NSScrollView", "NSClipView", "NSButton", "NSCell", "NSControl", "NSEvent", "NSGraphicsContext",
+    "NSResponder", "NSStackView", "NSSwitch", "NSTextField", "NSView", "NSWindow", "NSAccessibilityProtocols",
+    "objc2-core-foundation"
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSBundle", "NSGeometry", "NSProcessInfo", "NSRunLoop", "NSDate", "NSObject", "NSString"] }

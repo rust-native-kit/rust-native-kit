@@ -1,0 +1,16 @@
+[package]
+name = "rnkit-codegen"
+description = "Extracts SDK declarations and generates Rust bindings on the build machine"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-swift-bindgen.workspace = true
+miniz_oxide.workspace = true
+windows-bindgen.workspace = true
+windows-metadata.workspace = true

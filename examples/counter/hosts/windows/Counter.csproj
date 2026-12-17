@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained Condition="'$(OS)' == 'Windows_NT'">true</WindowsAppSDKSelfContained>
+    <UseWinUI Condition="'$(OS)' == 'Windows_NT'">true</UseWinUI>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <KitRoot>$(MSBuildThisFileDirectory)../../../..</KitRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <EmbeddedResource Include="$(KitRoot)/platforms/windows/rnkit-windows/src/Action.xaml" LogicalName="RustNativeKit.Action.xaml" />
+    <Compile Include="$(KitRoot)/platforms/windows/rnkit-windows/*.cs" Link="Platform/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <Target Name="PrepareRnkitConfig" BeforeTargets="PrepareForBuild" Condition="'$(OS)' == 'Windows_NT'">
+    <PropertyGroup>
+      <RnkitOutput>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)rnkit</RnkitOutput>
+    </PropertyGroup>
+    <Exec WorkingDirectory="$(KitRoot)" Command="cargo run -q --locked -p rnkit-cli -- config --manifest-path examples/counter/Cargo.toml --target windows --out-dir &quot;$(RnkitOutput)&quot;" />
+    <ItemGroup>
+      <Compile Include="$(RnkitOutput)\RnkitApp.g.cs" />
+      <Content Include="$(RnkitOutput)\rnkit.ico" Condition="Exists('$(RnkitOutput)\rnkit.ico')" Link="rnkit.ico" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+    <PropertyGroup Condition="Exists('$(RnkitOutput)\rnkit.ico')">
+      <ApplicationIcon>$(RnkitOutput)\rnkit.ico</ApplicationIcon>
+    </PropertyGroup>
+  </Target>
+  <Target Name="BuildRust" BeforeTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
+    <Exec WorkingDirectory="$(KitRoot)" Command="cargo rustc --locked --release -p counter-native --lib --target x86_64-pc-windows-msvc --crate-type cdylib" />
+    <Copy SourceFiles="$(KitRoot)/target/x86_64-pc-windows-msvc/release/counter_native.dll" DestinationFolder="$(TargetDir)" />
+  </Target>
+</Project>

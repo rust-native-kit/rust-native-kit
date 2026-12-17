@@ -1,0 +1,16 @@
+[package]
+name = "rnkit-vm-browser-check"
+version = "0.1.0-dev"
+publish = false
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+rnkit-vm = { path = ".." }
+rnkit-vm-reader = { path = "../reader" }
+wasmi = "=2.0.6"
+
+[features]
+operations = []

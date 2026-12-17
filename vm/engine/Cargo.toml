@@ -1,0 +1,25 @@
+[package]
+name = "rnkit-vm-engine"
+description = "Rust Native Kit validated WebAssembly compiler and bytecode interpreter"
+workspace = "../.."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[features]
+default = []
+compiler = ["dep:wasmparser"]
+
+[dependencies]
+serde = {version="1",features=["derive"]}
+postcard = {version="1",default-features=false,features=["alloc"]}
+crc32fast = "1"
+wasmparser = { optional=true, version = "0.245.1", default-features = false, features = ["std", "validate", "features", "prefer-btree-collections"] }
+
+[dev-dependencies]
+wasmi = "=2.0.6"
+wat = "=1.264.0"

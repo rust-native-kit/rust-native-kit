@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>RNKit DevTools</title>
+  <link rel="stylesheet" href="/panel.css">
+  <script type="module" src="/panel.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" class="defs">
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5-9-5Zm0 5 9 5 9-5M3 17l9 5 9-5"/></symbol>
+    <symbol id="loop" viewBox="0 0 24 24"><path d="M20 5v6h-6m5.5-.5A8 8 0 1 0 18 17"/></symbol>
+    <symbol id="loupe" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.75"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="tree" viewBox="0 0 24 24"><rect x="2" y="3" width="8" height="6" rx="1"/><rect x="14" y="15" width="8" height="6" rx="1"/><path d="M6 9v7q0 2 2 2h6"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m8 6-6 6 6 6m8-12 6 6-6 6M14 3l-4 18"/></symbol>
+  </svg>
+  <header>
+    <div class="brand"><svg aria-hidden="true"><use href="#layers"/></svg>RNKit <span>DevTools</span></div>
+    <nav aria-label="Workspace">
+      <button type="button" id="inspect" aria-pressed="true"><svg><use href="#tree"/></svg>Inspector</button>
+      <button type="button" id="timeline" aria-pressed="false"><svg><use href="#pulse"/></svg>Trace<span id="signal" hidden></span></button>
+    </nav>
+    <div class="connection"><span id="platform">Connecting</span><button type="button" id="refresh" title="Refresh session and tree" aria-label="Refresh"><svg><use href="#loop"/></svg></button></div>
+  </header>
+  <div id="notice" hidden role="alert"></div>
+  <main>
+    <section id="hierarchy" aria-label="Inspector">
+      <aside class="outline">
+        <div class="toolbar">
+          <select id="window" aria-label="Window"></select>
+          <span class="muted" id="revision"></span>
+        </div>
+        <label class="search"><svg><use href="#loupe"/></svg><input type="search" id="search" autocomplete="off" aria-label="Filter views" placeholder="Filter views or classes"><kbd>/</kbd></label>
+        <div id="nodes" aria-label="View tree" tabindex="0"></div>
+        <footer id="nodeCount" class="muted" aria-live="polite"></footer>
+      </aside>
+      <article>
+        <div class="toolbar"><div id="crumb" aria-label="Parent path"></div><button type="button" class="record">Record</button></div>
+        <div class="content" id="details"><p class="muted">Reading the active window…</p></div>
+      </article>
+    </section>
+    <section id="history" aria-label="Trace" hidden>
+      <div class="toolbar">
+        <h1>Update trace</h1>
+        <div class="actions">
+          <label>Limit <select id="limit"><option value="5000">5 s</option><option value="15000" selected>15 s</option><option value="30000">30 s</option><option value="60000">60 s</option></select></label>
+          <button type="button" class="record">Record</button>
+        </div>
+      </div>
+      <div class="content">
+        <div id="report"></div>
+        <div id="loss" hidden role="status"></div>
+        <div id="eventFilter" class="row" hidden>
+          <h2>Events</h2>
+          <select id="action" aria-label="Filter by action"><option>All actions</option></select>
+          <label><input id="related" type="checkbox"> <span id="relatedName">Selected view</span></label>
+        </div>
+        <div id="events"></div>
+        <div id="paging" class="row" hidden>
+          <button type="button" id="back">Previous</button><span class="muted" id="range"></span><button type="button" id="more">Next</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="status"><span id="result" role="status">Waiting for the development host</span><span id="version"></span></footer>
+</body>
+</html>

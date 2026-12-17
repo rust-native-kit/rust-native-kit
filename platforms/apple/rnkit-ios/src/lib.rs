@@ -1,0 +1,1195 @@
+//! UIKit controls owned by an individual mounted screen.
+#![cfg(target_os = "ios")]
+
+mod tabs;
+pub use tabs::TabBar;
+mod input;
+mod reuse;
+
+// Standard actions use UIKit's adaptive material. Custom surfaces and
+// stateful styled buttons own their own background.
+fn system_button(button: &UIButton) {
+    if objc2::available!(ios = 26.0) {
+        button.setConfiguration(Some(&UIButtonConfiguration::glassButtonConfiguration(
+            button.mtm(),
+        )));
+    }
+}
+
+use objc2::{DowncastTarget, MainThreadOnly, Message, rc::Retained, sel};
+use objc2_foundation::{MainThreadMarker, NSString};
+use objc2_ui_kit::{
+    NSTextAlignment, UIButton, UIButtonConfiguration, UIButtonType, UIContentSizeCategoryAdjusting,
+    UIControl, UIControlEvents, UIControlState, UIFont, UIFontTextStyleBody,
+    UIFontTextStyleSubheadline, UILabel, UILayoutConstraintAxis, UIScrollView, UIStackView,
+    UIStackViewAlignment, UIView,
+};
+/// The bindings for what the SDK declares and the crates of `objc2` leave
+/// out, behind the features of `rnkit-apple-sdk`.
+pub use rnkit_apple::sdk;
+use rnkit_apple::{ActionTarget, ButtonTarget};
+use rnkit_core::ViewId;
+use rnkit_layout::Axis;
+use rnkit_platform::EventSink;
+use rnkit_renderer::{Color, Hook, Kind, Layout, Paint, Renderer};
+pub use rnkit_swift::image::image_cache;
+use rnkit_view::{Native, NativeHook, SizeExt};
+use std::{collections::HashMap, rc::Rc};
+
+/// Use the UIKit selection or light impact generator from a UI action.
+pub fn press_feedback(selection: bool) {
+    unsafe extern "C" {
+        fn rnkit_press_feedback(selection: bool);
+    }
+    if MainThreadMarker::new().is_some() {
+        // SAFETY: The shared UIKit generators are confined to the main thread.
+        unsafe { rnkit_press_feedback(selection) };
+    }
+}
+
+/// What [`native`] puts in a hook.
+struct Create(Box<dyn Fn(MainThreadMarker) -> Retained<UIView>>);
+/// What [`NativeExt::with_native`] puts in a hook.
+struct Configure(Box<dyn Fn(&UIView)>);
+
+/// Any UIKit view as a part of the screen, placed like the built-in
+/// controls. Auto Layout sizes it from its intrinsic size.
+///
+/// `create` runs once for every place the view appears in. Connect targets
+/// and delegates there; whatever they need to stay alive belongs to the view.
+pub fn native<T>(create: impl Fn(MainThreadMarker) -> Retained<T> + 'static) -> Native
+where
+    T: AsRef<UIView> + Message,
+{
+    Native::new(Hook::new(Create(Box::new(move |mtm| {
+        let view = create(mtm);
+        (*view).as_ref().retain()
+    }))))
+}
+
+/// Calls `action` with the control whenever it sends one of `events`, for as
+/// long as the control lives. Can be called again for other events.
+///
+/// The closure belongs to the control. Capturing the control in it would
+/// keep both alive forever: use the argument instead.
+pub fn on_event<T>(control: &T, events: UIControlEvents, action: impl Fn(&T) + 'static)
+where
+    T: AsRef<UIControl> + DowncastTarget + MainThreadOnly,
+{
+    let target = ActionTarget::new(control.mtm(), move |sender| {
+        if let Some(sender) = sender.downcast_ref::<T>() {
+            action(sender);
+        }
+    });
+    let control = control.as_ref();
+    target.keep(control);
+    // SAFETY: The target answers this selector with a one-object action, and
+    // the control keeps it alive for as long as it can send the events.
+    unsafe {
+        control.addTarget_action_forControlEvents(Some(&target), ActionTarget::selector(), events);
+    }
+}
+
+/// Reach the UIKit object behind a view of the kit.
+pub trait NativeExt: SizeExt {
+    /// Lends the object that the kit created for this view, once, after its
+    /// declared properties are set and before its children exist. A property
+    /// that the declaration also binds is written again when its state changes.
+    ///
+    /// # Panics
+    /// When the screen is mounted, if the object is not a `T`.
+    #[must_use]
+    fn with_native<T: DowncastTarget>(mut self, configure: impl Fn(&T) + 'static) -> Self {
+        let hook = Configure(Box::new(move |view| configure(cast(view))));
+        let hook = NativeHook::Once(Hook::new(hook));
+        self.attributes().native.push(hook);
+        self
+    }
+
+    /// Like [`NativeExt::with_native`], and again whenever `value` changes:
+    /// how an object of the platform follows state. `value` is read like the
+    /// text of a label; `apply` writes it to the object.
+    #[must_use]
+    fn bind_native<T: DowncastTarget, V: PartialEq + 'static>(
+        mut self,
+        value: impl Fn() -> V + 'static,
+        apply: impl Fn(&T, &V) + 'static,
+    ) -> Self {
+        let apply = Rc::new(apply);
+        let hook = NativeHook::bound(value, move |value| {
+            let apply = apply.clone();
+            Hook::new(Configure(Box::new(move |view| apply(cast(view), &value))))
+        });
+        self.attributes().native.push(hook);
+        self
+    }
+}
+
+fn cast<T: DowncastTarget>(view: &UIView) -> &T {
+    let view = view.downcast_ref::<T>();
+    view.unwrap_or_else(|| panic!("this view is not a {}", T::NAME))
+}
+impl<V: SizeExt> NativeExt for V {}
+
+use objc2_ui_kit::{UIColor, UIEdgeInsets};
+fn native_color(Color(r, g, b): Color) -> Retained<UIColor> {
+    UIColor::colorWithRed_green_blue_alpha(
+        f64::from(r) / 255.,
+        f64::from(g) / 255.,
+        f64::from(b) / 255.,
+        1.,
+    )
+}
+
+enum Control {
+    Presentation {
+        binding: rnkit_swift::destination::Binding,
+        view: Retained<UIView>,
+    },
+    Area {
+        binding: rnkit_swift::area::Binding,
+        view: Retained<UIView>,
+    },
+    Level {
+        binding: rnkit_swift::level::Binding,
+        view: Retained<UIView>,
+    },
+    Pressable {
+        binding: rnkit_swift::press::Binding,
+        view: Retained<UIButton>,
+    },
+    Scroll {
+        binding: rnkit_swift::scroll::Binding,
+        view: Retained<UIScrollView>,
+    },
+    Overlay(rnkit_apple::overlay::Overlay),
+    Stack(Stack),
+    Label(Retained<UILabel>),
+    Field(input::Field),
+    Button(Retained<UIButton>, Option<Retained<ButtonTarget>>),
+    #[cfg(feature = "canvas")]
+    Canvas {
+        binding: rnkit_swift::canvas::Binding,
+        view: Retained<UIView>,
+    },
+    Image {
+        binding: rnkit_swift::image::Binding,
+        view: Retained<UIView>,
+    },
+    List {
+        _mount: rnkit_list::Mount,
+        view: Retained<UIView>,
+    },
+    Native(Retained<UIView>),
+}
+
+fn default_label(label: &UILabel) {
+    // SAFETY: The UIKit text style constant and its preferred font
+    // are non-null on every supported system.
+    unsafe {
+        label.setFont(Some(&UIFont::preferredFontForTextStyle(
+            UIFontTextStyleBody,
+        )));
+    }
+    label.setAdjustsFontForContentSizeCategory(true);
+    label.setTextAlignment(NSTextAlignment::Center);
+}
+
+/// UIStackView distributes *all* remaining main-axis space to its arranged
+/// views. An explicitly bounded group without weights keeps the intrinsic
+/// stack centered inside a native frame, preserving fixed children and gaps.
+/// Ordinary and weighted stacks have no additional view.
+struct Stack {
+    content: Retained<UIStackView>,
+    frame: Option<Retained<UIView>>,
+}
+
+impl std::ops::Deref for Stack {
+    type Target = UIStackView;
+    fn deref(&self) -> &UIStackView {
+        &self.content
+    }
+}
+
+impl Stack {
+    fn new(mtm: MainThreadMarker, axis: Axis, layout: Layout) -> Self {
+        let content = UIStackView::new(mtm);
+        // RNKit anchors the root once. Padding inside it is literal, even if
+        // the stack wraps a scroll view extending below a translucent bar.
+        content.setInsetsLayoutMarginsFromSafeArea(false);
+        content.setAxis(match axis {
+            Axis::Horizontal => UILayoutConstraintAxis::Horizontal,
+            Axis::Vertical => UILayoutConstraintAxis::Vertical,
+        });
+        content.setAlignment(UIStackViewAlignment::Center);
+        let bounded = !layout.weighted
+            && (layout.grow > 0
+                || match axis {
+                    Axis::Horizontal => {
+                        layout.fill_width || layout.fixed_width || layout.min_width > 0
+                    }
+                    Axis::Vertical => {
+                        layout.fill_height || layout.fixed_height || layout.min_height > 0
+                    }
+                });
+        let frame = bounded.then(|| {
+            let frame = UIView::new(mtm);
+            content.setTranslatesAutoresizingMaskIntoConstraints(false);
+            frame.addSubview(&content);
+            content
+                .centerXAnchor()
+                .constraintEqualToAnchor(&frame.centerXAnchor())
+                .setActive(true);
+            content
+                .centerYAnchor()
+                .constraintEqualToAnchor(&frame.centerYAnchor())
+                .setActive(true);
+            let (outer, inner, cross, child) = match axis {
+                Axis::Vertical => (
+                    frame.heightAnchor(),
+                    content.heightAnchor(),
+                    frame.widthAnchor(),
+                    content.widthAnchor(),
+                ),
+                Axis::Horizontal => (
+                    frame.widthAnchor(),
+                    content.widthAnchor(),
+                    frame.heightAnchor(),
+                    content.heightAnchor(),
+                ),
+            };
+            cross.constraintEqualToAnchor(&child).setActive(true);
+            let bound = outer.constraintGreaterThanOrEqualToAnchor(&inner);
+            bound.setPriority(999.);
+            bound.setActive(true);
+            let fit = outer.constraintEqualToAnchor(&inner);
+            fit.setPriority(1.);
+            fit.setActive(true);
+            frame
+        });
+        Self { content, frame }
+    }
+}
+
+impl Control {
+    fn native_view(&self) -> &UIView {
+        match self {
+            Self::Stack(stack) => &stack.content,
+            _ => self.view(),
+        }
+    }
+    fn view(&self) -> &UIView {
+        match self {
+            Self::Presentation { view, .. } | Self::Area { view, .. } => view,
+            Self::Level { view, .. } => view,
+            Self::Pressable { view, .. } => view,
+            Self::Scroll { view, .. } => view,
+            Self::Overlay(overlay) => &overlay.view,
+            Self::Stack(v) => v.frame.as_deref().unwrap_or(&v.content),
+            Self::Label(v) => v,
+            Self::Field(field) => &field.view,
+            Self::Button(v, _) => v,
+            #[cfg(feature = "canvas")]
+            Self::Canvas { view, .. } => view,
+            Self::Image { view, .. } | Self::List { view, .. } => view,
+            Self::Native(v) => v,
+        }
+    }
+    fn new(
+        mtm: MainThreadMarker,
+        id: ViewId,
+        kind: Kind,
+        layout: Layout,
+        events: &EventSink,
+    ) -> Self {
+        match kind {
+            Kind::Presentation(spec) => {
+                let sink = events.clone();
+                // SAFETY: The owning renderer is main-thread only.
+                let (raw, binding) = unsafe {
+                    rnkit_swift::destination::Binding::create(
+                        spec.flags(),
+                        Box::new(move || sink.press(id)),
+                    )
+                };
+                // SAFETY: The Swift constructor returns a retained platform view.
+                let view = unsafe { Retained::from_raw(raw.cast()) }.unwrap();
+                Self::Presentation { binding, view }
+            }
+            Kind::TextArea(hint) => {
+                let sink = events.clone();
+                // SAFETY: Both Apple adapters construct their controls on the main thread.
+                let (raw, binding) = unsafe {
+                    rnkit_swift::area::Binding::create(
+                        &hint,
+                        Box::new(move |value| sink.edit(id, value)),
+                    )
+                };
+                // SAFETY: Swift returns a retained instance of the platform view.
+                let view = unsafe { Retained::from_raw(raw.cast()) }.unwrap();
+                Self::Area { binding, view }
+            }
+            Kind::Level(spec) => {
+                let sink = events.clone();
+                // SAFETY: Both Apple adapters construct their views on the main thread.
+                let (ptr, binding) = unsafe {
+                    rnkit_swift::level::Binding::create(
+                        spec,
+                        Box::new(move |value| sink.adjust(id, value)),
+                    )
+                };
+                // SAFETY: Swift returns an owned view for this platform.
+                let view = unsafe { Retained::from_raw(ptr.cast()) }.unwrap();
+                Self::Level { binding, view }
+            }
+            Kind::Pressable { observe } | Kind::StyledButton { observe } => {
+                let styled = matches!(kind, Kind::StyledButton { .. });
+                let events = events.clone();
+                let callback = Box::new(move |change| match change {
+                    Some(change) => events.interaction(id, change),
+                    None => events.press(id),
+                });
+                // SAFETY: Called on the main thread. The binding drops before the button.
+                let (ptr, binding) =
+                    unsafe { rnkit_swift::press::Binding::create(observe, styled, callback) };
+                // SAFETY: Swift returns an owned subclass of the platform button.
+                let view = unsafe { Retained::from_raw(ptr.cast()) }.unwrap();
+                Self::Pressable { binding, view }
+            }
+            Kind::Scroll(spec) => {
+                let events = events.clone();
+                let callback = spec.observe.then(|| {
+                    Box::new(move |offset, maximum| events.scroll(id, offset, maximum))
+                        as Box<dyn Fn(u32, u32)>
+                });
+                // SAFETY: Called on the main thread. The binding drops first.
+                let (ptr, binding) = unsafe {
+                    rnkit_swift::scroll::Binding::create(
+                        spec.axis == Axis::Horizontal,
+                        spec.indicators,
+                        spec.ios.bounces,
+                        spec.ios.directional_lock,
+                        callback,
+                    )
+                };
+                // SAFETY: rnkit_scroll_create returns a retained UIScrollView subclass.
+                let view = unsafe { Retained::<UIScrollView>::from_raw(ptr.cast()) }.unwrap();
+                if !spec.ios.delays_content_touches {
+                    view.setDelaysContentTouches(false);
+                }
+                if !spec.ios.can_cancel_content_touches {
+                    view.setCanCancelContentTouches(false);
+                }
+                Self::Scroll { view, binding }
+            }
+            Kind::Overlay => Self::Overlay(rnkit_apple::overlay::Overlay::new(mtm, layout.padding)),
+            Kind::Stack(axis) => Self::Stack(Stack::new(mtm, axis, layout)),
+            Kind::Text => {
+                let label = if layout.min_height > 0 || layout.grow > 0 || layout.fill_height {
+                    // SAFETY: Called on the main thread. Swift transfers a retained UILabel.
+                    unsafe {
+                        Retained::<UILabel>::from_raw(rnkit_swift::label_with_height().cast())
+                    }
+                    .expect("native label")
+                } else {
+                    UILabel::new(mtm)
+                };
+                default_label(&label);
+                Self::Label(label)
+            }
+            Kind::TextField(hint) => Self::Field(input::Field::new(mtm, &hint, id, events.clone())),
+            Kind::Button => {
+                let button = UIButton::buttonWithType(UIButtonType::System, mtm);
+                system_button(&button);
+                if let Some(label) = button.titleLabel() {
+                    // SAFETY: UIKit provides a non-null preferred 15pt style.
+                    unsafe {
+                        label.setFont(Some(&UIFont::preferredFontForTextStyle(
+                            UIFontTextStyleSubheadline,
+                        )));
+                    }
+                    label.setAdjustsFontForContentSizeCategory(true);
+                }
+                let target = Self::connect(&button, id, events);
+                Self::Button(button, Some(target))
+            }
+            Kind::Native(create) => {
+                #[cfg(feature = "canvas")]
+                if let Some(surface) = create.get::<rnkit_canvas::Surface>() {
+                    let target = events.clone();
+                    let input = Box::new(move |batch: rnkit_platform::PointerBatch| {
+                        target.pointer(id, batch)
+                    });
+                    // SAFETY: Main-thread creation, and binding drops before the +1 view.
+                    let (raw, binding) =
+                        unsafe { rnkit_swift::canvas::Binding::create(surface, input) };
+                    // SAFETY: The bridge returns an owned native view.
+                    let view = unsafe { Retained::from_raw(raw.cast()) }.expect("native canvas");
+                    return Self::Canvas { binding, view };
+                }
+                if let Some(frame) = create.get::<rnkit_image::Frame>() {
+                    // SAFETY: Controls are created on the UI thread. Field order
+                    // drops the subscription before the retained view.
+                    let (ptr, binding) = unsafe { rnkit_swift::image::Binding::create(frame) };
+                    // SAFETY: Swift transfers a +1 native view.
+                    let view = unsafe { Retained::from_raw(ptr.cast()) }.unwrap();
+                    return Self::Image { binding, view };
+                }
+                if let Some(source) = create.get::<rnkit_list::Source>() {
+                    // SAFETY: The main-thread control owns the mount and the
+                    // +1 native view in that drop order.
+                    let (raw, mount) = unsafe { rnkit_swift::list::create(source, bind_row) };
+                    // SAFETY: Swift returns an owned subclass of the platform view.
+                    let view = unsafe { Retained::from_raw(raw.cast()) }.unwrap();
+                    return Self::List {
+                        _mount: mount,
+                        view,
+                    };
+                }
+                let create = create.get::<Create>().expect("a view declared for UIKit");
+                Self::Native((create.0)(mtm))
+            }
+        }
+    }
+
+    fn connect(button: &UIButton, id: ViewId, events: &EventSink) -> Retained<ButtonTarget> {
+        let target = ButtonTarget::new(button.mtm(), events.clone(), id);
+        // SAFETY: ButtonTarget implements this selector and is retained until disconnect.
+        unsafe {
+            button.addTarget_action_forControlEvents(
+                Some(&target),
+                sel!(rnkitPress:),
+                UIControlEvents::PrimaryActionTriggered,
+            );
+        }
+        target
+    }
+
+    fn disconnect(&mut self) {
+        if let Self::Pressable { binding, .. } = self {
+            binding.disconnect();
+        }
+        if let Self::Button(button, target) = self {
+            let Some(target) = target.take() else { return };
+            // SAFETY: This is the target and selector installed in connect.
+            unsafe {
+                button.removeTarget_action_forControlEvents(
+                    Some(&target),
+                    Some(sel!(rnkitPress:)),
+                    UIControlEvents::PrimaryActionTriggered,
+                );
+            }
+        }
+    }
+}
+
+impl Drop for Control {
+    fn drop(&mut self) {
+        self.disconnect();
+    }
+}
+
+fn translate(view: &UIView, value: rnkit_layout::Point) {
+    let mut transform = view.transform();
+    transform.tx = value.x().into();
+    transform.ty = value.y().into();
+    view.setTransform(transform);
+}
+
+pub struct UIKit {
+    extensions: rnkit_swift::Extensions,
+    row: Option<reuse::Row>,
+    visible: Option<Retained<objc2_ui_kit::UILayoutGuide>>,
+    top: Option<ViewId>,
+    tab_bar: Option<tabs::Binding>,
+    root: Retained<UIView>,
+    pointers: HashMap<ViewId, rnkit_swift::pointer::Binding>,
+    motions: HashMap<ViewId, rnkit_swift::motion::Surface>,
+    timers: HashMap<ViewId, rnkit_swift::pointer::Timer>,
+    pages: HashMap<ViewId, rnkit_swift::page::Binding>,
+    controls: HashMap<ViewId, Control>,
+    groups: rnkit_apple::flex::Groups,
+    events: EventSink,
+}
+
+impl UIKit {
+    pub fn new(events: EventSink) -> Self {
+        let mtm = MainThreadMarker::new().expect("mount UIKit on the main thread");
+        let root = UIView::new(mtm);
+        // SAFETY: UIKit owns this UIView until after extension cleanup.
+        let extensions = unsafe {
+            rnkit_swift::Extensions::attach(std::ptr::from_ref(&*root).cast_mut().cast())
+        };
+        Self {
+            extensions,
+            root,
+            row: None,
+            visible: None,
+            top: None,
+            tab_bar: None,
+            controls: HashMap::new(),
+            pointers: HashMap::new(),
+            pages: HashMap::new(),
+            motions: HashMap::new(),
+            timers: HashMap::new(),
+            groups: Default::default(),
+            events,
+        }
+    }
+    pub fn root(&self) -> &UIView {
+        &self.root
+    }
+}
+
+// A cell owns one embedded native subtree. The collection remains in
+// charge of positioning, clipping and reusing the cell itself.
+extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u64 {
+    rnkit_list::bind_row(token, index as usize, |row| {
+        // SAFETY: Swift lends the cell's content view on the main thread.
+        let root = unsafe { Retained::retain(ptr.cast::<UIView>()) }?;
+        let host = rnkit_runtime::Host::new(|events| UIKit {
+            extensions: Default::default(),
+            row: Some(reuse::Row::open(&root)),
+            root,
+            visible: None,
+            top: None,
+            tab_bar: None,
+            events,
+            controls: HashMap::new(),
+            pointers: HashMap::new(),
+            pages: HashMap::new(),
+            motions: HashMap::new(),
+            timers: HashMap::new(),
+            groups: Default::default(),
+        });
+        host.mount(row);
+        host.with_runtime(|ui| {
+            let renderer = ui.renderer_mut();
+            renderer.row.as_mut().unwrap().finish(&renderer.controls);
+        });
+        Some(Box::new(move || {
+            host.close();
+            // A row can replace itself inside its own action. In that case close
+            // is queued, and the old tree must never overwrite its successor.
+            if host.is_closed() {
+                host.with_runtime(|ui| {
+                    let renderer = ui.renderer_mut();
+                    renderer.row.take().unwrap().save();
+                });
+            }
+        }))
+    })
+}
+
+impl Renderer for UIKit {
+    fn native_page_transition(&mut self, deck: ViewId, animated: bool) -> bool {
+        if self.top == Some(deck)
+            && let Some(bar) = &self.tab_bar
+        {
+            bar.animate_next.set(animated);
+            return true;
+        }
+        false
+    }
+    #[cfg(debug_assertions)]
+    fn native_class(&self, id: ViewId) -> Option<String> {
+        Some(
+            self.controls
+                .get(&id)?
+                .native_view()
+                .class()
+                .name()
+                .to_string_lossy()
+                .into_owned(),
+        )
+    }
+
+    fn host_closed(&mut self) {
+        self.extensions = Default::default();
+    }
+    fn animation_clock(&self) -> Option<rnkit_renderer::AnimationClock> {
+        rnkit_runtime::dispatch::install_main();
+        Some(rnkit_renderer::AnimationClock::native(|ms, tick| {
+            Some(Box::new(rnkit_swift::pointer::Timer::schedule(
+                ms,
+                move || tick(),
+            )))
+        }))
+    }
+    fn window_source(&self) -> Option<rnkit_layout::WindowSource> {
+        let root = self.root.clone();
+        Some(rnkit_layout::WindowSource::new(move |signal| {
+            let raw = std::ptr::from_ref(&*root).cast_mut().cast();
+            // SAFETY: The native host retains its main-thread root during installation.
+            unsafe { rnkit_swift::environment::Watch::new(raw, signal) }
+        }))
+    }
+    fn create(&mut self, id: ViewId, parent: Option<ViewId>, kind: Kind, layout: Layout) {
+        if let Some(row) = &mut self.row {
+            let container = parent.map_or(&*self.root, |p| self.controls[&p].native_view());
+            if let Some(control) = row.bind(id, container, &kind, layout, &self.events) {
+                if layout.grow > 0
+                    && let Some(parent) = parent
+                    && let Control::Stack(stack) = &self.controls[&parent]
+                {
+                    self.groups
+                        .attach(parent, control.view(), layout.grow, stack.axis(), true);
+                }
+                self.controls.insert(id, control);
+                return;
+            }
+        }
+        let floor = if matches!(
+            kind,
+            Kind::Button | Kind::StyledButton { .. } | Kind::TextField(_)
+        ) {
+            44
+        } else {
+            0
+        };
+        let control = Control::new(self.root.mtm(), id, kind, layout, &self.events);
+        if matches!(control, Control::Presentation { .. }) {
+            self.controls.insert(id, control);
+            return;
+        }
+        let view = control.view();
+        view.setTranslatesAutoresizingMaskIntoConstraints(false);
+        if let Control::Stack(stack) = &control {
+            stack.setSpacing(layout.gap.into());
+            if layout.padding > 0 {
+                let p = f64::from(layout.padding);
+                stack.setLayoutMargins(UIEdgeInsets {
+                    top: p,
+                    left: p,
+                    bottom: p,
+                    right: p,
+                });
+                stack.setLayoutMarginsRelativeArrangement(true);
+            }
+        }
+        let width = layout.min_width.max(floor);
+        let height = layout.min_height.max(floor);
+        let viewport = matches!(control, Control::Scroll { .. });
+        if (viewport && layout.grow == 0 && !layout.fill_width) || layout.fixed_width {
+            view.widthAnchor()
+                .constraintEqualToConstant(width.into())
+                .setActive(true);
+        } else if width > 0 {
+            view.widthAnchor()
+                .constraintGreaterThanOrEqualToConstant(width.into())
+                .setActive(true);
+        }
+        if (viewport && layout.grow == 0 && !layout.fill_height) || layout.fixed_height {
+            view.heightAnchor()
+                .constraintEqualToConstant(height.into())
+                .setActive(true);
+        } else if height > 0 {
+            view.heightAnchor()
+                .constraintGreaterThanOrEqualToConstant(height.into())
+                .setActive(true);
+        }
+        if let Some(parent) = parent {
+            match &self.controls[&parent] {
+                Control::Pressable { binding, .. } => {
+                    // SAFETY: Both objects belong to this native UI thread.
+                    unsafe { binding.attach(std::ptr::from_ref(view).cast_mut().cast()) };
+                }
+                Control::Presentation { binding, .. } => {
+                    // SAFETY: The renderer holds this native child during the call.
+                    unsafe { binding.mount(std::ptr::from_ref(view).cast_mut().cast()) };
+                }
+                Control::Scroll { binding, .. } => {
+                    // SAFETY: Both views belong to this main-thread renderer.
+                    unsafe { binding.attach(std::ptr::from_ref(view).cast_mut().cast()) };
+                }
+                Control::Stack(stack) => {
+                    stack.addArrangedSubview(view);
+                    let vertical = stack.axis() == objc2_ui_kit::UILayoutConstraintAxis::Vertical;
+                    if (vertical && layout.fill_width) || (!vertical && layout.fill_height) {
+                        if !stack.isLayoutMarginsRelativeArrangement() {
+                            stack.setLayoutMargins(UIEdgeInsets {
+                                top: 0.,
+                                left: 0.,
+                                bottom: 0.,
+                                right: 0.,
+                            });
+                            stack.setLayoutMarginsRelativeArrangement(true);
+                        }
+                        let g = stack.layoutMarginsGuide();
+                        let stretch = if vertical {
+                            view.widthAnchor().constraintEqualToAnchor(&g.widthAnchor())
+                        } else {
+                            view.heightAnchor()
+                                .constraintEqualToAnchor(&g.heightAnchor())
+                        };
+                        stretch.setPriority(999.);
+                        stretch.setActive(true);
+                    }
+                    if layout.grow > 0 {
+                        self.groups
+                            .attach(parent, view, layout.grow, stack.axis(), false);
+                    }
+                }
+                Control::Overlay(overlay) => overlay.add_sized(
+                    view,
+                    layout.placement.unwrap_or_default(),
+                    layout.insets,
+                    layout.fill_width,
+                    layout.fill_height,
+                ),
+                _ => unreachable!("expected a container"),
+            }
+        } else if self.row.is_some() {
+            self.root.addSubview(view);
+            if layout.fill_width {
+                view.widthAnchor()
+                    .constraintEqualToAnchor(&self.root.widthAnchor())
+                    .setActive(true);
+            }
+            if layout.fill_height {
+                view.heightAnchor()
+                    .constraintEqualToAnchor(&self.root.heightAnchor())
+                    .setActive(true);
+            }
+            view.centerXAnchor()
+                .constraintEqualToAnchor(&self.root.centerXAnchor())
+                .setActive(true);
+            view.centerYAnchor()
+                .constraintEqualToAnchor(&self.root.centerYAnchor())
+                .setActive(true);
+        } else {
+            self.top = Some(id);
+            self.root.addSubview(view);
+            let guide = self.root.safeAreaLayoutGuide();
+            if layout.fill_width {
+                view.widthAnchor()
+                    .constraintEqualToAnchor(&guide.widthAnchor())
+                    .setActive(true);
+            }
+            view.centerXAnchor()
+                .constraintEqualToAnchor(&guide.centerXAnchor())
+                .setActive(true);
+            // UIKit animates the docked keyboard guide with the IME.
+            // Center in the visible region without a Rust layout pass.
+            let vertical = if objc2::available!(ios = 15.0) {
+                let area = objc2_ui_kit::UILayoutGuide::new(self.root.mtm());
+                self.root.addLayoutGuide(&area);
+                area.topAnchor()
+                    .constraintEqualToAnchor(&guide.topAnchor())
+                    .setActive(true);
+                area.bottomAnchor()
+                    .constraintEqualToAnchor(&self.root.keyboardLayoutGuide().topAnchor())
+                    .setActive(true);
+                self.visible = Some(area.clone());
+                area
+            } else {
+                guide
+            };
+            if layout.fill_height {
+                view.heightAnchor()
+                    .constraintEqualToAnchor(&vertical.heightAnchor())
+                    .setActive(true);
+            }
+            view.centerYAnchor()
+                .constraintEqualToAnchor(&vertical.centerYAnchor())
+                .setActive(true);
+        }
+        self.controls.insert(id, control);
+    }
+    fn configure(&mut self, id: ViewId, _slot: usize, hook: &Hook) {
+        if let Some(transition) = hook.get::<rnkit_core::PageTransition>() {
+            // A system stack consumes the intent on its next visible page.
+            // An embedded stack has no navigation controller of its own.
+            if !self.native_page_transition(id, true) {
+                let direction = match transition.0 {
+                    rnkit_core::VisitKind::Push => 1,
+                    rnkit_core::VisitKind::Back => -1,
+                    _ => 0,
+                };
+                let deck = std::ptr::from_ref(self.controls[&id].view())
+                    .cast_mut()
+                    .cast();
+                // SAFETY: The renderer owns this live UIKit view on the main thread.
+                unsafe { rnkit_swift::page::transition(deck, direction) };
+            }
+            return;
+        }
+        if let Some(message) = hook.get::<rnkit_platform::bars::Bars>() {
+            if self.top == Some(id) {
+                tabs::receive(
+                    &mut self.tab_bar,
+                    &self.root,
+                    self.controls[&id].view(),
+                    id,
+                    message,
+                    self.events.clone(),
+                );
+            }
+            return;
+        }
+        if let Some(bar) = hook.get::<tabs::Install>() {
+            assert_eq!(self.top, Some(id), "tab bar requires a root view");
+            self.tab_bar = Some(tabs::Binding::mount(
+                &self.root,
+                self.controls[&id].view(),
+                bar,
+                self.events.clone(),
+            ));
+            return;
+        }
+        if let Some(icon) = hook.get::<tabs::ActionIcon>() {
+            if let Some(bar) = &self.tab_bar {
+                bar.update_icon(icon)
+            }
+            return;
+        }
+        if let Some(index) = hook.get::<tabs::Selection>() {
+            if let Some(bar) = &self.tab_bar {
+                bar.select(index.0);
+            }
+            return;
+        }
+        if let Some(info) = hook.get::<rnkit_renderer::Accessibility>() {
+            if let Some(change) = self.row.as_mut().and_then(|r| r.changes(id)) {
+                change.accessibility |= info.flags();
+            }
+            let view = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            // SAFETY: Renderer-owned view, borrowed synchronously on the UI thread.
+            unsafe { rnkit_swift::accessibility(view, info) }
+            return;
+        }
+        if let Some(settings) = hook.get::<rnkit_renderer::ContentLayout>() {
+            use rnkit_layout::Position;
+            let p = settings.padding;
+            match self.controls.get_mut(&id).expect("container") {
+                Control::Overlay(overlay) => {
+                    // Asymmetric insets are part of this overlay's constraints.
+                    // Drop the old children before attaching with new insets.
+                    if let Some(row) = &mut self.row {
+                        row.discard();
+                    }
+                    overlay.set_content_insets(p)
+                }
+                Control::Stack(stack) => {
+                    if let Some(change) = self.row.as_mut().and_then(|r| r.changes(id))
+                        && change.unchanged(reuse::Format::Stack(*settings))
+                    {
+                        return;
+                    }
+                    stack.setSpacing(settings.gap.into());
+                    // UIKit aliases leading/trailing to top/bottom in a row.
+                    stack.setAlignment(match settings.align {
+                        Position::Start => UIStackViewAlignment::Leading,
+                        Position::End => UIStackViewAlignment::Trailing,
+                        Position::Center => UIStackViewAlignment::Center,
+                    });
+                    stack.setDirectionalLayoutMargins(objc2_ui_kit::NSDirectionalEdgeInsets {
+                        top: p.top.into(),
+                        leading: p.start.into(),
+                        bottom: p.bottom.into(),
+                        trailing: p.end.into(),
+                    });
+                    stack.setLayoutMarginsRelativeArrangement(true);
+                }
+                _ => unreachable!("container settings"),
+            }
+            return;
+        }
+        if let Some(layers) = hook.get::<rnkit_renderer::Decoration>() {
+            if let Some(change) = self.row.as_mut().and_then(|r| r.changes(id)) {
+                change.decorated = true;
+            }
+            let view = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            // SAFETY: This container belongs to the renderer on the UI thread.
+            unsafe { rnkit_swift::decoration(view, layers.wire()) }
+            return;
+        }
+        if let Some(style) = hook.get::<rnkit_renderer::TextStyle>() {
+            if let Some(change) = self.row.as_mut().and_then(|r| r.changes(id))
+                && change.unchanged(reuse::Format::Label(*style))
+            {
+                return;
+            }
+            let Control::Label(label) = &self.controls[&id] else {
+                return;
+            };
+            let view = std::ptr::from_ref(&**label).cast_mut().cast();
+            // SAFETY: A label of the correct class is retained by the renderer.
+            unsafe { rnkit_swift::typography(view, style.wire()) }
+            return;
+        }
+        if let Some(&command) = hook.get::<rnkit_renderer::FieldCommand>() {
+            if command == rnkit_renderer::FieldCommand::EnableSubmit {
+                if let Some(Control::Field(field)) = self.controls.get_mut(&id) {
+                    field.enable_submit();
+                }
+                return;
+            }
+            let view = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            // SAFETY: The renderer owns this native view on the UI thread.
+            unsafe { rnkit_swift::area::field_command(view, command as u8) };
+            return;
+        }
+        if let Some(&probe) = hook.get::<rnkit_renderer::MotionProbe>() {
+            self.motions
+                .get_mut(&id)
+                .expect("initial motion")
+                .bind(probe);
+            return;
+        }
+        if let Some(motion) = hook.get::<rnkit_renderer::Motion>() {
+            let view = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            let surface = self.motions.entry(id).or_insert_with(|| {
+                // SAFETY: A main-thread view lives until its motion surface is removed.
+                unsafe { rnkit_swift::motion::Surface::attach(view) }
+            });
+            surface.apply(*motion);
+            return;
+        }
+        if let Some(page) = hook.get::<rnkit_renderer::PageState>() {
+            if let Some(bar) = &self.tab_bar
+                && self.top == Some(page.container)
+            {
+                if page.visible {
+                    bar.show(self.controls[&id].view(), id, page);
+                }
+                return;
+            }
+            self.pages.remove(&id);
+            if page.visible {
+                let Control::Overlay(deck) = &self.controls[&page.container] else {
+                    unreachable!("page container")
+                };
+                deck.restore_page(self.controls[&id].view());
+            }
+            let sink = self.events.clone();
+            let view = |id: ViewId| {
+                std::ptr::from_ref(self.controls[&id].view())
+                    .cast_mut()
+                    .cast()
+            };
+            let root = std::ptr::from_ref(&*self.root).cast_mut().cast();
+            let previous = page
+                .previous
+                .filter(|_| page.system_back && page.dismissible)
+                .map(view)
+                .unwrap_or_default();
+            // SAFETY: The renderer retains these native views on the UI thread.
+            let binding = unsafe {
+                rnkit_swift::page::Binding::set(
+                    root,
+                    view(page.container),
+                    view(id),
+                    previous,
+                    page.visible,
+                    &page.title,
+                    move || sink.press(id),
+                )
+            };
+            if let Some(binding) = binding {
+                self.pages.insert(id, binding);
+            }
+            return;
+        }
+        if let Some(target) = hook.get::<rnkit_platform::PointerTarget>() {
+            let native = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            let sink = self.events.clone();
+            let send = Box::new(move |batch: rnkit_platform::PointerBatch| sink.pointer(id, batch));
+            // SAFETY: This view lives on the main thread until after its input binding drops.
+            let binding =
+                unsafe { rnkit_swift::pointer::Binding::attach(native, target.capture, send) };
+            self.pointers.insert(id, binding);
+            return;
+        }
+        if let Some(&timer) = hook.get::<rnkit_platform::GestureTimer>() {
+            let sink = self.events.clone();
+            self.timers.insert(
+                id,
+                rnkit_swift::pointer::Timer::schedule(timer.after_ms, move || {
+                    sink.pointer(id, rnkit_platform::PointerBatch::Timer(timer.token))
+                }),
+            );
+            return;
+        }
+        #[cfg(feature = "canvas")]
+        if let Some(scene) = hook.get::<rnkit_canvas::Scene>() {
+            let Some(Control::Canvas { binding, .. }) = self.controls.get_mut(&id) else {
+                unreachable!()
+            };
+            return binding.set(scene);
+        }
+        if let Some(source) = hook.get::<rnkit_image::Source>() {
+            let Some(Control::Image { binding, .. }) = self.controls.get_mut(&id) else {
+                unreachable!()
+            };
+            return binding.set(source);
+        }
+        if let Some(row) = &mut self.row {
+            // Native code must observe the current declaration only.
+            row.finish(&self.controls);
+            row.discard();
+        }
+        let configure = hook
+            .get::<Configure>()
+            .expect("a closure over a UIKit view");
+        (configure.0)(self.controls[&id].native_view());
+    }
+    fn scroll_to(&mut self, id: ViewId, target: rnkit_renderer::ScrollTarget) {
+        let Control::Scroll { binding, .. } = &self.controls[&id] else {
+            unreachable!("expected a viewport")
+        };
+        binding.jump(target.wire());
+    }
+    fn set_translation(&mut self, id: ViewId, value: rnkit_layout::Point) {
+        if let Some(m) = self.motions.get(&id) {
+            m.place(value.x(), value.y());
+        } else {
+            translate(self.controls[&id].view(), value);
+        }
+    }
+    fn set_paint(&mut self, id: ViewId, paint: Paint) {
+        if let Some(row) = &mut self.row {
+            row.painted(id, paint);
+        }
+        let control = &self.controls[&id];
+        if let Control::Pressable { binding, .. } = control
+            && binding.styled()
+        {
+            binding.paint(
+                paint.background.map_or(0, Color::argb),
+                paint.foreground.map_or(0, Color::argb),
+                paint.radius,
+            );
+            return;
+        }
+        if let Some(fill) = paint.background {
+            if let Control::Button(button, _) = control
+                && objc2::available!(ios = 26.0)
+                && button.configuration().is_some()
+            {
+                button.setConfiguration(None);
+            }
+            let view = control.view();
+            view.setBackgroundColor(Some(&native_color(fill)));
+            view.layer().setCornerRadius(paint.radius.into());
+        }
+        if let Some(color) = paint.foreground {
+            let argb = color.argb();
+            let color = native_color(color);
+            match control {
+                Control::Presentation { .. } => {}
+                Control::Area { binding, .. } => binding.ink(argb),
+                // SAFETY: UILabel requires a non-nil UIColor. This is a retained color.
+                Control::Label(label) => unsafe { label.setTextColor(Some(&color)) },
+                Control::Field(field) => field.view.setTextColor(Some(&color)),
+                Control::Button(button, _) => {
+                    if objc2::available!(ios = 26.0)
+                        && let Some(config) = button.configuration()
+                    {
+                        config.setBaseForegroundColor(Some(&color));
+                        button.setConfiguration(Some(&config));
+                    } else {
+                        button.setTitleColor_forState(Some(&color), UIControlState::Normal);
+                    }
+                }
+                #[cfg(feature = "canvas")]
+                Control::Canvas { .. } => unreachable!("foreground on a canvas"),
+                Control::Stack(_)
+                | Control::Level { .. }
+                | Control::Pressable { .. }
+                | Control::Scroll { .. }
+                | Control::Overlay(_)
+                | Control::Image { .. }
+                | Control::List { .. }
+                | Control::Native(_) => {
+                    unreachable!("foreground on a view")
+                }
+            }
+        }
+    }
+
+    fn set_text(&mut self, id: ViewId, value: &str) {
+        if let Control::Area { binding, .. } = &self.controls[&id] {
+            return binding.write(value);
+        }
+        let text = NSString::from_str(value);
+        match &self.controls[&id] {
+            Control::Button(button, _) => {
+                button.setTitle_forState(Some(&text), UIControlState::Normal)
+            }
+            Control::Field(field) => field.write(value, &text),
+            Control::Label(label) => label.setText(Some(&text)),
+            Control::Presentation { binding, .. } => binding.title(value),
+            Control::Area { .. } => unreachable!(),
+            Control::Level { binding, .. } => binding.label(value),
+            Control::Pressable { binding, .. } => binding.label(value),
+            #[cfg(feature = "canvas")]
+            Control::Canvas { .. } => unreachable!("text on a canvas"),
+            Control::Stack(_)
+            | Control::Scroll { .. }
+            | Control::Overlay(_)
+            | Control::Image { .. }
+            | Control::List { .. }
+            | Control::Native(_) => {
+                unreachable!("expected a label or button")
+            }
+        }
+    }
+    fn show_presentation(&mut self, id: ViewId) {
+        let Control::Presentation { binding, .. } = &self.controls[&id] else {
+            unreachable!()
+        };
+        // SAFETY: This main-thread renderer retains the window content view.
+        unsafe { binding.show(Retained::as_ptr(&self.root).cast_mut().cast()) };
+    }
+    fn set_level(&mut self, id: ViewId, value: u16) {
+        let Control::Level { binding, .. } = &self.controls[&id] else {
+            unreachable!("expected a value control")
+        };
+        binding.set(value);
+    }
+    fn set_enabled(&mut self, id: ViewId, enabled: bool) {
+        if let Control::Level { binding, .. } = &self.controls[&id] {
+            binding.enable(enabled);
+            return;
+        }
+        if let Control::Pressable { view, .. } = &self.controls[&id] {
+            view.setEnabled(enabled);
+            return;
+        }
+        let Control::Button(button, _) = &self.controls[&id] else {
+            unreachable!("expected a button")
+        };
+        button.setEnabled(enabled);
+    }
+    fn remove(&mut self, id: ViewId) {
+        self.motions.remove(&id);
+        self.pages.remove(&id);
+        self.timers.remove(&id);
+        self.pointers.remove(&id);
+        self.groups.remove(id);
+        let control = self.controls.remove(&id).expect("missing UIKit view");
+        if let Some(row) = &mut self.row {
+            row.release(id, control);
+            return;
+        }
+        control.view().removeFromSuperview();
+        if self.top == Some(id) {
+            self.tab_bar = None;
+            self.top = None;
+            if let Some(area) = self.visible.take() {
+                self.root.removeLayoutGuide(&area);
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+/target/
+**/.gradle/
+/hosts/android/build/
+/hosts/android/.kotlin/
+/hosts/windows/bin/
+/hosts/windows/obj/
+/hosts/ios/App.xcodeproj/project.xcworkspace/
+**/xcuserdata/
+**/local.properties
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+.env
+.env.*
+.DS_Store

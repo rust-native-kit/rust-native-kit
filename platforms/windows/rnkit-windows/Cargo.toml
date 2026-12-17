@@ -1,0 +1,55 @@
+[package]
+name = "rnkit-windows"
+description = "WinUI 3 adapter for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The COM implementation macro in the Windows integration tests expands
+# to unsafe methods. The thread-bound storage itself forbids unsafe code.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[dependencies]
+rnkit-thread-bound.workspace = true
+
+[features]
+live = ["rnkit-runtime/live"]
+windows-controls = ["rnkit-windows-sdk/UI_Xaml_Controls"]
+canvas = ["dep:rnkit-canvas", "rnkit-windows-sdk/UI_Xaml_Shapes"]
+
+[target.'cfg(windows)'.dependencies]
+rnkit-layout.workspace = true
+rnkit-renderer.workspace = true
+rnkit-runtime.workspace = true
+rnkit-platform.workspace = true
+rnkit-view.workspace = true
+rnkit-list.workspace = true
+rnkit-image.workspace = true
+rnkit-canvas = { workspace = true, optional = true }
+rnkit-list-bridge.workspace = true
+windows-core.workspace = true
+windows = { workspace=true, features=["UI_ViewManagement"] }
+windows-numerics.workspace = true
+windows-time.workspace = true
+rnkit-windows-sdk = { workspace = true, features = [
+    "UI_Text",
+    "UI_Xaml_Automation",
+    "System",
+    "UI_Core",
+    "UI_Dispatching",
+    "UI_Xaml_Input",
+    "UI_Input",
+    "_rnkit_controls",
+    "UI_Xaml_Media",
+    "UI_Xaml_Markup",
+    "UI_Xaml_Media_Animation",
+] }
+
+[target.'cfg(windows)'.dev-dependencies]
+rnkit-windows-sdk = { workspace = true, features = ["UI_Xaml_Input"] }

@@ -1,0 +1,20 @@
+[package]
+name = "rnkit-navigation"
+description = "Navigation stacks, tabs and presentations for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-layout.workspace = true
+rnkit-core.workspace = true
+rnkit-lifecycle.workspace = true
+rnkit-view.workspace = true
+rnkit-reactive.workspace = true
+
+[target.'cfg(rnkit_vm_guest)'.dependencies]
+serde_json = "1"

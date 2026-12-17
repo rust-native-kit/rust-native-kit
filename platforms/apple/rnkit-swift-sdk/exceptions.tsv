@@ -1,0 +1,126 @@
+# Reduced from Apple SDK 27.2 compiler diagnostics. Each entry is one getter, setter or method.
+# platform	entry	constraint or reason
+# AVFoundation.AVError.device
+both	rnkit_sw_53355c4765e840fd	superseded overlay signature
+# AVFoundation.AVError.mediaType
+both	rnkit_sw_fe7483039dddf4fa	superseded overlay signature
+# AVSystemRouting.AVSystemRoutingError.Code.init(rawValue:)
+ios	rnkit_sw_a714b418626f5693	no Swift member
+# AVSystemRouting.AVSystemRoutingError.connectionFailed
+ios	rnkit_sw_f62fb56098659d2b	no Swift member
+# AVSystemRouting.AVSystemRoutingError.errorCode
+ios	rnkit_sw_57e23e5612130b5c	no Swift member
+# AVSystemRouting.AVSystemRoutingError.errorDomain
+ios	rnkit_sw_8d179fa8014a8ac9	no Swift member
+# AppIntents.EmptySnippetIntent.isDiscoverable
+both	rnkit_sw_606a8890bb9a3e31	Swift concurrency isolation
+# AppIntents.EmptySnippetIntent.isDiscoverable setter
+both	rnkit_sw_dd5a8c1d7936a73b	Swift concurrency isolation
+# AppIntents.IntentCollectionSize.init(exactly:)
+both	rnkit_sw_9c2354a77872cbd9	compiler literal required
+# AppIntents.IntentCollectionSize.init(min:max:)
+both	rnkit_sw_4a7fb30422caa087	compiler literal required
+# AppIntents.String.IntentInputOptions.init(keyboardType:capitalizationType:multiline:autocorrect:smartQuotes:smartDashes:)
+both	rnkit_sw_0c222ecdafffcd7c	compiler literal required
+# AppIntents.StringSearchScope.typeDisplayRepresentation
+both	rnkit_sw_fac9d01eff790774	Swift concurrency isolation
+# AppIntents.StringSearchScope.typeDisplayRepresentation setter
+both	rnkit_sw_f0c26467553f791c	Swift concurrency isolation
+# AppIntents.VideoCategory.typeDisplayRepresentation
+both	rnkit_sw_6c01e00c485c436c	Swift concurrency isolation
+# AppIntents.VideoCategory.typeDisplayRepresentation setter
+both	rnkit_sw_0c1d9878625c1564	Swift concurrency isolation
+# AppKit.AttributeScopes.AppKitAttributes.AdaptiveImageGlyphAttribute.inheritedByAddedText
+macos	rnkit_sw_30d92df531eddfea	Swift concurrency isolation
+# AppKit.AttributeScopes.AppKitAttributes.AdaptiveImageGlyphAttribute.inheritedByAddedText setter
+macos	rnkit_sw_fc9b220ade7b9bde	Swift concurrency isolation
+# AppKit.NSItemBadge.indicator
+macos	rnkit_sw_532a88564f47e393	Swift concurrency isolation
+# AppKit.NSItemBadge.indicator setter
+macos	rnkit_sw_4e65e03869132721	Swift concurrency isolation
+# CloudKit.CKRecordParentKey
+both	rnkit_sw_65b9f91cf0da32e2	renamed in Swift
+# CloudKit.CKRecordShareKey
+both	rnkit_sw_963a27f752b25e00	renamed in Swift
+# CloudKit.CKRecordTypeShare
+both	rnkit_sw_c70b98b710953c42	renamed in Swift
+# CloudKit.CKRecordTypeUserRecord
+both	rnkit_sw_77fece757c410e0d	renamed in Swift
+# CloudKit.CKRecordZoneDefaultName
+both	rnkit_sw_f04df9591e111d78	renamed in Swift
+# CloudKit.CKShareThumbnailImageDataKey
+both	rnkit_sw_19919f470dd6e289	renamed in Swift
+# CloudKit.CKShareTitleKey
+both	rnkit_sw_8858b92919f01116	renamed in Swift
+# CloudKit.CKShareTypeKey
+both	rnkit_sw_b845d4e5d6d6e66d	renamed in Swift
+# FoundationModels.LanguageModelSession.transcript setter
+both	rnkit_sw_210fe2681c7a17ef	since=27.0
+# PhotosUI.PHPickerMode.compact
+both	rnkit_sw_2dae85902c9fdac4	Swift concurrency isolation
+# PhotosUI.PHPickerMode.compact setter
+both	rnkit_sw_fcdc6f02fd35c40c	Swift concurrency isolation
+# RealityFoundation.CustomMaterial.supportsMutableUniformsResources
+both	rnkit_sw_98ca2244d5a0860b	Swift concurrency isolation
+# RealityFoundation.CustomMaterial.supportsMutableUniformsResources setter
+both	rnkit_sw_aa4a010818b34649	Swift concurrency isolation
+# Swift.String.characters
+both	rnkit_sw_32afd163b50c413c	unavailable in Swift
+# Swift.String.characters setter
+both	rnkit_sw_5e48710a8285e654	unavailable in Swift
+# Swift.Substring.characters
+both	rnkit_sw_66fe1e75ebd8e33c	unavailable in Swift
+# Swift.Substring.characters setter
+both	rnkit_sw_13e4ac119d21bc54	unavailable in Swift
+# Swift.UnsafeMutableRawBufferPointer.allocate(count:)
+both	rnkit_sw_4db80d09d5156083	renamed in Swift
+# Swift.UnsafeMutableRawPointer.allocate(bytes:alignedTo:)
+both	rnkit_sw_6db4ca2af285afc5	renamed in Swift
+# Swift.UnsafeMutableRawPointer.copyBytes(from:count:)
+both	rnkit_sw_89967a58dc064ba4	renamed in Swift
+# Swift.UnsafeMutableRawPointer.deallocate(bytes:alignedTo:)
+both	rnkit_sw_99d2319821052c65	renamed in Swift
+# SwiftUICore.EnvironmentValues.openURL setter
+ios	rnkit_sw_094424d8070028a0	since=15.0
+macos	rnkit_sw_094424d8070028a0	since=12.0
+# SwiftUICore.GraphicsContext.environment setter
+ios	rnkit_sw_c39a4d058a8cea08	since=18.2
+macos	rnkit_sw_c39a4d058a8cea08	since=15.2
+# Synchronization.atomicMemoryFence(ordering:)
+both	rnkit_sw_53de3bbf139e3e1f	compiler literal required
+# UIKit.AttributeScopes.UIKitAttributes.AdaptiveImageGlyphAttribute.inheritedByAddedText
+ios	rnkit_sw_fb4f49108eadb988	Swift concurrency isolation
+# UIKit.AttributeScopes.UIKitAttributes.AdaptiveImageGlyphAttribute.inheritedByAddedText setter
+ios	rnkit_sw_e51caffc3b2011c8	Swift concurrency isolation
+# UIKit.UIPrintJobFailedError
+ios	rnkit_sw_6c307919ddc3da9d	renamed in Swift
+# UIKit.UIPrintNoContentError
+ios	rnkit_sw_dddf6612470c63d7	renamed in Swift
+# UIKit.UIPrintUnknownImageFormatError
+ios	rnkit_sw_5fef5c6b542c1b4d	renamed in Swift
+# UIKit.UIPrintingNotAvailableError
+ios	rnkit_sw_274ce0eb8f6b11c9	renamed in Swift
+# WorkoutKit.PowerRangeAlert.metric setter
+ios	rnkit_sw_77f1650fb0e039d4	since=17.4
+# WorkoutKit.PowerThresholdAlert.metric setter
+ios	rnkit_sw_b2ee584cb661f636	since=17.4
+# os.Logger.critical(_:)
+both	rnkit_sw_b68c99f763d0815d	compiler literal required
+# os.Logger.debug(_:)
+both	rnkit_sw_3035689da0130266	compiler literal required
+# os.Logger.error(_:)
+both	rnkit_sw_c888764bf53bb87d	compiler literal required
+# os.Logger.fault(_:)
+both	rnkit_sw_ce7a884adcfa70c3	compiler literal required
+# os.Logger.info(_:)
+both	rnkit_sw_c73d06cc2c1d7636	compiler literal required
+# os.Logger.log(_:)
+both	rnkit_sw_6d8d1d7c7c3cbe37	compiler literal required
+# os.Logger.notice(_:)
+both	rnkit_sw_8f7891028e77bf7c	compiler literal required
+# os.Logger.trace(_:)
+both	rnkit_sw_644858b93e1cdbb4	compiler literal required
+# os.Logger.warning(_:)
+both	rnkit_sw_5221a18a303762b9	compiler literal required
+# os.os_log(_:)
+both	rnkit_sw_13db4c533b22f356	compiler literal required

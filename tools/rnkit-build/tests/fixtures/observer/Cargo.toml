@@ -1,0 +1,37 @@
+[package]
+name = "rnkit-example-observer"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[package.metadata.rnkit.extension]
+id = "dev.rnkit.observer"
+schema = 1
+
+[package.metadata.rnkit.extension.macos]
+sources = ["Observer.swift"]
+entry = "RnkitObserver"
+frameworks = ["AppKit"]
+minimum = "10.15"
+
+[package.metadata.rnkit.extension.ios]
+sources = ["Observer.swift"]
+entry = "RnkitObserver"
+frameworks = ["UIKit"]
+minimum = "16"
+
+[package.metadata.rnkit.extension.android]
+sources = ["Observer.kt"]
+entry = "dev.rnkit.example.Observer"
+minimum = "28"
+
+[package.metadata.rnkit.extension.windows]
+sources = ["Observer.cs"]
+entry = "RnkitExample.Observer"
+minimum = "10.0.19041"
+
+[package.metadata.rnkit.extension.web]
+sources = ["observer.js", "label.mjs"]
+entry = "observer.js"
+
+[workspace]

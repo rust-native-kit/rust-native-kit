@@ -1,0 +1,29 @@
+[package]
+name = "rnkit-live"
+description = "Development-only property updates on the UI thread"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-inspect.workspace = true
+rnkit-inspect-protocol.workspace = true
+rnkit-live-protocol.workspace = true
+rnkit-reactive.workspace = true
+rnkit-animation.workspace = true
+rnkit-style.workspace = true
+
+[target.'cfg(not(rnkit_vm_guest))'.dependencies]
+rnkit-dispatch.workspace = true
+
+[target.'cfg(all(target_arch="wasm32", target_os="unknown", not(rnkit_vm_guest)))'.dependencies]
+wasm-bindgen.workspace = true
+js-sys = "0.3"
+web-sys = { version="0.3", features=["Storage","Window"] }
+
+[target.'cfg(target_os="ios")'.dependencies]
+rnkit-live-protocol = { workspace = true, features = ["tunnel"] }

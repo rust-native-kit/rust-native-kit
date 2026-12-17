@@ -1,0 +1,1387 @@
+//! WinUI controls that Rust creates and changes itself, through the generated
+//! bindings of the Windows App SDK. No C# stands between a command and the
+//! control it changes.
+#[path = "decoration.rs"]
+mod decoration;
+use crate::Local;
+use rnkit_layout::{Axis, Position};
+use rnkit_platform::{Edit, PressChange, selection_after};
+use rnkit_renderer::{Color, Hook, Kind, Layout, Paint, commands::Command};
+use rnkit_view::{Native as NativeView, NativeHook, SizeExt};
+use rnkit_windows_sdk::{
+    Microsoft::UI::Xaml::{
+        Automation::AutomationProperties,
+        Controls::{
+            Button, Control, ControlTemplate, Grid, Orientation, Panel, Primitives::ButtonBase,
+            ProgressBar, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider, StackPanel,
+            TextBlock, TextBox, ToggleSwitch,
+        },
+        CornerRadius, DependencyProperty, DependencyPropertyChangedCallback, FocusState,
+        FrameworkElement, HorizontalAlignment,
+        Markup::XamlReader,
+        Media::SolidColorBrush,
+        TextAlignment, Thickness, UIElement, VerticalAlignment,
+    },
+    Windows::{Foundation::PropertyValue, UI::Color as Argb},
+};
+use std::cell::Cell;
+use std::{collections::HashMap, rc::Rc};
+use windows_core::{EventRevoker, HSTRING, Interface, Param, Result};
+
+type CreateFn = dyn Fn() -> Result<FrameworkElement>;
+type ConfigureFn = dyn Fn(&FrameworkElement) -> Result<()>;
+/// What [`native`] puts in a hook.
+struct Create(Box<CreateFn>);
+/// What [`NativeExt::with_native`] puts in a hook.
+struct Configure(Box<ConfigureFn>);
+
+/// Any WinUI element as a part of the screen, placed like the built-in
+/// controls: centered, at the size it asks for.
+///
+/// `create` runs once for every window that shows the view. Attach handlers
+/// there, with [`on_event`](crate::on_event).
+pub fn native<T>(create: impl Fn() -> Result<T> + 'static) -> NativeView
+where
+    T: Interface,
+    for<'a> &'a T: Param<FrameworkElement>,
+{
+    NativeView::new(Hook::new(Create(Box::new(move || create()?.cast()))))
+}
+
+/// Reach the WinUI control behind a view of the kit.
+pub trait NativeExt: SizeExt {
+    /// Lends the control that the kit created, after its declared properties
+    /// are set and before its children exist. A property that the
+    /// declaration also binds is written again when its state changes.
+    ///
+    /// # Panics
+    /// When the controls are created, if the control is not a `T`.
+    #[must_use]
+    fn with_native<T: Interface + 'static>(
+        mut self,
+        configure: impl Fn(&T) -> Result<()> + 'static,
+    ) -> Self {
+        let hook = Configure(Box::new(move |element| configure(&cast(element))));
+        let hook = NativeHook::Once(Hook::new(hook));
+        self.attributes().native.push(hook);
+        self
+    }
+
+    /// Like [`NativeExt::with_native`], and again whenever `value` changes:
+    /// how a control of the platform follows state. `value` is read like the
+    /// text of a label; `apply` writes it to the control.
+    #[must_use]
+    fn bind_native<T: Interface + 'static, V: PartialEq + 'static>(
+        mut self,
+        value: impl Fn() -> V + 'static,
+        apply: impl Fn(&T, &V) -> Result<()> + 'static,
+    ) -> Self {
+        let apply = Rc::new(apply);
+        let hook = NativeHook::bound(value, move |value| {
+            let apply = apply.clone();
+            Hook::new(Configure(Box::new(move |element| {
+                apply(&cast(element), &value)
+            })))
+        });
+        self.attributes().native.push(hook);
+        self
+    }
+}
+
+fn cast<T: Interface>(element: &FrameworkElement) -> T {
+    let name = std::any::type_name::<T>();
+    element
+        .cast()
+        .unwrap_or_else(|_| panic!("this view is not a {name}"))
+}
+impl<V: SizeExt> NativeExt for V {}
+
+fn jump(view: &ScrollViewer, horizontal: bool, target: rnkit_renderer::ScrollTarget) -> Result<()> {
+    view.UpdateLayout()?;
+    let max = if horizontal {
+        view.ScrollableWidth()?
+    } else {
+        view.ScrollableHeight()?
+    };
+    let offset = match target {
+        rnkit_renderer::ScrollTarget::End => max,
+        rnkit_renderer::ScrollTarget::Offset(n) => f64::from(n).min(max),
+    };
+    view.ChangeViewWithOptionalAnimation(
+        horizontal.then_some(offset),
+        (!horizontal).then_some(offset),
+        None,
+        true,
+    )?;
+    Ok(())
+}
+
+type Interaction = Rc<dyn Fn(u64, PressChange)>;
+
+// A stock template replaces local brushes in its disabled and pointer
+// states. A styled button keeps the native control and forwards the exact
+// colors chosen by its interaction bindings to the presenter. Rows on
+// one dispatcher share the parsed template until the last owner closes.
+fn action_template() -> Result<Rc<ControlTemplate>> {
+    thread_local! {
+        static TEMPLATE: std::cell::RefCell<std::rc::Weak<ControlTemplate>> =
+            const { std::cell::RefCell::new(std::rc::Weak::new()) };
+    }
+    if let Some(t) = TEMPLATE.with(|last| last.borrow().upgrade()) {
+        return Ok(t);
+    }
+    let xaml = HSTRING::from(include_str!("Action.xaml"));
+    let template = Rc::new(XamlReader::Load(&xaml)?.cast::<ControlTemplate>()?);
+    TEMPLATE.with(|last| last.replace(Rc::downgrade(&template)));
+    Ok(template)
+}
+
+struct ActionSurface {
+    button: Button,
+    _click: EventRevoker,
+    properties: Vec<(DependencyProperty, i64)>,
+}
+
+impl ActionSurface {
+    fn observe(&mut self, id: u64, notify: &Interaction) -> Result<()> {
+        for (kind, prop) in [
+            ButtonBase::IsPressedProperty()?,
+            ButtonBase::IsPointerOverProperty()?,
+            UIElement::FocusStateProperty()?,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let notify = Local::new(notify.clone());
+            let callback = DependencyPropertyChangedCallback::new(move |sender, _| {
+                if let Some(sender) = sender.as_ref()
+                    && let Some(send) = notify.try_get()
+                {
+                    let button = sender.cast::<Button>()?;
+                    let change = match kind {
+                        0 => {
+                            if button.IsPressed()? {
+                                PressChange::Down
+                            } else {
+                                PressChange::Up
+                            }
+                        }
+                        1 => {
+                            if button.IsPointerOver()? {
+                                PressChange::Enter
+                            } else {
+                                PressChange::Leave
+                            }
+                        }
+                        _ => {
+                            if button.FocusState()? != FocusState::Unfocused {
+                                PressChange::Focus
+                            } else {
+                                PressChange::Blur
+                            }
+                        }
+                    };
+                    send(id, change);
+                }
+                Ok(())
+            });
+            let key = self
+                .button
+                .RegisterPropertyChangedCallback(&prop, &callback)?;
+            self.properties.push((prop, key));
+        }
+        Ok(())
+    }
+}
+impl Drop for ActionSurface {
+    fn drop(&mut self) {
+        for (prop, key) in &self.properties {
+            let _ = self.button.UnregisterPropertyChangedCallback(prop, *key);
+        }
+    }
+}
+
+type Adjust = Rc<dyn Fn(u64, u16)>;
+
+enum ValueView {
+    Toggle(ToggleSwitch),
+    Slider(Slider),
+    Progress(ProgressBar),
+}
+
+struct Level {
+    view: ValueView,
+    writing: Rc<Cell<bool>>,
+    _event: Option<EventRevoker>,
+}
+impl Level {
+    fn create(
+        spec: rnkit_renderer::LevelSpec,
+        id: u64,
+        send: &Adjust,
+    ) -> Result<(Native, FrameworkElement)> {
+        use rnkit_renderer::LevelSpec;
+        let writing = Rc::new(Cell::new(false));
+        let (view, element, event) = match spec {
+            LevelSpec::Switch => {
+                let view = ToggleSwitch::new()?;
+                view.SetOnContent(None)?;
+                view.SetOffContent(None)?;
+                let callback = Local::new((writing.clone(), send.clone()));
+                let event = view.Toggled(move |sender, _| {
+                    if let Some(c) = callback.try_get()
+                        && !c.0.get()
+                        && let Some(sender) = sender.as_ref()
+                        && let Ok(n) = sender.cast::<ToggleSwitch>().and_then(|s| s.IsOn())
+                    {
+                        (c.1)(id, n.into());
+                    }
+                })?;
+                let element = view.cast()?;
+                (ValueView::Toggle(view), element, Some(event))
+            }
+            LevelSpec::Slider { min, max } => {
+                let view = Slider::new()?;
+                view.SetMaximum(max.into())?;
+                view.SetMinimum(min.into())?;
+                view.SetStepFrequency(1.)?;
+                let callback = Local::new((writing.clone(), send.clone()));
+                let event = view.ValueChanged(move |_, args| {
+                    if let Some(c) = callback.try_get()
+                        && !c.0.get()
+                        && let Some(args) = args.as_ref()
+                        && let Ok(n) = args.NewValue()
+                    {
+                        (c.1)(id, n.round() as u16);
+                    }
+                })?;
+                let element = view.cast()?;
+                (ValueView::Slider(view), element, Some(event))
+            }
+            LevelSpec::Progress { max } => {
+                let view = ProgressBar::new()?;
+                view.SetMaximum(max.into())?;
+                let element = view.cast()?;
+                (ValueView::Progress(view), element, None)
+            }
+        };
+        Ok((
+            Native::Level(Box::new(Self {
+                view,
+                writing,
+                _event: event,
+            })),
+            element,
+        ))
+    }
+    fn set(&self, n: u16) -> Result<()> {
+        self.writing.set(true);
+        let result = match &self.view {
+            ValueView::Toggle(v) => v.SetIsOn(n != 0),
+            ValueView::Slider(v) => v.SetValue2(n.into()),
+            ValueView::Progress(v) => v.SetValue2(n.into()),
+        };
+        self.writing.set(false);
+        result
+    }
+}
+
+enum Native {
+    Presentation(Box<crate::dialogs::Page>),
+    Level(Box<Level>),
+    Action(Box<ActionSurface>),
+    Scroll {
+        view: ScrollViewer,
+        horizontal: bool,
+        pending: Rc<Cell<Option<rnkit_renderer::ScrollTarget>>>,
+        _loaded: EventRevoker,
+        _changed: Option<EventRevoker>,
+    },
+    Stack(StackPanel, Axis, Position),
+    Weighted(Grid, Axis, Position),
+    Overlay(Grid),
+    // Keep a direct control reference for native hooks even when an outer
+    // grid handles the extra height and participates in parent layout.
+    Text(TextBlock, Option<FrameworkElement>),
+    Field {
+        view: TextBox,
+        _events: [EventRevoker; 3],
+        marked: Rc<Cell<bool>>,
+        submit: Option<EventRevoker>,
+    },
+    Styled(Box<ActionSurface>),
+    Button {
+        button: Button,
+        /// Takes the handler away when the button is removed.
+        _click: EventRevoker,
+    },
+    #[cfg(feature = "canvas")]
+    Canvas(Box<crate::canvas::Binding>),
+    Image(crate::image::Binding),
+    List {
+        _mount: rnkit_list::Mount,
+    },
+    Other,
+}
+
+/// One view of the kit and the element that shows it.
+struct Entry {
+    native: Native,
+    element: FrameworkElement,
+    parent: u64,
+}
+
+impl Entry {
+    fn control_view(&self) -> &FrameworkElement {
+        match &self.native {
+            Native::Text(_, Some(view)) => view,
+            _ => &self.element,
+        }
+    }
+}
+
+/// The controls of one window. Lives on the thread of that window.
+pub struct Views {
+    root: Panel,
+    controls: HashMap<u64, Entry>,
+    dialogs: Option<Box<crate::dialogs::Dialogs>>,
+    action_template: Option<Rc<ControlTemplate>>,
+    pressed: Rc<dyn Fn(u64)>,
+    adjust: Adjust,
+    interaction: Interaction,
+    pointer: crate::pointer::Input,
+    pointers: HashMap<u64, Vec<EventRevoker>>,
+    motions: HashMap<u64, crate::motion::Surface>,
+    timers: HashMap<u64, crate::pointer::Timer>,
+    pages: HashMap<u64, EventRevoker>,
+    scrolled: Rc<dyn Fn(u64, u32, u32)>,
+    edited: Rc<dyn Fn(u64, Edit)>,
+}
+
+impl Views {
+    /// `pressed` receives the id of a pressed button.
+    pub fn new(root: &Panel, pressed: impl Fn(u64) + 'static) -> Self {
+        Self {
+            root: root.clone(),
+            controls: HashMap::new(),
+            dialogs: None,
+            action_template: None,
+            pressed: Rc::new(pressed),
+            adjust: Rc::new(|_, _| {}),
+            interaction: Rc::new(|_, _| {}),
+            pointers: HashMap::new(),
+            motions: HashMap::new(),
+            timers: HashMap::new(),
+            pages: HashMap::new(),
+            pointer: Rc::new(|_, _| {}),
+            scrolled: Rc::new(|_, _, _| {}),
+            edited: Rc::new(|_, _| {}),
+        }
+    }
+
+    /// Install before applying the first create commands.
+    pub fn on_edit(mut self, edited: impl Fn(u64, Edit) + 'static) -> Self {
+        self.edited = Rc::new(edited);
+        self
+    }
+
+    pub fn on_adjust(mut self, f: impl Fn(u64, u16) + 'static) -> Self {
+        self.adjust = Rc::new(f);
+        self
+    }
+    pub fn on_interaction(mut self, handler: impl Fn(u64, PressChange) + 'static) -> Self {
+        self.interaction = Rc::new(handler);
+        self
+    }
+    pub fn on_pointer(
+        mut self,
+        handler: impl Fn(u64, rnkit_platform::PointerBatch) + 'static,
+    ) -> Self {
+        self.pointer = Rc::new(handler);
+        self
+    }
+    pub fn on_scroll(mut self, handler: impl Fn(u64, u32, u32) + 'static) -> Self {
+        self.scrolled = Rc::new(handler);
+        self
+    }
+    /// Applies the commands in order, up to the first one that Windows refuses.
+    pub fn apply(&mut self, commands: &[Command]) -> Result<()> {
+        for command in commands {
+            match command {
+                Command::Create(id, parent, kind, layout) => {
+                    self.create(*id, *parent, kind, *layout)?;
+                }
+                Command::Configure(id, hook)
+                    if hook.get::<rnkit_renderer::MotionProbe>().is_some() =>
+                {
+                    let element = &self.controls[id].element;
+                    let probe = *hook.get::<rnkit_renderer::MotionProbe>().unwrap();
+                    self.motions
+                        .get_mut(id)
+                        .expect("initial motion")
+                        .bind(element, probe);
+                }
+                Command::Configure(id, hook) if hook.get::<rnkit_renderer::Motion>().is_some() => {
+                    let element = &self.controls[id].element;
+                    self.motions
+                        .entry(*id)
+                        .or_default()
+                        .apply(element, *hook.get::<rnkit_renderer::Motion>().unwrap())?;
+                }
+                Command::Configure(id, hook)
+                    if hook.get::<rnkit_renderer::PageState>().is_some() =>
+                {
+                    self.page(*id, hook.get::<rnkit_renderer::PageState>().unwrap())?;
+                }
+                Command::Configure(id, hook)
+                    if hook.get::<rnkit_platform::PointerTarget>().is_some() =>
+                {
+                    let target = hook.get::<rnkit_platform::PointerTarget>().unwrap();
+                    let events = crate::pointer::bind(
+                        &self.control(*id).element,
+                        *id,
+                        &self.pointer,
+                        target.capture,
+                    )?;
+                    self.pointers.insert(*id, events);
+                }
+                Command::Configure(id, hook)
+                    if hook.get::<rnkit_platform::GestureTimer>().is_some() =>
+                {
+                    let t = hook.get::<rnkit_platform::GestureTimer>().unwrap();
+                    let timer = crate::pointer::Timer::schedule(*id, &self.pointer, *t)?;
+                    self.timers.insert(*id, timer);
+                }
+                #[cfg(feature = "canvas")]
+                Command::Configure(id, hook) if hook.get::<rnkit_canvas::Scene>().is_some() => {
+                    let Native::Canvas(binding) =
+                        &mut self.controls.get_mut(id).expect("canvas").native
+                    else {
+                        unreachable!()
+                    };
+                    binding.set(hook.get::<rnkit_canvas::Scene>().unwrap())?;
+                }
+                Command::Configure(id, hook) if hook.get::<rnkit_image::Source>().is_some() => {
+                    let entry = self.controls.get_mut(id).expect("image control");
+                    let Native::Image(binding) = &mut entry.native else {
+                        unreachable!()
+                    };
+                    binding.set(
+                        &entry.element,
+                        &self.root,
+                        hook.get::<rnkit_image::Source>().unwrap(),
+                    );
+                }
+                Command::Configure(id, hook) => {
+                    let configure = hook.get::<Configure>();
+                    let configure = configure.expect("a closure over a WinUI control");
+                    (configure.0)(self.control(*id).control_view())?;
+                }
+                Command::Show(id) => {
+                    if self.dialogs.is_none() {
+                        self.dialogs = Some(Box::new(crate::dialogs::Dialogs::new(
+                            &self.root,
+                            self.pressed.clone(),
+                        )?));
+                    }
+                    let Native::Presentation(page) = &self.controls[id].native else {
+                        unreachable!()
+                    };
+                    self.dialogs.as_mut().unwrap().push(page)?;
+                }
+                Command::Scroll(id, target) => {
+                    let Native::Scroll {
+                        view,
+                        horizontal,
+                        pending,
+                        ..
+                    } = &self.control(*id).native
+                    else {
+                        unreachable!()
+                    };
+                    if view.IsLoaded()? {
+                        jump(view, *horizontal, *target)?;
+                    } else {
+                        pending.set(Some(*target));
+                    }
+                }
+                Command::Translate(id, point) => {
+                    let element = &self.control(*id).element;
+                    let rtl = element.FlowDirection()?
+                        == rnkit_windows_sdk::Microsoft::UI::Xaml::FlowDirection::RightToLeft;
+                    element.SetTranslation(windows_numerics::Vector3 {
+                        x: if rtl { -point.x() } else { point.x() },
+                        y: point.y(),
+                        z: element.Translation()?.z,
+                    })?;
+                }
+                Command::Paint(id, paint) => self.paint(*id, *paint)?,
+                Command::Accessibility(id, info) => {
+                    use rnkit_windows_sdk::Microsoft::UI::Xaml::Automation::Peers::AutomationHeadingLevel;
+                    let entry = self.control(*id);
+                    let element = entry.control_view();
+                    if let Some(label) = &info.label {
+                        AutomationProperties::SetName(element, &HSTRING::from(label.as_str()))?;
+                    }
+                    if let Some(hint) = &info.hint {
+                        AutomationProperties::SetHelpText(element, &HSTRING::from(hint.as_str()))?;
+                    }
+                    if let Some(key) = &info.identifier {
+                        if let Native::Text(text, Some(_)) = &entry.native {
+                            // Without a background WinUI reports just the union of
+                            // the children, shrinking a 32-unit label to its glyphs.
+                            // Keep the requested bounds and a live accessible name.
+                            let frame: Grid = entry.element.cast()?;
+                            if frame.Background().is_err() {
+                                frame.SetBackground(&SolidColorBrush::CreateInstanceWithColor(
+                                    Argb::default(),
+                                )?)?;
+                            }
+                            AutomationProperties::SetLabeledBy(&entry.element, text)?;
+                        }
+                        AutomationProperties::SetAutomationId(
+                            &entry.element,
+                            &HSTRING::from(key.as_str()),
+                        )?;
+                    }
+                    if info.heading > 0 {
+                        AutomationProperties::SetHeadingLevel(
+                            element,
+                            AutomationHeadingLevel(i32::from(info.heading)),
+                        )?;
+                    }
+                }
+                Command::Content(id, settings) => {
+                    use decoration::adjust_padding;
+                    let p = settings.padding;
+                    let padding = Thickness {
+                        Left: p.start.into(),
+                        Top: p.top.into(),
+                        Right: p.end.into(),
+                        Bottom: p.bottom.into(),
+                    };
+                    match &mut self.controls.get_mut(id).expect("container").native {
+                        Native::Stack(panel, _, align) => {
+                            panel.SetPadding(adjust_padding(
+                                padding,
+                                -panel.BorderThickness()?.Left,
+                            ))?;
+                            panel.SetSpacing(settings.gap.into())?;
+                            *align = settings.align;
+                        }
+                        Native::Weighted(grid, axis, align) => {
+                            grid.SetPadding(adjust_padding(
+                                padding,
+                                -grid.BorderThickness()?.Left,
+                            ))?;
+                            match axis {
+                                Axis::Horizontal => grid.SetColumnSpacing(settings.gap.into())?,
+                                Axis::Vertical => grid.SetRowSpacing(settings.gap.into())?,
+                            }
+                            *align = settings.align;
+                        }
+                        Native::Overlay(grid) => {
+                            grid.SetPadding(adjust_padding(
+                                padding,
+                                -grid.BorderThickness()?.Left,
+                            ))?;
+                        }
+                        _ => unreachable!("container settings"),
+                    }
+                }
+                Command::Decoration(id, layers) => decoration::apply(self.control(*id), *layers)?,
+                Command::Typography(id, style) => {
+                    use rnkit_renderer::TextAlign;
+                    use rnkit_windows_sdk::{
+                        Microsoft::UI::Xaml::{TextTrimming, TextWrapping},
+                        Windows::UI::Text::FontWeight,
+                    };
+                    let Native::Text(text, inner) = &self.control(*id).native else {
+                        unreachable!()
+                    };
+                    if let Some(label) = inner {
+                        label.SetVerticalAlignment(match style.vertical {
+                            Position::Start => VerticalAlignment::Top,
+                            Position::Center => VerticalAlignment::Center,
+                            Position::End => VerticalAlignment::Bottom,
+                        })?;
+                    }
+                    text.SetFontSize(f64::from(style.size.max(1)))?;
+                    text.SetFontWeight(FontWeight {
+                        Weight: style.weight as u16,
+                    })?;
+                    text.SetTextAlignment(match style.alignment {
+                        TextAlign::Start => TextAlignment::Start,
+                        TextAlign::Center => TextAlignment::Center,
+                        TextAlign::End => TextAlignment::End,
+                    })?;
+                    text.SetMaxLines(i32::from(style.limit))?;
+                    text.SetTextWrapping(if style.limit == 1 {
+                        TextWrapping::NoWrap
+                    } else {
+                        TextWrapping::Wrap
+                    })?;
+                    text.SetTextTrimming(if style.truncate && style.limit > 0 {
+                        TextTrimming::CharacterEllipsis
+                    } else {
+                        TextTrimming::Clip
+                    })?;
+                }
+                Command::Field(id, command) => {
+                    use rnkit_renderer::FieldCommand;
+                    let Native::Field {
+                        view,
+                        marked,
+                        submit,
+                        ..
+                    } = &mut self.controls.get_mut(id).expect("field").native
+                    else {
+                        unreachable!()
+                    };
+                    if *command == FieldCommand::EnableSubmit {
+                        use rnkit_windows_sdk::Windows::System::VirtualKey;
+                        let action = Local::new((marked.clone(), self.pressed.clone()));
+                        let id = *id;
+                        *submit = Some(view.KeyDown(move |_, args| {
+                            if let Some(args) = args.as_ref()
+                                && !args.Handled().unwrap_or(true)
+                                && matches!(args.Key(), Ok(VirtualKey::Enter))
+                                && let Some(action) = action.try_get()
+                                && !action.0.get()
+                            {
+                                let _ = args.SetHandled(true);
+                                if !args.KeyStatus().is_ok_and(|k| k.WasKeyDown) {
+                                    (action.1)(id);
+                                }
+                            }
+                        })?);
+                    } else if *command == FieldCommand::Blur {
+                        if view.FocusState()? != FocusState::Unfocused {
+                            // Return focus to the panel rather than guessing a
+                            // successor and potentially opening another editor.
+                            let stop = self.root.IsTabStop()?;
+                            self.root.SetIsTabStop(true)?;
+                            let result = self.root.Focus(FocusState::Programmatic);
+                            self.root.SetIsTabStop(stop)?;
+                            result?;
+                        }
+                    } else if view.Focus(FocusState::Programmatic)?
+                        && *command == FieldCommand::SelectAll
+                    {
+                        view.SelectAll()?;
+                    }
+                }
+                Command::Level(id, n) => {
+                    let Native::Level(level) = &self.control(*id).native else {
+                        unreachable!()
+                    };
+                    level.set(*n)?;
+                }
+                Command::Text(id, value) => {
+                    let value = HSTRING::from(&**value);
+                    match &self.control(*id).native {
+                        Native::Presentation(page) => {
+                            page.title.replace(value);
+                        }
+                        Native::Level(_) => {
+                            AutomationProperties::SetName(&self.control(*id).element, &value)?
+                        }
+                        Native::Action(action) => {
+                            AutomationProperties::SetName(&action.button, &value)?
+                        }
+                        Native::Styled(action) => action
+                            .button
+                            .SetContent(&PropertyValue::CreateString(&value)?)?,
+                        Native::Button { button, .. } => {
+                            button.SetContent(&PropertyValue::CreateString(&value)?)?;
+                        }
+                        Native::Text(text, _) => text.SetText(&value)?,
+                        Native::Field { view, .. } => {
+                            let old = view.Text()?;
+                            if old != value {
+                                let start = view.SelectionStart()?.max(0) as usize;
+                                let end = start + view.SelectionLength()?.max(0) as usize;
+                                let (a, b) = selection_after(
+                                    &old.to_string_lossy(),
+                                    &value.to_string_lossy(),
+                                    start,
+                                    end,
+                                );
+                                view.SetText(&value)?;
+                                view.Select(a as i32, (b - a) as i32)?;
+                            }
+                        }
+                        #[cfg(feature = "canvas")]
+                        Native::Canvas(_) => unreachable!("text on a canvas"),
+                        Native::Scroll { .. }
+                        | Native::Stack(..)
+                        | Native::Weighted(..)
+                        | Native::Overlay(_)
+                        | Native::Image(_)
+                        | Native::Other
+                        | Native::List { .. } => {
+                            panic!("text on a view without text")
+                        }
+                    }
+                }
+                Command::Enabled(id, enabled) => {
+                    let control: Control = self.control(*id).element.cast()?;
+                    control.SetIsEnabled(*enabled)?;
+                }
+                Command::Remove(id) => self.remove(*id)?,
+            }
+        }
+        Ok(())
+    }
+
+    /// The control behind an id, for calls that the kit has no command for.
+    pub fn view(&self, id: u64) -> Option<&FrameworkElement> {
+        self.controls.get(&id).map(Entry::control_view)
+    }
+
+    /// Lets go of every control and empties the root. The logical state
+    /// stays in Rust.
+    pub fn clear(&mut self) -> Result<()> {
+        // The handlers of the buttons go with their controls.
+        self.pages.clear();
+        self.pointers.clear();
+        self.timers.clear();
+        self.dialogs.take();
+        self.controls.clear();
+        self.root.Children()?.Clear()
+    }
+
+    fn page(&mut self, id: u64, state: &rnkit_renderer::PageState) -> Result<()> {
+        use rnkit_windows_sdk::{Microsoft::UI::Xaml::Visibility, Windows::System::VirtualKey};
+        self.pages.remove(&id);
+        let element = &self.control(id).element;
+        element.SetVisibility(if state.visible {
+            Visibility::Visible
+        } else {
+            Visibility::Collapsed
+        })?;
+        if !state.title.is_empty() {
+            AutomationProperties::SetName(element, &HSTRING::from(state.title.as_ref()))?;
+        }
+        if state.system_back {
+            let region = if let Some(layer) = state.presentation {
+                self.control(layer.generation()).element.clone()
+            } else {
+                self.root.cast::<FrameworkElement>()?
+            };
+            let action = Local::new(self.pressed.clone());
+            let allowed = state.dismissible;
+            let revoker = region.KeyDown(move |_, args| {
+                if let Some(args) = args.as_ref()
+                    && !args.Handled().unwrap_or(true)
+                    && let Ok(VirtualKey::Escape | VirtualKey::GoBack | VirtualKey::GamepadB) =
+                        args.Key()
+                    && let Some(send) = action.try_get()
+                {
+                    let _ = args.SetHandled(true);
+                    if allowed && !args.KeyStatus().is_ok_and(|k| k.WasKeyDown) {
+                        send(id);
+                    }
+                }
+            })?;
+            self.pages.insert(id, revoker);
+        }
+        Ok(())
+    }
+    fn control(&self, id: u64) -> &Entry {
+        self.controls.get(&id).expect("missing view")
+    }
+
+    fn create(&mut self, id: u64, parent: u64, kind: &Kind, layout: Layout) -> Result<()> {
+        assert!(!self.controls.contains_key(&id), "view {id} exists");
+        let padding = || {
+            let inset = f64::from(layout.padding);
+            Thickness {
+                Left: inset,
+                Top: inset,
+                Right: inset,
+                Bottom: inset,
+            }
+        };
+        let (native, element): (Native, FrameworkElement) = match kind {
+            Kind::Presentation(spec) => {
+                let grid = Grid::new()?;
+                let element = grid.cast()?;
+                let page = crate::dialogs::Page {
+                    grid,
+                    title: Default::default(),
+                    dismissible: spec.dismissible,
+                    id,
+                };
+                self.controls.insert(
+                    id,
+                    Entry {
+                        parent,
+                        element,
+                        native: Native::Presentation(Box::new(page)),
+                    },
+                );
+                return Ok(());
+            }
+            Kind::Level(spec) => Level::create(*spec, id, &self.adjust)?,
+            Kind::Scroll(spec) => {
+                let view = ScrollViewer::new()?;
+                let horizontal = spec.axis == Axis::Horizontal;
+                view.SetIsHorizontalScrollChainingEnabled(spec.windows.chaining)?;
+                view.SetIsVerticalScrollChainingEnabled(spec.windows.chaining)?;
+                let bar = if spec.indicators {
+                    ScrollBarVisibility::Auto
+                } else {
+                    ScrollBarVisibility::Hidden
+                };
+                view.SetHorizontalScrollMode(if horizontal {
+                    ScrollMode::Enabled
+                } else {
+                    ScrollMode::Disabled
+                })?;
+                view.SetVerticalScrollMode(if horizontal {
+                    ScrollMode::Disabled
+                } else {
+                    ScrollMode::Enabled
+                })?;
+                view.SetHorizontalScrollBarVisibility(if horizontal {
+                    bar
+                } else {
+                    ScrollBarVisibility::Disabled
+                })?;
+                view.SetVerticalScrollBarVisibility(if horizontal {
+                    ScrollBarVisibility::Disabled
+                } else {
+                    bar
+                })?;
+                view.SetHorizontalContentAlignment(HorizontalAlignment::Left)?;
+                view.SetVerticalContentAlignment(VerticalAlignment::Top)?;
+                if !layout.fill_width {
+                    view.SetWidth(layout.min_width.into())?;
+                }
+                if !layout.fill_height {
+                    view.SetHeight(layout.min_height.into())?;
+                }
+                let pending = Rc::new(Cell::new(None));
+                let queued = Local::new(pending.clone());
+                let loaded = view.Loaded(move |sender, _| {
+                    if let Some(q) = queued.try_get()
+                        && let Some(target) = q.take()
+                        && let Some(sender) = sender.as_ref()
+                        && let Ok(scroll) = sender.cast::<ScrollViewer>()
+                    {
+                        let _ = jump(&scroll, horizontal, target);
+                    }
+                })?;
+                let changed = if spec.observe {
+                    let notify = Local::new(self.scrolled.clone());
+                    Some(view.ViewChanged(move |sender, _| {
+                        if let Some(notify) = notify.try_get()
+                            && let Some(sender) = sender.as_ref()
+                            && let Ok(v) = sender.cast::<ScrollViewer>()
+                        {
+                            let (pos, max) = if horizontal {
+                                (v.HorizontalOffset(), v.ScrollableWidth())
+                            } else {
+                                (v.VerticalOffset(), v.ScrollableHeight())
+                            };
+                            if let (Ok(pos), Ok(max)) = (pos, max) {
+                                notify(id, pos.round() as u32, max.round() as u32);
+                            }
+                        }
+                    })?)
+                } else {
+                    None
+                };
+                let element = view.cast()?;
+                (
+                    Native::Scroll {
+                        view,
+                        horizontal,
+                        pending,
+                        _loaded: loaded,
+                        _changed: changed,
+                    },
+                    element,
+                )
+            }
+            Kind::Overlay => {
+                let grid = Grid::new()?;
+                grid.SetPadding(padding())?;
+                let element = grid.cast()?;
+                (Native::Overlay(grid), element)
+            }
+            Kind::Stack(axis) if layout.weighted => {
+                let grid = Grid::new()?;
+                grid.SetPadding(padding())?;
+                match axis {
+                    Axis::Horizontal => grid.SetColumnSpacing(layout.gap.into())?,
+                    Axis::Vertical => grid.SetRowSpacing(layout.gap.into())?,
+                }
+                let element = grid.cast()?;
+                (Native::Weighted(grid, *axis, Position::Center), element)
+            }
+            Kind::Stack(axis) => {
+                let stack = StackPanel::new()?;
+                stack.SetOrientation(if *axis == Axis::Vertical {
+                    Orientation::Vertical
+                } else {
+                    Orientation::Horizontal
+                })?;
+                stack.SetSpacing(layout.gap.into())?;
+                stack.SetPadding(padding())?;
+                let element = stack.cast()?;
+                (Native::Stack(stack, *axis, Position::Center), element)
+            }
+            Kind::Text => {
+                let text = TextBlock::new()?;
+                text.SetFontSize(17.0)?;
+                text.SetTextAlignment(TextAlignment::Center)?;
+                let element: FrameworkElement = text.cast()?;
+                if layout.min_height > 0 || layout.grow > 0 || layout.fill_height {
+                    // WinUI TextBlock has no VerticalContentAlignment. Let a
+                    // native grid position the measured block without changing
+                    // line height, text wrapping or font scaling.
+                    let frame = Grid::new()?;
+                    element.SetVerticalAlignment(VerticalAlignment::Center)?;
+                    frame.Children()?.Append(&text)?;
+                    (Native::Text(text, Some(element)), frame.cast()?)
+                } else {
+                    (Native::Text(text, None), element)
+                }
+            }
+            Kind::TextField(hint) | Kind::TextArea(hint) => {
+                let view = TextBox::new()?;
+                view.SetPlaceholderText(&HSTRING::from(hint.as_ref()))?;
+                if matches!(kind, Kind::TextArea(_)) {
+                    use rnkit_windows_sdk::Microsoft::UI::Xaml::TextWrapping;
+                    view.SetAcceptsReturn(true)?;
+                    view.SetTextWrapping(TextWrapping::Wrap)?;
+                    view.SetVerticalContentAlignment(VerticalAlignment::Top)?;
+                } else {
+                    view.SetVerticalContentAlignment(VerticalAlignment::Center)?;
+                }
+                let marked = Rc::new(Cell::new(false));
+                let start = Local::new((marked.clone(), self.edited.clone()));
+                let started = view.TextCompositionStarted(move |_, _| {
+                    if let Some(editor) = start.try_get() {
+                        editor.0.set(true);
+                        (editor.1)(id, Edit::Composing);
+                    }
+                })?;
+                let finish = Local::new((marked.clone(), self.edited.clone()));
+                let ended = view.TextCompositionEnded(move |sender, _| {
+                    if let Some(editor) = finish.try_get() {
+                        editor.0.set(false);
+                        if let Some(sender) = sender.as_ref()
+                            && let Ok(value) = sender.Text()
+                        {
+                            (editor.1)(
+                                id,
+                                Edit::Commit(
+                                    value
+                                        .to_string_lossy()
+                                        .replace("\r\n", "\n")
+                                        .replace('\r', "\n"),
+                                ),
+                            );
+                        }
+                    }
+                })?;
+                let input = Local::new((marked.clone(), self.edited.clone()));
+                let changed = view.TextChanged(move |sender, _| {
+                    if let Some(editor) = input.try_get()
+                        && !editor.0.get()
+                        && let Some(sender) = sender.as_ref()
+                        && let Ok(view) = sender.cast::<TextBox>()
+                        && let Ok(value) = view.Text()
+                    {
+                        (editor.1)(
+                            id,
+                            Edit::Commit(
+                                value
+                                    .to_string_lossy()
+                                    .replace("\r\n", "\n")
+                                    .replace('\r', "\n"),
+                            ),
+                        );
+                    }
+                })?;
+                let element = view.cast()?;
+                (
+                    Native::Field {
+                        view,
+                        _events: [started, ended, changed],
+                        marked,
+                        submit: None,
+                    },
+                    element,
+                )
+            }
+            Kind::Button | Kind::StyledButton { .. } | Kind::Pressable { .. } => {
+                let button = Button::new()?;
+                if !matches!(kind, Kind::Button) {
+                    if self.action_template.is_none() {
+                        self.action_template = Some(action_template()?);
+                    }
+                    button
+                        .SetTemplate(self.action_template.as_deref().expect("template assigned"))?;
+                    button.SetUseSystemFocusVisuals(true)?;
+                    button.SetBorderThickness(Thickness::default())?;
+                }
+                let pressed = Local::new(self.pressed.clone());
+                let click = button.Click(move |_, _| {
+                    if let Some(pressed) = pressed.try_get() {
+                        pressed(id);
+                    }
+                })?;
+                let element = button.cast()?;
+                let native = if let Kind::Pressable { observe } = kind {
+                    button.SetPadding(Thickness::default())?;
+                    button.SetHorizontalContentAlignment(HorizontalAlignment::Center)?;
+                    button.SetVerticalContentAlignment(VerticalAlignment::Center)?;
+                    button.SetBackground(&SolidColorBrush::CreateInstanceWithColor(
+                        Argb::default(),
+                    )?)?;
+                    let mut action = Box::new(ActionSurface {
+                        button,
+                        _click: click,
+                        properties: Vec::new(),
+                    });
+                    if *observe {
+                        action.observe(id, &self.interaction)?;
+                    }
+                    Native::Action(action)
+                } else if let Kind::StyledButton { observe } = kind {
+                    let mut action = Box::new(ActionSurface {
+                        button,
+                        _click: click,
+                        properties: Vec::new(),
+                    });
+                    if *observe {
+                        action.observe(id, &self.interaction)?;
+                    }
+                    Native::Styled(action)
+                } else {
+                    Native::Button {
+                        button,
+                        _click: click,
+                    }
+                };
+                (native, element)
+            }
+            #[cfg(feature = "canvas")]
+            Kind::Native(create) if create.get::<rnkit_canvas::Surface>().is_some() => {
+                let (binding, element) = crate::canvas::Binding::new(
+                    create.get::<rnkit_canvas::Surface>().unwrap(),
+                    id,
+                    &self.pointer,
+                )?;
+                (Native::Canvas(Box::new(binding)), element)
+            }
+            Kind::Native(create) if create.get::<rnkit_image::Frame>().is_some() => {
+                let (binding, element) =
+                    crate::image::Binding::create(create.get::<rnkit_image::Frame>().unwrap())?;
+                (Native::Image(binding), element)
+            }
+            Kind::Native(create) if create.get::<rnkit_list::Source>().is_some() => {
+                let (mount, element) =
+                    crate::list::create(create.get::<rnkit_list::Source>().unwrap())?;
+                // Keep the intrinsic viewport on each unbounded axis. A
+                // weighted track only stretches in its own direction.
+                let grow = self
+                    .controls
+                    .get(&parent)
+                    .and_then(|entry| match &entry.native {
+                        Native::Weighted(_, axis, _) if layout.grow > 0 => Some(*axis),
+                        _ => None,
+                    });
+                if layout.fill_width || grow == Some(Axis::Horizontal) {
+                    element.SetWidth(f64::NAN)?;
+                }
+                if layout.fill_height || grow == Some(Axis::Vertical) {
+                    element.SetHeight(f64::NAN)?;
+                }
+                (Native::List { _mount: mount }, element)
+            }
+            Kind::Native(create) => {
+                let create = create.get::<Create>();
+                let create = create.expect("a view declared for Windows");
+                (Native::Other, (create.0)()?)
+            }
+        };
+        if layout.fixed_width {
+            element.SetWidth(layout.min_width.into())?;
+        }
+        if layout.fixed_height {
+            element.SetHeight(layout.min_height.into())?;
+        }
+        if layout.min_width > 0 {
+            element.SetMinWidth(layout.min_width.into())?;
+        }
+        if layout.min_height > 0 {
+            element.SetMinHeight(layout.min_height.into())?;
+        }
+        let align = layout.placement.unwrap_or_default();
+        let edges = layout.insets;
+        if edges.word() != 0 {
+            element.SetMargin(Thickness {
+                Left: edges.start.into(),
+                Top: edges.top.into(),
+                Right: edges.end.into(),
+                Bottom: edges.bottom.into(),
+            })?;
+        }
+        let mut horizontal = align.horizontal();
+        let mut vertical = align.vertical();
+        if let Some(Entry {
+            native: Native::Stack(_, axis, cross) | Native::Weighted(_, axis, cross),
+            ..
+        }) = self.controls.get(&parent)
+        {
+            match axis {
+                Axis::Horizontal => vertical = *cross,
+                Axis::Vertical => horizontal = *cross,
+            }
+        }
+        element.SetHorizontalAlignment(if layout.fill_width {
+            HorizontalAlignment::Stretch
+        } else {
+            match horizontal {
+                Position::Start => HorizontalAlignment::Left,
+                Position::Center => HorizontalAlignment::Center,
+                Position::End => HorizontalAlignment::Right,
+            }
+        })?;
+        element.SetVerticalAlignment(if layout.fill_height {
+            VerticalAlignment::Stretch
+        } else {
+            match vertical {
+                Position::Start => VerticalAlignment::Top,
+                Position::Center => VerticalAlignment::Center,
+                Position::End => VerticalAlignment::Bottom,
+            }
+        })?;
+        AutomationProperties::SetAutomationId(&element, &HSTRING::from(format!("rnkit-{id}")))?;
+        if parent != 0
+            && matches!(
+                self.control(parent).native,
+                Native::Action(_) | Native::Scroll { .. }
+            )
+        {
+            match &self.control(parent).native {
+                Native::Action(action) => {
+                    element.SetIsHitTestVisible(false)?;
+                    action.button.SetContent(&element)?;
+                }
+                Native::Scroll { view, .. } => view.SetContent(&element)?,
+                _ => unreachable!(),
+            }
+            self.controls.insert(
+                id,
+                Entry {
+                    native,
+                    element,
+                    parent,
+                },
+            );
+            return Ok(());
+        }
+        let children = if parent == 0 {
+            self.root.Children()?
+        } else {
+            match &self.control(parent).native {
+                Native::Stack(stack, ..) => stack.Children()?,
+                Native::Overlay(grid) => grid.Children()?,
+                Native::Presentation(page) => page.grid.Children()?,
+                Native::Weighted(grid, axis, _) => {
+                    append_track(grid, *axis, &element, layout.grow)?;
+                    grid.Children()?
+                }
+                _ => panic!("the parent of view {id} is not a container"),
+            }
+        };
+        children.Append(&element)?;
+        if !layout.fill_width
+            && align == rnkit_layout::Alignment::TopLeft
+            && element.FlowDirection()?
+                == rnkit_windows_sdk::Microsoft::UI::Xaml::FlowDirection::RightToLeft
+        {
+            element.SetHorizontalAlignment(HorizontalAlignment::Right)?;
+        }
+        self.controls.insert(
+            id,
+            Entry {
+                native,
+                element,
+                parent,
+            },
+        );
+        Ok(())
+    }
+
+    fn paint(&self, id: u64, paint: Paint) -> Result<()> {
+        let control = self.control(id);
+        let radius = f64::from(paint.radius);
+        let radius = CornerRadius {
+            TopLeft: radius,
+            TopRight: radius,
+            BottomRight: radius,
+            BottomLeft: radius,
+        };
+        match &control.native {
+            Native::Text(text, _) => {
+                if let Some(ink) = paint.foreground {
+                    text.SetForeground(&brush(ink)?)?;
+                }
+            }
+            Native::Presentation(_) => {}
+            #[cfg(feature = "canvas")]
+            Native::Canvas(binding) => {
+                if let Some(fill) = paint.background {
+                    binding.grid.SetBackground(&brush(fill)?)?;
+                    binding.grid.SetCornerRadius(radius)?;
+                }
+            }
+            Native::Overlay(grid) | Native::Weighted(grid, ..) => {
+                if let Some(fill) = paint.background {
+                    grid.SetBackground(&brush(fill)?)?;
+                    grid.SetCornerRadius(radius)?;
+                }
+            }
+            Native::Stack(stack, ..) => {
+                if let Some(fill) = paint.background {
+                    stack.SetBackground(&brush(fill)?)?;
+                    stack.SetCornerRadius(radius)?;
+                }
+            }
+            Native::Styled(action) => {
+                let button = &action.button;
+                if let Some(fg) = paint.foreground {
+                    button.SetForeground(&brush(fg)?)?;
+                } else {
+                    button.ClearValue(&Control::ForegroundProperty()?)?;
+                }
+                if let Some(fill) = paint.background {
+                    button.SetBackground(&brush(fill)?)?;
+                    button.SetCornerRadius(radius)?;
+                } else {
+                    button.ClearValue(&Control::BackgroundProperty()?)?;
+                    button.ClearValue(&Control::CornerRadiusProperty()?)?;
+                }
+            }
+            Native::Level(_)
+            | Native::Action(_)
+            | Native::Scroll { .. }
+            | Native::Button { .. }
+            | Native::Field { .. }
+            | Native::Image(_)
+            | Native::Other
+            | Native::List { .. } => {
+                // An element of the app that is not a control has no surface to paint.
+                let Ok(surface) = control.element.cast::<Control>() else {
+                    return Ok(());
+                };
+                if let Some(ink) = paint.foreground {
+                    surface.SetForeground(&brush(ink)?)?;
+                }
+                if let Some(fill) = paint.background {
+                    surface.SetBackground(&brush(fill)?)?;
+                    surface.SetCornerRadius(radius)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn remove(&mut self, id: u64) -> Result<()> {
+        self.pages.remove(&id);
+        self.timers.remove(&id);
+        self.motions.remove(&id);
+        self.pointers.remove(&id);
+        let control = self.controls.remove(&id).expect("missing view");
+        if matches!(control.native, Native::Presentation(_)) {
+            if let Some(dialogs) = self.dialogs.as_mut() {
+                dialogs.pop(id)?;
+            }
+            return Ok(());
+        }
+        if control.parent != 0
+            && let Native::Action(action) = &self.control(control.parent).native
+        {
+            return action
+                .button
+                .SetContent(None::<&windows_core::IInspectable>);
+        }
+        if control.parent != 0
+            && let Native::Scroll { view, .. } = &self.control(control.parent).native
+        {
+            return view.SetContent(None::<&windows_core::IInspectable>);
+        }
+        // WinUI can return a null visual parent before the first layout pass
+        // or while replacing a page. Remove from the collection used by create.
+        let children = if control.parent == 0 {
+            self.root.Children()?
+        } else {
+            match &self.control(control.parent).native {
+                Native::Stack(stack, ..) => stack.Children()?,
+                Native::Overlay(grid) | Native::Weighted(grid, ..) => grid.Children()?,
+                Native::Presentation(page) => page.grid.Children()?,
+                _ => unreachable!("non-container parent"),
+            }
+        };
+        let mut index = 0;
+        if children.IndexOf(&control.element, &mut index)? {
+            children.RemoveAt(index)?;
+        }
+        Ok(())
+    }
+}
+
+// Only stacks with explicitly weighted children pay for track definitions.
+fn append_track(grid: &Grid, axis: Axis, element: &FrameworkElement, weight: u16) -> Result<()> {
+    use rnkit_windows_sdk::Microsoft::UI::Xaml::{
+        Controls::{ColumnDefinition, RowDefinition},
+        GridLength, GridUnitType,
+    };
+    let length = GridLength {
+        Value: f64::from(weight.max(1)),
+        GridUnitType: if weight > 0 {
+            GridUnitType::Star
+        } else {
+            GridUnitType::Auto
+        },
+    };
+    match axis {
+        Axis::Horizontal => {
+            let tracks = grid.ColumnDefinitions()?;
+            let track = ColumnDefinition::new()?;
+            track.SetWidth(length)?;
+            Grid::SetColumn(element, tracks.Size()? as i32)?;
+            if weight > 0 {
+                element.SetHorizontalAlignment(HorizontalAlignment::Stretch)?;
+            }
+            tracks.Append(&track)?;
+        }
+        Axis::Vertical => {
+            let tracks = grid.RowDefinitions()?;
+            let track = RowDefinition::new()?;
+            track.SetHeight(length)?;
+            Grid::SetRow(element, tracks.Size()? as i32)?;
+            if weight > 0 {
+                element.SetVerticalAlignment(VerticalAlignment::Stretch)?;
+            }
+            tracks.Append(&track)?;
+        }
+    }
+    Ok(())
+}
+
+fn brush(Color(red, green, blue): Color) -> Result<SolidColorBrush> {
+    SolidColorBrush::CreateInstanceWithColor(Argb {
+        A: 255,
+        R: red,
+        G: green,
+        B: blue,
+    })
+}

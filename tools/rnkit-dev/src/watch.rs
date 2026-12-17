@@ -1,0 +1,381 @@
+//! Coalesce editor saves without scanning source trees on a timer.
+use anyhow::{Context, Result};
+use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
+use rnkit_build::Target;
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver},
+    },
+    time::Duration,
+};
+
+// Foundation writes "name.rs.sb-<hex>-<random>" next to the source before
+// renaming it. Only the destination is an input to the build.
+fn atomic_save_file(name: &str) -> bool {
+    let Some((_, suffix)) = name.rsplit_once(".rs.sb-") else {
+        return false;
+    };
+    let Some((id, random)) = suffix.split_once('-') else {
+        return false;
+    };
+    id.len() == 8
+        && id.bytes().all(|c| c.is_ascii_hexdigit())
+        && random.len() == 6
+        && random.bytes().all(|c| c.is_ascii_alphanumeric())
+}
+
+fn relevant(path: &Path, root: &Path, target: Target) -> bool {
+    let relative = path.strip_prefix(root).unwrap_or(path);
+    if relative
+        .file_name()
+        .is_some_and(|n| n == "Cargo.toml" || n == "Cargo.lock" || n == "build.rs")
+        && relative.components().count() == 1
+    {
+        return true;
+    }
+    if let Ok(host) = relative.strip_prefix("hosts")
+        && !host.starts_with(target.name())
+    {
+        return false;
+    }
+    // Build products are especially noisy on Android and Windows.
+    !relative.components().any(|part| {
+        let Some(part) = part.as_os_str().to_str() else {
+            return false;
+        };
+        matches!(
+            part,
+            "target"
+                | ".git"
+                | ".gradle"
+                | ".kotlin"
+                | "xcuserdata"
+                | "project.xcworkspace"
+                | ".DS_Store"
+                | ".idea"
+                | ".vscode"
+        ) || (part.starts_with("sed")
+            && part.len() == 9
+            && part[3..].bytes().all(|c| c.is_ascii_alphanumeric()))
+            || atomic_save_file(part)
+            || part.ends_with('~')
+            || part.ends_with(".swp")
+            || part.ends_with(".tmp")
+    }) && !relative.starts_with("hosts/android/build")
+        && !relative.starts_with("hosts/windows/obj")
+        && !relative.starts_with("hosts/windows/bin")
+        && relative.components().count() > 1
+}
+#[derive(Default)]
+struct Pending {
+    full: bool,
+    lock: bool,
+    files: BTreeSet<PathBuf>,
+}
+impl Pending {
+    fn add(&mut self, event: &Event, root: &Path, target: Target, extra: &[PathBuf]) -> bool {
+        if matches!(event.kind, EventKind::Access(_)) {
+            return false;
+        }
+        if event.need_rescan() {
+            self.full = true;
+            return true;
+        }
+        let mut changed = false;
+        for path in &event.paths {
+            let extra_path = extra.iter().any(|base| {
+                path.strip_prefix(base)
+                    .is_ok_and(|p| !p.starts_with("target"))
+            });
+            if !extra_path && !relevant(path, root, target) {
+                continue;
+            }
+            changed = true;
+            if path.strip_prefix(root) == Ok(Path::new("Cargo.lock")) {
+                self.lock = true;
+            } else if let Ok(local) = path.strip_prefix(root)
+                && local.starts_with("src")
+                && path.extension().is_some_and(|e| e == "rs")
+                && self.files.len() < 1024
+            {
+                self.files.insert(local.to_owned());
+            } else {
+                self.full = true;
+            }
+        }
+        changed
+    }
+    fn finish(self) -> EventReason {
+        if self.full || self.lock {
+            EventReason::Rebuild
+        } else if self.files.is_empty() {
+            EventReason::Idle
+        } else {
+            EventReason::Sources(self.files)
+        }
+    }
+}
+pub(super) enum EventReason {
+    Sources(BTreeSet<PathBuf>),
+    Rebuild,
+    Idle,
+    Stop,
+}
+struct NativeInputs {
+    files: BTreeSet<PathBuf>,
+    _watch: RecommendedWatcher,
+}
+impl NativeInputs {
+    fn changed(files: &BTreeSet<PathBuf>, event: &Event) -> bool {
+        !matches!(event.kind, EventKind::Access(_))
+            && (event.need_rescan() || event.paths.iter().any(|path| files.contains(path)))
+    }
+    fn new(
+        files: BTreeSet<PathBuf>,
+        pending: Arc<Mutex<Pending>>,
+        notify: mpsc::SyncSender<()>,
+    ) -> Result<Self> {
+        let paths = files.clone();
+        let mut watcher = notify::recommended_watcher(move |change: notify::Result<Event>| {
+            match change {
+                Ok(event) if !Self::changed(&paths, &event) => return,
+                Err(err) => eprintln!("Native extension watcher: {err}"),
+                _ => {}
+            }
+            pending.lock().unwrap_or_else(|e| e.into_inner()).full = true;
+            let _ = notify.try_send(());
+        })?;
+        // Editors frequently replace a source with a new inode. Watch the
+        // containing directory without subscribing to the whole dependency.
+        for parent in files
+            .iter()
+            .filter_map(|p| p.parent())
+            .collect::<BTreeSet<_>>()
+        {
+            watcher
+                .watch(parent, RecursiveMode::NonRecursive)
+                .with_context(|| format!("watch native inputs in {}", parent.display()))?;
+        }
+        Ok(Self {
+            files,
+            _watch: watcher,
+        })
+    }
+}
+// The terminal has one Ctrl+C handler for the lifetime of this CLI.
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+pub(super) fn interrupted() -> bool {
+    INTERRUPTED.load(Ordering::Acquire)
+}
+
+pub(super) struct Events {
+    built_lock: std::cell::RefCell<Option<(PathBuf, Vec<u8>)>>,
+    native: std::cell::RefCell<Option<NativeInputs>>,
+    wake: mpsc::SyncSender<()>,
+    _watcher: Option<RecommendedWatcher>,
+    notices: Receiver<()>,
+    pending: Arc<Mutex<Pending>>,
+}
+impl Events {
+    pub fn new(root: &Path, target: Target, dev: bool, extras: &[PathBuf]) -> Result<Self> {
+        let (notify, notices) = mpsc::sync_channel(1);
+        let wake = notify.clone();
+        ctrlc::set_handler(move || {
+            INTERRUPTED.store(true, Ordering::Release);
+            let _ = wake.try_send(());
+        })
+        .context("cannot install terminal interrupt handler")?;
+        let pending = Arc::new(Mutex::new(Pending::default()));
+        let wake = notify.clone();
+        let watcher = if dev {
+            let queue = pending.clone();
+            let root = root.canonicalize()?;
+            let source = root.clone();
+            let extra = extras
+                .iter()
+                .map(|path| {
+                    path.canonicalize()
+                        .with_context(|| format!("watch {}", path.display()))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            let more = extra.clone();
+            let trace = std::env::var_os("RNKIT_TRACE_WATCH").is_some();
+            let mut watcher = notify::recommended_watcher(move |change: notify::Result<Event>| {
+                let mut batch = queue.lock().unwrap_or_else(|e| e.into_inner());
+                match change {
+                    Ok(event) => {
+                        if !batch.add(&event, &source, target, &more) {
+                            return;
+                        }
+                        if trace {
+                            eprintln!(
+                                "Watch {:?} full={} {:?}",
+                                event.kind, batch.full, event.paths
+                            );
+                        }
+                    }
+                    Err(err) => {
+                        eprintln!("File watcher: {err}");
+                        batch.full = true;
+                    }
+                }
+                let _ = notify.try_send(());
+            })?;
+            watcher.watch(&root, RecursiveMode::NonRecursive)?;
+            for path in [
+                root.join("src"),
+                root.join("assets"),
+                root.join("resources"),
+                root.join("hosts").join(target.name()),
+            ]
+            .into_iter()
+            .chain(extra)
+            {
+                if path.exists() {
+                    watcher.watch(&path, RecursiveMode::Recursive)?;
+                }
+            }
+            Some(watcher)
+        } else {
+            None
+        };
+        Ok(Self {
+            built_lock: Default::default(),
+            native: Default::default(),
+            wake,
+            _watcher: watcher,
+            notices,
+            pending,
+        })
+    }
+    // Cargo metadata may create *or refresh* the lockfile. Record exactly
+    // what the build plan consumed. Later edits must still rebuild the host.
+    pub fn remember_lock(&self, root: &Path) {
+        let path = root.join("Cargo.lock");
+        *self.built_lock.borrow_mut() = std::fs::read(&path).ok().map(|contents| (path, contents));
+    }
+    pub fn track_extensions(&self, plan: &rnkit_build::Plan) -> Result<()> {
+        let files = plan.local_inputs()?;
+        let mut current = self.native.borrow_mut();
+        if files.is_empty() {
+            *current = None;
+        } else if current.as_ref().is_none_or(|watch| watch.files != files) {
+            *current = Some(NativeInputs::new(
+                files,
+                self.pending.clone(),
+                self.wake.clone(),
+            )?);
+        }
+        Ok(())
+    }
+    pub fn notifier(&self) -> mpsc::SyncSender<()> {
+        self.wake.clone()
+    }
+    pub fn stopping(&self) -> bool {
+        interrupted()
+    }
+    pub fn next(&self) -> EventReason {
+        if self.stopping() {
+            return EventReason::Stop;
+        }
+        let changed = self
+            .notices
+            .recv_timeout(Duration::from_millis(300))
+            .is_ok();
+        if changed {
+            {
+                let batch = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+                if !batch.full && !batch.lock && batch.files.is_empty() {
+                    return EventReason::Idle;
+                }
+            }
+            // A second batch that arrives while compiling will remain queued.
+            while !self.stopping() && self.notices.recv_timeout(Duration::from_millis(35)).is_ok() {
+            }
+        }
+        if self.stopping() {
+            EventReason::Stop
+        } else if changed {
+            let mut batch = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+            if batch.lock
+                && self
+                    .built_lock
+                    .borrow()
+                    .as_ref()
+                    .is_some_and(|(path, contents)| {
+                        std::fs::read(path).is_ok_and(|bytes| bytes == *contents)
+                    })
+            {
+                batch.lock = false;
+            }
+            std::mem::take(&mut *batch).finish()
+        } else {
+            EventReason::Idle
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn batch_keeps_every_unique_source_and_defers_to_host_changes() {
+        let root = Path::new("app");
+        let mut pending = Pending::default();
+        let event = |file: &str| Event::new(EventKind::Any).add_path(root.join(file));
+        for name in ["src/a.rs", "src/a.rs", "src/sub/b.rs"] {
+            assert!(pending.add(&event(name), root, Target::Web, &[]));
+        }
+        assert!(!pending.add(&event("src/.tmp.swp"), root, Target::Web, &[]));
+        assert_eq!(pending.files.len(), 2);
+        assert!(!pending.full);
+        pending.add(&event("hosts/web/entry.rs"), root, Target::Web, &[]);
+        assert!(matches!(pending.finish(), EventReason::Rebuild));
+    }
+
+    #[test]
+    fn atomic_source_rename_keeps_the_vm_alive() {
+        let root = Path::new("app");
+        let mut pending = Pending::default();
+        let temp = root.join("src/story.rs.sb-d285bb7b-M288ku");
+        let event = Event::new(EventKind::Any).add_path(temp);
+        assert!(!pending.add(&event, root, Target::Web, &[]));
+        let source = Path::new("src/story.rs");
+        assert!(pending.add(&event.add_path(root.join(source)), root, Target::Web, &[]));
+        assert!(matches!(pending.finish(), EventReason::Sources(files)
+            if files == BTreeSet::from([source.to_owned()])));
+        assert!(!atomic_save_file("story.rs.sb-other"));
+        assert!(!atomic_save_file("story.rs.sb-d285bb7b-M288ku.png"));
+    }
+
+    #[test]
+    fn source_build_and_other_platform_events_are_distinct() {
+        let path = Path::new("workspace");
+        let android = |name: &str| relevant(&path.join(name), path, Target::Android);
+        for file in [
+            "Cargo.toml",
+            "src/screens/home.rs",
+            "assets/a.png",
+            "hosts/android/src/main/AndroidManifest.xml",
+            "src/bin/demo.rs",
+        ] {
+            assert!(android(file), "{file}");
+        }
+        for file in [
+            "target/debug/build.rs",
+            "src/.scratch.swp",
+            "src/sed01xcAB",
+            "hosts/web/index.html",
+            "hosts/android/build/output.apk",
+            "hosts/android/.gradle/cache",
+            "hosts/windows/obj/stamp",
+            ".git/index",
+        ] {
+            assert!(!android(file), "{file}");
+        }
+    }
+}

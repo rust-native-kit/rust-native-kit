@@ -1,0 +1,113 @@
+//! Decorations stay on the existing StackPanel or Grid. A border participates
+//! in native measurement, so remove its reserved space from panel padding once.
+use super::{Argb, CornerRadius, Entry, Native, Thickness};
+use rnkit_renderer::{Color, Decoration, GradientDirection};
+use rnkit_windows_sdk::{
+    Microsoft::UI::Xaml::Media::{
+        Brush, GradientStop, LinearGradientBrush, Shadow, SolidColorBrush, ThemeShadow,
+    },
+    Windows::Foundation::Point,
+};
+use windows_core::{Interface, Result};
+
+fn uniform(width: f64) -> Thickness {
+    Thickness {
+        Left: width,
+        Top: width,
+        Right: width,
+        Bottom: width,
+    }
+}
+// Content includes the stroke. WinUI reserves its own border thickness
+// during layout, including on subsequent Content commands without Decoration.
+pub(super) fn adjust_padding(p: Thickness, delta: f64) -> Thickness {
+    Thickness {
+        Left: (p.Left + delta).max(0.),
+        Top: (p.Top + delta).max(0.),
+        Right: (p.Right + delta).max(0.),
+        Bottom: (p.Bottom + delta).max(0.),
+    }
+}
+
+fn argb(Color(r, g, b): Color) -> Argb {
+    Argb {
+        A: 255,
+        R: r,
+        G: g,
+        B: b,
+    }
+}
+
+fn background(layers: Decoration) -> Result<Brush> {
+    let Some(g) = layers.gradient else {
+        let color = layers.fill.map_or_else(Argb::default, argb);
+        return SolidColorBrush::CreateInstanceWithColor(color)?.cast();
+    };
+    let brush = LinearGradientBrush::new()?;
+    let (x, y) = match g.direction {
+        GradientDirection::Down => (0.5, 0.0),
+        GradientDirection::Right => (0.0, 0.5),
+        GradientDirection::DownRight => (0.0, 0.0),
+        GradientDirection::UpRight => (0.0, 1.0),
+    };
+    brush.SetStartPoint(Point { X: x, Y: y })?;
+    brush.SetEndPoint(Point {
+        X: 1. - x,
+        Y: 1. - y,
+    })?;
+    let stops = brush.GradientStops()?;
+    for (offset, color) in [(0., g.from), (1., g.to)] {
+        let stop = GradientStop::new()?;
+        stop.SetColor(argb(color))?;
+        stop.SetOffset(offset)?;
+        stops.Append(&stop)?;
+    }
+    brush.cast()
+}
+
+pub(super) fn apply(entry: &Entry, layers: Decoration) -> Result<()> {
+    let background = background(layers)?;
+    let radius = f64::from(layers.radius);
+    let corners = CornerRadius {
+        TopLeft: radius,
+        TopRight: radius,
+        BottomLeft: radius,
+        BottomRight: radius,
+    };
+    let (width, color) = layers
+        .border
+        .map_or((0., Argb::default()), |(w, c)| (f64::from(w), argb(c)));
+    macro_rules! decorate {
+        ($panel:expr) => {{
+            let panel = $panel;
+            panel.SetBackground(&background)?;
+            panel.SetCornerRadius(corners)?;
+            let previous = panel.BorderThickness()?.Left;
+            if previous != width {
+                panel.SetPadding(adjust_padding(panel.Padding()?, previous - width))?;
+                panel.SetBorderThickness(uniform(width))?;
+            }
+            if width > 0. {
+                panel.SetBorderBrush(&SolidColorBrush::CreateInstanceWithColor(color)?)?;
+            }
+        }};
+    }
+    match &entry.native {
+        Native::Stack(stack, ..) => decorate!(stack),
+        Native::Overlay(grid) | Native::Weighted(grid, ..) => decorate!(grid),
+        _ => return Ok(()),
+    }
+    let element = &entry.element;
+    let mut position = element.Translation()?;
+    let z = f32::from(layers.elevation);
+    if position.z != z {
+        if z == 0. {
+            element.SetShadow(None::<&Shadow>)?;
+        } else if position.z == 0. {
+            element.SetShadow(&ThemeShadow::new()?)?;
+        }
+        position.z = z;
+        element.SetTranslation(position)?;
+    }
+    Ok(())
+}

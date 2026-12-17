@@ -1,0 +1,42 @@
+[package]
+name = "rnkit-macos"
+description = "AppKit adapter for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# AppKit target/action and window ownership require Objective-C FFI.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[features]
+canvas = ["dep:rnkit-canvas", "rnkit-swift/canvas"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CALayer", "objc2-core-graphics", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSArray", "NSURL", "NSGeometry", "NSNotification", "NSObject", "NSString",
+] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "objc2-quartz-core", "objc2-core-graphics", "std", "NSApplication", "NSMenu", "NSMenuItem", "NSRunningApplication", "NSEvent", "NSGraphicsContext", "NSButton", "NSColor", "NSControl", "NSFont",
+    "NSGraphics", "NSLayoutAnchor", "NSLayoutConstraint", "NSResponder",
+    "NSStackView", "NSText", "NSTextField", "NSTextFieldCell", "NSActionCell", "NSCell", "NSTextInputClient", "NSTextView", "NSUserInterfaceLayout", "NSView",
+    "NSWindow", "NSScreen", "objc2-core-foundation",
+] }
+rnkit-core.workspace = true
+rnkit-view.workspace = true
+rnkit-list.workspace = true
+rnkit-image.workspace = true
+rnkit-canvas = { workspace = true, optional = true }
+rnkit-runtime.workspace = true
+rnkit-swift = { workspace = true, features = ["list","image","scroll","press","level","area","typography","accessibility","decoration","destination","pointer","environment","motion"] }
+rnkit-platform.workspace = true
+rnkit-layout.workspace = true
+rnkit-renderer.workspace = true
+rnkit-apple.workspace = true

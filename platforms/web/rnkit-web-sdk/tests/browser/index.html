@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Rust Native Kit · the bindings of the web in a browser</title>
+</head>
+<body>
+  <button id="close">×</button>
+  <ul id="letters"><li>a</li><li>b</li><li>c</li></ul>
+  <div id="box" style="width: 12px"></div>
+  <script type="module">
+    import init, * as bindings from "./pkg/bindings.js";
+    await init();
+    window.bindings = bindings;
+  </script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+#import <UIKit/UIKit.h>
+
+uint64_t counter_open(void);
+uint64_t counter_open_switches(void);
+uint64_t counter_open_fields(void);
+uint64_t counter_open_history(void);
+uint64_t counter_open_cards(void);
+uint64_t counter_open_grid(void);
+uint64_t counter_open_gallery(void);
+uint64_t counter_open_levels(void);
+uint64_t counter_open_notes(void);
+uint64_t counter_open_shares(void);
+uint64_t counter_open_dialogs(void);
+uint64_t counter_open_ink(void);
+uint64_t counter_open_orbit(void);
+uint64_t counter_open_chapters(void);
+uint64_t counter_open_tints(void);
+uint64_t counter_open_adaptive(void);
+uint64_t counter_open_regions(void);
+uint64_t counter_open_motion(void);
+uint64_t counter_open_dock(void);
+uint64_t counter_open_reveal(void);
+uint64_t counter_open_focus(void);
+uint64_t counter_open_profile(void);
+uint64_t counter_open_covers(void);
+uint64_t counter_open_swatches(void);
+uint64_t counter_open_spacing(void);
+uint64_t counter_open_work(void);
+uint64_t counter_open_reading(void);
+uint64_t counter_open_lookup(void);
+uint64_t counter_open_inbox(void);
+uint64_t counter_open_press_list(void);
+uint64_t counter_open_press(void);
+uint64_t counter_open_scroll(void);
+uint64_t counter_open_layers(void);
+uint64_t counter_open_photos(void);
+UIView * _Nullable counter_view(uint64_t key);
+void counter_close(uint64_t key);

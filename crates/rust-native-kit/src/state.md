@@ -1,0 +1,129 @@
+## Choosing state and work
+
+`state(|| initial)` belongs to the current screen or component. A handle is
+copyable, thread-local and non-owning. `.get()` clones the value. Use
+`.with(|v| ...)` for a short borrow, `.set(v)` to replace a value,
+`.set_if_changed(v)` to suppress equal writes and `.update(|v| ...)` to edit in
+place. End all borrows before writing. A late reply can use `.try_set(v)`.
+
+Pass a state or derived handle directly when it already contains the
+value a property needs. Examples include `text(title)`, `.enabled(can_save)`,
+`.gap(spacing)`, `.foreground(accent)`, `.gradient(fill)`, `.text_style(font)`,
+`.opacity(alpha)` and `progress("Pages").value(count)`. The renderer tracks
+the same reads as a closure. Keep a closure for formatting or local decisions.
+A two-way input such as `text_field().value(draft)` needs a writable state.
+
+Use a model to share data across screens in the same window. `#[model]` turns
+fields into state handles. `model::<T>()` shares a default instance and
+`model_by::<T>(key)` keeps a keyed one until the root is replaced. A temporary
+`scoped_model_by::<T>(key)` is released with its last consumer unless pinned
+by `model_by`. Each consumer must acquire its own lease. Another window has
+its own store.
+
+```rust
+use rust_native::prelude::*;
+
+#[model]
+struct Draft {
+    message: String,
+}
+
+#[screen]
+fn compose(room: u64) -> impl View {
+    let draft = scoped_model_by::<Draft>(room);
+    let length = derived(move || draft.message.with(|s| s.trim().chars().count()));
+    col! {
+        text_field().value(draft.message),
+        text(move || format!("{} characters", length.get())),
+        button("Clear").enabled(move || length.get() > 0)
+            .on_press(move || draft.message.set(String::new())),
+    }
+}
+let _ = compose(7);
+```
+
+A single cheap expression can live in the property closure. Use
+`derived(move || ...)` for a shared, read-only calculation. A read before
+the end of an input handler sees the latest values. An unchanged result
+can change its own subscriptions without waking its consumers.
+
+Declare `effect` once in a builder when a change needs to reach another
+system. It runs after mounting and after the batch's properties and commands
+have been handed to the renderer. A returned closure runs once before
+repeating or on removal. A hidden tab can remain mounted. An effect
+tracks only synchronous reads during its body. `untracked` reads a snapshot
+and does not bypass the prohibition on writing from a property calculation.
+
+```rust
+use rust_native::prelude::*;
+
+fn subscribe(_room: u64) -> impl FnOnce() { || {} }
+
+#[screen]
+fn room_view() -> impl View {
+    let room = state(|| 1_u64);
+    effect(move || subscribe(room.get()));
+    button("Next room").on_press(move || room.inc())
+}
+let _ = room_view();
+```
+
+A cycle that runs an effect more than 64 times in one update fails with its
+declaration site. Avoid writing back to a dependency in an effect. Use
+`derived` for computed values. Asynchronous boundaries start another update.
+
+### Keyed reads and explicit actions
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+fn search() -> impl View {
+    let term = state(String::new);
+    let result = resource(
+        move || term.with(|s| s.trim().to_owned()),
+        |query| async move { Ok::<_, String>(query.to_uppercase()) },
+    );
+    let save = async_action(|value: String| async move { Ok::<_, String>(value) });
+    col! {
+        text_field().value(term),
+        text(move || result.with(|s| match s {
+            AsyncState::Ready(value) => value.clone(),
+            AsyncState::Failed(e) | AsyncState::Interrupted(e) => e.clone(),
+            AsyncState::Pending => "Searching".to_owned(),
+            AsyncState::Idle => String::new(),
+        })),
+        button("Retry").on_press(move || result.reload()),
+        button("Save").enabled(move || !save.is_pending()).on_press(move || {
+            if let AsyncState::Ready(value) = result.get() {
+                save.run(value);
+            }
+        }),
+    }
+}
+let _ = search();
+```
+
+- `resource(key, load)` fetches on mount and after a key change. Keys
+  implement `PartialEq + Clone`. A new request supersedes the old one.
+  `.reload()` requests the same key again, once per batch.
+- `async_action(load)` is initially idle. `.run(input)` returns false when a
+  request is pending or the owner is gone. `.restart(input)` replaces it.
+  For independent requests use `task` and an application-specific ordering policy.
+- Both accept futures returning `Result<T, E>`. `.with(...)` works without
+  cloning either type. A loader failure preserves `E`. Task infrastructure
+  failures use `Interrupted`. A request in progress has no previous value.
+- `.cancel()` returns a pending operation to idle. Removal drops pending work.
+  Cancellation can discard a stale reply even if its wake was already queued.
+  A remote server may already have processed the request. Protect externally
+  visible writes with the service's own deduplication or transaction rules.
+- The UI executor constructs and polls the loader. Keep synchronous work short
+  and offload heavy computation with `compute`.
+
+A derived handle, like a state handle, stays on its UI thread.
+
+```compile_fail,E0277
+use rust_native::Derived;
+fn sendable<T: Send>() {}
+sendable::<Derived<String>>();
+```

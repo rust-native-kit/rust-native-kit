@@ -1,0 +1,1036 @@
+type	kind	key	rust	features	spec	chrome	firefox	safari	deprecated
+web	platform	javascript.builtins and webassembly.api of @mdn/browser-compat-data 8.1.13	web-sys 0.3.107 + js-sys 0.3.107 + rnkit-web-sdk						
+AggregateError	type	object	js_sys::AggregateError		ecma262	85	79	14	
+AggregateError	constructor		new		ecma262	85	79	14	
+AggregateError	member	errors	errors		ecma262	85	79	14	
+Array	type	object	js_sys::Array		ecma262	1	1	1	
+Array	constructor		new		ecma262	1	1	1	
+Array	member	@@iterator	rnkit_web_sdk::js::array::iterator		ecma262	38	36	10	
+Array	member	@@species	rnkit_web_sdk::js::array::species		ecma262	51	48	10	
+Array	member	@@unscopables	rnkit_web_sdk::js::array::unscopables		ecma262	38	48	10	
+Array	member	at	at		ecma262	92	90	15.4	
+Array	member	concat	concat		ecma262	1	1	1	
+Array	member	copyWithin	copy_within		ecma262	45	32	9	
+Array	member	entries	entries		ecma262	38	28	8	
+Array	member	every	every		ecma262	1	1.5	3	
+Array	member	fill	fill		ecma262	45	31	8	
+Array	member	filter	filter		ecma262	1	1.5	3	
+Array	member	find	find		ecma262	45	25	8	
+Array	member	findIndex	find_index		ecma262	45	25	8	
+Array	member	findLast	find_last		ecma262	97	104	15.4	
+Array	member	findLastIndex	find_last_index		ecma262	97	104	15.4	
+Array	member	flat	flat		ecma262	69	62	12	
+Array	member	flatMap	flat_map		ecma262	69	62	12	
+Array	member	forEach	for_each		ecma262	1	1.5	3	
+Array	member	from	from		ecma262	45	32	9	
+Array	member	fromAsync	from_async		ecma262	121	115	16.4	
+Array	member	includes	includes		ecma262	47	43	9	
+Array	member	indexOf	index_of		ecma262	1	1.5	3	
+Array	member	isArray	is_array		ecma262	4	4	5	
+Array	member	join	join		ecma262	1	1	1	
+Array	member	keys	keys		ecma262	38	28	8	
+Array	member	lastIndexOf	last_index_of		ecma262	1	1.5	3	
+Array	member	length	length		ecma262	1	1	1	
+Array	member	map	map		ecma262	1	1.5	3	
+Array	member	of	of		ecma262	45	25	9	
+Array	member	pop	pop		ecma262	1	1	1	
+Array	member	push	push_many		ecma262	1	1	1	
+Array	member	reduce	reduce		ecma262	3	3	4	
+Array	member	reduceRight	reduce_right		ecma262	3	3	4	
+Array	member	reverse	reverse		ecma262	1	1	1	
+Array	member	shift	shift		ecma262	1	1	1	
+Array	member	slice	to_vec		ecma262	1	1	1	
+Array	member	some	some		ecma262	1	1.5	3	
+Array	member	sort	sort		ecma262	1	1	1	
+Array	member	splice	splice_many		ecma262	1	1	1	
+Array	member	toLocaleString	to_locale_string		ecma262	1	1	1	
+Array	member	toReversed	to_reversed		ecma262	110	115	16	
+Array	member	toSorted	to_sorted		ecma262	110	115	16	
+Array	member	toSpliced	to_spliced		ecma262	110	115	16	
+Array	member	toString	to_string		ecma262	1	1	1	
+Array	member	unshift	unshift_many		ecma262	1	1	1	
+Array	member	values	values		ecma262	66	60	9	
+Array	member	with	with		ecma262	110	115	16	
+ArrayBuffer	type	object	js_sys::ArrayBuffer		ecma262	7	4	5.1	
+ArrayBuffer	constructor		new		ecma262	7	4	5.1	
+ArrayBuffer	member	@@species	rnkit_web_sdk::js::array_buffer::species		ecma262	51	48	10	
+ArrayBuffer	member	byteLength	byte_length		ecma262	7	4	5.1	
+ArrayBuffer	member	detached	detached		ecma262	114	122	17.4	
+ArrayBuffer	member	isView	is_view		ecma262	32	29	7	
+ArrayBuffer	member	maxByteLength	max_byte_length		ecma262	111	128	16.4	
+ArrayBuffer	member	resizable	resizable		ecma262	111	128	16.4	
+ArrayBuffer	member	resize	resize		ecma262	111	128	16.4	
+ArrayBuffer	member	slice	slice		ecma262	17	12	5.1	
+ArrayBuffer	member	transfer	transfer		ecma262	114	122	17.4	
+ArrayBuffer	member	transferToFixedLength	transfer_to_fixed_length		ecma262	114	122	17.4	
+AsyncDisposableStack	type	object	js_sys::AsyncDisposableStack		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	constructor		new		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	member	@@asyncDispose	rnkit_web_sdk::js::async_disposable_stack::async_dispose		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	member	adopt	adopt		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	member	defer	defer		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	member	disposeAsync	dispose_async		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	member	disposed	disposed		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	member	move	move_		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncDisposableStack	member	use	use_		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncFunction	type	object	rnkit_web_sdk::js::async_function::constructor_of		ecma262	55	52	10.1	
+AsyncFunction	constructor		rnkit_web_sdk::js::async_function::construct		ecma262	55	52	10.1	
+AsyncGenerator	type	object	js_sys::AsyncGenerator		ecma262	63	55	12	
+AsyncGenerator	member	next	next		ecma262	63	55	12	
+AsyncGenerator	member	return	return_		ecma262	63	55	12	
+AsyncGenerator	member	throw	throw		ecma262	63	55	12	
+AsyncGeneratorFunction	type	object	rnkit_web_sdk::js::async_generator_function::constructor_of		ecma262	63	55	12	
+AsyncGeneratorFunction	constructor		rnkit_web_sdk::js::async_generator_function::construct		ecma262	63	55	12	
+AsyncIterator	type	object	js_sys::AsyncIterator		ecma262	63	57	11.1	
+AsyncIterator	member	@@asyncDispose	rnkit_web_sdk::js::async_iterator::async_dispose		proposal-async-explicit-resource-management	134	141	27.3	
+AsyncIterator	member	@@asyncIterator	rnkit_web_sdk::js::async_iterator::async_iterator		ecma262	63	57	11.1	
+Atomics	type	object	js_sys::Atomics		ecma262	68	78	15.2	
+Atomics	member	add	add		ecma262	68	78	15.2	
+Atomics	member	and	and		ecma262	68	78	15.2	
+Atomics	member	compareExchange	compare_exchange		ecma262	68	78	15.2	
+Atomics	member	exchange	exchange		ecma262	68	78	15.2	
+Atomics	member	isLockFree	is_lock_free		ecma262	68	78	15.2	
+Atomics	member	load	load		ecma262	68	78	15.2	
+Atomics	member	notify	notify		ecma262	68	78	15.2	
+Atomics	member	or	or		ecma262	68	78	15.2	
+Atomics	member	pause	pause		ecma262	133	137	18.4	
+Atomics	member	store	store		ecma262	68	78	15.2	
+Atomics	member	sub	sub		ecma262	68	78	15.2	
+Atomics	member	wait	wait		ecma262	68	78	15.2	
+Atomics	member	waitAsync	wait_async		ecma262	90	145	16.4	
+Atomics	member	xor	xor		ecma262	68	78	15.2	
+BigInt	type	object	js_sys::BigInt		ecma262	67	68	14	
+BigInt	constructor		new		ecma262	67	68	14	
+BigInt	member	abs	rnkit_web_sdk::js::big_int::abs		proposal-bigint-math	-	-	-	
+BigInt	member	asIntN	as_int_n		ecma262	67	68	14	
+BigInt	member	asUintN	as_uint_n		ecma262	67	68	14	
+BigInt	member	cbrt	rnkit_web_sdk::js::big_int::cbrt		proposal-bigint-math	-	-	-	
+BigInt	member	max	rnkit_web_sdk::js::big_int::max		proposal-bigint-math	-	-	-	
+BigInt	member	min	rnkit_web_sdk::js::big_int::min		proposal-bigint-math	-	-	-	
+BigInt	member	pow	rnkit_web_sdk::js::big_int::pow		proposal-bigint-math	-	-	-	
+BigInt	member	sign	rnkit_web_sdk::js::big_int::sign		proposal-bigint-math	-	-	-	
+BigInt	member	sqrt	rnkit_web_sdk::js::big_int::sqrt		proposal-bigint-math	-	-	-	
+BigInt	member	toLocaleString	to_locale_string		ecma402	67	68	14	
+BigInt	member	toString	to_string		ecma262	67	68	14	
+BigInt	member	valueOf	value_of		ecma262	67	68	14	
+BigInt64Array	type	object	js_sys::BigInt64Array		ecma262	67	68	15	
+BigInt64Array	constructor		new		ecma262	67	68	15	
+BigUint64Array	type	object	js_sys::BigUint64Array		ecma262	67	68	15	
+BigUint64Array	constructor		new		ecma262	67	68	15	
+Boolean	type	object	js_sys::Boolean		ecma262	1	1	1	
+Boolean	constructor		new		ecma262	1	1	1	
+Boolean	member	toString	js_sys::Object::to_string		ecma262	1	1	1	
+Boolean	member	valueOf	value_of		ecma262	1	1	1	
+DataView	type	object	js_sys::DataView		ecma262	9	15	5.1	
+DataView	constructor		new		ecma262	9	15	5.1	
+DataView	member	buffer	buffer		ecma262	9	15	5.1	
+DataView	member	byteLength	byte_length		ecma262	9	15	5.1	
+DataView	member	byteOffset	byte_offset		ecma262	9	15	5.1	
+DataView	member	getBigInt64	rnkit_web_sdk::js::data_view::get_big_int64		ecma262	67	68	15	
+DataView	member	getBigUint64	rnkit_web_sdk::js::data_view::get_big_uint64		ecma262	67	68	15	
+DataView	member	getFloat16	get_float16_as_f32		ecma262	135	129	18.2	
+DataView	member	getFloat32	get_float32		ecma262	9	15	5.1	
+DataView	member	getFloat64	get_float64		ecma262	9	15	5.1	
+DataView	member	getInt16	get_int16		ecma262	9	15	5.1	
+DataView	member	getInt32	get_int32		ecma262	9	15	5.1	
+DataView	member	getInt8	get_int8		ecma262	9	15	5.1	
+DataView	member	getUint16	get_uint16		ecma262	9	15	5.1	
+DataView	member	getUint32	get_uint32		ecma262	9	15	5.1	
+DataView	member	getUint8	get_uint8		ecma262	9	15	5.1	
+DataView	member	setBigInt64	rnkit_web_sdk::js::data_view::set_big_int64		ecma262	67	68	15	
+DataView	member	setBigUint64	rnkit_web_sdk::js::data_view::set_big_uint64		ecma262	67	68	15	
+DataView	member	setFloat16	set_float16_from_f32		ecma262	135	129	18.2	
+DataView	member	setFloat32	set_float32		ecma262	9	15	5.1	
+DataView	member	setFloat64	set_float64		ecma262	9	15	5.1	
+DataView	member	setInt16	set_int16		ecma262	9	15	5.1	
+DataView	member	setInt32	set_int32		ecma262	9	15	5.1	
+DataView	member	setInt8	set_int8		ecma262	9	15	5.1	
+DataView	member	setUint16	set_uint16		ecma262	9	15	5.1	
+DataView	member	setUint32	set_uint32		ecma262	9	15	5.1	
+DataView	member	setUint8	set_uint8		ecma262	9	15	5.1	
+Date	type	object	js_sys::Date		ecma262	1	1	1	
+Date	constructor		new_0		ecma262	1	1	1	
+Date	member	@@toPrimitive	rnkit_web_sdk::js::date::to_primitive		ecma262	47	44	10	
+Date	member	UTC	utc		ecma262	1	1	1	
+Date	member	getDate	get_date		ecma262	1	1	1	
+Date	member	getDay	get_day		ecma262	1	1	1	
+Date	member	getFullYear	get_full_year		ecma262	1	1	1	
+Date	member	getHours	get_hours		ecma262	1	1	1	
+Date	member	getMilliseconds	get_milliseconds		ecma262	1	1	1	
+Date	member	getMinutes	get_minutes		ecma262	1	1	1	
+Date	member	getMonth	get_month		ecma262	1	1	1	
+Date	member	getSeconds	get_seconds		ecma262	1	1	1	
+Date	member	getTime	get_time		ecma262	1	1	1	
+Date	member	getTimezoneOffset	get_timezone_offset		ecma262	1	1	1	
+Date	member	getUTCDate	get_utc_date		ecma262	1	1	1	
+Date	member	getUTCDay	get_utc_day		ecma262	1	1	1	
+Date	member	getUTCFullYear	get_utc_full_year		ecma262	1	1	1	
+Date	member	getUTCHours	get_utc_hours		ecma262	1	1	1	
+Date	member	getUTCMilliseconds	get_utc_milliseconds		ecma262	1	1	1	
+Date	member	getUTCMinutes	get_utc_minutes		ecma262	1	1	1	
+Date	member	getUTCMonth	get_utc_month		ecma262	1	1	1	
+Date	member	getUTCSeconds	get_utc_seconds		ecma262	1	1	1	
+Date	member	getYear	rnkit_web_sdk::js::date::get_year		ecma262	1	1	1	*
+Date	member	now	now		ecma262	1	1	4	
+Date	member	parse	parse		ecma262	1	1	1	
+Date	member	setDate	set_date		ecma262	1	1	1	
+Date	member	setFullYear	set_full_year		ecma262	1	1	1	
+Date	member	setHours	set_hours		ecma262	1	1	1	
+Date	member	setMilliseconds	set_milliseconds		ecma262	1	1	1	
+Date	member	setMinutes	set_minutes		ecma262	1	1	1	
+Date	member	setMonth	set_month		ecma262	1	1	1	
+Date	member	setSeconds	set_seconds		ecma262	1	1	1	
+Date	member	setTime	set_time		ecma262	1	1	1	
+Date	member	setUTCDate	set_utc_date		ecma262	1	1	1	
+Date	member	setUTCFullYear	set_utc_full_year		ecma262	1	1	1	
+Date	member	setUTCHours	set_utc_hours		ecma262	1	1	1	
+Date	member	setUTCMilliseconds	set_utc_milliseconds		ecma262	1	1	1	
+Date	member	setUTCMinutes	set_utc_minutes		ecma262	1	1	1	
+Date	member	setUTCMonth	set_utc_month		ecma262	1	1	1	
+Date	member	setUTCSeconds	set_utc_seconds		ecma262	1	1	1	
+Date	member	setYear	rnkit_web_sdk::js::date::set_year		ecma262	1	1	1	*
+Date	member	toDateString	to_date_string		ecma262	1	1	1	
+Date	member	toGMTString	rnkit_web_sdk::js::date::to_gmt_string		ecma262	1	1	1	*
+Date	member	toISOString	to_iso_string		ecma262	3	1	4	
+Date	member	toJSON	to_json		ecma262	3	1	4	
+Date	member	toLocaleDateString	to_locale_date_string		ecma262	1	1	1	
+Date	member	toLocaleString	to_locale_string		ecma262	1	1	1	
+Date	member	toLocaleTimeString	to_locale_time_string		ecma262	1	1	1	
+Date	member	toString	to_string		ecma262	1	1	1	
+Date	member	toTemporalInstant	to_temporal_instant	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Date	member	toTimeString	to_time_string		ecma262	1	1	1	
+Date	member	toUTCString	to_utc_string		ecma262	1	1	1	
+Date	member	valueOf	value_of		ecma262	1	1	1	
+DisposableStack	type	object	js_sys::DisposableStack		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	constructor		new		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	member	@@dispose	rnkit_web_sdk::js::disposable_stack::dispose		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	member	adopt	adopt		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	member	defer	defer		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	member	dispose	dispose		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	member	disposed	disposed		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	member	move	move_		proposal-async-explicit-resource-management	134	141	27.3	
+DisposableStack	member	use	use_		proposal-async-explicit-resource-management	134	141	27.3	
+Error	type	object	js_sys::Error		ecma262	1	1	1	
+Error	constructor		new		ecma262	1	1	1	
+Error	member	captureStackTrace	rnkit_web_sdk::js::error::capture_stack_trace		proposal-error-capturestacktrace	3	138	17.2	
+Error	member	cause	cause		ecma262	93	91	15	
+Error	member	columnNumber	rnkit_web_sdk::js::error::column_number			-	1	-	
+Error	member	fileName	rnkit_web_sdk::js::error::file_name			-	1	-	
+Error	member	isError	is_error		ecma262	134	138	preview	
+Error	member	lineNumber	rnkit_web_sdk::js::error::line_number			-	1	-	
+Error	member	message	message		ecma262	1	1	1	
+Error	member	name	name		ecma262	1	1	1	
+Error	member	stack	rnkit_web_sdk::js::error::stack			3	1	6	
+Error	member	stackTraceLimit	stack_trace_limit			3	153	11.1	
+Error	member	toString	to_string		ecma262	1	1	1	
+EvalError	type	object	js_sys::EvalError		ecma262	1	1	1	
+EvalError	constructor		new		ecma262	1	1	1	
+FinalizationRegistry	type	object	js_sys::FinalizationRegistry		ecma262	84	79	14.1	
+FinalizationRegistry	constructor		new		ecma262	84	79	14.1	
+FinalizationRegistry	member	register	register		ecma262	84	79	14.1	
+FinalizationRegistry	member	unregister	unregister		ecma262	84	79	14.1	
+Float16Array	type	object	js_sys::Float16Array		ecma262	135	129	18.2	
+Float16Array	constructor		new		ecma262	135	129	18.2	
+Float32Array	type	object	js_sys::Float32Array		ecma262	7	4	5.1	
+Float32Array	constructor		new		ecma262	7	4	5.1	
+Float64Array	type	object	js_sys::Float64Array		ecma262	7	4	5.1	
+Float64Array	constructor		new		ecma262	7	4	5.1	
+Function	type	object	js_sys::Function		ecma262	1	1	1	
+Function	constructor		new_no_args	unsafe-eval	ecma262	1	1	1	
+Function	member	@@hasInstance	rnkit_web_sdk::js::function::has_instance		ecma262	50	50	10	
+Function	member	apply	apply		ecma262	1	1	1	
+Function	member	arguments	rnkit_web_sdk::js::function::arguments			1	1	1	*
+Function	member	bind	bind		ecma262	7	4	5.1	
+Function	member	call	call0		ecma262	1	1	1	
+Function	member	caller	rnkit_web_sdk::js::function::caller			1	1	3	*
+Function	member	displayName	rnkit_web_sdk::js::function::display_name			-	13	-	
+Function	member	length	length		ecma262	1	1	1	
+Function	member	name	name		ecma262	15	1	6	
+Function	member	toString	to_string		ecma262	1	1	1	
+Generator	type	object	js_sys::Generator		ecma262	39	26	10	
+Generator	member	next	next		ecma262	39	26	10	
+Generator	member	return	return_		ecma262	50	38	10	
+Generator	member	throw	throw		ecma262	39	26	10	
+GeneratorFunction	type	object	rnkit_web_sdk::js::generator_function::constructor_of		ecma262	39	26	10	
+GeneratorFunction	constructor		rnkit_web_sdk::js::generator_function::construct		ecma262	39	26	10	
+Infinity	global		rnkit_web_sdk::js::global::infinity		ecma262	1	1	1	
+Int16Array	type	object	js_sys::Int16Array		ecma262	7	4	5.1	
+Int16Array	constructor		new		ecma262	7	4	5.1	
+Int32Array	type	object	js_sys::Int32Array		ecma262	7	4	5.1	
+Int32Array	constructor		new		ecma262	7	4	5.1	
+Int8Array	type	object	js_sys::Int8Array		ecma262	7	4	5.1	
+Int8Array	constructor		new		ecma262	7	4	5.1	
+InternalError	type	object	rnkit_web_sdk::js::internal_error::constructor			-	1	-	
+InternalError	constructor		rnkit_web_sdk::js::internal_error::construct			-	1	-	
+Intl	type	object	js_sys::Intl		ecma402	24	29	10	
+Intl	member	getCanonicalLocales	get_canonical_locales		ecma402	54	48	10.1	
+Intl	member	supportedValuesOf	supported_values_of		ecma402	99	93	15.4	
+Intl.Collator	type	object	js_sys::Intl::Collator		ecma402	24	29	10	
+Intl.Collator	constructor		new		ecma402	24	29	10	
+Intl.Collator	member	compare	compare		ecma402	24	29	10	
+Intl.Collator	member	resolvedOptions	resolved_options		ecma402	24	29	10	
+Intl.Collator	member	supportedLocalesOf	supported_locales_of		ecma402	24	29	10	
+Intl.DateTimeFormat	type	object	js_sys::Intl::DateTimeFormat		ecma402	24	29	10	
+Intl.DateTimeFormat	constructor		new		ecma402	24	29	10	
+Intl.DateTimeFormat	member	format	format		ecma402	24	29	10	
+Intl.DateTimeFormat	member	formatRange	format_range		ecma402	76	91	14.1	
+Intl.DateTimeFormat	member	formatRangeToParts	format_range_to_parts		ecma402	76	91	14.1	
+Intl.DateTimeFormat	member	formatToParts	format_to_parts		ecma402	57	51	11	
+Intl.DateTimeFormat	member	resolvedOptions	resolved_options		ecma402	24	29	10	
+Intl.DateTimeFormat	member	supportedLocalesOf	supported_locales_of		ecma402	24	29	10	
+Intl.DisplayNames	type	object	js_sys::Intl::DisplayNames		ecma402	81	86	14.1	
+Intl.DisplayNames	constructor		new		ecma402	81	86	14.1	
+Intl.DisplayNames	member	of	of		ecma402	81	86	14.1	
+Intl.DisplayNames	member	resolvedOptions	resolved_options		ecma402	81	86	14.1	
+Intl.DisplayNames	member	supportedLocalesOf	supported_locales_of		ecma402	81	86	14.1	
+Intl.DurationFormat	type	object	js_sys::Intl::DurationFormat		proposal-intl-duration-format	129	136	16.4	
+Intl.DurationFormat	constructor		new		proposal-intl-duration-format	129	136	16.4	
+Intl.DurationFormat	member	format	format		proposal-intl-duration-format	129	136	16.4	
+Intl.DurationFormat	member	formatToParts	format_to_parts		proposal-intl-duration-format	129	136	16.4	
+Intl.DurationFormat	member	resolvedOptions	resolved_options		proposal-intl-duration-format	129	136	16.4	
+Intl.DurationFormat	member	supportedLocalesOf	supported_locales_of		proposal-intl-duration-format	129	136	16.4	
+Intl.ListFormat	type	object	js_sys::Intl::ListFormat		ecma402	72	78	14.1	
+Intl.ListFormat	constructor		new		ecma402	72	78	14.1	
+Intl.ListFormat	member	format	format		ecma402	72	78	14.1	
+Intl.ListFormat	member	formatToParts	format_to_parts		ecma402	72	78	14.1	
+Intl.ListFormat	member	resolvedOptions	resolved_options		ecma402	72	78	14.1	
+Intl.ListFormat	member	supportedLocalesOf	supported_locales_of		ecma402	72	78	14.1	
+Intl.Locale	type	object	js_sys::Intl::Locale		ecma402	74	75	14	
+Intl.Locale	constructor		new		ecma402	74	75	14	
+Intl.Locale	member	baseName	base_name		ecma402	74	75	14	
+Intl.Locale	member	calendar	calendar		ecma402	74	75	14	
+Intl.Locale	member	caseFirst	case_first		ecma402	74	75	14	
+Intl.Locale	member	collation	collation		ecma402	74	75	14	
+Intl.Locale	member	firstDayOfWeek	first_day_of_week		ecma402	128	153	18.2	
+Intl.Locale	member	getCalendars	get_calendars		proposal-intl-locale-info	130	153	17	
+Intl.Locale	member	getCollations	get_collations		proposal-intl-locale-info	130	153	17	
+Intl.Locale	member	getHourCycles	get_hour_cycles		proposal-intl-locale-info	130	153	17	
+Intl.Locale	member	getNumberingSystems	get_numbering_systems		proposal-intl-locale-info	130	153	17	
+Intl.Locale	member	getTextInfo	get_text_info		proposal-intl-locale-info	130	153	17	
+Intl.Locale	member	getTimeZones	get_time_zones		proposal-intl-locale-info	130	153	17	
+Intl.Locale	member	getWeekInfo	get_week_info		proposal-intl-locale-info	130	153	17	
+Intl.Locale	member	hourCycle	hour_cycle		ecma402	74	75	14	
+Intl.Locale	member	language	language		ecma402	74	75	14	
+Intl.Locale	member	maximize	maximize		ecma402	74	75	14	
+Intl.Locale	member	minimize	minimize		ecma402	74	75	14	
+Intl.Locale	member	numberingSystem	numbering_system		ecma402	74	75	14	
+Intl.Locale	member	numeric	numeric		ecma402	74	75	14	
+Intl.Locale	member	region	region		ecma402	74	75	14	
+Intl.Locale	member	script	script		ecma402	74	75	14	
+Intl.Locale	member	toString	js_sys::Object::to_string		ecma402	74	75	14	
+Intl.Locale	member	variants	variants		ecma402	149	141	26	
+Intl.NumberFormat	type	object	js_sys::Intl::NumberFormat		ecma402	24	29	10	
+Intl.NumberFormat	constructor		new		ecma402	24	29	10	
+Intl.NumberFormat	member	format	format		ecma402	24	29	10	
+Intl.NumberFormat	member	formatRange	format_range		ecma402	106	116	15.4	
+Intl.NumberFormat	member	formatRangeToParts	format_range_to_parts		ecma402	106	116	15.4	
+Intl.NumberFormat	member	formatToParts	format_to_parts		ecma402	64	58	13	
+Intl.NumberFormat	member	resolvedOptions	resolved_options		ecma402	24	29	10	
+Intl.NumberFormat	member	supportedLocalesOf	supported_locales_of		ecma402	24	29	10	
+Intl.PluralRules	type	object	js_sys::Intl::PluralRules		ecma402	63	58	13	
+Intl.PluralRules	constructor		new		ecma402	63	58	13	
+Intl.PluralRules	member	resolvedOptions	resolved_options		ecma402	63	58	13	
+Intl.PluralRules	member	select	select		ecma402	63	58	13	
+Intl.PluralRules	member	selectRange	select_range		ecma402	106	116	15.4	
+Intl.PluralRules	member	supportedLocalesOf	supported_locales_of		ecma402	63	58	13	
+Intl.RelativeTimeFormat	type	object	js_sys::Intl::RelativeTimeFormat		ecma402	71	65	14	
+Intl.RelativeTimeFormat	constructor		new		ecma402	71	65	14	
+Intl.RelativeTimeFormat	member	format	format		ecma402	71	65	14	
+Intl.RelativeTimeFormat	member	formatToParts	format_to_parts		ecma402	71	70	14	
+Intl.RelativeTimeFormat	member	resolvedOptions	resolved_options		ecma402	71	65	14	
+Intl.RelativeTimeFormat	member	supportedLocalesOf	supported_locales_of		ecma402	71	65	14	
+Intl.Segmenter	type	object	js_sys::Intl::Segmenter		ecma402	87	125	14.1	
+Intl.Segmenter	constructor		new		ecma402	87	125	14.1	
+Intl.Segmenter	member	resolvedOptions	resolved_options		ecma402	87	125	14.1	
+Intl.Segmenter	member	segment	segment		ecma402	87	125	14.1	
+Intl.Segmenter	member	supportedLocalesOf	supported_locales_of		ecma402	87	125	14.1	
+Intl.Segments	type	object	js_sys::Intl::Segments		ecma402	87	125	14.1	
+Intl.Segments	member	@@iterator	rnkit_web_sdk::js::segments::iterator		ecma402	87	125	14.1	
+Intl.Segments	member	containing	containing		ecma402	87	125	14.1	
+Iterator	type	object	js_sys::Iterator		ecma262	38	17	10	
+Iterator	constructor		rnkit_web_sdk::js::iterator::construct_subclass		ecma262	122	131	18.4	
+Iterator	member	@@dispose	rnkit_web_sdk::js::iterator::dispose		proposal-async-explicit-resource-management	134	141	27.3	
+Iterator	member	@@iterator	rnkit_web_sdk::js::iterator::iterator		ecma262	38	36	10	
+Iterator	member	chunks	rnkit_web_sdk::js::iterator::chunks		proposal-iterator-chunking	-	154	27.3	
+Iterator	member	concat	concat		ecma262	146	147	26.4	
+Iterator	member	drop	drop		ecma262	122	131	18.4	
+Iterator	member	every	every		ecma262	122	131	18.4	
+Iterator	member	filter	filter		ecma262	122	131	18.4	
+Iterator	member	find	find		ecma262	122	131	18.4	
+Iterator	member	flatMap	flat_map		ecma262	122	131	18.4	
+Iterator	member	forEach	for_each		ecma262	122	131	18.4	
+Iterator	member	from	from_iterable		ecma262	122	131	18.4	
+Iterator	member	includes	rnkit_web_sdk::js::iterator::includes		proposal-iterator-includes	154	154	27.3	
+Iterator	member	join	rnkit_web_sdk::js::iterator::join		ecma262	153	154	27.3	
+Iterator	member	map	map		ecma262	122	131	18.4	
+Iterator	member	reduce	reduce		ecma262	122	131	18.4	
+Iterator	member	some	some		ecma262	122	131	18.4	
+Iterator	member	take	take		ecma262	122	131	18.4	
+Iterator	member	toArray	to_array		ecma262	122	131	18.4	
+Iterator	member	windows	rnkit_web_sdk::js::iterator::windows		proposal-iterator-chunking	-	154	27.3	
+Iterator	member	zip	rnkit_web_sdk::js::iterator::zip		ecma262	153	148	27.3	
+Iterator	member	zipKeyed	rnkit_web_sdk::js::iterator::zip_keyed		ecma262	153	148	27.3	
+JSON	type	object	js_sys::JSON		ecma262	3	3.5	4	
+JSON	member	isRawJSON	is_raw_json		ecma262	114	135	18.4	
+JSON	member	parse	parse		ecma262	3	3.5	4	
+JSON	member	rawJSON	raw_json		ecma262	114	135	18.4	
+JSON	member	stringify	stringify		ecma262	3	3.5	4	
+Map	type	object	js_sys::Map		ecma262	38	13	8	
+Map	constructor		new		ecma262	38	13	8	
+Map	member	@@iterator	rnkit_web_sdk::js::map::iterator		ecma262	38	36	10	
+Map	member	@@species	rnkit_web_sdk::js::map::species		ecma262	51	41	10	
+Map	member	clear	clear		ecma262	38	19	8	
+Map	member	delete	delete		ecma262	38	13	8	
+Map	member	entries	entries		ecma262	38	20	8	
+Map	member	forEach	for_each		ecma262	38	25	8	
+Map	member	get	get		ecma262	38	13	8	
+Map	member	getOrInsert	get_or_insert		ecma262	145	144	26.2	
+Map	member	getOrInsertComputed	get_or_insert_computed		ecma262	145	144	26.2	
+Map	member	groupBy	group_by		ecma262	117	119	17.4	
+Map	member	has	has		ecma262	38	13	8	
+Map	member	keys	keys		ecma262	38	20	8	
+Map	member	set	set		ecma262	38	13	8	
+Map	member	size	size		ecma262	38	19	8	
+Map	member	values	values		ecma262	38	20	8	
+Math	type	object	js_sys::Math		ecma262	1	1	1	
+Math	member	E	rnkit_web_sdk::js::math::e		ecma262	1	1	1	
+Math	member	LN10	rnkit_web_sdk::js::math::ln10		ecma262	1	1	1	
+Math	member	LN2	rnkit_web_sdk::js::math::ln2		ecma262	1	1	1	
+Math	member	LOG10E	rnkit_web_sdk::js::math::log10_e		ecma262	1	1	1	
+Math	member	LOG2E	rnkit_web_sdk::js::math::log2_e		ecma262	1	1	1	
+Math	member	PI	PI		ecma262	1	1	1	
+Math	member	SQRT1_2	rnkit_web_sdk::js::math::sqrt_1_2		ecma262	1	1	1	
+Math	member	SQRT2	rnkit_web_sdk::js::math::sqrt2		ecma262	1	1	1	
+Math	member	abs	abs		ecma262	1	1	1	
+Math	member	acos	acos		ecma262	1	1	1	
+Math	member	acosh	acosh		ecma262	38	25	8	
+Math	member	asin	asin		ecma262	1	1	1	
+Math	member	asinh	asinh		ecma262	38	25	8	
+Math	member	atan	atan		ecma262	1	1	1	
+Math	member	atan2	atan2		ecma262	1	1	1	
+Math	member	atanh	atanh		ecma262	38	25	8	
+Math	member	cbrt	cbrt		ecma262	38	25	8	
+Math	member	ceil	ceil		ecma262	1	1	1	
+Math	member	clz32	clz32		ecma262	38	31	7	
+Math	member	cos	cos		ecma262	1	1	1	
+Math	member	cosh	cosh		ecma262	38	25	8	
+Math	member	exp	exp		ecma262	1	1	1	
+Math	member	expm1	expm1		ecma262	38	25	8	
+Math	member	f16round	f16round		ecma262	135	129	18.2	
+Math	member	floor	floor		ecma262	1	1	1	
+Math	member	fround	fround		ecma262	38	26	8	
+Math	member	hypot	hypot		ecma262	38	27	8	
+Math	member	imul	imul		ecma262	28	20	7	
+Math	member	log	log		ecma262	1	1	1	
+Math	member	log10	log10		ecma262	38	25	8	
+Math	member	log1p	log1p		ecma262	38	25	8	
+Math	member	log2	log2		ecma262	38	25	8	
+Math	member	max	max		ecma262	1	1	1	
+Math	member	min	min		ecma262	1	1	1	
+Math	member	pow	pow		ecma262	1	1	1	
+Math	member	random	random		ecma262	1	1	1	
+Math	member	round	round		ecma262	1	1	1	
+Math	member	sign	sign		ecma262	38	25	9	
+Math	member	sin	sin		ecma262	1	1	1	
+Math	member	sinh	sinh		ecma262	38	25	8	
+Math	member	sqrt	sqrt		ecma262	1	1	1	
+Math	member	sumPrecise	sum_precise		ecma262	147	137	26.2	
+Math	member	tan	tan		ecma262	1	1	1	
+Math	member	tanh	tanh		ecma262	38	25	8	
+Math	member	trunc	trunc		ecma262	38	25	8	
+NaN	global		rnkit_web_sdk::js::global::nan		ecma262	1	1	1	
+Number	type	object	js_sys::Number		ecma262	1	1	1	
+Number	constructor		new		ecma262	1	1	1	
+Number	member	EPSILON	EPSILON		ecma262	34	25	9	
+Number	member	MAX_SAFE_INTEGER	MAX_SAFE_INTEGER		ecma262	34	31	9	
+Number	member	MAX_VALUE	MAX_VALUE		ecma262	1	1	1	
+Number	member	MIN_SAFE_INTEGER	MIN_SAFE_INTEGER		ecma262	34	31	9	
+Number	member	MIN_VALUE	MIN_VALUE		ecma262	1	1	1	
+Number	member	NEGATIVE_INFINITY	NEGATIVE_INFINITY		ecma262	1	1	1	
+Number	member	NaN	NAN		ecma262	1	1	1	
+Number	member	POSITIVE_INFINITY	POSITIVE_INFINITY		ecma262	1	1	1	
+Number	member	isFinite	is_finite		ecma262	19	16	9	
+Number	member	isInteger	is_integer		ecma262	34	16	9	
+Number	member	isNaN	is_nan		ecma262	25	15	9	
+Number	member	isSafeInteger	is_safe_integer		ecma262	34	32	9	
+Number	member	parseFloat	parse_float		ecma262	34	25	9	
+Number	member	parseInt	parse_int		ecma262	34	25	9	
+Number	member	toExponential	to_exponential		ecma262	1	1	2	
+Number	member	toFixed	to_fixed		ecma262	1	1	2	
+Number	member	toLocaleString	to_locale_string		ecma262	1	1	1	
+Number	member	toPrecision	to_precision		ecma262	1	1	2	
+Number	member	toString	to_string		ecma262	1	1	1	
+Number	member	valueOf	value_of		ecma262	1	1	1	
+Object	type	object	js_sys::Object		ecma262	1	1	1	
+Object	constructor		new		ecma262	1	1	1	
+Object	member	assign	assign_many		ecma262	45	34	9	
+Object	member	constructor	constructor		ecma262	1	1	1	
+Object	member	create	create		ecma262	5	4	5	
+Object	member	defineGetter	rnkit_web_sdk::js::object::define_getter		ecma262	1	1	3	*
+Object	member	defineProperties	define_properties		ecma262	5	4	5	
+Object	member	defineProperty	define_property		ecma262	5	4	5.1	
+Object	member	defineSetter	rnkit_web_sdk::js::object::define_setter		ecma262	1	1	3	*
+Object	member	entries	entries		ecma262	54	47	10.1	
+Object	member	freeze	freeze		ecma262	6	4	5.1	
+Object	member	fromEntries	from_entries		ecma262	73	63	12.1	
+Object	member	getOwnPropertyDescriptor	get_own_property_descriptor		ecma262	5	4	5	
+Object	member	getOwnPropertyDescriptors	get_own_property_descriptors		ecma262	54	50	10	
+Object	member	getOwnPropertyNames	get_own_property_names		ecma262	5	4	5	
+Object	member	getOwnPropertySymbols	get_own_property_symbols		ecma262	38	36	9	
+Object	member	getPrototypeOf	get_prototype_of		ecma262	5	3.5	5	
+Object	member	groupBy	group_by		ecma262	117	119	17.4	
+Object	member	hasOwn	has_own		ecma262	93	92	15.4	
+Object	member	hasOwnProperty	has_own_property		ecma262	1	1	3	
+Object	member	is	is		ecma262	19	22	9	
+Object	member	isExtensible	is_extensible		ecma262	6	4	5.1	
+Object	member	isFrozen	is_frozen		ecma262	6	4	5.1	
+Object	member	isPrototypeOf	is_prototype_of		ecma262	1	1	3	
+Object	member	isSealed	is_sealed		ecma262	6	4	5.1	
+Object	member	keys	keys		ecma262	5	4	5	
+Object	member	lookupGetter	rnkit_web_sdk::js::object::lookup_getter		ecma262	1	1	3	*
+Object	member	lookupSetter	rnkit_web_sdk::js::object::lookup_setter		ecma262	1	1	3	*
+Object	member	preventExtensions	prevent_extensions		ecma262	6	4	5.1	
+Object	member	propertyIsEnumerable	property_is_enumerable		ecma262	1	1	3	
+Object	member	proto	rnkit_web_sdk::js::object::proto		ecma262	1	1	3	*
+Object	member	seal	seal		ecma262	6	4	5.1	
+Object	member	setPrototypeOf	set_prototype_of		ecma262	34	31	9	
+Object	member	toLocaleString	to_locale_string		ecma262	1	1	1	
+Object	member	toString	to_string		ecma262	1	1	1	
+Object	member	valueOf	value_of		ecma262	1	1	1	
+Object	member	values	values		ecma262	54	47	10.1	
+Promise	type	object	js_sys::Promise		ecma262	32	29	8	
+Promise	constructor		new		ecma262	32	29	8	
+Promise	member	@@species	rnkit_web_sdk::js::promise::species		ecma262	51	48	10	
+Promise	member	all	all		ecma262	32	29	8	
+Promise	member	allKeyed	rnkit_web_sdk::js::promise::all_keyed		proposal-await-dictionary	-	155	-	
+Promise	member	allSettled	all_settled		ecma262	76	71	13	
+Promise	member	allSettledKeyed	rnkit_web_sdk::js::promise::all_settled_keyed		proposal-await-dictionary	-	155	-	
+Promise	member	any	any		ecma262	85	79	14	
+Promise	member	catch	catch		ecma262	32	29	8	
+Promise	member	finally	finally		ecma262	63	58	11.1	
+Promise	member	race	race		ecma262	32	29	8	
+Promise	member	reject	reject		ecma262	32	29	8	
+Promise	member	resolve	resolve		ecma262	32	29	8	
+Promise	member	then	then		ecma262	32	29	8	
+Promise	member	try	try_		ecma262	128	134	18.2	
+Promise	member	withResolvers	with_resolvers		ecma262	119	121	17.4	
+Proxy	type	object	js_sys::Proxy		ecma262	49	18	10	
+Proxy	constructor		new		ecma262	49	18	10	
+Proxy	member	revocable	revocable		ecma262	49	34	10	
+Proxy.handler	type	object	rnkit_web_sdk::js::proxy_handler::new						
+Proxy.handler	member	apply	rnkit_web_sdk::js::proxy_handler::apply		ecma262	49	18	10	
+Proxy.handler	member	construct	rnkit_web_sdk::js::proxy_handler::construct		ecma262	49	18	10	
+Proxy.handler	member	defineProperty	rnkit_web_sdk::js::proxy_handler::define_property		ecma262	49	18	10	
+Proxy.handler	member	deleteProperty	rnkit_web_sdk::js::proxy_handler::delete_property		ecma262	49	18	10	
+Proxy.handler	member	get	rnkit_web_sdk::js::proxy_handler::get		ecma262	49	18	10	
+Proxy.handler	member	getOwnPropertyDescriptor	rnkit_web_sdk::js::proxy_handler::get_own_property_descriptor		ecma262	49	18	10	
+Proxy.handler	member	getPrototypeOf	rnkit_web_sdk::js::proxy_handler::get_prototype_of		ecma262	49	49	10	
+Proxy.handler	member	has	rnkit_web_sdk::js::proxy_handler::has		ecma262	49	18	10	
+Proxy.handler	member	isExtensible	rnkit_web_sdk::js::proxy_handler::is_extensible		ecma262	49	31	10	
+Proxy.handler	member	ownKeys	rnkit_web_sdk::js::proxy_handler::own_keys		ecma262	49	18	10	
+Proxy.handler	member	preventExtensions	rnkit_web_sdk::js::proxy_handler::prevent_extensions		ecma262	49	22	10	
+Proxy.handler	member	set	rnkit_web_sdk::js::proxy_handler::set		ecma262	49	18	10	
+Proxy.handler	member	setPrototypeOf	rnkit_web_sdk::js::proxy_handler::set_prototype_of		ecma262	49	49	10	
+RangeError	type	object	js_sys::RangeError		ecma262	1	1	1	
+RangeError	constructor		new		ecma262	1	1	1	
+ReferenceError	type	object	js_sys::ReferenceError		ecma262	1	1	1	
+ReferenceError	constructor		new		ecma262	1	1	1	
+Reflect	type	object	js_sys::Reflect		ecma262	49	42	10	
+Reflect	member	apply	apply		ecma262	49	42	10	
+Reflect	member	construct	construct		ecma262	49	42	10	
+Reflect	member	defineProperty	define_property		ecma262	49	42	10	
+Reflect	member	deleteProperty	delete_property		ecma262	49	42	10	
+Reflect	member	get	get		ecma262	49	42	10	
+Reflect	member	getOwnPropertyDescriptor	get_own_property_descriptor		ecma262	49	42	10	
+Reflect	member	getPrototypeOf	get_prototype_of		ecma262	49	42	10	
+Reflect	member	has	has		ecma262	49	42	10	
+Reflect	member	isExtensible	is_extensible		ecma262	49	42	10	
+Reflect	member	ownKeys	own_keys		ecma262	49	42	10	
+Reflect	member	preventExtensions	prevent_extensions		ecma262	49	42	10	
+Reflect	member	set	set		ecma262	49	42	10	
+Reflect	member	setPrototypeOf	set_prototype_of		ecma262	49	42	10	
+RegExp	type	object	js_sys::RegExp		ecma262	1	1	1	
+RegExp	constructor		new		ecma262	1	1	1	
+RegExp	member	@@match	rnkit_web_sdk::js::regexp::matches		ecma262	50	49	10	
+RegExp	member	@@matchAll	rnkit_web_sdk::js::regexp::match_all		ecma262	73	67	13	
+RegExp	member	@@replace	rnkit_web_sdk::js::regexp::replace		ecma262	50	49	10	
+RegExp	member	@@search	rnkit_web_sdk::js::regexp::search		ecma262	50	49	10	
+RegExp	member	@@species	rnkit_web_sdk::js::regexp::species		ecma262	51	49	10	
+RegExp	member	@@split	rnkit_web_sdk::js::regexp::split		ecma262	50	49	10	
+RegExp	member	compile	rnkit_web_sdk::js::regexp::compile		ecma262	1	1	3.1	*
+RegExp	member	dotAll	dot_all		ecma262	62	78	11.1	
+RegExp	member	escape	escape		ecma262	136	134	18.2	
+RegExp	member	exec	exec		ecma262	1	1	1	
+RegExp	member	flags	flags		ecma262	49	37	9	
+RegExp	member	global	global		ecma262	1	1	1	
+RegExp	member	hasIndices	has_indices		ecma262	90	88	15	
+RegExp	member	ignoreCase	ignore_case		ecma262	1	1	1	
+RegExp	member	input	input		proposal-regexp-legacy-features	1	1	3	*
+RegExp	member	lastIndex	last_index		ecma262	1	1	1	
+RegExp	member	lastMatch	last_match		proposal-regexp-legacy-features	1	1	3	*
+RegExp	member	lastParen	last_paren		proposal-regexp-legacy-features	1	1	3	*
+RegExp	member	leftContext	left_context		proposal-regexp-legacy-features	1	1	3	*
+RegExp	member	multiline	multiline		ecma262	1	1	1	
+RegExp	member	n	n1		proposal-regexp-legacy-features	1	1	1	*
+RegExp	member	rightContext	right_context		proposal-regexp-legacy-features	1	1	3	*
+RegExp	member	source	source		ecma262	1	1	1	
+RegExp	member	sticky	sticky		ecma262	49	3	10	
+RegExp	member	test	test		ecma262	1	1	1	
+RegExp	member	toString	to_string		ecma262	1	1	1	
+RegExp	member	unicode	unicode		ecma262	50	46	10	
+RegExp	member	unicodeSets	unicode_sets		ecma262	112	116	17	
+Set	type	object	js_sys::Set		ecma262	38	13	8	
+Set	constructor		new_empty		ecma262	38	13	8	
+Set	member	@@iterator	rnkit_web_sdk::js::set::iterator		ecma262	43	36	9	
+Set	member	@@species	rnkit_web_sdk::js::set::species		ecma262	51	41	10	
+Set	member	add	add		ecma262	38	13	8	
+Set	member	clear	clear		ecma262	38	19	8	
+Set	member	delete	delete		ecma262	38	13	8	
+Set	member	difference	difference		ecma262	122	127	17	
+Set	member	entries	entries		ecma262	38	24	8	
+Set	member	forEach	for_each		ecma262	38	25	8	
+Set	member	has	has		ecma262	38	13	8	
+Set	member	intersection	intersection		ecma262	122	127	17	
+Set	member	isDisjointFrom	is_disjoint_from		ecma262	122	127	17	
+Set	member	isSubsetOf	is_subset_of		ecma262	122	127	17	
+Set	member	isSupersetOf	is_superset_of		ecma262	122	127	17	
+Set	member	keys	keys		ecma262	38	24	8	
+Set	member	size	size		ecma262	38	19	8	
+Set	member	symmetricDifference	symmetric_difference		ecma262	122	127	17	
+Set	member	union	union		ecma262	122	127	17	
+Set	member	values	values		ecma262	38	24	8	
+SharedArrayBuffer	type	object	js_sys::SharedArrayBuffer		ecma262	68	79	15.2	
+SharedArrayBuffer	constructor		new		ecma262	68	79	15.2	
+SharedArrayBuffer	member	@@species	rnkit_web_sdk::js::shared_array_buffer::species		ecma262	68	79	15.2	
+SharedArrayBuffer	member	byteLength	byte_length		ecma262	68	79	15.2	
+SharedArrayBuffer	member	grow	grow		ecma262	111	128	16.4	
+SharedArrayBuffer	member	growable	growable		ecma262	111	128	16.4	
+SharedArrayBuffer	member	maxByteLength	max_byte_length		ecma262	111	128	16.4	
+SharedArrayBuffer	member	slice	slice		ecma262	68	79	15.2	
+String	type	object	js_sys::JsString		ecma262	1	1	1	
+String	constructor		rnkit_web_sdk::js::string::boxed		ecma262	1	1	1	
+String	member	@@iterator	rnkit_web_sdk::js::string::iterator		ecma262	38	36	9	
+String	member	anchor	rnkit_web_sdk::js::string::anchor		ecma262	1	1	1	*
+String	member	at	at		ecma262	92	90	15.4	
+String	member	big	rnkit_web_sdk::js::string::big		ecma262	1	1	1	*
+String	member	blink	rnkit_web_sdk::js::string::blink		ecma262	1	1	1	*
+String	member	bold	rnkit_web_sdk::js::string::bold		ecma262	1	1	1	*
+String	member	charAt	char_at		ecma262	1	1	1	
+String	member	charCodeAt	char_code_at		ecma262	1	1	1	
+String	member	codePointAt	code_point_at		ecma262	41	29	9	
+String	member	concat	concat		ecma262	1	1	1	
+String	member	endsWith	ends_with		ecma262	41	17	9	
+String	member	fixed	rnkit_web_sdk::js::string::fixed		ecma262	1	1	1	*
+String	member	fontcolor	rnkit_web_sdk::js::string::fontcolor		ecma262	1	1	1	*
+String	member	fontsize	rnkit_web_sdk::js::string::fontsize		ecma262	1	1	1	*
+String	member	fromCharCode	from_char_code		ecma262	1	1	1	
+String	member	fromCodePoint	from_code_point		ecma262	41	29	9	
+String	member	includes	includes		ecma262	41	40	9	
+String	member	indexOf	index_of		ecma262	1	1	1	
+String	member	isWellFormed	is_well_formed		ecma262	111	119	16.4	
+String	member	italics	rnkit_web_sdk::js::string::italics		ecma262	1	1	1	*
+String	member	lastIndexOf	last_index_of		ecma262	1	1	1	
+String	member	length	length		ecma262	1	1	1	
+String	member	link	rnkit_web_sdk::js::string::link		ecma262	1	1	1	*
+String	member	localeCompare	locale_compare		ecma262	1	1	3	
+String	member	match	match_		ecma262	1	1	1	
+String	member	matchAll	match_all		ecma262	73	67	13	
+String	member	normalize	normalize		ecma262	34	31	10	
+String	member	padEnd	pad_end		ecma262	57	48	10	
+String	member	padStart	pad_start		ecma262	57	48	10	
+String	member	raw	raw		ecma262	41	34	9	
+String	member	repeat	repeat		ecma262	41	24	9	
+String	member	replace	replace		ecma262	1	1	1	
+String	member	replaceAll	replace_all		ecma262	85	77	13.1	
+String	member	search	search		ecma262	1	1	1	
+String	member	slice	slice		ecma262	1	1	1	
+String	member	small	rnkit_web_sdk::js::string::small		ecma262	1	1	1	*
+String	member	split	split		ecma262	1	1	1	
+String	member	startsWith	starts_with		ecma262	41	17	9	
+String	member	strike	rnkit_web_sdk::js::string::strike		ecma262	1	1	1	*
+String	member	sub	rnkit_web_sdk::js::string::sub		ecma262	1	1	1	*
+String	member	substr	substr		ecma262	1	1	1	*
+String	member	substring	substring		ecma262	1	1	1	
+String	member	sup	rnkit_web_sdk::js::string::sup		ecma262	1	1	1	*
+String	member	toLocaleLowerCase	to_locale_lower_case		ecma262	1	1	1.3	
+String	member	toLocaleUpperCase	to_locale_upper_case		ecma262	1	1	1.3	
+String	member	toLowerCase	to_lower_case		ecma262	1	1	1	
+String	member	toString	to_string		ecma262	1	1	1	
+String	member	toUpperCase	to_upper_case		ecma262	1	1	1	
+String	member	toWellFormed	to_well_formed		ecma262	111	119	16.4	
+String	member	trim	trim		ecma262	4	3.5	5	
+String	member	trimEnd	trim_end		ecma262	66	61	12	
+String	member	trimLeft	trim_left		ecma262	4	3.5	5	*
+String	member	trimRight	trim_right		ecma262	4	3.5	5	*
+String	member	trimStart	trim_start		ecma262	66	61	12	
+String	member	valueOf	value_of		ecma262	1	1	1	
+SuppressedError	type	object	js_sys::SuppressedError		ecma262	134	141	27.3	
+SuppressedError	constructor		new		ecma262	134	141	27.3	
+SuppressedError	member	error	error		ecma262	134	141	27.3	
+SuppressedError	member	suppressed	suppressed		ecma262	134	141	27.3	
+Symbol	type	object	js_sys::Symbol		ecma262	38	36	9	
+Symbol	constructor		rnkit_web_sdk::js::symbol::create		ecma262	38	36	9	
+Symbol	member	@@toPrimitive	rnkit_web_sdk::js::symbol::to_primitive		ecma262	47	44	10	
+Symbol	member	asyncDispose	async_dispose		proposal-async-explicit-resource-management	127	141	27.3	
+Symbol	member	asyncIterator	async_iterator		ecma262	63	57	11.1	
+Symbol	member	description	description		ecma262	70	63	12.1	
+Symbol	member	dispose	dispose		proposal-async-explicit-resource-management	125	141	27.3	
+Symbol	member	for	for_		ecma262	40	36	9	
+Symbol	member	hasInstance	has_instance		ecma262	50	50	10	
+Symbol	member	isConcatSpreadable	is_concat_spreadable		ecma262	48	48	10	
+Symbol	member	iterator	iterator		ecma262	43	36	10	
+Symbol	member	keyFor	key_for		ecma262	40	36	9	
+Symbol	member	match	match_		ecma262	50	40	10	
+Symbol	member	matchAll	rnkit_web_sdk::js::symbol::match_all		ecma262	73	67	13	
+Symbol	member	replace	replace		ecma262	50	49	10	
+Symbol	member	search	search		ecma262	50	49	10	
+Symbol	member	species	species		ecma262	51	41	10	
+Symbol	member	split	split		ecma262	50	49	10	
+Symbol	member	toPrimitive	to_primitive		ecma262	47	44	10	
+Symbol	member	toString	to_string		ecma262	38	36	9	
+Symbol	member	toStringTag	to_string_tag		ecma262	49	51	10	
+Symbol	member	unscopables	unscopables		ecma262	38	48	9	
+Symbol	member	valueOf	value_of		ecma262	38	36	9	
+SyntaxError	type	object	js_sys::SyntaxError		ecma262	1	1	1	
+SyntaxError	constructor		new		ecma262	1	1	1	
+Temporal	type	object	js_sys::Temporal	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	type	object	js_sys::Temporal::Duration	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	abs	abs	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	add	add	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	blank	blank	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	compare	compare	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	days	days	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	hours	hours	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	microseconds	microseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	milliseconds	milliseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	minutes	minutes	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	months	months	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	nanoseconds	nanoseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	negated	negated	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	round	round	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	seconds	seconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	sign	sign	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	subtract	subtract	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	total	total	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.Duration	member	weeks	weeks	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	with	with	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Duration	member	years	years	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	type	object	js_sys::Temporal::Instant	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	add	add	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	compare	compare	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	epochMilliseconds	epoch_milliseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	epochNanoseconds	epoch_nanoseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	equals	equals	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	fromEpochMilliseconds	from_epoch_milliseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	fromEpochNanoseconds	from_epoch_nanoseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	round	round	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	since	since	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	subtract	subtract	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	toZonedDateTimeISO	to_zoned_date_time_iso	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	until	until	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Instant	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.Now	type	object	js_sys::Temporal::Now	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Now	member	instant	instant	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Now	member	plainDateISO	plain_date_iso	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Now	member	plainDateTimeISO	plain_date_time_iso	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Now	member	plainTimeISO	plain_time_iso	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Now	member	timeZoneId	time_zone_id	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.Now	member	zonedDateTimeISO	zoned_date_time_iso	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	type	object	js_sys::Temporal::PlainDate	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	add	add	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	calendarId	calendar_id	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	compare	compare	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	day	day	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	dayOfWeek	day_of_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	dayOfYear	day_of_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	daysInMonth	days_in_month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	daysInWeek	days_in_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	daysInYear	days_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	equals	equals	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	era	era	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	eraYear	era_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	inLeapYear	in_leap_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	month	month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	monthCode	month_code	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	monthsInYear	months_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	since	since	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	subtract	subtract	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	toPlainDateTime	to_plain_date_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	toPlainMonthDay	to_plain_month_day	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	toPlainYearMonth	to_plain_year_month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	toZonedDateTime	to_zoned_date_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	until	until	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	weekOfYear	week_of_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	with	with	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	withCalendar	with_calendar	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	year	year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDate	member	yearOfWeek	year_of_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	type	object	js_sys::Temporal::PlainDateTime	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	add	add	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	calendarId	calendar_id	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	compare	compare	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	day	day	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	dayOfWeek	day_of_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	dayOfYear	day_of_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	daysInMonth	days_in_month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	daysInWeek	days_in_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	daysInYear	days_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	equals	equals	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	era	era	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	eraYear	era_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	hour	hour	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	inLeapYear	in_leap_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	microsecond	microsecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	millisecond	millisecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	minute	minute	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	month	month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	monthCode	month_code	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	monthsInYear	months_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	nanosecond	nanosecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	round	round	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	second	second	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	since	since	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	subtract	subtract	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	toPlainDate	to_plain_date	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	toPlainTime	to_plain_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	toZonedDateTime	to_zoned_date_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	until	until	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	weekOfYear	week_of_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	with	with	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	withCalendar	with_calendar	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	withPlainTime	with_plain_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	year	year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainDateTime	member	yearOfWeek	year_of_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	type	object	js_sys::Temporal::PlainMonthDay	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	calendarId	calendar_id	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	day	day	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	equals	equals	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	monthCode	month_code	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	toPlainDate	to_plain_date_with_fields	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.PlainMonthDay	member	with	with	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	type	object	js_sys::Temporal::PlainTime	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	add	add	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	compare	compare	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	equals	equals	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	hour	hour	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	microsecond	microsecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	millisecond	millisecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	minute	minute	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	nanosecond	nanosecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	round	round	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	second	second	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	since	since	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	subtract	subtract	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	until	until	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.PlainTime	member	with	with	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	type	object	js_sys::Temporal::PlainYearMonth	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	add	add	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	calendarId	calendar_id	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	compare	compare	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	daysInMonth	days_in_month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	daysInYear	days_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	equals	equals	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	era	era	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	eraYear	era_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	inLeapYear	in_leap_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	month	month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	monthCode	month_code	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	monthsInYear	months_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	since	since	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	subtract	subtract	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	toPlainDate	to_plain_date_with_fields	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	until	until	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	with	with	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.PlainYearMonth	member	year	year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	type	object	js_sys::Temporal::ZonedDateTime	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	constructor		new	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	add	add	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	calendarId	calendar_id	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	compare	compare	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	day	day	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	dayOfWeek	day_of_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	dayOfYear	day_of_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	daysInMonth	days_in_month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	daysInWeek	days_in_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	daysInYear	days_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	epochMilliseconds	epoch_milliseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	epochNanoseconds	epoch_nanoseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	equals	equals	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	era	era	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	eraYear	era_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	from	from_with_str	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	getTimeZoneTransition	get_time_zone_transition	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	hour	hour	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	hoursInDay	hours_in_day	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	inLeapYear	in_leap_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	microsecond	microsecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	millisecond	millisecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	minute	minute	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	month	month	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	monthCode	month_code	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	monthsInYear	months_in_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	nanosecond	nanosecond	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	offset	offset	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	offsetNanoseconds	offset_nanoseconds	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	round	round	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	second	second	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	since	since	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	startOfDay	start_of_day	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	subtract	subtract	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	timeZoneId	time_zone_id	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	toInstant	to_instant	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	toJSON	to_json	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	toLocaleString	to_locale_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	toPlainDate	to_plain_date	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	toPlainDateTime	to_plain_date_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	toPlainTime	to_plain_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	toString	to_js_string	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	until	until	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	valueOf	js_sys::Object::value_of		proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	weekOfYear	week_of_year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	with	with	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	withCalendar	with_calendar	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	withPlainTime	with_plain_time	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	withTimeZone	with_time_zone	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	year	year	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+Temporal.ZonedDateTime	member	yearOfWeek	year_of_week	temporal+js_sys_unstable_apis	proposal-temporal	144	139	27.3	
+TypeError	type	object	js_sys::TypeError		ecma262	1	1	1	
+TypeError	constructor		new		ecma262	1	1	1	
+TypedArray	type	object	rnkit_web_sdk::js::typed_array::constructor		ecma262	7	4	5.1	
+TypedArray	member	@@iterator	rnkit_web_sdk::js::typed_array::iterator		ecma262	38	36	10	
+TypedArray	member	@@species	rnkit_web_sdk::js::typed_array::species		ecma262	51	48	10	
+TypedArray	member	BYTES_PER_ELEMENT	rnkit_web_sdk::js::typed_array::bytes_per_element		ecma262	7	4	5.1	
+TypedArray	member	at	js_sys::Uint8Array::at		ecma262	92	90	15.4	
+TypedArray	member	buffer	js_sys::Uint8Array::buffer		ecma262	7	4	5.1	
+TypedArray	member	byteLength	js_sys::Uint8Array::byte_length		ecma262	7	4	5.1	
+TypedArray	member	byteOffset	js_sys::Uint8Array::byte_offset		ecma262	7	4	5.1	
+TypedArray	member	copyWithin	js_sys::Uint8Array::copy_within		ecma262	45	34	10	
+TypedArray	member	entries	rnkit_web_sdk::js::typed_array::entries		ecma262	45	37	10	
+TypedArray	member	every	rnkit_web_sdk::js::typed_array::every		ecma262	45	37	10	
+TypedArray	member	fill	js_sys::Uint8Array::fill		ecma262	45	37	10	
+TypedArray	member	filter	rnkit_web_sdk::js::typed_array::filter		ecma262	45	38	10	
+TypedArray	member	find	rnkit_web_sdk::js::typed_array::find		ecma262	45	37	10	
+TypedArray	member	findIndex	rnkit_web_sdk::js::typed_array::find_index		ecma262	45	37	10	
+TypedArray	member	findLast	js_sys::Uint8Array::find_last		ecma262	97	104	15.4	
+TypedArray	member	findLastIndex	js_sys::Uint8Array::find_last_index		ecma262	97	104	15.4	
+TypedArray	member	forEach	js_sys::Uint8Array::for_each		ecma262	45	38	10	
+TypedArray	member	from	rnkit_web_sdk::js::typed_array::from		ecma262	45	38	10	
+TypedArray	member	includes	js_sys::Uint8Array::includes		ecma262	47	43	10	
+TypedArray	member	indexOf	js_sys::Uint8Array::index_of		ecma262	45	37	10	
+TypedArray	member	join	rnkit_web_sdk::js::typed_array::join		ecma262	45	37	10	
+TypedArray	member	keys	rnkit_web_sdk::js::typed_array::keys		ecma262	38	37	10	
+TypedArray	member	lastIndexOf	rnkit_web_sdk::js::typed_array::last_index_of		ecma262	45	37	10	
+TypedArray	member	length	js_sys::Uint8Array::length		ecma262	7	4	5.1	
+TypedArray	member	map	rnkit_web_sdk::js::typed_array::map		ecma262	45	38	10	
+TypedArray	member	name	rnkit_web_sdk::js::typed_array::name		ecma262	7	4	5.1	
+TypedArray	member	of	rnkit_web_sdk::js::typed_array::of		ecma262	45	38	10	
+TypedArray	member	reduce	rnkit_web_sdk::js::typed_array::reduce		ecma262	45	37	10	
+TypedArray	member	reduceRight	rnkit_web_sdk::js::typed_array::reduce_right		ecma262	45	37	10	
+TypedArray	member	reverse	rnkit_web_sdk::js::typed_array::reverse		ecma262	45	37	10	
+TypedArray	member	set	js_sys::Uint8Array::copy_from		ecma262	7	4	5.1	
+TypedArray	member	slice	js_sys::Uint8Array::slice		ecma262	45	38	10	
+TypedArray	member	some	rnkit_web_sdk::js::typed_array::some		ecma262	45	37	10	
+TypedArray	member	sort	rnkit_web_sdk::js::typed_array::sort		ecma262	45	46	10	
+TypedArray	member	subarray	js_sys::Uint8Array::subarray		ecma262	7	4	5.1	
+TypedArray	member	toLocaleString	rnkit_web_sdk::js::typed_array::to_locale_string		ecma262	7	51	5.1	
+TypedArray	member	toReversed	js_sys::Uint8Array::to_reversed		ecma262	110	115	16	
+TypedArray	member	toSorted	js_sys::Uint8Array::to_sorted		ecma262	110	115	16	
+TypedArray	member	toString	rnkit_web_sdk::js::typed_array::to_string		ecma262	7	51	5.1	
+TypedArray	member	values	rnkit_web_sdk::js::typed_array::values		ecma262	38	37	10	
+TypedArray	member	with	js_sys::Uint8Array::with		ecma262	110	115	16	
+URIError	type	object	js_sys::UriError		ecma262	1	1	1	
+URIError	constructor		new		ecma262	1	1	1	
+Uint16Array	type	object	js_sys::Uint16Array		ecma262	7	4	5.1	
+Uint16Array	constructor		new		ecma262	7	4	5.1	
+Uint32Array	type	object	js_sys::Uint32Array		ecma262	7	4	5.1	
+Uint32Array	constructor		new		ecma262	7	4	5.1	
+Uint8Array	type	object	js_sys::Uint8Array		ecma262	7	4	5.1	
+Uint8Array	constructor		new		ecma262	7	4	5.1	
+Uint8Array	member	fromBase64	from_base64		ecma262	140	133	18.2	
+Uint8Array	member	fromHex	from_hex		ecma262	140	133	18.2	
+Uint8Array	member	setFromBase64	set_from_base64		ecma262	140	133	18.2	
+Uint8Array	member	setFromHex	set_from_hex		ecma262	140	133	18.2	
+Uint8Array	member	toBase64	to_base64		ecma262	140	133	18.2	
+Uint8Array	member	toHex	to_hex		ecma262	140	133	18.2	
+Uint8ClampedArray	type	object	js_sys::Uint8ClampedArray		ecma262	7	4	5.1	
+Uint8ClampedArray	constructor		new		ecma262	7	4	5.1	
+WeakMap	type	object	js_sys::WeakMap		ecma262	36	6	8	
+WeakMap	constructor		new		ecma262	36	6	8	
+WeakMap	member	delete	delete		ecma262	36	6	8	
+WeakMap	member	get	get		ecma262	36	6	8	
+WeakMap	member	getOrInsert	get_or_insert		ecma262	145	144	26.2	
+WeakMap	member	getOrInsertComputed	get_or_insert_computed		ecma262	145	144	26.2	
+WeakMap	member	has	has		ecma262	36	6	8	
+WeakMap	member	set	set		ecma262	36	6	8	
+WeakRef	type	object	js_sys::WeakRef		ecma262	84	79	14.1	
+WeakRef	constructor		new		ecma262	84	79	14.1	
+WeakRef	member	deref	deref		ecma262	84	79	14.1	
+WeakSet	type	object	js_sys::WeakSet		ecma262	36	34	9	
+WeakSet	constructor		new		ecma262	36	34	9	
+WeakSet	member	add	add		ecma262	36	34	9	
+WeakSet	member	delete	delete		ecma262	36	34	9	
+WeakSet	member	has	has		ecma262	36	34	9	
+WebAssembly	member	promising	promising		js-promise-integration	137	153	27	
+WebAssembly.CompileError	type	object	js_sys::WebAssembly::CompileError		webassembly	57	52	11	
+WebAssembly.CompileError	constructor		new		webassembly	57	52	11	
+WebAssembly.LinkError	type	object	js_sys::WebAssembly::LinkError		webassembly	57	52	11	
+WebAssembly.LinkError	constructor		new		webassembly	57	52	11	
+WebAssembly.RuntimeError	type	object	js_sys::WebAssembly::RuntimeError		webassembly	57	52	11	
+WebAssembly.RuntimeError	constructor		new		webassembly	57	52	11	
+WebAssembly.SuspendError	type	object	rnkit_web_sdk::js::suspend_error::constructor		js-promise-integration	137	153	27	
+WebAssembly.SuspendError	constructor		rnkit_web_sdk::js::suspend_error::construct		js-promise-integration	137	153	27	
+WebAssembly.Suspending	type	object	js_sys::WebAssembly::Suspending		js-promise-integration	137	153	27	
+WebAssembly.Suspending	constructor		new		js-promise-integration	137	153	27	
+decodeURI	global		js_sys::decode_uri		ecma262	1	1	1.1	
+decodeURIComponent	global		js_sys::decode_uri_component		ecma262	1	1	1.1	
+encodeURI	global		js_sys::encode_uri		ecma262	1	1	1.1	
+encodeURIComponent	global		js_sys::encode_uri_component		ecma262	1	1	1.1	
+escape	global		js_sys::escape		ecma262	1	1	1	*
+eval	global		js_sys::eval	unsafe-eval	ecma262	1	1	1	
+globalThis	global		js_sys::global		ecma262	71	65	12.1	
+isFinite	global		js_sys::is_finite		ecma262	1	1	1	
+isNaN	global		rnkit_web_sdk::js::global::is_nan		ecma262	1	1	1	
+parseFloat	global		js_sys::parse_float		ecma262	1	1	1	
+parseInt	global		js_sys::parse_int		ecma262	1	1	1	
+undefined	global		rnkit_web_sdk::js::global::undefined		ecma262	1	1	1	
+unescape	global		js_sys::unescape		ecma262	1	1	1	*

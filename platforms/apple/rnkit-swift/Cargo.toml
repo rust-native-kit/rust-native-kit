@@ -1,0 +1,42 @@
+[package]
+name = "rnkit-swift"
+description = "Opt-in Swift framework bridges for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+typography = []
+accessibility = ["dep:rnkit-core"]
+decoration = []
+motion = ["dep:rnkit-animation"]
+canvas = ["dep:rnkit-canvas", "pointer"]
+pointer = ["dep:rnkit-platform"]
+default = []
+cryptokit = []
+environment = ["dep:rnkit-layout","dep:rnkit-platform"]
+destination = ["dep:rnkit-platform"]
+area = ["dep:rnkit-platform"]
+level = ["dep:rnkit-platform","dep:rnkit-core"]
+press = ["dep:rnkit-platform"]
+scroll = ["dep:rnkit-platform"]
+image = ["dep:rnkit-image"]
+list = ["dep:rnkit-list-bridge","dep:rnkit-list","accessibility"]
+
+[dependencies]
+rnkit-animation = { workspace=true,optional=true }
+rnkit-layout={workspace=true,optional=true}
+rnkit-canvas = { workspace = true, optional = true }
+rnkit-core = {workspace=true,optional=true}
+rnkit-platform = {workspace=true,optional=true}
+rnkit-image = {workspace=true,optional=true}
+rnkit-list-bridge = {workspace=true,optional=true}
+rnkit-list = {workspace=true,optional=true}
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

@@ -1,0 +1,21 @@
+// Run this scenario on the selected platform with `rnkit test reader_pages --target web`.
+// Each assertion and press uses a newly located native element.
+use rnkit_test::ui::App;
+
+#[rnkit_test::ui]
+fn reader_pages(app: &App) {
+    let previous = app.button("이전 쪽");
+    let next = app.button("다음 쪽");
+    app.expect_text("1 / 12쪽");
+    previous.expect_disabled();
+    next.expect_enabled();
+    for page in 2..=12 {
+        next.press();
+        app.expect_text(format!("{page} / 12쪽"));
+    }
+    next.expect_disabled();
+    previous.expect_enabled();
+    previous.press();
+    app.expect_text("11 / 12쪽");
+    next.expect_enabled();
+}

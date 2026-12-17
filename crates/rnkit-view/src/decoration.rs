@@ -1,0 +1,223 @@
+//! Optional decorations on native containers. Combine with pressable to
+//! design a custom action while retaining native focus and accessibility.
+use crate::{
+    Attributes, Hook, IntoColor, IntoLength, IntoRadius, NativeHook, Overlay, Prop, Stack,
+    SurfaceExt,
+};
+mod padding;
+use padding::Padding;
+use rnkit_layout::{ContentLayout, Insets, Position};
+use rnkit_style::{Color, Decoration, LinearGradient};
+
+pub trait IntoGradient {
+    #[doc(hidden)]
+    fn into_gradient(self) -> Prop<Option<LinearGradient>>;
+}
+impl IntoGradient for LinearGradient {
+    fn into_gradient(self) -> Prop<Option<LinearGradient>> {
+        Prop::Fixed(Some(self))
+    }
+}
+impl<F, T> IntoGradient for F
+where
+    F: Fn() -> T + 'static,
+    T: Into<Option<LinearGradient>>,
+{
+    fn into_gradient(self) -> Prop<Option<LinearGradient>> {
+        Prop::Dynamic(Box::new(move || self().into()))
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct Layers {
+    padding: Option<Padding>,
+    gap: Option<Box<dyn Fn() -> u16>>,
+    align: Position,
+    border: Option<(u16, Prop<Color>)>,
+    gradient: Option<Prop<Option<LinearGradient>>>,
+    elevation: Option<Prop<u16>>,
+}
+
+impl Stack {
+    /// Space between adjacent children. A bound gap leaves each native
+    /// control (and an active editor's selection) in place.
+    pub fn gap(mut self, value: impl IntoLength) -> Self {
+        match value.into_length() {
+            Prop::Fixed(n) => {
+                self.attributes.layout.gap = n;
+                if let Some(layers) = self.attributes.layers.as_mut() {
+                    layers.gap = None;
+                }
+            }
+            Prop::Dynamic(get) => {
+                self.attributes.layout.gap = 0;
+                self.attributes
+                    .layers
+                    .get_or_insert_with(Default::default)
+                    .gap = Some(get);
+            }
+        }
+        self
+    }
+    pub fn padding(mut self, value: impl IntoLength) -> Self {
+        self.attributes.set_padding(value.into_length());
+        self
+    }
+
+    /// For a column, Start and End follow the reading direction. For a row
+    /// they mean top and bottom. Grow weights still apply on the main axis.
+    pub fn align(mut self, value: Position) -> Self {
+        self.attributes
+            .layers
+            .get_or_insert_with(Default::default)
+            .align = value;
+        self
+    }
+}
+
+/// Internal spacing in logical units. The last setting on each edge wins.
+pub trait PaddingExt: SurfaceExt {
+    fn padding_x(mut self, amount: impl IntoLength) -> Self {
+        self.attributes().set_axis(0, amount.into_length());
+        self
+    }
+    fn padding_y(mut self, amount: impl IntoLength) -> Self {
+        self.attributes().set_axis(1, amount.into_length());
+        self
+    }
+    /// Start and end are logical edges. Top and bottom are physical edges.
+    fn padding_edges(
+        mut self,
+        start: impl IntoLength,
+        top: impl IntoLength,
+        end: impl IntoLength,
+        bottom: impl IntoLength,
+    ) -> Self {
+        self.attributes()
+            .layers
+            .get_or_insert_with(Default::default)
+            .padding = Some(Padding::edges(
+            start.into_length(),
+            top.into_length(),
+            end.into_length(),
+            bottom.into_length(),
+        ));
+        self
+    }
+}
+impl PaddingExt for Stack {}
+impl PaddingExt for Overlay {}
+
+/// On containers, padding starts inside the border. Use a decorated view
+/// as the content of a custom pressable instead of restyling an OS button.
+pub trait DecorationExt: SurfaceExt {
+    /// A stroke inside the box. Only its color can change without relayout.
+    fn border(mut self, width: u16, color: impl IntoColor) -> Self {
+        self.attributes()
+            .layers
+            .get_or_insert_with(Default::default)
+            .border = (width > 0).then(|| (width, color.into_color()));
+        self
+    }
+    /// A dynamic gradient may return None to reveal the solid background.
+    fn gradient(mut self, fill: impl IntoGradient) -> Self {
+        self.attributes()
+            .layers
+            .get_or_insert_with(Default::default)
+            .gradient = Some(fill.into_gradient());
+        self
+    }
+    /// Logical elevation. Native shadow shape, blur and clipping follow
+    /// the host. Reserve room inside a clipping ancestor when needed.
+    fn elevation(mut self, height: impl IntoRadius) -> Self {
+        self.attributes()
+            .layers
+            .get_or_insert_with(Default::default)
+            .elevation = Some(height.into_radius());
+        self
+    }
+}
+impl DecorationExt for Stack {}
+impl DecorationExt for Overlay {}
+
+fn dynamic<T>(p: &Option<Prop<T>>) -> bool {
+    matches!(p, Some(Prop::Dynamic(_)))
+}
+fn resolve<T: Copy>(p: &Prop<T>) -> T {
+    match p {
+        Prop::Fixed(x) => *x,
+        Prop::Dynamic(read) => read(),
+    }
+}
+
+impl Attributes {
+    pub(crate) fn decorate(&mut self) {
+        let Some(layers) = self.layers.take() else {
+            return;
+        };
+        let Layers {
+            border,
+            gradient,
+            elevation,
+            padding,
+            gap,
+            align,
+        } = *layers;
+        let stroke = border.as_ref().map_or(0, |(width, _)| *width);
+        let tracked = gap.is_some() || padding.as_ref().is_some_and(Padding::dynamic);
+        let initial_gap = self.layout.gap;
+        let base = Insets::all(self.layout.padding);
+        let content = move || ContentLayout {
+            align,
+            gap: gap.as_ref().map_or(initial_gap, |read| read()),
+            padding: padding.as_ref().map_or(base, Padding::read).inset(stroke),
+        };
+        let custom = if tracked {
+            self.layout.padding = 0;
+            self.native
+                .insert(0, NativeHook::bound(content, |s| Hook::new(*s)));
+            true
+        } else {
+            let settings = content();
+            let padding = settings.padding;
+            let custom = padding != Insets::all(padding.start) || align != Position::Center;
+            self.layout.padding = if custom { 0 } else { padding.start };
+            if custom {
+                self.native.insert(0, NativeHook::Once(Hook::new(settings)));
+            }
+            custom
+        };
+        if border.is_none() && gradient.is_none() && elevation.is_none() {
+            return;
+        }
+        let background = self.background.take();
+        let corners = self.radius.take();
+        let bound = dynamic(&background)
+            || dynamic(&corners)
+            || dynamic(&gradient)
+            || dynamic(&elevation)
+            || matches!(border, Some((_, Prop::Dynamic(_))));
+        let read = move || {
+            let gradient = gradient.as_ref().and_then(resolve);
+            Decoration {
+                fill: if gradient.is_none() {
+                    background.as_ref().map(resolve)
+                } else {
+                    None
+                },
+                gradient,
+                border: border
+                    .as_ref()
+                    .map(|(width, color)| (*width, resolve(color))),
+                radius: corners.as_ref().map_or(0, resolve),
+                elevation: elevation.as_ref().map_or(0, resolve),
+            }
+        };
+        let hook = if bound {
+            NativeHook::bound(read, |d| Hook::new(*d))
+        } else {
+            NativeHook::Once(Hook::new(read()))
+        };
+        self.native.insert(usize::from(custom), hook);
+    }
+}

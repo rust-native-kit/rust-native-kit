@@ -1,0 +1,17 @@
+[package]
+name = "rnkit-layout"
+description = "Logical sizing and alignment for platform-managed Rust Native Kit layouts"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# Only build tools need manifest serialization.
+serde = { version = "1", features = ["derive"], optional = true }
+
+[features]
+vm-wire = ["serde"]

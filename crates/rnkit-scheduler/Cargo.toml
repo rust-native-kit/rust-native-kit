@@ -1,0 +1,17 @@
+[package]
+name = "rnkit-scheduler"
+description = "Batched UI updates for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+live = ["dep:rnkit-inspect"]
+
+[dependencies]
+rnkit-inspect = {workspace = true, optional = true}
+rnkit-core.workspace = true

@@ -1,0 +1,196 @@
+use objc2::{
+    ClassType, DefinedClass, MainThreadOnly, Message, define_class, msg_send,
+    rc::Retained,
+    runtime::{ProtocolObject, Sel},
+};
+use objc2_app_kit::{
+    NSControl, NSControlTextEditingDelegate, NSTextField, NSTextFieldCell, NSTextFieldDelegate,
+    NSTextInputClient, NSTextView,
+};
+use objc2_foundation::{
+    MainThreadMarker, NSNotification, NSObject, NSObjectProtocol, NSRange, NSRect, NSString,
+};
+use rnkit_core::ViewId;
+use rnkit_platform::{Edit, EventSink, selection_after};
+use std::cell::Cell;
+
+// AppKit's single-line cell normally starts text at the top of a tall
+// control. Keep its native drawing, focus ring and field editor, and only
+// adjust the text rectangle. Never replace the process-wide cell class.
+define_class!(
+    // SAFETY: NSTextFieldCell supports subclassing. There are no new ivars.
+    #[unsafe(super = NSTextFieldCell)]
+    #[thread_kind = MainThreadOnly]
+    #[name = "RNKitSingleLineCell"]
+    struct SingleLineCell;
+
+    impl SingleLineCell {
+        #[unsafe(method(drawingRectForBounds:))]
+        fn drawing_rect(&self, bounds:NSRect) -> NSRect {
+            // SAFETY: Same selector, argument and return type as NSCell.
+            let mut rect:NSRect=unsafe {msg_send![super(self),drawingRectForBounds: bounds]};
+            if let Some(font)=self.font() {
+                let height=(font.ascender()-font.descender()+font.leading()).ceil();
+                if rect.size.height > height {
+                    rect.origin.y += ((rect.size.height-height)/2.0).floor();
+                    rect.size.height=height;
+                }
+            }
+            rect
+        }
+    }
+);
+
+define_class!(
+    // SAFETY: NSTextField supports subclassing. Its cell remains an NSTextFieldCell.
+    #[unsafe(super = NSTextField)]
+    #[thread_kind = MainThreadOnly]
+    #[name = "RNKitSingleLineField"]
+    struct SingleLineField;
+
+    impl SingleLineField {
+        #[unsafe(method(cellClass))]
+        fn cell_class() -> &'static objc2::runtime::AnyClass { SingleLineCell::class() }
+    }
+);
+
+struct State {
+    id: ViewId,
+    sink: EventSink,
+    writing: Cell<bool>,
+    submit: Cell<bool>,
+}
+
+define_class!(
+    // SAFETY: NSObject supports subclassing. AppKit edits on the main thread.
+    #[unsafe(super = NSObject)]
+    #[thread_kind = MainThreadOnly]
+    #[name = "RNKitFieldDelegate"]
+    #[ivars = State]
+    struct Delegate;
+
+    // SAFETY: NSObject implements the protocol.
+    unsafe impl NSObjectProtocol for Delegate {}
+    // SAFETY: All additional delegate methods are optional.
+    unsafe impl NSTextFieldDelegate for Delegate {}
+    // SAFETY: Both selectors have one notification argument and return void.
+    unsafe impl NSControlTextEditingDelegate for Delegate {
+        #[unsafe(method(control:textView:doCommandBySelector:))]
+        fn command(&self, _control: &NSControl, editor: &NSTextView, selector: Sel) -> bool {
+            self.submit_command(editor, selector)
+        }
+
+        #[unsafe(method(controlTextDidChange:))]
+        fn changed(&self, note: &NSNotification) {
+            self.retain().report(note, false);
+        }
+        #[unsafe(method(controlTextDidEndEditing:))]
+        fn ended(&self, note: &NSNotification) {
+            self.retain().report(note, true);
+        }
+    }
+);
+
+impl Delegate {
+    fn submit_command(&self, editor: &NSTextView, selector: Sel) -> bool {
+        // AppKit resolves IME candidates before sending editing commands.
+        if !self.ivars().submit.get()
+            || selector != objc2::sel!(insertNewline:)
+            || editor.hasMarkedText()
+        {
+            return false;
+        }
+        use objc2_app_kit::{NSApplication, NSEventType};
+        let app = NSApplication::sharedApplication(self.mtm());
+        if app
+            .currentEvent()
+            .is_some_and(|e| e.r#type() == NSEventType::KeyDown && e.isARepeat())
+        {
+            return true;
+        }
+        // A callback can remove the field and its delegate immediately.
+        let delegate = self.retain();
+        let state = delegate.ivars();
+        state.sink.press(state.id);
+        true
+    }
+    fn report(&self, note: &NSNotification, ended: bool) {
+        let state = self.ivars();
+        if state.writing.get() {
+            return;
+        }
+        let Some(field) = note
+            .object()
+            .and_then(|obj| obj.downcast::<NSTextField>().ok())
+        else {
+            return;
+        };
+        let edit = match field.currentEditor() {
+            Some(editor)
+                if !ended
+                    && editor
+                        .downcast_ref::<NSTextView>()
+                        .is_some_and(|view| view.hasMarkedText()) =>
+            {
+                Edit::Composing
+            }
+            Some(editor) if !ended => Edit::Commit(editor.string().to_string()),
+            _ => Edit::Commit(field.stringValue().to_string()),
+        };
+        state.sink.edit(state.id, edit);
+    }
+}
+
+pub(super) struct Field {
+    pub view: Retained<NSTextField>,
+    delegate: Retained<Delegate>,
+}
+
+impl Field {
+    pub fn new(mtm: MainThreadMarker, hint: &str, id: ViewId, sink: EventSink) -> Self {
+        // SAFETY: The subclass adds no state and inherits the designated initializer.
+        let field: Retained<SingleLineField> = unsafe { msg_send![SingleLineField::class(), new] };
+        let view = field.into_super();
+        view.setUsesSingleLineMode(true);
+        view.setPlaceholderString(Some(&NSString::from_str(hint)));
+        let delegate = Delegate::alloc(mtm).set_ivars(State {
+            id,
+            sink,
+            writing: Cell::new(false),
+            submit: Cell::new(false),
+        });
+        // SAFETY: NSObject has no further initialization requirements.
+        let delegate: Retained<Delegate> = unsafe { msg_send![super(delegate), init] };
+        // SAFETY: The delegate is retained until explicitly disconnected in Drop.
+        unsafe { view.setDelegate(Some(ProtocolObject::from_ref(&*delegate))) };
+        Self { view, delegate }
+    }
+
+    pub fn enable_submit(&self) {
+        self.delegate.ivars().submit.set(true);
+    }
+    pub fn write(&self, value: &str, string: &NSString) {
+        let current = self.view.currentEditor().map(|editor| {
+            let selection = editor.selectedRange();
+            let (start, end) = selection_after(
+                &editor.string().to_string(),
+                value,
+                selection.location,
+                selection.location.saturating_add(selection.length),
+            );
+            (editor, NSRange::new(start, end - start))
+        });
+        self.delegate.ivars().writing.set(true);
+        self.view.setStringValue(string);
+        if let Some((editor, range)) = current {
+            editor.setSelectedRange(range);
+        }
+        self.delegate.ivars().writing.set(false);
+    }
+}
+impl Drop for Field {
+    fn drop(&mut self) {
+        // SAFETY: Clear the weak delegate before releasing its last owner.
+        unsafe { self.view.setDelegate(None) };
+    }
+}

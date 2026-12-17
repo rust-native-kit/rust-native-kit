@@ -1,0 +1,79 @@
+[package]
+name = "rust-native-kit"
+description = "Shared screen logic and platform controls in Rust"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+name = "rust_native"
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-platform.workspace = true
+rnkit-vm-embedded = { workspace=true, optional=true }
+rnkit-image.workspace = true
+rnkit-live = { workspace = true, optional = true }
+rnkit-animation.workspace = true
+rnkit-canvas = { workspace = true, optional = true }
+rnkit-gesture.workspace = true
+rnkit-list.workspace = true
+rnkit-input.workspace = true
+rnkit-style.workspace = true
+rnkit-core.workspace = true
+rnkit-macros.workspace = true
+rnkit-reactive.workspace = true
+rnkit-lifecycle.workspace = true
+rnkit-view.workspace = true
+rnkit-components.workspace = true
+rnkit-runtime.workspace = true
+rnkit-navigation.workspace = true
+rnkit-renderer.workspace = true
+rnkit-layout.workspace = true
+
+[dev-dependencies]
+rnkit-inspect.workspace = true
+rnkit-inspect-protocol.workspace = true
+rnkit-test.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rnkit-macos.workspace = true
+
+# The local VM has no browser or async host imports.
+[target.'cfg(not(rnkit_vm_guest))'.dependencies]
+rnkit-task.workspace = true
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))'.dependencies]
+rnkit-web.workspace = true
+wasm-bindgen.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+rnkit-ios.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rnkit-windows.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rnkit-ota = { workspace=true, optional=true, features=["automatic"] }
+
+[features]
+ota = ["dep:rnkit-ota","rnkit-android/ota"]
+guest-live = ["dep:rnkit-live", "rnkit-macros/live"]
+dev-vm = ["live","dep:rnkit-vm-embedded","rnkit-vm-embedded/dev"]
+live = ["dep:rnkit-live", "rnkit-runtime/live", "rnkit-macros/live", "rnkit-android/live", "rnkit-windows/live"]
+canvas = ["dep:rnkit-canvas","rnkit-ios/canvas","rnkit-macos/canvas","rnkit-android/canvas","rnkit-windows/canvas","rnkit-web/canvas"]
+android-folds = ["rnkit-android/folds"]
+android-material = ["rnkit-android/material"]
+windows-controls = ["rnkit-windows/windows-controls"]
+swift-sdk = ["dep:rnkit-swift-sdk"]
+swift-crypto = ["dep:rnkit-swift", "rnkit-swift/cryptokit"]
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+rnkit-swift-sdk = { workspace = true, optional = true }
+rnkit-swift = { workspace = true, optional = true }

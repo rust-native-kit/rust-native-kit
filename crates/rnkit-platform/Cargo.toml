@@ -1,0 +1,18 @@
+[package]
+name = "rnkit-platform"
+description = "Input, environment and control lifetimes for Rust Native Kit platform adapters"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"], optional = true }
+rnkit-gesture.workspace = true
+rnkit-core.workspace = true
+
+[features]
+vm-wire = ["serde", "rnkit-core/vm-wire", "rnkit-gesture/vm-wire"]

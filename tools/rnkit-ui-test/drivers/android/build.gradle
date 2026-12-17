@@ -1,0 +1,40 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:9.2.1' }
+}
+apply plugin: 'com.android.application'
+repositories { google(); mavenCentral() }
+android {
+    namespace = 'dev.rnkit.scenario'
+    compileSdk 36
+    defaultConfig {
+        applicationId project.property('rnkitTestId')
+        manifestPlaceholders = [rnkitInstrumentedApp: project.property('rnkitInstrumentedApp')]
+        minSdk 28
+        targetSdk 36
+    }
+}
+
+// This is the temporary instrumentation project. Its debug configuration
+// is independent of the application's editable release signing settings.
+if (findProperty('rnkitTestKey') == 'true') {
+    def tools = android.buildToolsVersion
+    def signer = androidComponents.sdkComponents.sdkDirectory.map {
+        it.file("build-tools/${tools}/lib/apksigner.jar")
+    }
+    def debugKey = android.signingConfigs.getByName('debug').storeFile
+    def source = file('release-input.apk')
+    def output = file('test-release.apk')
+    tasks.register('signReleaseCopy', JavaExec) {
+        dependsOn 'assembleDebug'
+        classpath = files(signer)
+        args 'sign', '--ks', debugKey, '--ks-key-alias', 'androiddebugkey',
+            '--ks-pass', 'pass:android', '--key-pass', 'pass:android',
+            '--out', output, source
+    }
+    tasks.register('verifyReleaseCopy', JavaExec) {
+        dependsOn 'signReleaseCopy'
+        classpath = files(signer)
+        args 'verify', output
+    }
+}

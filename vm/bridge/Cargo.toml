@@ -1,0 +1,27 @@
+[package]
+name = "rnkit-vm-bridge"
+description = "Typed commands shared by Rust Native Kit guests and host renderers"
+workspace = "../.."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_code = "forbid"
+
+[dependencies]
+rnkit-layout = { workspace = true, features = ["vm-wire"] }
+postcard = { version = "1", default-features = false, features = ["alloc"] }
+serde = { version = "1", features = ["derive", "rc"] }
+rnkit-core = { workspace = true }
+rnkit-renderer = { workspace = true, features = ["vm-wire"] }
+rnkit-platform = { workspace = true, features = ["vm-wire"] }
+rnkit-image = { workspace = true, features = ["vm-wire"] }
+rnkit-runtime = { workspace = true, default-features = false }
+
+rnkit-inspect = {workspace = true,optional=true}
+[features]
+host=[]
+inspect=["host","dep:rnkit-inspect","rnkit-runtime/live"]

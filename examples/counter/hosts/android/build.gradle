@@ -1,0 +1,116 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:9.2.1' }
+}
+apply plugin: 'com.android.application'
+
+// Both variants use RecyclerView. The JNI comparison adds Core and Material in debug.
+dependencies {
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    debugImplementation 'androidx.core:core:1.18.0'
+    debugImplementation 'com.google.android.material:material:1.13.0'
+}
+
+def kit = file('../../../..')
+def sdk = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+def ndkHome = System.getenv('ANDROID_NDK_HOME') ?: "$sdk/ndk/27.1.12297006"
+def tools = System.getProperty("os.name").startsWith("Mac") ? 'darwin-x86_64' : 'linux-x86_64'
+abstract class RustTask extends Exec { @OutputDirectory abstract DirectoryProperty getLibsDirectory() }
+
+abstract class RnkitAbiTask extends DefaultTask {
+    @InputFile abstract RegularFileProperty getTable()
+    @OutputDirectory abstract DirectoryProperty getDirectory()
+    @TaskAction void copyTable() {
+        directory.get().asFile.mkdirs()
+        directory.file('abi.tsv').get().asFile.bytes = table.get().asFile.bytes
+    }
+}
+
+abstract class RnkitConfigTask extends Exec {
+    @OutputFile abstract RegularFileProperty getManifestFile()
+    @OutputDirectory abstract DirectoryProperty getResourcesDirectory()
+    @Inject abstract FileSystemOperations getFilesService()
+    void publishInputs(File generated) {
+        manifestFile.get().asFile.bytes = new File(generated, 'AndroidManifest.xml').bytes
+        filesService.sync {
+            from new File(generated, 'res')
+            into resourcesDirectory
+        }
+    }
+}
+
+android {
+    namespace = 'dev.rnkit'
+    compileSdk 36
+    // Use the same NDK as the Rust linker. The Gradle plugin's default
+    // version may be missing, leaving private symbols in the shipped APK.
+    def rustNdk = ndkHome
+    if (rustNdk) {
+        def revision = new Properties()
+        new File(rustNdk, 'source.properties').withInputStream { revision.load(it) }
+        ndkPath = file(rustNdk).absolutePath
+        ndkVersion = revision.getProperty('Pkg.Revision')
+    }
+    defaultConfig {
+        applicationId 'dev.rnkit.counter'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '0.1'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets {
+        main.kotlin.srcDir new File(kit, 'platforms/android/rnkit-android/kotlin')
+        // dev.rnkit.Components: the class that lets Rust make the components of the manifest.
+        main.java.srcDir new File(kit, 'platforms/android/rnkit-android-sdk/java')
+    }
+    buildTypes { debug { applicationIdSuffix '.debug' } }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def mode = variant.name
+    if (mode == "debug") {
+        def inventory = tasks.register("prepareRnkitLibraryAbi", RnkitAbiTask) {
+            table.set(new File(kit, "platforms/android/rnkit-android-libraries/abi.tsv"))
+            directory.set(layout.buildDirectory.dir("rnkit/abi"))
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(inventory) { it.directory }
+    }
+    def config = tasks.register("prepareRnkit${mode.capitalize()}", RnkitConfigTask) {
+        workingDir kit
+        def generated = layout.buildDirectory.dir("rnkit/$mode").get().asFile
+        commandLine 'cargo','run','-q','--locked','-p','rnkit-cli','--','config',
+            '--manifest-path',file('../../Cargo.toml'),'--target','android','--out-dir', generated
+        // The icon may live outside the Gradle project.
+        outputs.upToDateWhen { false }
+        doLast { publishInputs(generated) }
+    }
+    variant.sources.manifests.addGeneratedManifestFile(config) { it.manifestFile }
+    variant.sources.res.addGeneratedSourceDirectory(config) { it.resourcesDirectory }
+    def cargoOut = new File(kit, "target/android-$mode")
+    def rust = tasks.register("buildRustCounter${mode.capitalize()}", RustTask) {
+        workingDir kit
+        environment 'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER',
+            "$ndkHome/toolchains/llvm/prebuilt/$tools/bin/aarch64-linux-android26-clang"
+        environment 'CARGO_TARGET_DIR', cargoOut
+        commandLine 'cargo','rustc','--locked','--release','--target','aarch64-linux-android',
+            '-p','counter-native','--lib','--crate-type','cdylib'
+        if (mode == 'debug') args '--features', 'jni-probe'
+        args '--', '-Clink-arg=-Wl,-z,max-page-size=16384', '-Clink-arg=-Wl,-z,common-page-size=16384'
+        inputs.files(fileTree(kit) {
+            include 'Cargo.lock','Cargo.toml','crates/**/*.rs','crates/**/Cargo.toml',
+                'platforms/**/*.rs','platforms/**/Cargo.toml','platforms/android/rnkit-jni/src/proxy/*',
+                'examples/counter/src/**/*.rs',
+                'examples/counter/Cargo.toml','examples/counter/hosts/native/**/*.rs','examples/counter/hosts/native/Cargo.toml'
+        })
+        libsDirectory.set(layout.buildDirectory.dir("rustJni/$mode"))
+        doLast {
+            copy {
+                from new File(cargoOut,'aarch64-linux-android/release/libcounter_native.so')
+                into libsDirectory.get().dir('arm64-v8a')
+            }
+        }
+    }
+    variant.sources.jniLibs.addGeneratedSourceDirectory(rust) { it.libsDirectory }
+}

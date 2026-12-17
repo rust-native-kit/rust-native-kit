@@ -1,0 +1,140 @@
+# Signed app updates
+
+The optional `rnkit-ota` crate stages a signed RNKB image for the next launch.
+A release starts with the packaged Rust app. The generated native host
+loads an authenticated update only on a later launch. The CLI writes local
+artifacts and never publishes them.
+
+## Enable updates for a native release
+
+Add the following tables to the app's Cargo.toml. Use your app identity
+and the 64 hex characters printed by `rnkit ota public` for the offline
+root. Include only targets enabled for this app. Each URL names a directory
+on your own HTTPS server. It must serve `latest.json` and `patches/`
+directly, without redirects, credentials or a query string.
+
+```toml
+[package.metadata.rnkit.ota]
+app_id = "dev.example.notes"
+root = "<root public key in hex>"
+host_api = 1
+code_version = 100
+
+[package.metadata.rnkit.ota.feeds]
+ios = "https://updates.example.org/notes/ios"
+android = "https://updates.example.org/notes/android"
+macos = "https://updates.example.org/notes/macos"
+windows = "https://updates.example.org/notes/windows"
+```
+
+Run `rnkit doctor --target ios` to check the configuration and `rnkit build ios`
+to build that release. The build enables the interpreter and update client
+only for configured release targets. Android receives the INTERNET
+permission in the generated manifest overlay if needed. Development
+sessions use their local VM transport. Web deployments use their normal
+site assets. Omitting the OTA tables keeps automatic checks off.
+
+The native host opens its private store offline. After mounting the root it
+schedules a UI callback after 32 ms. This approximates first presentation
+and cannot verify display of a physical frame. A patch must remain healthy
+for at least ten seconds after that callback on every launch. An exit
+before confirmation rejects the patch at the next launch, including a
+quick normal close. A VM input failure immediately mounts the packaged
+root and retires the failed version. The next launch can use the previous
+confirmed patch. Rollback does not undo application database changes.
+
+After native startup or successful confirmation, a worker checks the feed
+once. The installation keeps a random bucket from 0 to 99. A rollout of 20
+includes values 0 through 19. A rollout of zero pauses new downloads.
+Already staged or active versions remain in place. Publish the signed
+artifact before its index. Ship a higher code version to replace a bad
+release. Keep the signing seeds outside both the app and the feed.
+
+## Make a local release candidate
+
+Keep two separate Ed25519 seeds outside the application tree. Each file
+contains exactly 32 random bytes. On Unix, give access only to the owner.
+Keep the root seed offline. Exchange only public keys and the certificate
+between the authority and release environments. The following commands
+show the complete flow for a local test. Set `ROOT_FILE` and `SIGNER_FILE`
+to the respective seed paths. Use a fresh output directory.
+
+```sh
+app_id=dev.example.notes
+root=$(rnkit ota public --seed-file "$ROOT_FILE")
+signer=$(rnkit ota public --seed-file "$SIGNER_FILE")
+expires=$(($(date +%s) + 86400))
+rnkit ota authorize --root-seed-file "$ROOT_FILE" --app-id "$app_id" \
+  --signer "$signer" --epoch 1 --expires "$expires" --out certificate.json
+
+rnkit ota pack --app-id "$app_id" --root "$root" --target ios --host-api 1 \
+  --code-version 101 --signer-seed-file "$SIGNER_FILE" \
+  --certificate certificate.json --expires "$expires" --out candidate
+rnkit ota verify --app-id "$app_id" --root "$root" --target ios --host-api 1 \
+  --installed 100 --index candidate/latest.json --image candidate/patches/*.patch
+```
+
+Keep the root public key pinned in the native binary. Increment the signer
+epoch for key rotation. Use increasing code versions across native releases
+and patches. The host API number represents the native features that the
+guest requires. Changing the native code, entitlements, assets or host API
+requires a new native build.
+
+With metadata configured, `pack` and `verify` read the app ID, host API
+and public root from Cargo.toml. Conflicting overrides are rejected.
+Verification defaults to the packaged version. When verifying another
+installation, supply its version with `--installed`.
+
+## Custom host lifecycle
+
+Generated hosts handle these steps automatically. For a custom host,
+wire up the same behavior as follows.
+
+
+1. Add `rnkit-ota` with feature `host` to the native host crate. Add `https`
+   for the optional blocking client. Keep signing tools outside the host.
+2. Construct `Host` with the app ID, target, host API, packaged code version
+   and pinned 32-byte root public key. Call `Store::open` with a dedicated
+   private persistent directory per application and target. The store
+   manages its own files, including removal of obsolete numbered patches.
+3. On the UI thread call `Store::activate()` once before mounting the
+   first root. Retain the returned `Launch` for the root lifetime. Mount
+   the bundled app as usual. If the store cannot be opened, continue with
+   the packaged root. A patch that fails to start can fall back to a
+   previously confirmed image or the bundled app.
+4. Call `Launch::first_frame_presented()` after the first visible frame.
+   On the same UI thread call `Launch::confirm()` after ten healthy
+   seconds. Confirmation is required on every patch launch. If the process
+   exits before confirmation, the next launch rejects the interrupted
+   version. Test backgrounding and short user sessions before deployment.
+5. If an embedded event fails, use `Launch::reject_failed()` to persist
+   the failure even if the update was already confirmed. Apply the
+   fallback renderer commands before accepting further input.
+6. After startup, run `store.check_https(base_url, bucket)` on a worker,
+   or use `check_with` to supply a downloader. Use a stable installation
+   bucket from 0 through 99. The client checks the signed index, rollout,
+   target, version and format before fetching a size-limited artifact.
+   The store rechecks the signature and image digest on launch. Expiry
+   applies to new downloads so an existing install can start offline.
+
+Use only trusted application code. The update path shares the guest ABI
+and its limitations with the VM. A release must be tested on its actual
+native target. No distribution service or rollout is configured by default.
+
+To exercise a candidate in the SDK's test renderer, use an iOS fixture
+with code version 101, host API 1 and rollout enabled. Run from the SDK
+checkout with the absolute candidate directory and its public key.
+
+```sh
+RNKIT_TEST_OTA_APP="$app_id" RNKIT_TEST_OTA_ROOT="$root" \
+RNKIT_TEST_OTA_DIR="$candidate_dir" \
+cargo test -p rnkit-ota --features host --test pack -- --ignored
+```
+
+
+To exercise the HTTPS client with a temporary local certificate and no
+system trust changes, run this test with OpenSSL on PATH.
+
+```sh
+cargo test -p rnkit-ota --features https local_feed -- --ignored
+```

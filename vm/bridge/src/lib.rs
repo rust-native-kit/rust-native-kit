@@ -1,0 +1,206 @@
+//! Typed messages exchanged by the UI guest and the native host. Never encode
+//! pointers, closures, driver handles or memory belonging to another instance.
+#[cfg(feature = "host")]
+pub mod controls;
+use rnkit_core::ViewId;
+use rnkit_platform::{Edit, GestureTimer, PointerBatch, PointerTarget, PressChange};
+use rnkit_renderer::{Kind, Layout, Motion, PageState, commands::Command};
+use rnkit_runtime::Connections;
+use serde::{Deserialize, Serialize};
+use std::rc::Rc;
+
+// New messages are append-only and negotiated before the initial render.
+// A host without system tab support never receives a Bars message.
+pub const VERSION: u16 = 3;
+#[derive(Serialize, Deserialize)]
+pub enum Op {
+    Standard(Command),
+    Motion(u64, Motion),
+    Pointer(u64, PointerTarget),
+    Timer(u64, GestureTimer),
+    Image(u64, u64, rnkit_image::Frame, Layout),
+    Source(u64, String),
+    Page {
+        id: u64,
+        tab_index: usize,
+        container: u64,
+        presentation: Option<u64>,
+        previous: Option<u64>,
+        system_back: bool,
+        title: Rc<str>,
+        dismissible: bool,
+        visible: bool,
+    },
+    Bars(u64, rnkit_platform::bars::Bars),
+    History(u64, rnkit_platform::browser::Update),
+    PageTransition(u64, rnkit_core::VisitKind),
+}
+
+impl Op {
+    pub fn id(&self) -> u64 {
+        match self {
+            Self::Standard(c) => c.id(),
+            Self::Bars(id, ..)
+            | Self::History(id, ..)
+            | Self::PageTransition(id, ..)
+            | Self::Image(id, ..)
+            | Self::Pointer(id, _)
+            | Self::Timer(id, _)
+            | Self::Motion(id, _)
+            | Self::Source(id, _)
+            | Self::Page { id, .. } => *id,
+        }
+    }
+    fn convert(cmd: Command) -> Result<Self, &'static str> {
+        match cmd {
+            Command::Create(id, parent, Kind::Native(h), layout) => {
+                if let Some(frame) = h.get::<rnkit_image::Frame>() {
+                    return Ok(Self::Image(id, parent, frame.clone(), layout));
+                }
+                Err("custom native view or virtual list requires a native host")
+            }
+            Command::Configure(id, h) => {
+                if let Some(bar) = h.get::<rnkit_platform::bars::Bars>() {
+                    Ok(Self::Bars(id, bar.clone()))
+                } else if let Some(transition) = h.get::<rnkit_core::PageTransition>() {
+                    Ok(Self::PageTransition(id, transition.0))
+                } else if let Some(route) = h.get::<rnkit_platform::browser::Update>() {
+                    Ok(Self::History(id, route.clone()))
+                } else if let Some(m) = h.get::<Motion>() {
+                    Ok(Self::Motion(id, *m))
+                } else if let Some(p) = h.get::<PointerTarget>() {
+                    Ok(Self::Pointer(id, *p))
+                } else if let Some(t) = h.get::<GestureTimer>() {
+                    Ok(Self::Timer(id, *t))
+                } else if let Some(source) = h.get::<rnkit_image::Source>() {
+                    Ok(Self::Source(id, source.0.clone()))
+                } else if let Some(p) = h.get::<PageState>() {
+                    Ok(Self::Page {
+                        id,
+                        tab_index: p.tab_index,
+                        container: p.container.generation(),
+                        presentation: p.presentation.map(ViewId::generation),
+                        previous: p.previous.map(ViewId::generation),
+                        system_back: p.system_back,
+                        title: p.title.clone(),
+                        dismissible: p.dismissible,
+                        visible: p.visible,
+                    })
+                } else {
+                    Err("native callback requires a native host")
+                }
+            }
+            other => Ok(Self::Standard(other)),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Batch {
+    version: u16,
+    commands: Result<Vec<Op>, String>,
+}
+
+pub fn encode(commands: Vec<Command>) -> Vec<u8> {
+    let commands = commands
+        .into_iter()
+        .map(Op::convert)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(str::to_owned);
+    postcard::to_allocvec(&Batch {
+        version: VERSION,
+        commands,
+    })
+    .expect("encode VM commands")
+}
+
+pub fn decode(bytes: &[u8]) -> Result<Vec<Op>, String> {
+    let (batch, tail) =
+        postcard::take_from_bytes::<Batch>(bytes).map_err(|_| "invalid command batch")?;
+    if batch.version != VERSION || !tail.is_empty() {
+        return Err("incompatible command batch".into());
+    }
+    batch.commands
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum Input {
+    Press(u64),
+    Edit(u64, Edit),
+    Adjust(u64, u16),
+    Scroll(u64, u32, u32),
+    Interaction(u64, PressChange),
+    Pointer(u64, PointerBatch),
+    Window(rnkit_layout::WindowMetrics),
+    Back,
+    Properties(Vec<u8>),
+    Bar(u64, usize, Option<usize>),
+    BrowserPath(u64, String),
+}
+impl Input {
+    pub fn bytes(&self) -> Vec<u8> {
+        postcard::to_allocvec(self).expect("serialize VM input")
+    }
+    pub fn dispatch(
+        bytes: &[u8],
+        ui: &Connections,
+        key: u64,
+        report: impl FnOnce(rnkit_layout::WindowMetrics),
+    ) -> Vec<Command> {
+        Self::dispatch_with(bytes, ui, key, report, |_| false).unwrap_or_default()
+    }
+    pub fn dispatch_with(
+        bytes: &[u8],
+        ui: &Connections,
+        key: u64,
+        report: impl FnOnce(rnkit_layout::WindowMetrics),
+        properties: impl FnOnce(&[u8]) -> bool,
+    ) -> Option<Vec<Command>> {
+        match postcard::from_bytes(bytes).ok()? {
+            Self::Bar(token, index, action) => {
+                #[cfg(rnkit_vm_guest)]
+                {
+                    rnkit_platform::bars::guest::ACTIONS.with(|listeners| listeners.get(token))?(
+                        index, action,
+                    );
+                    ui.flush(key)
+                }
+                #[cfg(not(rnkit_vm_guest))]
+                {
+                    let _ = (token, index, action);
+                    None
+                }
+            }
+            Self::BrowserPath(token, path) => {
+                #[cfg(rnkit_vm_guest)]
+                {
+                    rnkit_platform::browser::guest::ROUTES.with(|routes| routes.get(token))?(&path);
+                    ui.flush(key)
+                }
+                #[cfg(not(rnkit_vm_guest))]
+                {
+                    let _ = (token, path);
+                    None
+                }
+            }
+            Self::Properties(patch) => {
+                if !properties(&patch) {
+                    return None;
+                }
+                ui.flush(key)
+            }
+            Self::Back => ui.system_back(key),
+            Self::Window(metrics) => {
+                report(metrics);
+                ui.flush(key)
+            }
+            Self::Press(id) => ui.press(key, id),
+            Self::Edit(id, value) => ui.edit(key, id, value),
+            Self::Adjust(id, value) => ui.adjust(key, id, value),
+            Self::Scroll(id, offset, max) => ui.scrolled(key, id, offset, max),
+            Self::Interaction(id, change) => ui.interaction(key, id, change),
+            Self::Pointer(id, event) => ui.pointer(key, id, event),
+        }
+    }
+}
+pub use rnkit_image::Source as ImageSource;

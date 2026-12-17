@@ -1,0 +1,392 @@
+name: Rust checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  vm:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Check VM startup, reader lifecycle and native button events
+        shell: bash
+        run: |
+          python_cmd=python3
+          if [ "$RUNNER_OS" = Windows ]; then python_cmd=python; fi
+          options=()
+          if [ "$RUNNER_OS" = macOS ]; then options+=(--appkit); fi
+          "$python_cmd" -B vm/check.py --out vm-reader.json "${options[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vm-reader-${{ runner.os }}
+          path: vm-reader.json
+
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test --workspace --locked
+      - name: Keep the inspector and normal bindings compatible
+        run: cargo test --locked -p rust-native-kit --features live
+      - run: cargo run --locked -q -p rnkit-cli -- doctor --manifest-path examples/counter/Cargo.toml
+      - run: cargo run --locked -p counter --example headless
+      - name: Run the generated Java bindings on the runner's Java VM
+        if: runner.os != 'Windows'
+        run: cargo test --locked -p rnkit-android-sdk --features extend,java-io,java-lang,java-util,java-util-concurrent,java-util-function
+      - name: Run a delegate and an interface that Rust implements on Windows
+        if: runner.os == 'Windows'
+        run: |
+          cargo test --locked -p rnkit-windows-sdk --features UI_Xaml_Input
+          cargo test --locked -p rnkit-windows-sdk --features _rnkit_controls --test controls
+          cargo test --locked -p rnkit-windows-sdk --features UI_Xaml_Controls --test controls
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Verify common and native API lookup in the full checkout
+        run: cargo test --locked -p rnkit-api --lib -- --include-ignored
+      - name: Rebuild Swift API tables from pinned declarations without Xcode
+        run: cargo test --release --locked -p rnkit-codegen --test swift_sdk -- --ignored --nocapture
+      - name: Require the counter and subscription regression tests
+        run: |
+          cargo test --locked -p counter --test counters -- --list | grep -Fx 'second_counter_updates_once: test'
+          cargo test --locked -p rnkit-reactive --lib -- --list | grep -Fx 'tests::dropping_a_tracker_unsubscribes_from_a_live_source: test'
+      - run: cargo test --workspace --release --locked
+      - run: cargo test --release --locked -p rust-native-kit --features live
+
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test release checks and performance reports
+        run: |
+          python3 scripts/test_release.py
+          python3 examples/counter/bench/mobile/test_report.py
+          python3 examples/counter/bench/test_history.py
+      - run: cargo fetch --locked
+      - name: Rehearse private packaging and build a fresh reader from unpacked crates
+        run: |
+          python3 scripts/release.py pack target/preview
+          python3 scripts/release.py verify target/preview/archives "$RUNNER_TEMP/unpacked sdk" --release
+          python3 scripts/release.py sdk target/preview/archives "$RUNNER_TEMP/unpacked sdk/bin-build/release/rnkit" target/preview/portable
+          (cd target/preview/portable && sha256sum -c *.sha256)
+          mkdir -p "$RUNNER_TEMP/installed sdk"
+          tar -xzf target/preview/portable/*.tar.gz -C "$RUNNER_TEMP/installed sdk"
+          python3 scripts/release.py smoke "$RUNNER_TEMP/installed sdk/rnkit" "$RUNNER_TEMP/starter projects" --all-examples
+
+  browser:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo install wasm-pack --version 0.15.0 --locked
+      - run: sh examples/counter/hosts/web/build.sh
+      - run: wasm-pack build platforms/web/rnkit-web-sdk/tests/browser --target web --release --out-name bindings --out-dir pkg --no-pack --locked
+      - run: npm install --prefix target/browser-tests --no-save playwright@1.62.1
+      - run: target/browser-tests/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify JSON results and failures on a generated app
+        run: |
+          cargo build --locked -p rnkit-cli
+          NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 python3 tools/rnkit-cli/check-reports.py target/debug/rnkit
+      - name: Build, launch, patch and restart the generated reader
+        run: NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 RNKIT_CHECK_LAYOUT=1 RNKIT_CHECK_SNAPSHOTS=1 sh tools/rnkit-cli/check-build.sh web
+      - run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test examples/counter/hosts/web/check.cjs
+      - name: Exercise direct links and browser history
+        run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test examples/counter/hosts/web/check-history.cjs
+      - name: Call one of each kind of generated binding of the web in Chromium
+        run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
+      - name: Check the JavaScript catalog in Firefox and WebKit
+        if: runner.os == 'Linux'
+        run: |
+          target/browser-tests/node_modules/.bin/playwright install --with-deps firefox webkit
+          export NODE_PATH="$PWD/target/browser-tests/node_modules"
+          RNKIT_JS_BROWSER=firefox node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
+          RNKIT_JS_BROWSER=webkit node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
+          RNKIT_BROWSER=firefox node --test examples/counter/hosts/web/check-history.cjs
+          RNKIT_BROWSER=webkit node --test examples/counter/hosts/web/check-history.cjs
+      - name: Check the same RNKit and wasmi reader in real browsers
+        run: |
+          export NODE_PATH="$PWD/target/browser-tests/node_modules"
+          export CARGO_TARGET_DIR="$PWD/target/vm-browser"
+          cargo build --locked --release --manifest-path vm/Cargo.toml --target wasm32-unknown-unknown -p rnkit-vm-reader -p rnkit-vm-browser-check
+          browsers=chromium
+          if [ "$RUNNER_OS" = Linux ]; then browsers="$browsers firefox webkit"; fi
+          for browser in $browsers
+          do
+            node vm/browser/check.cjs "$browser" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release" "target/vm-$browser.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vm-web-${{ runner.os }}
+          path: target/vm-*.json
+      - name: Check message identity and position during a moving page insertion
+        run: |
+          export NODE_PATH="$PWD/target/browser-tests/node_modules"
+          browsers=chromium
+          if [ "$RUNNER_OS" = Linux ]; then browsers="$browsers firefox webkit"; fi
+          for browser in $browsers
+          do
+            node examples/counter/bench/history.cjs "$browser" 1 > "target/$browser-trial.jsonl"
+            python3 examples/counter/bench/history.py web "target/$browser-result" --pairs 1 --input "target/$browser-trial.jsonl"
+          done
+
+  windows-counter:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: rustup target add x86_64-pc-windows-msvc
+      - run: dotnet build examples/counter/hosts/windows/Counter.csproj -c Release -warnaserror
+      - name: Build a new WinUI app
+        shell: bash
+        run: sh tools/rnkit-cli/check-build.sh windows
+      - name: Check the MSIX, portable ZIP and unpackaged rebuild
+        run: dotnet run --project scripts/msix/Check.csproj -c Release -- target/debug/rnkit.exe "target/MSIX Reader"
+      - name: Check the WinUI host output
+        shell: pwsh
+        run: |
+          $output = 'examples/counter/hosts/windows/bin/Release/net8.0-windows10.0.19041.0/win-x64'
+          foreach ($file in 'counter_native.dll', 'Counter.exe', 'Microsoft.UI.Xaml.dll') {
+            if (!(Test-Path (Join-Path $output $file))) { throw "Missing $file" }
+          }
+
+  # The first runs of the WinUI host on Windows. A failure here is a finding
+  # about the host or the runner, and leaves the build above as it is.
+  windows-counter-run:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: rustup target add x86_64-pc-windows-msvc
+      - run: dotnet build examples/counter/hosts/windows/Counter.csproj -c Release -warnaserror
+      - name: Controls that C# creates from the commands of Rust
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --check
+      - name: Controls that Rust creates through the bindings
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --check
+      - name: Text fields with the command host
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --fields --check
+      - name: Text fields with the Rust host
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --fields --check
+      - name: Overlay on the command host
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --layers --check
+      - name: Overlay on the Rust host
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --layers --check
+      - name: Custom button on both WinUI hosts
+        run: |
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --grid --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --grid --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --gallery --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --levels --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --levels --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --notes --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --notes --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --lookup --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --reading --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --reading --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --work --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --spacing --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --spacing --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --swatches --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --swatches --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --covers --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --covers --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --profile --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --profile --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --focus --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --focus --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --reveal --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --dock --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --motion --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --regions --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --regions --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --adaptive --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --tints --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --tints --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --chapters --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --orbit --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --ink --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --dialogs --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --dialogs --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --shares --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --shares --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --press --check
+          dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --press --check
+      - name: Nested native scroll on the command host
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --scroll --check
+      - name: Nested native scroll on the Rust host
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --rust --scroll --check
+      - name: Virtualized message history with a focused TextBox
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --history --check
+      - name: Keep the reading position while an older page arrives
+        timeout-minutes: 3
+        run: |
+          examples\counter\bench\run-history-windows.cmd target\win-trials.jsonl --check
+          if ($LASTEXITCODE) { throw "Incomplete WinUI history" }
+          python examples/counter/bench/history.py windows target/win-history --pairs 1 --input target/win-trials.jsonl
+      - name: A ToggleSwitch of WinUI in a screen of the kit
+        timeout-minutes: 5
+        run: dotnet run --project examples/counter/hosts/windows/Counter.csproj -c Release --no-build -- --switches --check
+
+  windows-bindings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-pc-windows-msvc
+      - name: Type-check every namespace of the Windows App SDK bindings
+        run: cargo check --locked -p rnkit-windows-sdk --features all --target x86_64-pc-windows-msvc
+      - name: Type-check the WinUI adapter, the kit and the example for Windows
+        run: cargo check --locked --workspace --all-targets --target x86_64-pc-windows-msvc
+
+  apple-bindings:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - name: Build new AppKit and iOS simulator apps
+        run: |
+          sh tools/rnkit-cli/check-build.sh macos
+          sh tools/rnkit-cli/check-build.sh ios
+      - name: Keep visible row actions correct during AppKit collection updates
+        run: RNKIT_LIST_TRIAL=1 cargo run --release --locked -p counter-native --example appkit_history
+      - name: Call Swift through the optional CryptoKit bridge
+        run: cargo test --locked -p rnkit-swift --features cryptokit
+      - name: Verify Swift SDK exports with a recent enough Xcode
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: "13.0"
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          from pathlib import Path
+          base = Path("platforms/apple/rnkit-swift-sdk")
+          def version(v):
+              return tuple(map(int, v.strip().split(".")[:2]))
+          for sdk, table in [("macosx", "api-macos.tsv"), ("iphoneos", "api-ios.tsv"),
+                             ("iphonesimulator", "simulator.tsv")]:
+              installed = subprocess.check_output(["xcrun", "--sdk", sdk, "--show-sdk-version"], text=True)
+              with (base / table).open() as f:
+                  next(f)
+                  pinned = next(f).split("\t")[2]
+              if version(installed) < version(pinned):
+                  print(f"::notice::Skipping native Swift SDK build. Need {sdk} {pinned}, found {installed.strip()}")
+                  break
+          else:
+              subprocess.run(["python3", "tools/rnkit-codegen/scripts/check_swift.py"], check=True)
+              subprocess.run(["cargo", "test", "--locked", "--release", "-p", "rnkit-swift-sdk",
+                              "--features", "Swift,PencilKit", "--lib", "--test", "drawing",
+                              "--test", "values"], check=True)
+          PY
+      # Compile the block type tests even when the runner SDK is older.
+      - name: Type-check every framework of the generated bindings of macOS
+        run: cargo check --locked -p rnkit-apple-sdk --features all --all-targets
+      - name: Type-check them for iOS and for its simulator
+        run: |
+          cargo check --locked -p rnkit-apple-sdk --features all --all-targets --target aarch64-apple-ios
+          cargo check --locked -p rnkit-apple-sdk --features all --all-targets --target aarch64-apple-ios-sim
+      - name: Call one of each kind of generated binding on the runner's macOS
+        run: cargo test --locked -p rnkit-apple --test sdk
+
+  web-bindings:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - name: Type-check every type of the generated bindings of the web
+        run: cargo check --locked -p rnkit-web-sdk --all-features --target wasm32-unknown-unknown
+      - name: Type-check them with what web-sys has only as unstable
+        run: cargo check --locked -p rnkit-web-sdk --all-features --target wasm32-unknown-unknown
+        env:
+          RUSTFLAGS: --cfg=web_sys_unstable_apis
+      - run: cargo install wasm-bindgen-cli --version 0.2.130 --locked
+      # The tool that writes the JavaScript of a page only reads the imports
+      # that a module still has, so every function of the crate is kept and
+      # exported. Then it writes a function of JavaScript for each of them.
+      - name: Write the JavaScript of every generated binding
+        env:
+          RUSTFLAGS: --cfg=web_sys_unstable_apis
+          CARGO_PROFILE_RELEASE_LTO: "off"
+        run: |
+          cargo rustc --locked -p rnkit-web-sdk --lib --crate-type cdylib --all-features --release --target wasm32-unknown-unknown -- -C link-dead-code -C link-arg=--no-gc-sections -C link-arg=--export-all
+          wasm-bindgen target/wasm32-unknown-unknown/release/rnkit_web_sdk.wasm --out-dir target/web-bindings --target web
+          node --check target/web-bindings/rnkit_web_sdk.js
+
+  android-counter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.4.1'
+      - run: rustup target add aarch64-linux-android x86_64-linux-android
+      - run: sdkmanager "platforms;android-36" "platforms;android-37.0" "ndk;27.1.12297006"
+      - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006" gradle -p examples/counter/hosts/android assembleDebug assembleRelease
+      - name: Check native library stripping and 16 KB page compatibility
+        run: |
+          for mode in debug release; do
+            python3 tools/rnkit-cli/check-android.py --host libcounter_native.so --stripped \
+              examples/counter/hosts/android/build/outputs/apk/"$mode"/*.apk arm64-v8a
+          done
+      - name: Check the APK and a multi-ABI Android app bundle
+        env:
+          RNKIT_CHECK_ANDROID_ABIS: "1"
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006" sh tools/rnkit-cli/check-build.sh android
+      - name: Compile all Core and Material packages
+        run: cargo check --locked -p rnkit-android-libraries --features all --target aarch64-linux-android
+      - name: Compare the Android host's resolved AAR hierarchy
+        run: |
+          gradle --console plain -q -p examples/counter/hosts/android -I "$PWD/tools/rnkit-codegen/scripts/references.gradle" printAarFiles > "$RUNNER_TEMP/rnkit-classes.txt"
+          grep '^LIB' "$RUNNER_TEMP/rnkit-classes.txt" | cut -f2- > "$RUNNER_TEMP/rnkit-deps.tsv"
+          cargo run --locked -p rnkit-codegen --release -- android references "$RUNNER_TEMP/rnkit-deps.tsv" "$RUNNER_TEMP/rnkit-refs.tsv"
+          diff -u tools/rnkit-codegen/src/android/libraries/references.tsv "$RUNNER_TEMP/rnkit-refs.tsv"
+      - name: Generate the Android bindings again and compare
+        run: cargo test --locked --release -p rnkit-codegen --test android_sdk -- --ignored
+
+  cross:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check device, simulator, Android and browser targets
+        run: |
+          for target in aarch64-apple-ios aarch64-apple-ios-sim aarch64-linux-android wasm32-unknown-unknown
+          do
+            rustup target add "$target"
+            cargo check --workspace --all-targets --locked --target "$target"
+          done
+      - name: Link the unsigned iOS device app
+        run: |
+          sh examples/counter/hosts/ios/build.sh \
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build

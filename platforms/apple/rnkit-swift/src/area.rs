@@ -1,0 +1,68 @@
+use rnkit_platform::{Edit, Registry};
+use std::ffi::c_void;
+type Listener = Box<dyn Fn(Edit)>;
+type Report = extern "C" fn(u64, *const u8, usize);
+thread_local! {static LISTENERS:Registry<Listener>=Registry::default();}
+unsafe extern "C" {
+    fn rnkit_area_create(
+        token: u64,
+        hint: *const u8,
+        len: usize,
+        report: Report,
+        owner: *mut *mut c_void,
+    ) -> *mut c_void;
+    fn rnkit_area_write(owner: *mut c_void, text: *const u8, len: usize);
+    fn rnkit_area_ink(owner: *mut c_void, color: u32);
+    fn rnkit_area_release(owner: *mut c_void);
+    fn rnkit_field_command(view: *mut c_void, command: u8);
+}
+extern "C" fn report(token: u64, ptr: *const u8, len: usize) {
+    if let Some(f) = LISTENERS.with(|r| r.get(token)) {
+        if ptr.is_null() {
+            f(Edit::Composing)
+        } else {
+            // SAFETY: This private Swift callback passes an initialized UTF-8 buffer
+            // of exactly len bytes for the duration of this synchronous call.
+            let buffer = unsafe { std::slice::from_raw_parts(ptr, len) };
+            f(Edit::Commit(String::from_utf8_lossy(buffer).into_owned()));
+        }
+    }
+}
+pub struct Binding {
+    owner: *mut c_void,
+    token: u64,
+}
+impl Binding {
+    /// # Safety
+    /// Main thread only. Take ownership of the returned +1 NSScrollView or UITextView.
+    pub unsafe fn create(hint: &str, listener: Listener) -> (*mut c_void, Self) {
+        let token = LISTENERS.with(|r| r.insert(listener));
+        let mut owner = std::ptr::null_mut();
+        // SAFETY: The native constructor copies the placeholder and fills owner.
+        let ptr =
+            unsafe { rnkit_area_create(token, hint.as_ptr(), hint.len(), report, &mut owner) };
+        (ptr, Self { owner, token })
+    }
+    pub fn write(&self, text: &str) {
+        // SAFETY: The owner is live on this thread and Swift copies the buffer.
+        unsafe { rnkit_area_write(self.owner, text.as_ptr(), text.len()) }
+    }
+    pub fn ink(&self, color: u32) {
+        // SAFETY: The retained owner is released only in drop.
+        unsafe { rnkit_area_ink(self.owner, color) }
+    }
+}
+impl Drop for Binding {
+    fn drop(&mut self) {
+        LISTENERS.with(|r| r.remove(self.token));
+        // SAFETY: Transfer our one retained owner to Swift for teardown.
+        unsafe { rnkit_area_release(self.owner) }
+    }
+}
+
+/// # Safety
+/// The pointer must borrow a live NSView or UIView on the main thread.
+pub unsafe fn field_command(view: *mut c_void, action: u8) {
+    // SAFETY: Swift uses the borrowed view synchronously or captures it weakly.
+    unsafe { rnkit_field_command(view, action) }
+}

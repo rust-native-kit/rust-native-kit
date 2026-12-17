@@ -1,0 +1,379 @@
+//! Declarative views with scoped state and per-property host updates.
+//!
+//! A state handle is copyable even when its value is not.
+//!
+//! ```
+//! use rust_native::prelude::*;
+//! fn copyable<T: Copy>() {}
+//! copyable::<State<String>>();
+//! #[screen]
+//! fn example() -> impl View {
+//!     let name = state(|| String::from("Ada"));
+//!     row! { text("Name"), text(name), button("Clear").on_press(move || name.set(String::new())) }
+//! }
+//! let _screen = example();
+//! ```
+//!
+//! UI state must stay on its own thread.
+//!
+//! ```compile_fail,E0277
+//! use rust_native::State;
+//! fn sendable<T: Send>() {}
+//! sendable::<State<String>>();
+//! ```
+//!
+//! A result screen provides a typed `navigation()` handle inside its body.
+//! Returning the request from a button executes it after the handler returns.
+//!
+//! ```
+//! use rust_native::prelude::*;
+//! struct Sticker;
+//! #[screen(result = Sticker)]
+//! fn picker() -> impl View {
+//!     let nav = navigation();
+//!     button("Select").on_press(move || nav.finish(Sticker))
+//! }
+//! fn requires_sticker(_: impl Screen<Output = Sticker>) {}
+//! requires_sticker(picker());
+//! ```
+//!
+//! Finishing with a different type is rejected.
+//!
+//! ```compile_fail,E0308
+//! use rust_native::prelude::*;
+//! struct Sticker;
+//! #[screen(result = Sticker)]
+//! fn picker() -> impl View {
+//!     let nav = navigation();
+//!     button("Select").on_press(move || nav.finish(42))
+//! }
+//! ```
+//!
+//! The caller must accept the declared result type.
+//!
+//! ```compile_fail,E0271
+//! use rust_native::prelude::*;
+//! #[screen(result = usize)]
+//! fn picker() -> impl View { text("Pick") }
+//! fn requires_string(_: impl Screen<Output = String>) {}
+//! requires_string(picker());
+//! ```
+//!
+//! Deny unused requests to catch accidental semicolons at compile time.
+//!
+//! ```compile_fail
+//! #![deny(unused_must_use)]
+//! use rust_native::prelude::*;
+//! #[screen(result = usize)]
+//! fn picker() -> impl View {
+//!     let nav = navigation();
+//!     button("Select").on_press(move || { nav.finish(42); })
+//! }
+//! ```
+//!
+//! Mounting requires a synchronous view builder.
+//!
+//! ```compile_fail
+//! use rust_native::prelude::*;
+//! #[component]
+//! async fn invalid() -> impl View { text("No") }
+//! ```
+
+#![doc = include_str!("state.md")]
+
+extern crate self as rust_native;
+
+pub use rnkit_animation::{
+    Animatable, AnimateTo, Animation, Clip, Curve, MotionTarget, Property, Timeline, ViewHandle,
+    animatable, animate,
+};
+#[cfg(feature = "canvas")]
+pub use rnkit_canvas::{Canvas, Drawing, Path, canvas};
+pub use rnkit_components::{Button, IntoTextStyle, Text, button, text};
+pub use rnkit_core::LevelSpec;
+pub use rnkit_core::{Hook, ScopeId, ViewId, WindowId};
+pub use rnkit_gesture::{
+    Direction, Gesture, GestureEvent, GestureInput, GesturePhase, GestureSet, GestureSignal,
+    IntoGesture, PointerBatch, PointerEvent, PointerKind, PointerPhase, Recognition, Recognizer,
+    double_tap, drag, long_press, pinch, prefer, race, rotation, sequence, swipe, tap, together,
+};
+pub use rnkit_image::{Image, ImageCache, ImageCacheStats, ImageFit, image};
+
+/// Manage decoded thumbnails on the calling UI thread. HTTP caches remain
+/// under the control of each platform. Call from the same thread as the views.
+#[cfg(any(
+    target_os = "android",
+    target_os = "ios",
+    target_os = "macos",
+    windows,
+    all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest))
+))]
+pub fn image_cache() -> ImageCache {
+    #[cfg(target_os = "android")]
+    use rnkit_android::image_cache as cache;
+    #[cfg(target_os = "ios")]
+    use rnkit_ios::image_cache as cache;
+    #[cfg(target_os = "macos")]
+    use rnkit_macos::image_cache as cache;
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
+    use rnkit_web::image_cache as cache;
+    #[cfg(windows)]
+    use rnkit_windows::image_cache as cache;
+    cache()
+}
+pub use rnkit_input::{
+    Edit, IntoLevel, Progress, Slider, Switch, TextField, TextFieldHandle, progress, slider,
+    switch, text_area, text_field,
+};
+pub use rnkit_layout::{
+    Alignment, AndroidScroll, Axis, Insets, IosScroll, Layout, MacScroll, OverScrollMode, Point,
+    WindowsScroll,
+};
+pub use rnkit_layout::{
+    Appearance, ColorScheme, FoldPosture, FoldReport, SafeArea, WidthClass, WindowFold,
+    WindowMetrics, WindowOptions, WindowReport, WindowSize, WindowSource,
+};
+pub use rnkit_layout::{LIVE_SIZING, Position as Align};
+pub use rnkit_lifecycle::{Updater, effect, on_appear, on_dispose, updater};
+pub use rnkit_macros::{component, model, screen};
+pub use rnkit_navigation::{
+    Back, Finish, Navigation, NavigationError, Navigator, Open, OpenWindow, PageVisit, Placement,
+    PresentationSpec, PresentationStyle, Response, Route, Tabs, TabsHandle, VisitKind, WindowError,
+    WindowHandle, WindowLease, WindowRequest, link_path, modal, navigation, navigation_stack,
+    on_open_url, open_window, route, sheet, tabs,
+};
+pub use rnkit_reactive::{
+    Derived, Model, State, derived, model, model_by, scoped_model_by, state, untracked,
+};
+pub use rnkit_renderer::{Kind, Renderer, ScrollSpec, ScrollTarget};
+pub use rnkit_runtime::{EventSink, Host, LiveCounts, Runtime, ScopeInfo, Stats};
+pub use rnkit_runtime::{PressChange, dispatch};
+pub use rnkit_style::{Color, ColorToken, FontWeight, Paint, Rgba, TextAlign, TextStyle, Token};
+pub use rnkit_style::{GradientDirection, LinearGradient};
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+pub use rnkit_task::install_runtime;
+#[cfg(not(rnkit_vm_guest))]
+pub use rnkit_task::{
+    AsyncAction, AsyncState, ComputeError, Latest, Resource, Task, TaskOutput, TaskStatus, Worker,
+    async_action, compute, latest, resource, sleep, task, worker_cancelled,
+};
+pub use rnkit_view::GestureExt;
+pub use rnkit_view::IntoScalar;
+pub use rnkit_view::{AccessibilityExt, DecorationExt, PaddingExt};
+pub use rnkit_view::{
+    Action, Boundary, InsetLayer, Layer, Native, NativeHook, Node, Overlay, Screen, SizeExt, Stack,
+    StackItem, SurfaceExt, View, col, row, spacer, stack, view,
+};
+pub use rnkit_view::{ButtonColors, ButtonStyle};
+pub use rnkit_view::{CommandHandle, CommandReceiver, command_handle};
+pub use rnkit_view::{Conditional, Region, keyed, when};
+pub use rnkit_view::{Environment, Theme, Themed, environment};
+pub use rnkit_view::{PressState, Pressable, WebOptions, pressable};
+pub use rnkit_view::{ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
+
+/// Development helpers keep the same source usable in normal and release builds.
+pub mod dev {
+    /// Preserve a small, non-sensitive value across an rnkit dev restart.
+    /// Keys must be unique among mounted instances. Increment the version
+    /// whenever the format or meaning changes. Uses Display and FromStr.
+    /// Ordinary launches always run the initializer.
+    pub fn state<T: std::fmt::Display + std::str::FromStr + 'static>(
+        key: &str,
+        version: u32,
+        init: impl FnOnce() -> T,
+    ) -> crate::State<T> {
+        #[cfg(rnkit_vm_guest)]
+        {
+            rnkit_reactive::vm_state::keyed(key, version, init)
+        }
+        #[cfg(all(not(rnkit_vm_guest), debug_assertions, feature = "live"))]
+        {
+            rnkit_live::restorable(key, version, init)
+        }
+        #[cfg(all(not(rnkit_vm_guest), not(all(debug_assertions, feature = "live"))))]
+        {
+            let _ = (key, version);
+            crate::state(init)
+        }
+    }
+}
+
+// Cargo can build a consumer and the kit with different assertion settings
+// (notably release doctests). Expand diagnostic code only when both sides
+// support it, even if another dependency enabled the procedural macro feature.
+#[doc(hidden)]
+#[macro_export]
+#[cfg(any(
+    all(feature = "live", debug_assertions),
+    all(rnkit_vm_guest, feature = "guest-live")
+))]
+macro_rules! __rnkit_live_body {
+    ($observed:block, $plain:block) => {{
+        #[cfg(debug_assertions)]
+        $observed
+        #[cfg(not(debug_assertions))]
+        $plain
+    }};
+}
+#[doc(hidden)]
+#[macro_export]
+#[cfg(not(any(
+    all(feature = "live", debug_assertions),
+    all(rnkit_vm_guest, feature = "guest-live")
+)))]
+macro_rules! __rnkit_live_body {
+    ($observed:block, $plain:block) => {
+        $plain
+    };
+}
+
+#[cfg(not(rnkit_vm_guest))]
+pub use rnkit_macros::worker;
+#[doc(hidden)]
+pub mod __private {
+    // Called from the generated, user-editable host on the UI thread.
+    // The parameter lives in that crate so only the host depends on its value.
+    #[inline]
+    pub fn host_entry<V>(build: Option<&'static str>, app: fn() -> V) -> fn() -> V {
+        #[cfg(all(feature = "ota", not(target_family = "wasm")))]
+        if build.is_none() && option_env!("RNKIT_OTA_CONFIG").is_some() {
+            rnkit_runtime::preview::prepare_on_mount(|| {
+                #[cfg(target_os = "android")]
+                let dir = rnkit_android::ota_directory();
+                #[cfg(not(target_os = "android"))]
+                let dir = rnkit_ota::automatic::data_directory();
+                rnkit_ota::automatic::prepare(option_env!("RNKIT_OTA_CONFIG")?, dir?)
+            });
+        }
+        #[cfg(all(feature = "live", debug_assertions))]
+        rnkit_live::host_build(build);
+        #[cfg(all(feature = "dev-vm", debug_assertions))]
+        if build.is_some() {
+            rnkit_vm_embedded::register();
+        }
+        #[cfg(not(all(feature = "live", debug_assertions)))]
+        let _ = build;
+        app
+    }
+
+    #[cfg(any(
+        all(feature = "live", debug_assertions),
+        all(rnkit_vm_guest, feature = "guest-live")
+    ))]
+    pub use rnkit_live as live;
+    #[cfg(rnkit_vm_guest)]
+    pub use rnkit_navigation::guest;
+    pub use rnkit_navigation::screen;
+    #[cfg(rnkit_vm_guest)]
+    pub use rnkit_platform::bars::guest::enable as enable_system_tabs;
+    #[cfg(rnkit_vm_guest)]
+    pub fn enable_transitions() {
+        rnkit_core::PageTransition::enable();
+    }
+    #[cfg(rnkit_vm_guest)]
+    pub use rnkit_platform::browser::guest::enable as enable_browser_history;
+    #[cfg(rnkit_vm_guest)]
+    pub use rnkit_reactive::vm_state;
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
+    pub use rnkit_task::process as process_worker;
+    pub use rnkit_view::component;
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
+    pub use wasm_bindgen;
+}
+
+pub use rnkit_list::{
+    CellKey, Follow, Grid, GridHandle, GridItems, Items, Keyed, List, ListError, ListHandle, grid,
+    list,
+};
+
+mod browser;
+pub use browser::BrowserHistoryExt;
+pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserHistory};
+mod bars;
+mod haptic;
+pub use bars::{BarIcon, TabItem, TabScaffold, press_feedback, tab_scaffold};
+pub use haptic::Haptic;
+
+pub mod prelude {
+    pub use crate::PointerKind::{Mouse, Pen, Touch};
+    #[cfg(not(rnkit_vm_guest))]
+    pub use crate::worker;
+    pub use crate::{
+        AccessibilityExt, Align, BrowserAddress, BrowserHistory, BrowserHistoryExt, DecorationExt,
+        GradientDirection, LinearGradient, PaddingExt,
+    };
+    pub use crate::{
+        Action, Alignment, Button, ButtonColors, ButtonStyle, Color, Follow, Grid, GridHandle,
+        List, ListError, ListHandle, Model, Native, Navigation, NavigationError, Navigator,
+        OverScrollMode, Overlay, Point, PointerEvent, PointerKind, PointerPhase, PressState,
+        Pressable, Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SizeExt,
+        Slider, Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle, Updater, View,
+        button, col, component, grid, list, modal, model, model_by, navigation, on_appear,
+        on_dispose, pressable, progress, row, scoped_model_by, screen, scroll_view, sheet, slider,
+        spacer, stack, state, switch, text, text_area, text_field, updater, view,
+    };
+    pub use crate::{
+        Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, ViewHandle,
+        animatable, animate,
+    };
+    pub use crate::{
+        Appearance, Axis, ColorScheme, ColorToken, Conditional, Environment, FoldPosture, Region,
+        SafeArea, Theme, Token, WidthClass, WindowFold, WindowSize, environment, keyed, when,
+    };
+    #[cfg(not(rnkit_vm_guest))]
+    pub use crate::{AsyncAction, AsyncState, Resource, async_action, resource};
+    pub use crate::{BarIcon, Haptic, TabItem, TabScaffold, press_feedback, tab_scaffold};
+    #[cfg(feature = "canvas")]
+    pub use crate::{Canvas, Drawing, canvas};
+    #[cfg(not(rnkit_vm_guest))]
+    pub use crate::{
+        ComputeError, Latest, Task, TaskStatus, compute, latest, sleep, task, worker_cancelled,
+    };
+    pub use crate::{Derived, derived, effect, untracked};
+    pub use crate::{
+        Direction, Gesture, GestureEvent, GestureExt, GestureInput, GesturePhase, GestureSet,
+        GestureSignal, IntoGesture, Recognition, Recognizer, double_tap, drag, long_press, pinch,
+        prefer, race, rotation, sequence, swipe, tap, together,
+    };
+    pub use crate::{FontWeight, TextAlign, TextStyle};
+    pub use crate::{Image, ImageFit, image};
+    pub use crate::{
+        OpenWindow, PageVisit, Route, Tabs, TabsHandle, VisitKind, WindowError, WindowHandle,
+        link_path, navigation_stack, on_open_url, open_window, route, tabs,
+    };
+
+    /// `with_native`, for the view types of the platform being built for.
+    #[cfg(target_os = "android")]
+    pub use rnkit_android::NativeExt;
+    #[cfg(target_os = "ios")]
+    pub use rnkit_ios::NativeExt;
+    #[cfg(target_os = "macos")]
+    pub use rnkit_macos::NativeExt;
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
+    pub use rnkit_web::NativeExt;
+    #[cfg(windows)]
+    pub use rnkit_windows::NativeExt;
+}
+
+#[cfg(target_os = "macos")]
+pub mod macos;
+
+#[cfg(all(feature = "swift-crypto", any(target_os = "ios", target_os = "macos")))]
+pub use rnkit_swift as swift;
+#[cfg(all(feature = "swift-sdk", any(target_os = "ios", target_os = "macos")))]
+pub use rnkit_swift_sdk as swift_sdk;
+
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
+pub mod web;
+
+#[cfg(target_os = "ios")]
+pub use rnkit_ios as ios;
+
+#[cfg(target_os = "android")]
+pub use rnkit_android as android;
+
+#[cfg(windows)]
+pub use rnkit_windows as windows;
+
+pub use rnkit_renderer::commands::{Command, encode};
+pub use rnkit_runtime::Connections;

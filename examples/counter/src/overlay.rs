@@ -1,0 +1,152 @@
+//! A small overlap and hit-testing example shared by all five hosts.
+use rust_native::prelude::*;
+
+const ACCENT: Color = Color::rgb(47, 85, 230);
+const PAPER: Color = Color::rgb(235, 239, 255);
+const INSET: u16 = 12;
+
+fn action(label: &str) -> Button {
+    button(label)
+        .min_width(88)
+        .min_height(48)
+        .background(ACCENT)
+        .foreground(Color::WHITE)
+        .radius(12)
+}
+
+#[component]
+fn next(page: State<u32>) -> impl View {
+    action("다음 쪽")
+        .enabled(move || page.get() < 12)
+        .on_press(move || page.inc())
+}
+
+#[screen]
+pub fn layers() -> impl View {
+    let page = state(|| 1_u32);
+    col! {
+        stack! {
+            button("처음으로")
+                .min_width(240)
+                .min_height(144)
+                .background(PAPER)
+                .foreground(ACCENT)
+                .radius(12)
+                .on_press(move || page.set(1)),
+            action("이전 쪽")
+                .enabled(move || page.get() > 1)
+                .on_press(move || page.dec())
+                .at(Alignment::BottomStart),
+            next(page).at(Alignment::TopEnd).inset().top(8).end(12).offset(0,-2),
+        }
+        .padding(INSET)
+        .background(Color::WHITE)
+        .radius(20),
+        text(move || format!("{} / 12쪽", page.get())),
+        movement(),
+    }
+    .gap(INSET)
+}
+
+#[component]
+fn movement() -> impl View {
+    let point = state(|| Point::new(8.5, 6));
+    let handle = action("옮기기").on_press(move || {
+        point.set(if point.get().x() < 88. {
+            Point::new(167.5, 10)
+        } else {
+            Point::new(8.5, 6)
+        });
+    });
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    let handle = drag(handle, point);
+    stack! {
+        text("↔").at(Alignment::Center),
+        handle.position_by(move || point.get()),
+    }
+    .min_width(264)
+    .min_height(64)
+    .background(PAPER)
+    .radius(16)
+}
+
+// This demo extends an existing DOM button and keeps keyboard activation.
+// Custom surfaces can use GestureExt::on_drag across all hosts.
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+fn drag(button: Button, point: State<Point>) -> Button {
+    use rust_native::web::listen;
+    use std::{cell::Cell, rc::Rc};
+    use wasm_bindgen::{JsCast, closure::Closure};
+    use web_sys::{HtmlElement, MouseEvent, PointerEvent};
+
+    let update = updater();
+    button.with_native(move |el: &HtmlElement| {
+        el.style().set_property("touch-action", "none").unwrap();
+        el.style().set_property("user-select", "none").unwrap();
+        let start = Rc::new(Cell::new(None));
+        let dragged = Rc::new(Cell::new(false));
+        for name in [
+            "pointerdown",
+            "pointermove",
+            "pointerup",
+            "pointercancel",
+            "lostpointercapture",
+        ] {
+            let (start, dragged, update) = (start.clone(), dragged.clone(), update.clone());
+            listen(el, name, move |event| {
+                let e = event.unchecked_into::<PointerEvent>();
+                let id = e.pointer_id();
+                let x = e.client_x() as f32;
+                let y = e.client_y() as f32;
+                if name == "pointerdown" {
+                    if !e.is_primary() || e.button() != 0 || start.get().is_some() {
+                        return;
+                    }
+                    dragged.set(false);
+                    let target = e.current_target().unwrap().unchecked_into::<HtmlElement>();
+                    if target.set_pointer_capture(id).is_ok() {
+                        // Read geometry only once. The event listeners never retain a DOM node.
+                        let parent = target.parent_element().unwrap();
+                        let max_x =
+                            (parent.client_width() - target.offset_width() - 4).max(4) as f32;
+                        let max_y =
+                            (parent.client_height() - target.offset_height() - 4).max(4) as f32;
+                        start.set(Some((id, x, y, point.get(), max_x, max_y)));
+                    }
+                    return;
+                }
+                let Some((active, x0, y0, origin, max_x, max_y)) = start.get() else {
+                    return;
+                };
+                if id != active {
+                    return;
+                }
+                if name != "pointermove" {
+                    start.set(None);
+                    return;
+                }
+                let (dx, dy) = (x - x0, y - y0);
+                if !dragged.get() && dx * dx + dy * dy < 9. {
+                    return;
+                }
+                dragged.set(true);
+                update.run(|| {
+                    point.set(Point::new(
+                        (origin.x() + dx).clamp(4., max_x),
+                        (origin.y() + dy).clamp(4., max_y),
+                    ))
+                });
+            });
+        }
+        // Suppress the click generated by releasing a drag, while keeping
+        // keyboard activation and the next normal click.
+        let capture = Closure::<dyn Fn(MouseEvent)>::own_aborting(move |e: MouseEvent| {
+            if e.detail() != 0 && dragged.replace(false) {
+                e.stop_immediate_propagation();
+            }
+        })
+        .into_js_value();
+        el.add_event_listener_with_callback_and_bool("click", capture.unchecked_ref(), true)
+            .unwrap();
+    })
+}

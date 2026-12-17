@@ -1,0 +1,35 @@
+[package]
+name = "rnkit-web"
+description = "Browser DOM adapter for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+canvas = ["dep:rnkit-canvas", "web-sys/Path2d"]
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+wasm-bindgen.workspace = true
+js-sys = "0.3.107"
+wasm-bindgen-futures = "0.4.80"
+web-sys = { version = "0.3.107", features = [
+    "History", "Location", "Url", "RequestMode", "ResizeObserver", "console", "Request", "RequestInit", "RequestCredentials", "Headers", "Response", "AbortController", "AbortSignal",
+    "Blob", "CanvasRenderingContext2d", "HtmlCanvasElement", "ImageBitmap",
+    "Document", "DomTokenList", "Element", "HtmlElement", "CssStyleDeclaration", "EventTarget", "HtmlDialogElement", "HtmlButtonElement",
+    "Node","Performance", "Window", "Event", "HtmlInputElement", "HtmlTextAreaElement", "InputEvent", "KeyboardEvent", "FocusOptions", "MediaQueryList", "MutationObserver", "MutationObserverInit", "PointerEvent", "MouseEvent", "DomRect",
+] }
+rnkit-web-sdk.workspace = true
+rnkit-core.workspace = true
+rnkit-view.workspace = true
+rnkit-list.workspace = true
+rnkit-image.workspace = true
+rnkit-canvas = { workspace = true, optional = true }
+rnkit-runtime = { workspace = true, features = ["browser"] }
+rnkit-navigation.workspace = true
+rnkit-platform.workspace = true
+rnkit-layout.workspace = true
+rnkit-renderer.workspace = true

@@ -1,0 +1,63 @@
+[package]
+name = "rnkit-android"
+description = "Android View adapter and Kotlin support for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+ota = ["rnkit-android-sdk/java-io"]
+live = ["rnkit-runtime/live","rnkit-android-sdk/java-io"]
+canvas = ["dep:rnkit-canvas", "rnkit-android-sdk/android-graphics"]
+material = ["dep:rnkit-android-libraries"]
+folds = ["rnkit-android-sdk/java-lang-reflect","rnkit-android-sdk/java-util-function"]
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.folds"
+when_any = ["folds"]
+
+[package.metadata.rnkit.extension.android]
+sources = ["folds/RnkitFolds.kt"]
+artifacts = ["androidx.window:window:1.5.1"]
+keep_classes = ["dev.rnkit.RnkitFolds"]
+
+[lints]
+workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni.workspace = true
+rnkit-android-libraries = { workspace = true, optional = true, features = ["com-google-android-material-bottomsheet"] }
+rnkit-layout.workspace = true
+rnkit-renderer.workspace = true
+rnkit-runtime.workspace = true
+rnkit-platform.workspace = true
+rnkit-view.workspace = true
+rnkit-list.workspace = true
+rnkit-image.workspace = true
+rnkit-canvas = { workspace = true, optional = true }
+rnkit-android-image.workspace = true
+rnkit-list-bridge.workspace = true
+rnkit-android-sdk = { workspace = true, features = [
+    "android",
+    "android-app",
+    "android-animation",
+    "android-view-animation",
+    "android-transition",
+    "android-view-accessibility",
+    "android-graphics",
+    "java-util-concurrent",
+    "android-content",
+    "android-content-res",
+    "android-graphics-drawable",
+    "android-util",
+    "android-os",
+    "android-view",
+    "android-window",
+    "android-text",
+    "android-view-inputmethod",
+    "android-widget",
+    "extend",
+    "java-lang",
+] }

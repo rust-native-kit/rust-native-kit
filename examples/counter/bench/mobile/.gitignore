@@ -1,0 +1,11 @@
+node_modules/
+assets/
+android/.cxx/
+android/.gradle/
+android/build/
+android/local.properties
+ios/Pods/
+ios/build/
+ios/*.xcworkspace/
+ios/*.xcodeproj/
+ios/.xcode.env*

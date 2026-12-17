@@ -1,0 +1,21 @@
+/target/
+/docs/node_modules/
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/
+**/__pycache__/
+# Translation units from local Apple SDK probes
+/probe-*.m
+**/pkg/
+.DS_Store
+*.xcuserstate
+.env
+.env.*
+**/.gradle/
+**/.kotlin/
+**/xcuserdata/
+/examples/counter/hosts/android/build/
+/examples/counter/hosts/android/local.properties
+/examples/counter/hosts/windows/bin/
+/examples/counter/hosts/windows/obj/
+/scripts/reader/windows/obj/
+/scripts/reader/windows/bin/

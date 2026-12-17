@@ -1,0 +1,17 @@
+[package]
+name = "rnkit-vm-reader"
+version = "0.1.0-dev"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rnkit-runtime = { path = "../../crates/rnkit-runtime", default-features = false }
+rnkit-components = { path = "../../crates/rnkit-components" }
+rnkit-renderer = { path = "../../crates/rnkit-renderer" }
+rnkit-view = { path = "../../crates/rnkit-view" }
+rnkit-navigation = { path = "../../crates/rnkit-navigation" }
+rnkit-macros = { path = "../../crates/rnkit-macros" }
+rnkit-reactive = { path = "../../crates/rnkit-reactive" }

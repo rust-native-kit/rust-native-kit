@@ -1,0 +1,301 @@
+use super::{Project, Target, emit::escape};
+use anyhow::{Context, Result, ensure};
+
+/// Android package directory names, distinct from the Rust and NDK targets.
+#[derive(Debug, Copy, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum AndroidAbi {
+    #[serde(rename = "arm64-v8a")]
+    Arm64,
+    #[serde(rename = "armeabi-v7a")]
+    Armv7,
+    #[serde(rename = "x86_64")]
+    X86_64,
+    #[serde(rename = "x86")]
+    X86,
+}
+
+impl AndroidAbi {
+    pub const ALL: [Self; 4] = [Self::Arm64, Self::Armv7, Self::X86_64, Self::X86];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Arm64 => "arm64-v8a",
+            Self::Armv7 => "armeabi-v7a",
+            Self::X86_64 => "x86_64",
+            Self::X86 => "x86",
+        }
+    }
+
+    pub fn rust_triple(self) -> &'static str {
+        match self {
+            Self::Arm64 => "aarch64-linux-android",
+            Self::Armv7 => "armv7-linux-androideabi",
+            Self::X86_64 => "x86_64-linux-android",
+            Self::X86 => "i686-linux-android",
+        }
+    }
+
+    /// Link against the host's API 28 baseline even when its manifest
+    /// restricts installation to newer devices.
+    pub fn linker(self, ndk: &std::path::Path) -> std::path::PathBuf {
+        let tools = if cfg!(target_os = "macos") {
+            "darwin-x86_64"
+        } else if cfg!(windows) {
+            "windows-x86_64"
+        } else {
+            "linux-x86_64"
+        };
+        let compiler = if self == Self::Armv7 {
+            "armv7a-linux-androideabi"
+        } else {
+            self.rust_triple()
+        };
+        let suffix = if cfg!(windows) { ".cmd" } else { "" };
+        ndk.join("toolchains/llvm/prebuilt")
+            .join(tools)
+            .join("bin")
+            .join(format!("{compiler}28-clang{suffix}"))
+    }
+}
+
+impl Project {
+    /// Choose a device-compatible ABI without rewriting the project file.
+    /// Interactive runs only need one library. Tests preserve an explicitly
+    /// configured set, including all ABIs of a release APK.
+    pub fn select_android_abi(
+        &mut self,
+        supported: &[AndroidAbi],
+        single: bool,
+    ) -> Result<AndroidAbi> {
+        let configured = self.config.android.abis.as_ref();
+        let list = |values: &[AndroidAbi]| {
+            values
+                .iter()
+                .map(|abi| abi.name())
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let chosen = supported.iter().copied()
+            .find(|abi| configured.is_none_or(|set| set.contains(abi)))
+            .with_context(|| format!(
+                "Android device supports [{}], app selects [{}]. Update abis under [package.metadata.rnkit.android] or select a different device",
+                list(supported),list(self.config.android.abis())
+            ))?;
+        if (single && configured.is_some_and(|set| set.len() > 1))
+            || (configured.is_none() && chosen != AndroidAbi::Arm64)
+        {
+            self.config.android.abis = Some(vec![chosen]);
+        }
+        Ok(chosen)
+    }
+}
+
+impl super::Android {
+    /// A project without an ABI list keeps a single ARM64 build.
+    pub fn abis(&self) -> &[AndroidAbi] {
+        self.abis.as_deref().unwrap_or(&[AndroidAbi::Arm64])
+    }
+
+    pub(crate) fn configure_gradle(&self) -> bool {
+        self.abis.is_some() || self.min_sdk.is_some() || self.shrink.is_some()
+    }
+
+    pub(crate) fn validate_abis(&self) -> Result<()> {
+        let abis = self.abis();
+        ensure!(
+            !abis.is_empty(),
+            "android.abis must include at least one ABI"
+        );
+        for (i, abi) in abis.iter().enumerate() {
+            ensure!(
+                !abis[..i].contains(abi),
+                "duplicate android.abis entry {}",
+                abi.name()
+            );
+        }
+        Ok(())
+    }
+}
+
+const NS: &str = "http://schemas.android.com/apk/res/android";
+
+pub(super) fn has_permission(project: &Project, permission: &str) -> Result<bool> {
+    let path = project
+        .root
+        .join("hosts/android/src/main/AndroidManifest.xml");
+    let source = std::fs::read_to_string(&path)?;
+    let xml = roxmltree::Document::parse(&source)?;
+    Ok(xml.root_element().children().any(|n| {
+        n.has_tag_name("uses-permission")
+            && n.attribute((NS, "name")) == Some(permission)
+            && n.attribute((NS, "maxSdkVersion")).is_none()
+    }))
+}
+
+pub(super) fn names_icon(host: &std::path::Path) -> bool {
+    let Ok(source) = std::fs::read_to_string(host.join("src/main/AndroidManifest.xml")) else {
+        return false;
+    };
+    roxmltree::Document::parse(&source).is_ok_and(|xml| {
+        xml.root_element()
+            .children()
+            .any(|n| n.has_tag_name("application") && n.attribute((NS, "icon")).is_some())
+    })
+}
+
+pub(super) fn manifest(project: &Project) -> Result<String> {
+    let path = project
+        .root
+        .join("hosts/android/src/main/AndroidManifest.xml");
+    let source = std::fs::read_to_string(&path).with_context(|| path.display().to_string())?;
+    let xml = roxmltree::Document::parse(&source).with_context(|| path.display().to_string())?;
+    let app = xml
+        .root_element()
+        .children()
+        .find(|n| n.has_tag_name("application"))
+        .context("AndroidManifest.xml has no application")?;
+    let cfg = &project.config;
+    ensure!(
+        app.attribute((NS, "label")).is_none(),
+        "AndroidManifest.xml application label conflicts with app.display_name"
+    );
+    let mut attrs = String::from(r#"android:label="@string/rnkit_display_name""#);
+    ensure!(
+        project.icon.is_none() || app.attribute((NS, "icon")).is_none(),
+        "AndroidManifest.xml application icon conflicts with app.icon"
+    );
+    if project.adds_icon(Target::Android) {
+        attrs.push_str(r#" android:icon="@mipmap/rnkit_icon""#);
+    }
+    let mut activity = String::new();
+    if !cfg.app.schemes.is_empty() || cfg.android.orientation.is_some() {
+        let mut matches = app.children().filter(|a| {
+            a.has_tag_name("activity")
+                && a.children()
+                    .filter(|f| f.has_tag_name("intent-filter"))
+                    .any(|f| {
+                        let has = |tag: &str, name: &str| {
+                            f.children().any(|n| {
+                                n.has_tag_name(tag) && n.attribute((NS, "name")) == Some(name)
+                            })
+                        };
+                        has("action", "android.intent.action.MAIN")
+                            && has("category", "android.intent.category.LAUNCHER")
+                    })
+        });
+        let launcher = matches.next().context(
+            "AndroidManifest.xml needs a MAIN/LAUNCHER activity for schemes or orientation",
+        )?;
+        ensure!(
+            matches.next().is_none(),
+            "AndroidManifest.xml has multiple launcher activities"
+        );
+        let name = escape(
+            launcher
+                .attribute((NS, "name"))
+                .context("launcher activity needs android:name")?,
+        );
+        let mut options = String::new();
+        if let Some(orientation) = cfg.android.orientation {
+            ensure!(
+                launcher.attribute((NS, "screenOrientation")).is_none(),
+                "AndroidManifest.xml screenOrientation conflicts with android.orientation"
+            );
+            options = format!(
+                " android:screenOrientation={}",
+                serde_json::to_string(&orientation)?
+            );
+        }
+        if !cfg.app.schemes.is_empty() {
+            ensure!(
+                launcher.attribute((NS, "exported")) == Some("true"),
+                "the launcher must be exported for app.schemes"
+            );
+        }
+        activity = format!(r#"<activity android:name="{name}"{options}>"#);
+        for scheme in &cfg.app.schemes {
+            ensure!(
+                !app.descendants()
+                    .any(|n| n.has_tag_name("data") && n.attribute((NS, "scheme")) == Some(scheme)),
+                "AndroidManifest.xml already declares app.schemes entry {scheme}"
+            );
+            activity.push_str(&format!(
+                r#"
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="{scheme}"/>
+            </intent-filter>"#
+            ));
+        }
+        activity.push_str("</activity>");
+    }
+    let internet = if cfg
+        .ota
+        .as_ref()
+        .is_some_and(|ota| ota.feeds.contains_key("android"))
+        && !has_permission(project, "android.permission.INTERNET")?
+    {
+        r#"<uses-permission android:name="android.permission.INTERNET"/>"#
+    } else {
+        ""
+    };
+    Ok(format!(
+        r#"<manifest xmlns:android="{NS}">
+    {internet}<application {attrs}>{activity}</application>
+</manifest>"#
+    ))
+}
+
+pub(super) fn strings(name: &str) -> String {
+    // Android's resource compiler parses escapes after the XML parser.
+    let quoted = escape(&name.replace('\\', "\\\\").replace('"', "\\\""));
+    format!(
+        r#"<resources><string name="rnkit_display_name" formatted="false" translatable="false">"{quoted}"</string></resources>"#
+    )
+}
+
+/// Both the app and its separate UI test runner use the host's Gradle toolchain.
+pub fn gradle_executable(host: &std::path::Path) -> std::path::PathBuf {
+    use std::{env, path::PathBuf};
+    env::var_os("GRADLE").map(PathBuf::from).unwrap_or_else(|| {
+        let wrapper = host.join(if cfg!(windows) {
+            "gradlew.bat"
+        } else {
+            "gradlew"
+        });
+        if wrapper.is_file() {
+            return wrapper;
+        }
+        let binary = if cfg!(windows) {
+            "gradle.bat"
+        } else {
+            "gradle"
+        };
+        // Respect explicit installations before looking for a previously
+        // installed wrapper distribution of this exact version.
+        if env::var_os("PATH")
+            .is_some_and(|paths| env::split_paths(&paths).any(|p| p.join(binary).is_file()))
+        {
+            return binary.into();
+        }
+        let home = env::var_os("GRADLE_USER_HOME")
+            .map(PathBuf::from)
+            .or_else(|| std::env::home_dir().map(|p| p.join(".gradle")));
+        if let Some(home) = home {
+            for dist in ["gradle-9.4.1-bin", "gradle-9.4.1-all"] {
+                let dir = home.join("wrapper/dists").join(dist);
+                if let Ok(entries) = dir.read_dir() {
+                    for entry in entries.flatten() {
+                        let path = entry.path().join("gradle-9.4.1/bin").join(binary);
+                        if path.is_file() && entry.path().join(format!("{dist}.zip.ok")).is_file() {
+                            return path;
+                        }
+                    }
+                }
+            }
+        }
+        binary.into()
+    })
+}

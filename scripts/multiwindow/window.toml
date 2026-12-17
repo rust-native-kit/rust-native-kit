@@ -1,0 +1,5 @@
+
+[package.metadata.rnkit.window]
+size = [680, 460]
+min_size = [520, 320]
+max_size = [760, 560]

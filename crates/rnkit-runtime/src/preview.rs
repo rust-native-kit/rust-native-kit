@@ -1,0 +1,232 @@
+//! Hooks for interactive development and authenticated launch images.
+//! The native runtime has no direct dependency on the interpreter or compiler.
+use super::*;
+use rnkit_layout::WindowMetrics;
+use rnkit_platform::Event;
+use std::cell::{Cell, RefCell};
+
+pub trait Session {
+    fn failed(&self) -> bool {
+        false
+    }
+    fn stage(&mut self, image: &[u8]) -> Result<(), String>;
+    fn properties(&mut self, _: &[u8]) -> Result<(), String> {
+        Err("guest has no property transport".into())
+    }
+    fn install(&mut self, renderer: &mut dyn Renderer) -> Result<(), String>;
+    fn event(&mut self, renderer: &mut dyn Renderer, event: Event) -> Result<(), String>;
+    fn resize(&mut self, renderer: &mut dyn Renderer, metrics: WindowMetrics)
+    -> Result<(), String>;
+    fn back(&mut self, renderer: &mut dyn Renderer) -> bool;
+    fn close(&mut self, renderer: &mut dyn Renderer);
+}
+#[cfg(all(feature = "live", debug_assertions))]
+type Factory = fn(Rc<Ids>) -> Box<dyn Session>;
+#[cfg(all(feature = "live", debug_assertions))]
+thread_local! {static FACTORY:Cell<Option<Factory>>=const{Cell::new(None)};}
+#[cfg(all(feature = "live", debug_assertions))]
+pub fn register(factory: Factory) {
+    FACTORY.set(Some(factory));
+}
+#[cfg(all(feature = "live", debug_assertions))]
+pub fn control(kind: &Kind) -> &'static str {
+    super::inspect::control(kind)
+}
+pub(super) struct Preview {
+    pub session: Rc<RefCell<Box<dyn Session>>>,
+    pending: Rc<Cell<bool>>,
+    pub active: bool,
+    source: Option<rnkit_view::WindowContext>,
+    last: Option<WindowMetrics>,
+    #[cfg(feature = "embedded")]
+    pub fallback: Option<Node>,
+}
+impl Preview {
+    #[cfg(all(feature = "live", debug_assertions))]
+    pub fn new(live: &rnkit_live::Root, ids: Rc<Ids>) -> Option<Self> {
+        let session = Rc::new(RefCell::new(FACTORY.get()?(ids)));
+        let weak = Rc::downgrade(&session);
+        let pending = Rc::new(Cell::new(false));
+        let ready = pending.clone();
+        let properties = Rc::downgrade(&session);
+        live.on_properties(move |body| {
+            let Some(s) = properties.upgrade() else {
+                return false;
+            };
+            let Ok(mut s) = s.try_borrow_mut() else {
+                return false;
+            };
+            if s.properties(body).is_err() {
+                return false;
+            }
+            ready.set(true);
+            true
+        });
+        let ready = pending.clone();
+        live.on_module(move |image| {
+            let Some(s) = weak.upgrade() else {
+                return false;
+            };
+            let Ok(mut s) = s.try_borrow_mut() else {
+                return false;
+            };
+            match s.stage(image) {
+                Ok(()) => {
+                    ready.set(true);
+                    true
+                }
+                Err(e) => {
+                    eprintln!("VM rejected update ({e})");
+                    false
+                }
+            }
+        });
+        Some(Self {
+            session,
+            pending,
+            source: None,
+            last: None,
+            #[cfg(feature = "embedded")]
+            fallback: None,
+            active: false,
+        })
+    }
+    pub fn event(&self, r: &mut dyn Renderer, event: Event) -> bool {
+        if let Err(e) = self.session.borrow_mut().event(r, event) {
+            eprintln!("VM input failed ({e})");
+            return false;
+        }
+        true
+    }
+}
+impl<R: Renderer> Runtime<R> {
+    pub(super) fn preview_event(&mut self, event: Event) -> bool {
+        let Some(slot) = self.preview.as_ref().filter(|vm| vm.active) else {
+            return false;
+        };
+        let ok = slot.event(&mut self.renderer, event);
+        self.finish_preview_input(ok)
+    }
+    pub(super) fn finish_preview_input(&mut self, handled: bool) -> bool {
+        // Command hosts send the renderer batch only for consumed input. A
+        // trap that mounted the packaged root must deliver that batch now.
+        handled || (self.flush_preview() && self.preview.is_none())
+    }
+    pub(super) fn flush_preview(&mut self) -> bool {
+        let Some(mut slot) = self.preview.take() else {
+            return false;
+        };
+        if slot.pending.replace(false) {
+            if !slot.active {
+                slot.source = self.models.get_provider::<rnkit_view::WindowContext>();
+                if let Some(ctx) = &slot.source {
+                    ctx.follow_preview();
+                }
+                #[cfg(all(feature = "live", debug_assertions))]
+                {
+                    let transport = self.live.take();
+                    if let Some(id) = self.root {
+                        self.detach(id);
+                    }
+                    self.live = transport;
+                    rnkit_inspect::opened(self.window(), false);
+                }
+                slot.active = true;
+            }
+            slot.last = None;
+            if let Err(e) = slot.session.borrow_mut().install(&mut self.renderer) {
+                eprintln!("VM mount failed ({e})");
+            }
+        }
+        if slot.active
+            && let Some(ctx) = &slot.source
+        {
+            let metrics = ctx.preview_metrics();
+            if slot.last != Some(metrics) {
+                slot.last = Some(metrics);
+                if let Err(e) = slot
+                    .session
+                    .borrow_mut()
+                    .resize(&mut self.renderer, metrics)
+                {
+                    eprintln!("VM resize failed ({e})");
+                }
+            }
+        }
+        #[cfg(feature = "embedded")]
+        if slot.session.borrow().failed()
+            && let Some(node) = slot.fallback.take()
+        {
+            slot.session.borrow_mut().close(&mut self.renderer);
+            if let Some(owner) = &self.startup {
+                owner.failed();
+            }
+            self.mount_node(node);
+            return true;
+        }
+        let active = slot.active;
+        self.preview = Some(slot);
+        active
+    }
+    pub(super) fn replace_preview(&mut self, source: Option<rnkit_renderer::WindowSource>) {
+        if let Some(slot) = self.preview.as_ref()
+            && let Some(ctx) = &slot.source
+        {
+            ctx.replace(source);
+        }
+        self.flush();
+    }
+}
+
+// One authenticated launch per UI thread. A packaged host has no live
+// listener, devserver, or way of replacing a running module remotely.
+#[cfg(feature = "embedded")]
+type Launch = Box<dyn FnOnce(Rc<Ids>) -> Box<dyn Session>>;
+#[cfg(feature = "embedded")]
+thread_local! {static LAUNCH:RefCell<Option<Launch>>=const{RefCell::new(None)};}
+#[cfg(feature = "embedded")]
+pub fn queue(factory: Launch) -> Result<(), String> {
+    LAUNCH.with_borrow_mut(|slot| {
+        if slot.is_some() {
+            return Err("another application is awaiting a window".into());
+        }
+        *slot = Some(factory);
+        Ok(())
+    })
+}
+#[cfg(feature = "embedded")]
+pub(super) fn take_launch(ids: Rc<Ids>) -> Option<Preview> {
+    let factory = LAUNCH.take()?;
+    Some(Preview {
+        session: Rc::new(RefCell::new(factory(ids))),
+        pending: Rc::new(Cell::new(true)),
+        active: false,
+        source: None,
+        last: None,
+        fallback: None,
+    })
+}
+
+/// A native entry point can arm the next top-level mount. Deferral lets
+/// Android provide the Activity context before any update files are opened.
+#[cfg(feature = "embedded")]
+pub trait Startup {
+    fn mounted(self: Rc<Self>, clock: rnkit_animation::AnimationClock);
+    fn failed(&self);
+}
+#[cfg(feature = "embedded")]
+type Prepare = fn() -> Option<Rc<dyn Startup>>;
+#[cfg(feature = "embedded")]
+thread_local! {static PREPARE:Cell<Option<Prepare>>=const{Cell::new(None)};}
+#[cfg(feature = "embedded")]
+pub fn prepare_on_mount(prepare: Prepare) {
+    PREPARE.set(Some(prepare));
+}
+#[cfg(feature = "embedded")]
+pub(super) fn prepare() -> Option<Rc<dyn Startup>> {
+    let start = PREPARE.take()?;
+    if LAUNCH.with_borrow(Option::is_some) {
+        return None;
+    }
+    start()
+}

@@ -1,0 +1,56 @@
+[package]
+name = "rnkit-apple"
+description = "Shared UIKit and AppKit integration for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Apple UI callbacks require Objective-C FFI.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[target.'cfg(any(target_os = "ios",target_os = "macos"))'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSArray", "NSGeometry", "NSNotification", "NSObject", "NSString",
+] }
+rnkit-apple-sdk.workspace = true
+rnkit-core.workspace = true
+rnkit-platform.workspace = true
+rnkit-layout.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "UIInterface", "UIResponder", "UIView", "UILayoutGuide", "NSLayoutAnchor", "NSLayoutConstraint", "objc2-core-foundation",
+] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "NSUserInterfaceLayout", "NSResponder", "NSView", "NSLayoutGuide", "NSLayoutAnchor", "NSLayoutConstraint", "objc2-core-foundation",
+] }
+
+# What tests/sdk.rs calls.
+[target.'cfg(any(target_os = "ios",target_os = "macos"))'.dev-dependencies]
+block2 = "0.6.2"
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "AVAsset", "AVAsynchronousKeyValueLoading",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSDictionary", "NSURL", "NSUUID", "NSValue",
+] }
+objc2-contacts = { version = "0.3.2", default-features = false, features = ["std", "CNPhoneNumber"] }
+objc2-game-kit = { version = "0.3.2", default-features = false, features = ["std", "GKAchievement"] }
+objc2-photos = "0.3.2"
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CAMediaTimingFunction"] }
+rnkit-apple-sdk = { workspace = true, features = [
+    "AVFoundation", "Accelerate", "CoreFoundation", "DirectoryService", "Foundation", "Matter", "Network",
+    "Contacts", "GameKit", "Photos", "QuartzCore", "SystemConfiguration",
+] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+rnkit-apple-sdk = { workspace = true, features = ["AppKit"] }

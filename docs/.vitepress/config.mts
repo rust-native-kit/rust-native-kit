@@ -1,0 +1,137 @@
+import { existsSync, statSync } from 'node:fs'
+import { dirname, extname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { defineConfig } from 'vitepress'
+
+const repo = 'https://github.com/rust-native-kit/rust-native-kit'
+const base = '/rust-native-kit/'
+const docs = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const root = resolve(docs, '..')
+
+// Pages link to sources with paths that also work on GitHub. On the site those
+// files live in the repository.
+function sourceLink(href: string, page: string) {
+  if (/^([a-z]+:|#|\/)/i.test(href)) return href
+  const [path, hash] = href.split('#')
+  // sdk.md ships as the README of the SDK bundle, so its paths start at the root.
+  const from = page === join(docs, 'sdk.md') ? root : dirname(page)
+  const file = resolve(from, decodeURIComponent(path))
+  const inDocs = !relative(docs, file).startsWith('..')
+  if ((inDocs && extname(file) === '.md') || !existsSync(file)) return href
+  const kind = statSync(file).isDirectory() ? 'tree' : 'blob'
+  return `${repo}/${kind}/main/${relative(root, file)}${hash ? '#' + hash : ''}`
+}
+
+export default defineConfig({
+  base,
+  title: 'Rust Native Kit',
+  description: 'Build native apps for iOS, Android, macOS, Windows and the web in Rust.',
+  cleanUrls: true,
+  lastUpdated: true,
+  srcExclude: ['node_modules/**'],
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
+    ['meta', { name: 'theme-color', content: '#0B0D14' }],
+    ['meta', { property: 'og:title', content: 'Rust Native Kit' }],
+    ['meta', { property: 'og:description', content: 'Native apps, written in Rust.' }]
+  ],
+  markdown: {
+    theme: { light: 'github-light', dark: 'github-dark' },
+    config(md) {
+      md.core.ruler.push('repository-links', (state) => {
+        const page = state.env.path ?? join(docs, state.env.relativePath ?? 'index.md')
+        for (const token of state.tokens) {
+          // Rustdoc attributes such as compile_fail are not languages.
+          if (token.type === 'fence' && token.info.startsWith('compile_fail')) token.info = 'rust'
+          for (const child of token.children ?? [])
+            if (child.type === 'link_open') {
+              const href = child.attrGet('href')
+              if (href) child.attrSet('href', sourceLink(href, page))
+            }
+        }
+      })
+    }
+  },
+  themeConfig: {
+    logo: '/icon.svg',
+    search: { provider: 'local' },
+    outline: [2, 3],
+    socialLinks: [{ icon: 'github', link: repo }],
+    editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Edit this page' },
+    nav: [
+      { text: 'Get started', link: '/start/quick-start', activeMatch: '/start/' },
+      { text: 'Guide', link: '/guide/state', activeMatch: '/guide/' },
+      { text: 'Platform APIs', link: '/native/', activeMatch: '/native/' },
+      { text: 'Tools', link: '/tools/cli', activeMatch: '/tools/|/testing|/devtools|/ota|/release' }
+    ],
+    sidebar: [
+      {
+        text: 'Get started',
+        items: [
+          { text: 'Quick start', link: '/start/quick-start' },
+          { text: 'Your first app', link: '/start/first-app' },
+          { text: 'Create a project', link: '/start/projects' },
+          { text: 'Run and edit an app', link: '/start/run' },
+          { text: 'App settings', link: '/start/settings' }
+        ]
+      },
+      {
+        text: 'Build screens',
+        items: [
+          { text: 'State', link: '/guide/state' },
+          { text: 'Layout', link: '/guide/layout' },
+          { text: 'Controls', link: '/guide/controls' },
+          { text: 'Text input', link: '/guide/text-input' },
+          { text: 'Lists', link: '/guide/lists' },
+          { text: 'Images', link: '/guide/images' },
+          { text: 'Navigation', link: '/guide/navigation' },
+          { text: 'Dialogs and sheets', link: '/guide/dialogs' },
+          { text: 'Themes and window size', link: '/guide/themes' }
+        ]
+      },
+      {
+        text: 'Interaction',
+        items: [
+          { text: 'Scrolling', link: '/guide/scrolling' },
+          { text: 'Gestures', link: '/guide/gestures' },
+          { text: 'Animation', link: '/guide/animation' },
+          { text: 'Drawing', link: '/guide/drawing' },
+          { text: 'Background work', link: '/guide/background' },
+          { text: 'Accessibility', link: '/guide/accessibility' }
+        ]
+      },
+      {
+        text: 'Platform APIs',
+        items: [
+          { text: 'Overview', link: '/native/' },
+          { text: 'Apple', link: '/native/apple' },
+          { text: 'Swift', link: '/swift' },
+          { text: 'Android', link: '/native/android' },
+          { text: 'Windows', link: '/native/windows' },
+          { text: 'Web', link: '/native/web' },
+          { text: 'Check an SDK update', link: '/native/sdk-updates' }
+        ]
+      },
+      {
+        text: 'Tools and release',
+        items: [
+          { text: 'Command line', link: '/tools/cli' },
+          { text: 'DevTools', link: '/devtools' },
+          { text: 'Testing', link: '/testing' },
+          { text: 'Native packages', link: '/tools/packages' },
+          { text: 'App updates', link: '/ota' },
+          { text: 'Release', link: '/release' }
+        ]
+      },
+      {
+        text: 'Project',
+        items: [
+          { text: 'SDK bundle', link: '/sdk' },
+          { text: 'Counter example', link: '/counter' },
+          { text: 'Performance', link: '/benchmarks' },
+          { text: 'Contributing', link: `${repo}/blob/main/CONTRIBUTING.md` }
+        ]
+      }
+    ]
+  }
+})

@@ -1,0 +1,22 @@
+[package]
+name = "rnkit-jni"
+description = "Java objects as Rust references, used by the generated Android bindings"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[features]
+# Starts a Java VM inside the current process. For desktop tools and host tests.
+invocation = []
+
+[dependencies]
+rnkit-thread-bound.workspace = true
+jni-sys.workspace = true

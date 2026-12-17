@@ -1,0 +1,13 @@
+[package]
+name = "rnkit-lifecycle"
+description = "Component lifetimes, cleanup and scoped resources for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-core.workspace = true

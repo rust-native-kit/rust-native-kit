@@ -1,0 +1,23 @@
+[package]
+name = "rnkit-api"
+description = "Local public API and platform binding lookup for Rust Native Kit tools"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[build-dependencies]
+syn.workspace = true
+proc-macro2 = { workspace = true, features = ["span-locations"] }
+serde_json = "1"
+
+[dependencies]
+anyhow = "1"
+serde_json = "1"
+memchr = "2"
+
+[dev-dependencies]
+tempfile = "3"

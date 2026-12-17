@@ -1,0 +1,25 @@
+[package]
+name = "rnkit-vm-embedded"
+description = "Development VM support for Rust Native Kit window hosts"
+workspace = "../.."
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[features]
+default = []
+dev = ["rnkit-runtime/live","rnkit-vm-bridge/inspect"]
+
+[dependencies]
+self_cell = "1.2"
+rnkit-vm-engine.workspace = true
+rnkit-vm-bridge = { workspace = true, features=["host"] }
+rnkit-runtime = { workspace = true, default-features = false, features = ["embedded"] }
+rnkit-platform = { workspace = true }
+rnkit-renderer = { workspace = true }
+rnkit-core = { workspace = true }
+rnkit-layout = { workspace = true }

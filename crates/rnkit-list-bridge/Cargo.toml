@@ -1,0 +1,21 @@
+[package]
+name = "rnkit-list-bridge"
+description = "Native list viewport and recycling integration for Rust Native Kit"
+edition.workspace = true
+version.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[dependencies]
+rnkit-list.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-jni.workspace = true
+rnkit-android-sdk = { workspace = true, features = ["android-content","android-view","android-widget"] }

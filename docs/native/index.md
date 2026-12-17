@@ -1,0 +1,74 @@
+# Platform APIs
+
+Place any view class of a platform in a screen, or borrow the object behind a control of the kit.
+
+The [switch screen](../../examples/counter/src/lib.rs) of the example puts a switch of the platform itself next to a label of the kit: `NSSwitch`, `UISwitch`, `android.widget.Switch`, a WinUI `ToggleSwitch` or an `<input>` element. [The platform part](../../examples/counter/src/platform.rs) has one module per target. This is the Android one.
+
+```rust
+use rnkit_android_sdk::android::widget::{
+    CompoundButton_OnCheckedChangeListener as Listener, Switch, TextView,
+};
+use rust_native::{android::native, prelude::*};
+
+pub fn toggle(on: State<bool>) -> impl View {
+    let update = updater();
+    native(move |env, context| {
+        let switch = Switch::new_context(env, context);
+        let update = update.clone();
+        switch.set_on_checked_change_listener(Listener::from_fn_local(
+            env,
+            move |_, _, checked| {
+                update.run(|| on.set(checked));
+            },
+        ));
+        switch
+    })
+    .bind_native(move || on.get(), |switch: &Switch, on| switch.set_checked(*on))
+}
+
+pub fn mark(label: Text) -> Text {
+    label.with_native(|label: &TextView| label.set_content_description("state"))
+}
+```
+
+- `native(create)` places any view class of the platform like a built-in control. The platform sizes it. `min_width` and `min_height` apply on top. It lives in `rust_native::macos`, `ios`, `web`, `android` and `windows`.
+- `.with_native(|object: &T| ...)` lends the object that the kit created for a view, after its declared properties are set and before its children exist. Mounting panics if the object is not a `T`.
+- `.bind_native(value, apply)` does the same again whenever `value` changes. This is how a platform view follows state.
+- `updater()` returns the way back for a change that did not start in the kit, such as a listener on a platform view. `update.run(change)` runs the change and shows it. It belongs to the screen or component that asked for it. After that is gone, `run` returns `None` without running the change.
+- `macos::on_action` and `ios::on_event` connect a Rust closure to the target and action of a control. `web::listen` does the same for a DOM event, and `windows::on_event` for an event of a WinUI object. The platform object owns the closure. Use the argument of the closure instead of capturing the object, or the two keep each other alive.
+- On Android a rotation replaces the Activity. `create` and `with_native` run again for the new view, and `bind_native` applies the current value once.
+- On Windows a call into WinUI returns a `Result`, so the closures of `native`, `with_native` and `bind_native` return one too. An error ends `windows::open` with what Windows answered.
+
+The Windows module of the same screen, with the event of the switch named by its method:
+
+```rust
+use rnkit_windows_sdk::{
+    Microsoft::UI::Xaml::{
+        Automation::AutomationProperties,
+        Controls::{TextBlock, ToggleSwitch},
+    },
+    windows_core::HSTRING,
+};
+use rust_native::{prelude::*, windows::{native, on_event}};
+
+pub fn toggle(on: State<bool>) -> impl View {
+    let update = updater();
+    native(move || {
+        let switch = ToggleSwitch::new()?;
+        let update = update.clone();
+        on_event(&switch, ToggleSwitch::Toggled, move |switch, _| {
+            if let Ok(value) = switch.IsOn() {
+                update.run(|| on.set(value));
+            }
+        })?;
+        Ok(switch)
+    })
+    .bind_native(move || on.get(), |switch: &ToggleSwitch, on| switch.SetIsOn(*on))
+}
+
+pub fn mark(label: Text) -> Text {
+    label.with_native(|label: &TextBlock| AutomationProperties::SetName(label, &HSTRING::from("state")))
+}
+```
+
+Use `#[cfg]` around the imports and calls of one platform. The types come from `objc2-app-kit`, `objc2-ui-kit`, `web-sys`, `rnkit-android-sdk` and `rnkit-windows-sdk`. In the browser `rust_native::web::sdk` has what `web-sys` leaves out: the checkbox of the example gets its `role` from there. On macOS and iOS `rust_native::macos::sdk` and `rust_native::ios::sdk` have what the crates of objc2 leave out. None of this example needs `unsafe` or a file in another language. Implementing an Apple delegate protocol still needs the `define_class!` macro of objc2.

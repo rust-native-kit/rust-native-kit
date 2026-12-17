@@ -1,0 +1,32 @@
+[package]
+name = "rnkit-runtime"
+description = "Component mounting, input dispatch and update processing for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["browser"]
+embedded = ["rnkit-view/embedded"]
+browser = ["rnkit-dispatch/browser"]
+live = ["dep:rnkit-live", "dep:rnkit-inspect", "rnkit-reactive/live", "rnkit-scheduler/live", "rnkit-view/live"]
+
+[dependencies]
+rnkit-layout.workspace = true
+rnkit-inspect = { workspace = true, optional = true }
+rnkit-dispatch.workspace = true
+rnkit-live = { workspace = true, optional = true }
+rnkit-animation.workspace = true
+rnkit-navigation.workspace = true
+rnkit-input.workspace = true
+rnkit-core.workspace = true
+rnkit-platform.workspace = true
+rnkit-lifecycle.workspace = true
+rnkit-reactive.workspace = true
+rnkit-scheduler.workspace = true
+rnkit-view.workspace = true
+rnkit-renderer.workspace = true

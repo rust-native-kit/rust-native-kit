@@ -1,0 +1,22 @@
+[package]
+name = "rnkit-dispatch"
+description = "Coalesced worker notifications for Rust Native Kit UI threads"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["browser"]
+browser = ["dep:js-sys", "dep:wasm-bindgen", "dep:web-sys"]
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+dispatch2 = "0.3.1"
+
+[target.'cfg(all(target_arch="wasm32",target_os="unknown"))'.dependencies]
+wasm-bindgen = { workspace = true, optional = true }
+js-sys = { version = "0.3", optional = true }
+web-sys = {optional=true,version="0.3",features=["MessagePort","MessageChannel"]}

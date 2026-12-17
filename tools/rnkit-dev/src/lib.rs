@@ -1,0 +1,334 @@
+//! Host selection, local preview and native process ownership for the CLI.
+//! Applications do not depend on this crate.
+mod desktop;
+mod devtools;
+pub use devtools::devtools;
+mod device_io;
+mod host;
+mod inspect;
+pub use inspect::Client as Inspector;
+mod live;
+mod mobile;
+mod vm;
+pub use vm::release_image;
+mod watch;
+mod web;
+use anyhow::{Context, Result, ensure};
+pub use mobile::destination::{Destination, DeviceKind, DevicePicker, destinations};
+pub use mobile::{Device, devices};
+
+/// Use the same device selection, launch validation and local site as the
+/// normal CLI. Tests do not open a live editing or inspection channel.
+pub mod testing {
+    pub use crate::mobile::{
+        adb_path, android as launch_android, android_abis, install_android, install_ios, resolve,
+    };
+
+    pub fn with_site<T>(
+        root: &std::path::Path,
+        test: impl FnOnce(&str) -> anyhow::Result<T>,
+    ) -> anyhow::Result<T> {
+        let site = crate::web::Preview::start(root, 0, false)?;
+        test(&site.url)
+    }
+}
+use rnkit_build::{Build, Project, Target};
+use std::{
+    path::{Path, PathBuf},
+    time::Instant,
+};
+
+pub struct Launch {
+    pub target: Target,
+    pub device: Option<String>,
+    pub port: Option<u16>,
+    pub no_open: bool,
+    pub release: bool,
+    pub locked: bool,
+    pub dev: bool,
+    pub watch: Vec<PathBuf>,
+    pub features: Vec<String>,
+}
+impl Launch {
+    fn validate(&self) -> Result<()> {
+        let mobile = matches!(self.target, Target::Android | Target::Ios);
+        ensure!(
+            self.device.is_none() || mobile,
+            "--device requires ios or android"
+        );
+        ensure!(
+            (self.port.is_none() && !self.no_open) || self.target == Target::Web,
+            "--port and --no-open require web"
+        );
+        ensure!(!self.release || !self.dev, "dev uses debug builds");
+        ensure!(self.watch.is_empty() || self.dev, "--watch requires dev");
+        ensure!(
+            !(self.release && self.target == Target::Android),
+            "Android release APKs are unsigned. Use rnkit build --release and sign with your host's distribution settings"
+        );
+        Ok(())
+    }
+
+    /// Own the active launch until the process exits, the user interrupts
+    /// or the mobile host takes over. Run once from the command line.
+    pub fn run(&self, manifest: &Path) -> Result<()> {
+        self.run_with_device_picker(manifest, None)
+    }
+
+    /// Prompt once after validating the project, before launching or watching.
+    /// Explicit device selections and desktop and web targets bypass the picker.
+    pub fn run_with_device_picker(
+        &self,
+        manifest: &Path,
+        picker: Option<DevicePicker>,
+    ) -> Result<()> {
+        self.validate()?;
+        let manifest = manifest.canonicalize()?;
+        let root = manifest.parent().context("missing project directory")?;
+        let target = self.target;
+        Project::read(&manifest)?.check(target)?;
+        let mut host = host::Host::select(self, picker)?;
+        let events = watch::Events::new(root, target, self.dev, &self.watch)?;
+        let mut inspector = self
+            .dev
+            .then(|| inspect::Server::start(root, target, events.notifier()))
+            .transpose()?;
+        let mut embedded: Option<vm::Embedded> = None;
+        let mut number = 0;
+        let mut baseline: Option<live::Baseline> = None;
+        let mut active: Option<String> = None;
+        let mut edits = 0;
+        let mut rebuild = true;
+        if self.dev {
+            if cfg!(debug_assertions) {
+                eprintln!(
+                    "This rnkit CLI is a debug build. Use the installed release CLI for faster reloads."
+                );
+            }
+            println!("Watching {} for {} changes", root.display(), target.name());
+        }
+        loop {
+            if rebuild {
+                let started = Instant::now();
+                let result = (|| -> Result<()> {
+                    let mut app = Project::read(&manifest)?;
+                    host.configure(&mut app)?;
+                    let mut stamp = live::stamp();
+                    let mut prepared = None;
+                    // Capture coordinates before either compiler starts.
+                    let candidate = self
+                        .dev
+                        .then(|| live::Baseline::read(root, &stamp))
+                        .flatten();
+                    if self.dev && !self.locked {
+                        match vm::Embedded::prepare(self, &manifest, root)
+                            .and_then(|vm| Ok((vm.build(root)?, vm)))
+                        {
+                            Ok(app) => {
+                                stamp = format!("vm-{stamp}");
+                                prepared = Some(app);
+                            }
+                            Err(e) => eprintln!("Using native dev ({e:#})."),
+                        }
+                    }
+                    if events.stopping() {
+                        return Ok(());
+                    }
+                    // Never attach coordinates from a save during compilation
+                    // to an already compiled binary.
+                    let candidate = candidate.map(|base| {
+                        if let Some((_, driver)) = &prepared {
+                            base.for_guest(driver.next_property_stamp(&stamp))
+                        } else {
+                            base
+                        }
+                    });
+                    let build = Build {
+                        release: self.release,
+                        locked: self.locked,
+                        ios_device: host.physical_ios(),
+                        android_bundle: false,
+                        windows_msix: false,
+                        windows_portable: false,
+                        features: self.features.clone(),
+                    };
+                    let artifact = if self.dev {
+                        build.build_for_dev_watching(&app, target, &stamp, |plan| {
+                            events.remember_lock(root);
+                            events.track_extensions(plan)
+                        })?
+                    } else {
+                        build.build(&app, target)?
+                    };
+                    if events.stopping() {
+                        return Ok(());
+                    }
+                    host.launch(self, artifact, &stamp, active.as_deref())?;
+                    embedded = None;
+                    let mut candidate = candidate;
+                    if let Some((image, mut driver)) = prepared {
+                        match driver.send(&host, &stamp, image, target) {
+                            Ok(()) => embedded = Some(driver),
+                            Err(e) => {
+                                candidate = None;
+                                eprintln!(
+                                    "VM installation could not be confirmed ({e:#}). Native host is still available."
+                                );
+                            }
+                        }
+                    }
+                    active = Some(stamp);
+                    baseline = candidate.filter(|base| base.unchanged(root));
+                    if self.dev && baseline.is_none() {
+                        eprintln!(
+                            "Source changed during compilation or was unavailable. The next edit will rebuild."
+                        );
+                    }
+                    number += 1;
+                    println!(
+                        "Ready {} #{number} ({:.2}s)",
+                        target.name(),
+                        started.elapsed().as_secs_f32()
+                    );
+                    Ok(())
+                })();
+                if let Err(e) = result {
+                    if !self.dev {
+                        return Err(e);
+                    }
+                    host.failed();
+                    eprintln!("Build or launch failed: {e:#}\nWaiting for the next edit.");
+                }
+            }
+            if events.stopping() || host.finished(self.dev)? {
+                return Ok(());
+            }
+            if let Some(inspector) = &mut inspector {
+                inspector.process(&host, active.as_deref());
+            }
+            rebuild = match events.next() {
+                watch::EventReason::Idle => false,
+                watch::EventReason::Stop => return Ok(()),
+                watch::EventReason::Rebuild => {
+                    embedded = None;
+                    // A host or dependency must still build even if the next
+                    // event only fixes a syntax error.
+                    baseline = None;
+                    true
+                }
+                watch::EventReason::Sources(paths) => {
+                    if embedded.is_some()
+                        && let Some((file, error)) = paths.iter().find_map(|file| {
+                            let source = std::fs::read_to_string(root.join(file)).ok()?;
+                            rnkit_live_syntax::analyze(&file.to_string_lossy(), &source)
+                                .err()
+                                .map(|error| (file, error))
+                        })
+                    {
+                        host.failed();
+                        eprintln!(
+                            "Could not update preview: {}: {error}. Waiting for the next edit.",
+                            file.display()
+                        );
+                        // Preserve the mounted guest. An exact undo sends a fresh
+                        // snapshot to clear the overlay without recompiling Rust.
+                        if let Some(base) = baseline.as_mut() {
+                            base.defer(paths);
+                        }
+                        rebuild = false;
+                        continue;
+                    }
+                    let started = Instant::now();
+                    if let (Some(driver), Some(stamp)) = (&mut embedded, active.as_deref()) {
+                        // A patch is cumulative relative to the mounted guest. A new
+                        // structure or callback always gets a fresh coordinate map.
+                        if let Some(base) = baseline.as_mut() {
+                            match base.update(root, paths.clone()) {
+                                live::Update::Publish(edit) => match host.apply(edit) {
+                                    Ok(_) => {
+                                        println!(
+                                            "Patched {} in {}ms",
+                                            target.name(),
+                                            started.elapsed().as_millis()
+                                        );
+                                        rebuild = false;
+                                        continue;
+                                    }
+                                    Err(e) => {
+                                        // The host may have missed the patch. Its slot
+                                        // baseline is no longer known to be in sync.
+                                        baseline = None;
+                                        eprintln!(
+                                            "Property update unavailable ({e:#}). Compiling guest."
+                                        );
+                                    }
+                                },
+                                live::Update::Idle => {
+                                    rebuild = false;
+                                    continue;
+                                }
+                                live::Update::Build => {}
+                            }
+                        }
+                        let candidate =
+                            live::Baseline::read(root, &driver.next_property_stamp(stamp));
+                        match driver.build(root) {
+                            Ok(image) => match driver.send(&host, stamp, image, target) {
+                                Ok(()) => {
+                                    baseline = candidate.filter(|base| base.unchanged(root));
+                                    println!(
+                                        "Updated {} in {}ms",
+                                        target.name(),
+                                        started.elapsed().as_millis()
+                                    );
+                                    rebuild = false;
+                                    continue;
+                                }
+                                Err(e) => {
+                                    eprintln!("VM unavailable ({e:#}). Rebuilding native host.")
+                                }
+                            },
+                            Err(e) => {
+                                host.failed();
+                                eprintln!(
+                                    "VM update failed ({e:#}). Keeping the last working screen."
+                                );
+                                rebuild = false;
+                                continue;
+                            }
+                        }
+                        embedded = None;
+                        baseline = None;
+                    }
+                    let update = baseline
+                        .as_mut()
+                        .map_or(live::Update::Build, |b| b.update(root, paths));
+                    match update {
+                        live::Update::Idle => false,
+                        live::Update::Build => true,
+                        live::Update::Publish(edit) => match host.apply(edit) {
+                            Ok(count) => {
+                                edits += 1;
+                                let kind = count.map_or_else(
+                                    || "published to preview".to_string(),
+                                    |n| format!("{n} properties updated"),
+                                );
+                                println!(
+                                    "Patched {} #{edits} ({}ms, {kind})",
+                                    target.name(),
+                                    started.elapsed().as_millis()
+                                );
+                                false
+                            }
+                            Err(e) => {
+                                baseline = None;
+                                eprintln!("Could not apply changes ({e:#}). Rebuilding.");
+                                true
+                            }
+                        },
+                    }
+                }
+            };
+        }
+    }
+}

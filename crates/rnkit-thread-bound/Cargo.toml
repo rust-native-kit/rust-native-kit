@@ -1,0 +1,10 @@
+[package]
+name = "rnkit-thread-bound"
+description = "Thread-affine handles for Rust Native Kit adapters"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

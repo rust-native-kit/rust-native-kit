@@ -1,0 +1,36 @@
+// Loaded only by rnkit build. The editable Gradle host remains unchanged.
+gradle.beforeProject { host ->
+    if (host != host.rootProject) return
+    host.pluginManager.withPlugin("com.android.application") {
+        def dir = new File(host.property('rnkitGenerated').toString(), 'extensions')
+        new File(dir, 'dependencies.txt').readLines('UTF-8').findAll { it }.each { coordinate ->
+            host.dependencies.add('implementation', coordinate)
+        }
+        host.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+            dsl.sourceSets.main.java.srcDir(new File(dir, 'src'))
+            def pictures = new File(dir.parentFile, 'assets')
+            if (new File(pictures, 'rnkit-images').isDirectory()) dsl.sourceSets.main.assets.srcDir(pictures)
+            dsl.sourceSets.main.kotlin.srcDir(new File(dir, 'src'))
+            def release = dsl.buildTypes.getByName('release')
+            if (host.hasProperty('rnkitAbis')) {
+                def abis = dsl.defaultConfig.ndk.abiFilters
+                abis.clear()
+                abis.addAll(host.property('rnkitAbis').toString().split(',').toList())
+            }
+            if (host.hasProperty('rnkitShrink')) {
+                def enabled = host.property('rnkitShrink').toString().toBoolean()
+                release.minifyEnabled = enabled
+                release.shrinkResources = enabled
+                if (enabled) {
+                    release.proguardFile(dsl.getDefaultProguardFile('proguard-android-optimize.txt'))
+                }
+            }
+            if (release.minifyEnabled) {
+                release.proguardFile(new File(dir, 'rnkit.pro'))
+            }
+            if (host.hasProperty('rnkitMinSdk')) {
+                dsl.defaultConfig.minSdk = Integer.parseInt(host.property('rnkitMinSdk').toString())
+            }
+        }
+    }
+}

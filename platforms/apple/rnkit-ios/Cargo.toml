@@ -1,0 +1,52 @@
+[package]
+name = "rnkit-ios"
+description = "UIKit adapter for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Apple UI callbacks require Objective-C FFI.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[features]
+canvas = ["dep:rnkit-canvas", "rnkit-swift/canvas"]
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSArray", "NSGeometry", "NSNotification", "NSObject", "NSString",
+] }
+rnkit-core.workspace = true
+rnkit-view.workspace = true
+rnkit-list.workspace = true
+rnkit-image.workspace = true
+rnkit-canvas = { workspace = true, optional = true }
+rnkit-runtime.workspace = true
+rnkit-lifecycle.workspace = true
+rnkit-swift = { workspace = true, features = ["list","image","scroll","press","level","area","typography","accessibility","decoration","destination","pointer","environment","motion"] }
+rnkit-platform.workspace = true
+rnkit-apple.workspace = true
+rnkit-renderer.workspace = true
+rnkit-layout.workspace = true
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "NSParagraphStyle", "UIAccessibilityConstants", "UIAccessibilityIdentification",
+    "UIContentSizeCategoryAdjusting", "UIFont", "UIFontDescriptor", "UIFontMetrics",
+    "UIAccessibility", "UIInterface", "objc2-quartz-core", "UIColor", "UIGeometry", "std", "UIButton", "UIButtonConfiguration", "UIControl", "UILabel", "UIStackView", "UIView", "UIResponder",
+    "NSText", "UITextField", "UITextInput", "UITextInputTraits", "UIScrollView", "NSLayoutAnchor", "NSLayoutConstraint", "UILayoutGuide", "UITrackingLayoutGuide", "UIKeyboardLayoutGuide", "objc2-core-foundation",
+] }
+
+[target.'cfg(target_os = "ios")'.dev-dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["CFCGTypes"] }
+objc2-pencil-kit = "0.3.2"
+rnkit-apple-sdk = { workspace = true, features = ["PencilKit"] }
+
+# UIKit requires the main thread. The default test harness uses worker threads.
+[[test]]
+name = "pencilkit"
+harness = false

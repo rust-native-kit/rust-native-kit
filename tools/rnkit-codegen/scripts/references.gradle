@@ -1,0 +1,9 @@
+allprojects { project ->
+    project.tasks.register("printAarFiles") {
+        doLast {
+            project.configurations.getByName("debugRuntimeClasspath").resolvedConfiguration.resolvedArtifacts.each { item ->
+                println("LIB\t${item.moduleVersion.id}\t${item.file}")
+            }
+        }
+    }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "rnkit-core"
+description = "Generational identities and event tokens for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive", "rc"], optional = true }
+
+[features]
+vm-wire = ["serde"]

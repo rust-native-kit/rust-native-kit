@@ -1,0 +1,4 @@
+/target/
+*.rnkb
+
+/__pycache__/

@@ -1,0 +1,23 @@
+[package]
+name = "rnkit-macros"
+description = "Screen and component procedural macros for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+proc-macro = true
+
+[features]
+live = ["dep:rnkit-live-syntax"]
+
+[dependencies]
+rnkit-live-syntax = { workspace = true, optional = true }
+proc-macro2.workspace = true
+quote.workspace = true
+syn.workspace = true
+proc-macro-crate.workspace = true

@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Keep the RNKit components factory when the debug JNI probe adds AndroidX. -->
+    <application android:networkSecurityConfig="@xml/rnkit_local_images" android:appComponentFactory="dev.rnkit.Components"
+        tools:replace="android:appComponentFactory">
+        <activity android:name="dev.rnkit.ProbeActivity" android:permission="android.permission.DUMP" android:exported="true" />
+        <activity android:name="dev.rnkit.PhotoTrialActivity" android:permission="android.permission.DUMP" android:exported="true" />
+        <activity android:name="dev.rnkit.FieldProbeActivity" android:permission="android.permission.DUMP" android:exported="true" />
+        <activity android:name="dev.rnkit.InputProbeActivity" android:permission="android.permission.DUMP" android:exported="true" />
+        <activity android:name="dev.rnkit.BindingProbeActivity" android:theme="@style/Theme.MaterialComponents.DayNight.NoActionBar" android:permission="android.permission.DUMP" android:exported="true" />
+        <!-- The other kinds of component, each a class that Rust writes. No class has these names. -->
+        <service android:name="dev.rnkit.probe.Worker" android:permission="android.permission.DUMP" android:exported="true" />
+        <receiver android:name="dev.rnkit.probe.Heard" android:permission="android.permission.DUMP" android:exported="true" />
+        <provider android:name="dev.rnkit.probe.Names" android:authorities="${applicationId}.names"
+            android:permission="android.permission.DUMP" android:exported="true" />
+    </application>
+</manifest>

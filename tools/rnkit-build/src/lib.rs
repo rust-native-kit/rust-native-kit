@@ -1,0 +1,396 @@
+//! Read only the application's package.metadata.rnkit. These helpers are
+//! build tools, independent of the application runtime and target SDKs.
+mod android;
+pub use android::{AndroidAbi, gradle_executable};
+mod build;
+mod context;
+mod diagnostics;
+pub use build::{Artifact, Build};
+pub use context::{context, sdk_lock};
+pub use diagnostics::{CheckErrors, DevelopmentDependency};
+mod emit;
+mod extensions;
+pub use extensions::{Extension, Plan};
+mod icons;
+mod images;
+mod locks;
+mod msix;
+mod release_flags;
+mod scaffold;
+mod web;
+pub use scaffold::{Init, Starter, add_targets};
+
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Target {
+    Ios,
+    Android,
+    Macos,
+    Windows,
+    Web,
+}
+
+impl Target {
+    fn required_host(self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::Ios | Self::Macos => Some(("macos", "a Mac with Xcode")),
+            Self::Windows => Some(("windows", "Windows with MSVC and .NET")),
+            Self::Web | Self::Android => None,
+        }
+    }
+
+    /// The native build tools require a different host OS. Installed
+    /// toolchains are checked separately by doctor.
+    pub fn other_host(self) -> Option<&'static str> {
+        self.required_host()
+            .filter(|(os, _)| *os != std::env::consts::OS)
+            .map(|(_, description)| description)
+    }
+
+    pub fn rust_triple(self, ios_device: bool) -> &'static str {
+        match self {
+            Target::Ios if ios_device => "aarch64-apple-ios",
+            Target::Ios => "aarch64-apple-ios-sim",
+            Target::Macos if cfg!(target_arch = "x86_64") => "x86_64-apple-darwin",
+            Target::Macos => "aarch64-apple-darwin",
+            Target::Android => AndroidAbi::Arm64.rust_triple(),
+            Target::Windows => "x86_64-pc-windows-msvc",
+            Target::Web => "wasm32-unknown-unknown",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Ios => "ios",
+            Self::Android => "android",
+            Self::Macos => "macos",
+            Self::Windows => "windows",
+            Self::Web => "web",
+        }
+    }
+}
+impl std::str::FromStr for Target {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, String> {
+        [
+            Self::Ios,
+            Self::Android,
+            Self::Macos,
+            Self::Windows,
+            Self::Web,
+        ]
+        .into_iter()
+        .find(|t| t.name() == s)
+        .ok_or_else(|| format!("unknown target {s}. Expected ios, android, macos, windows or web"))
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub targets: Vec<Target>,
+    pub app: App,
+    /// Main window defaults for desktop hosts.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub window: Option<rnkit_layout::WindowOptions>,
+    #[serde(default)]
+    pub ios: Ios,
+    #[serde(default)]
+    pub android: Android,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub web: Option<Web>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ota: Option<rnkit_ota::Config>,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Web {
+    /// Root for the wasm bundle, manifest and other app assets on deep entry.
+    pub base_path: String,
+}
+impl Web {
+    fn valid_base_path(&self) -> bool {
+        if self.base_path == "/" {
+            return true;
+        }
+        let Some(directory) = self
+            .base_path
+            .strip_prefix('/')
+            .and_then(|s| s.strip_suffix('/'))
+        else {
+            return false;
+        };
+        directory.split('/').all(|part| {
+            !matches!(part, "" | "." | "..")
+                && part
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_' | b'~'))
+        })
+    }
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct App {
+    pub display_name: String,
+    #[serde(default)]
+    pub schemes: Vec<String>,
+    pub icon: Option<PathBuf>,
+    /// App-relative image files to include as resources on all selected hosts.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub images: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub usage: std::collections::BTreeMap<String, String>,
+}
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ios {
+    pub supports_tablet: Option<bool>,
+    /// Allow Core Animation to use the full ProMotion range on iPhone.
+    pub high_refresh_rate: bool,
+}
+impl Default for Ios {
+    fn default() -> Self {
+        Self {
+            supports_tablet: None,
+            high_refresh_rate: true,
+        }
+    }
+}
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Android {
+    /// Package one library for each ABI in the same APK or app bundle.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub abis: Option<Vec<AndroidAbi>>,
+    pub orientation: Option<Orientation>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_sdk: Option<u16>,
+    /// Configure R8 for release artifacts. Omission preserves the Gradle host.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shrink: Option<bool>,
+}
+#[derive(Debug, Copy, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Orientation {
+    Unspecified,
+    Landscape,
+    Portrait,
+    User,
+    Behind,
+    Sensor,
+    Nosensor,
+    SensorLandscape,
+    SensorPortrait,
+    ReverseLandscape,
+    ReversePortrait,
+    FullSensor,
+    UserLandscape,
+    UserPortrait,
+    FullUser,
+    Locked,
+}
+
+#[derive(Deserialize)]
+struct Manifest {
+    package: Package,
+    #[serde(default)]
+    profile: std::collections::BTreeMap<String, serde::de::IgnoredAny>,
+}
+#[derive(Deserialize)]
+struct Package {
+    metadata: Metadata,
+}
+#[derive(Deserialize)]
+struct Metadata {
+    rnkit: Config,
+}
+
+pub struct Project {
+    web_profile: bool,
+    root: PathBuf,
+    config: Config,
+    icon: Option<image::DynamicImage>,
+    images: images::Images,
+}
+impl Project {
+    /// A workspace or unrelated Cargo package can still run global diagnostics.
+    /// Malformed application metadata must be reported by the normal reader.
+    pub fn is_app(manifest: &Path) -> Result<bool> {
+        if !manifest.try_exists()? {
+            return Ok(false);
+        }
+        let config = toml::from_str::<toml::Value>(&fs::read_to_string(manifest)?)?;
+        Ok(config
+            .get("package")
+            .and_then(|p| p.get("metadata"))
+            .and_then(|p| p.get("rnkit"))
+            .is_some())
+    }
+    pub fn read(manifest: &Path) -> Result<Self> {
+        let load = || -> Result<Self> {
+            let text = fs::read_to_string(manifest)?;
+            let parsed = toml::from_str::<Manifest>(&text)?;
+            let web_profile = parsed.profile.contains_key("rnkit-web");
+            let config = parsed.package.metadata.rnkit;
+            ensure!(!config.targets.is_empty(), "targets cannot be empty");
+            for (i, t) in config.targets.iter().enumerate() {
+                ensure!(
+                    !config.targets[..i].contains(t),
+                    "duplicate target {}",
+                    t.name()
+                );
+            }
+            if let Some(web) = &config.web {
+                ensure!(
+                    web.valid_base_path(),
+                    "web.base_path must be an absolute directory such as / or /notes/"
+                );
+            }
+            if let Some(ota) = &config.ota {
+                ota.validate()?;
+                for target in ota.feeds.keys() {
+                    ensure!(
+                        config.targets.iter().any(|t| t.name() == target),
+                        "ota.feeds.{target} needs a matching app target"
+                    );
+                }
+            }
+            if let Some(window) = config.window {
+                window.validate().map_err(anyhow::Error::msg)?;
+            }
+            for (key, description) in &config.app.usage {
+                ensure!(
+                    key.starts_with("NS")
+                        && key.ends_with("UsageDescription")
+                        && key.bytes().all(|c| c.is_ascii_alphanumeric())
+                        && !description.trim().is_empty()
+                        && !description.chars().any(char::is_control),
+                    "invalid Apple usage description {key}"
+                );
+            }
+            ensure!(
+                config
+                    .android
+                    .min_sdk
+                    .is_none_or(|n| (28..=36).contains(&n)),
+                "android.min_sdk must be between 28 and the template compile SDK 36"
+            );
+            config.android.validate_abis()?;
+            let name = &config.app.display_name;
+            ensure!(
+                !name.trim().is_empty() && !name.chars().any(char::is_control),
+                "invalid app.display_name"
+            );
+            for (i, s) in config.app.schemes.iter().enumerate() {
+                ensure!(
+                    s.starts_with(|c: char| c.is_ascii_lowercase())
+                        && s.bytes().all(|b| b.is_ascii_lowercase()
+                            || b.is_ascii_digit()
+                            || b"+-.".contains(&b)),
+                    "invalid app.schemes entry {s:?}. Use a lowercase scheme without ://"
+                );
+                ensure!(
+                    !config.app.schemes[..i].contains(s),
+                    "duplicate URL scheme {s}"
+                );
+            }
+            let root = manifest
+                .parent()
+                .context("missing package directory")?
+                .to_owned();
+            let icon = config
+                .app
+                .icon
+                .as_ref()
+                .map(|p| icons::load(&root.join(p)))
+                .transpose()?;
+            let images = images::Images::read(&root, &config.app.images)?;
+            Ok(Self {
+                root,
+                config,
+                images,
+                icon,
+                web_profile,
+            })
+        };
+        load().with_context(|| format!("{} [package.metadata.rnkit]", manifest.display()))
+    }
+
+    /// Targets checked and built together for a single output.
+    pub fn rust_targets(&self, target: Target, ios_device: bool) -> Vec<&'static str> {
+        if target == Target::Android {
+            self.config
+                .android
+                .abis()
+                .iter()
+                .map(|abi| abi.rust_triple())
+                .collect()
+        } else {
+            vec![target.rust_triple(ios_device)]
+        }
+    }
+
+    /// Use the same logical resource names in a local preview as in a packaged app.
+    pub fn stage_images(&self, resources: &Path) -> Result<()> {
+        self.images.stage(&self.root, resources)
+    }
+
+    pub fn config(&self) -> &Config {
+        &self.config
+    }
+
+    /// Whether the build gives the host an icon, either app.icon or the kit's own.
+    fn adds_icon(&self, target: Target) -> bool {
+        self.icon.is_some()
+            || !icons::host_has_own(&self.root.join("hosts").join(target.name()), target)
+    }
+
+    pub fn check(&self, target: Target) -> Result<()> {
+        self.validate(target)?;
+        match target {
+            Target::Android => {
+                android::manifest(self)?;
+            }
+            Target::Web => {
+                emit::web_page(self)?;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn validate(&self, target: Target) -> Result<()> {
+        ensure!(
+            self.config.targets.contains(&target),
+            "target {} is not selected in package.metadata.rnkit.targets",
+            target.name()
+        );
+        let folder = self.root.join("hosts").join(target.name());
+        ensure!(
+            folder.is_dir(),
+            "missing host directory {}",
+            folder.display()
+        );
+        if target == Target::Ios
+            && let Some(icon) = &self.icon
+        {
+            ensure!(
+                icon.width() >= 1024,
+                "iOS app.icon needs at least 1024 × 1024 pixels"
+            );
+            ensure!(
+                !icon.to_rgba8().pixels().any(|p| p[3] != 255),
+                "iOS app.icon must be opaque"
+            );
+        }
+        Ok(())
+    }
+}

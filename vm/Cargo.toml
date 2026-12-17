@@ -1,0 +1,103 @@
+# Keep compiler experiments, the reference engine and conformance corpus out
+# of SDK resolution and application binaries.
+[workspace]
+resolver = "3"
+members = ["reader", "browser"]
+exclude = ["bridge","engine","embedded"]
+
+[package]
+name = "rnkit-vm"
+edition = "2024"
+version = "0.1.0-dev"
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[features]
+default = ["compiler"]
+compiler = ["rnkit-vm-engine/compiler","dep:wasmparser"]
+appkit = ["dep:rnkit-layout", "dep:serde_json", "dep:rnkit-vm-bridge", "dep:dispatch2", "dep:rnkit-core", "dep:rnkit-renderer", "dep:rnkit-platform", "dep:rnkit-macos", "dep:rnkit-runtime", "dep:objc2", "dep:objc2-app-kit"]
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rnkit-layout = { path = "../crates/rnkit-layout", features = ["serde"], optional = true }
+serde_json = { version = "1", optional = true }
+rnkit-vm-bridge = { path = "bridge", features=["host"], optional = true }
+dispatch2 = { version = "0.3.1", optional = true }
+rnkit-core = { path = "../crates/rnkit-core", optional = true }
+rnkit-renderer = { path = "../crates/rnkit-renderer", optional = true }
+rnkit-platform = { path = "../crates/rnkit-platform", optional = true }
+rnkit-macos = { path = "../platforms/apple/rnkit-macos", optional = true }
+rnkit-runtime = { path = "../crates/rnkit-runtime", default-features = false, optional = true }
+objc2 = { version = "0.6.5", optional = true }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSButton", "NSControl", "NSTextField", "NSView", "NSWindow"], optional = true }
+
+[dependencies]
+rnkit-vm-engine = { path="engine" }
+serde = {version="1",features=["derive"]}
+postcard = {version="1",default-features=false,features=["alloc"]}
+crc32fast = "1"
+wasmparser = { optional=true, version = "0.245.1", default-features = false, features = ["std", "validate", "features", "prefer-btree-collections"] }
+
+[dev-dependencies]
+rnkit-core = { path = "../crates/rnkit-core" }
+rnkit-platform = { path = "../crates/rnkit-platform" }
+rnkit-renderer = { path = "../crates/rnkit-renderer" }
+# Inspect the full operator catalogue without enabling SIMD in the RNKit parser.
+catalog = { package="wasmparser", version="=0.264.0", default-features=false, features=["std","validate","features","simd","prefer-btree-collections"] }
+wasmi = "=2.0.6"
+wat = "=1.264.0"
+wasm-testsuite = "=0.7.5"
+rnkit-vm-reader = { path = "reader" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[[bin]]
+name = "rnkit-vm-host"
+required-features = ["compiler", "appkit"]
+
+[[bin]]
+name = "rnkit-vmc"
+required-features = ["compiler"]
+
+[[example]]
+name = "appkit"
+required-features = ["appkit"]
+
+[[example]]
+name = "reader"
+required-features = ["compiler"]
+
+[[test]]
+name = "limits"
+required-features = ["compiler"]
+
+[[test]]
+name = "spec"
+required-features = ["compiler"]
+
+[[example]]
+name = "coverage"
+required-features = ["compiler"]
+
+[[example]]
+name = "operations"
+required-features = ["compiler"]
+
+[[example]]
+name = "startup"
+required-features = ["compiler"]
+
+[[example]]
+name = "scaling"
+required-features = ["compiler"]
+
+[[test]]
+name = "startup"
+required-features = ["compiler"]
+
+[[example]]
+name = "hot_reload"
+required-features = ["appkit", "compiler"]

@@ -1,0 +1,46 @@
+[package]
+name = "rnkit-ota"
+description = "Signed RNKit application updates and crash-safe launch selection"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+sign = []
+https = ["dep:ureq"]
+host = ["dep:rnkit-vm-embedded"]
+
+automatic = ["host","https","dep:rnkit-runtime","dep:rnkit-animation","dep:getrandom"]
+
+[dependencies]
+rnkit-runtime = { workspace=true, default-features=false, optional=true, features=["embedded"] }
+rnkit-animation = { workspace=true, optional=true }
+getrandom = {version="0.4",optional=true}
+http = "1"
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+hex = "0.4"
+ed25519-compact = { version = "2.6.1", default-features = false, features = ["std", "self-verify"] }
+tempfile = "3"
+rnkit-vm-engine.workspace = true
+rnkit-vm-bridge.workspace = true
+rnkit-vm-embedded = {workspace = true, optional = true}
+ureq = {version = "3.5", default-features = false, features = ["rustls"], optional = true}
+
+[target.'cfg(target_os = "android")'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+rnkit-vm-engine = { workspace = true, features = ["compiler"] }
+wat = "=1.264.0"
+rnkit-renderer.workspace = true
+rnkit-test.workspace = true
+rnkit-runtime.workspace = true
+rnkit-components.workspace = true

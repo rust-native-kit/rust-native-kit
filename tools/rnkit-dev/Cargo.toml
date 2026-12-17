@@ -1,0 +1,25 @@
+[package]
+name = "rnkit-dev"
+description = "Local host selection, launch and rebuild support for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-vm-engine = { workspace=true, features=["compiler"] }
+rnkit-inspect-protocol.workspace = true
+getrandom = "0.4"
+rnkit-live-protocol = { workspace = true, features = ["tunnel"] }
+rnkit-live-syntax.workspace = true
+anyhow = "1"
+notify = { version = "8.2", default-features = false, features = ["macos_fsevent"] }
+tiny_http = "0.12"
+ctrlc = { version = "3.5", features = ["termination"] }
+rnkit-build.workspace = true
+serde_json = "1"
+
+tempfile = "3"

@@ -1,0 +1,109 @@
+//! Opt-in system typography. Line limits and alignment are logical values.
+//! The host still measures text, shapes clusters, and performs truncation.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[repr(u16)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub enum FontWeight {
+    Thin = 100,
+    ExtraLight = 200,
+    Light = 300,
+    #[default]
+    Regular = 400,
+    Medium = 500,
+    Semibold = 600,
+    Bold = 700,
+    ExtraBold = 800,
+    Black = 900,
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub enum TextAlign {
+    Start = 1,
+    #[default]
+    Center = 2,
+    End = 3,
+}
+
+/// A complete label style. The default uses 17 logical units, the system
+/// font at normal weight, centered on one line with clipping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub struct TextStyle {
+    pub size: u16,
+    pub weight: FontWeight,
+    pub limit: u16,
+    pub alignment: TextAlign,
+    /// Placement of the line block within a taller label.
+    pub vertical: rnkit_layout::Position,
+    pub truncate: bool,
+}
+
+impl Default for TextStyle {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl TextStyle {
+    pub const fn new() -> Self {
+        Self {
+            size: 17,
+            weight: FontWeight::Regular,
+            limit: 1,
+            alignment: TextAlign::Center,
+            vertical: rnkit_layout::Position::Center,
+            truncate: false,
+        }
+    }
+    /// Logical font size before applying the platform text scale.
+    pub const fn font_size(mut self, size: u16) -> Self {
+        self.size = if size == 0 { 1 } else { size };
+        self
+    }
+    pub const fn font_weight(mut self, weight: FontWeight) -> Self {
+        self.weight = weight;
+        self
+    }
+    pub const fn bold(self) -> Self {
+        self.font_weight(FontWeight::Bold)
+    }
+    /// Maximum visible lines. Use zero for unconstrained wrapping.
+    pub const fn lines(mut self, limit: u16) -> Self {
+        self.limit = limit;
+        self
+    }
+    /// Truncate at the logical end when a line limit is reached.
+    pub const fn ellipsis(mut self) -> Self {
+        self.truncate = true;
+        self
+    }
+    pub const fn text_align(mut self, alignment: TextAlign) -> Self {
+        self.alignment = alignment;
+        self
+    }
+
+    /// Place the text at the top, center or bottom of the label.
+    pub const fn vertical_align(mut self, alignment: rnkit_layout::Position) -> Self {
+        self.vertical = alignment;
+        self
+    }
+
+    /// Little-endian logical size, numeric weight, line limit and flags.
+    #[doc(hidden)]
+    pub fn wire(self) -> u64 {
+        // Preserve the original wire word for the default position.
+        let vertical = match self.vertical {
+            rnkit_layout::Position::Center => 0,
+            other => other as u64,
+        };
+        u64::from(self.size.max(1))
+            | ((self.weight as u64) << 16)
+            | (u64::from(self.limit) << 32)
+            | ((self.alignment as u64) << 48)
+            | (u64::from(self.truncate && self.limit != 0) << 50)
+            | (vertical << 51)
+    }
+}

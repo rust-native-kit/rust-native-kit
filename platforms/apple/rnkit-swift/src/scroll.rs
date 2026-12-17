@@ -1,0 +1,74 @@
+//! The adapter owns the +1 view. Late notifications cannot reach a new mount.
+use rnkit_platform::Registry;
+use std::ffi::c_void;
+
+type Report = extern "C" fn(u64, f64, f64);
+type Listener = Box<dyn Fn(u32, u32)>;
+thread_local! { static LISTENERS: Registry<Listener> = Registry::default(); }
+
+unsafe extern "C" {
+    fn rnkit_scroll_create(
+        horizontal: bool,
+        indicators: bool,
+        bounce: bool,
+        lock: bool,
+        token: u64,
+        report: Option<Report>,
+    ) -> *mut c_void;
+    fn rnkit_scroll_attach(view: *mut c_void, child: *mut c_void);
+    fn rnkit_scroll_to(view: *mut c_void, target: i64);
+}
+
+extern "C" fn report(token: u64, offset: f64, max: f64) {
+    if let Some(callback) = LISTENERS.with(|r| r.get(token)) {
+        callback(offset.round() as u32, max.round() as u32);
+    }
+}
+
+pub struct Binding {
+    view: *mut c_void,
+    token: u64,
+}
+impl Binding {
+    /// # Safety
+    /// Use on the main thread and retain the returned +1 view until this binding drops.
+    pub unsafe fn create(
+        horizontal: bool,
+        indicators: bool,
+        bounce: bool,
+        lock: bool,
+        callback: Option<Listener>,
+    ) -> (*mut c_void, Self) {
+        let token = callback.map_or(0, |f| LISTENERS.with(|r| r.insert(f)));
+        // SAFETY: The caller owns the native view and runs on the UI thread.
+        let view = unsafe {
+            rnkit_scroll_create(
+                horizontal,
+                indicators,
+                bounce,
+                lock,
+                token,
+                (token != 0).then_some(report),
+            )
+        };
+        (view, Self { view, token })
+    }
+    /// # Safety
+    /// Supply a live native view from the same toolkit on its UI thread.
+    pub unsafe fn attach(&self, child: *mut c_void) {
+        // SAFETY: Both objects are live and the parent retains the child.
+        unsafe { rnkit_scroll_attach(self.view, child) }
+    }
+    pub fn jump(&self, target: i64) {
+        // SAFETY: Creation requires the view to outlive the binding.
+        unsafe { rnkit_scroll_to(self.view, target) }
+    }
+}
+
+impl Drop for Binding {
+    fn drop(&mut self) {
+        if self.token != 0 {
+            LISTENERS.with(|r| r.remove(self.token));
+        }
+    }
+}

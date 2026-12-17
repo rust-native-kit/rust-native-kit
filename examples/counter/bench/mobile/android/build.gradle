@@ -1,0 +1,56 @@
+buildscript {
+    repositories { google(); mavenCentral() }
+    dependencies { classpath 'com.android.tools.build:gradle:9.2.1' }
+}
+apply plugin: 'com.android.application'
+
+// This project is never an app template. Compare all variants in the same
+// non-debuggable binary so the manifest, install, and launch path are identical.
+def kit = file('../../../../..')
+def counter = file('../../../hosts/android')
+def abi = 'arm64-v8a'
+def libraries = new File(counter, 'build/rustJni/release')
+def bytecode = file('../assets/android')
+android {
+    namespace = 'dev.rnkit.benchmark'
+    compileSdk 36
+    ndkVersion '27.1.12297006'
+    buildFeatures { prefab true }
+    externalNativeBuild { cmake { path 'CMakeLists.txt'; version '3.22.1' } }
+    defaultConfig {
+        applicationId 'dev.rnkit.benchmark'
+        minSdk 31
+        targetSdk 36
+        externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
+        versionCode 1
+        versionName '0.1'
+        ndk { abiFilters abi }
+    }
+    sourceSets {
+        main.kotlin.srcDir new File(kit, 'platforms/android/rnkit-android/kotlin')
+        main.java.srcDir new File(kit, 'platforms/android/rnkit-android-sdk/java')
+        main.kotlin.srcDir new File(counter, 'src/main/java')
+        main.kotlin.srcDir new File(counter, 'src/release/java')
+        main.jniLibs.srcDir libraries
+        main.assets.srcDir bytecode
+    }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug // disposable, locally installed trial
+            debuggable false
+        }
+    }
+    packaging { jniLibs { pickFirsts += ['**/libc++_shared.so'] } }
+}
+tasks.named('preBuild') {
+    doFirst {
+        assert new File(libraries, "$abi/libcounter_native.so").isFile(): 'Build the release Counter first'
+        assert new File(bytecode, 'index.android.bundle').isFile(): 'Run npm run bundle -- android'
+    }
+}
+dependencies {
+    implementation 'androidx.recyclerview:recyclerview:1.3.2'
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'com.facebook.react:react-android:0.88.1'
+    implementation 'com.facebook.hermes:hermes-android:260318099.0.5'
+}

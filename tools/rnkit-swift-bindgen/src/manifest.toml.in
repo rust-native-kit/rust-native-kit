@@ -1,0 +1,25 @@
+[package]
+name = "rnkit-swift-sdk"
+description = "Opt-in Rust bindings to Swift SDK members on macOS and iOS"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+rnkit-swift-bindgen.workspace = true
+
+[lints.rust]
+unused_must_use = "deny"
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2 = { version = "0.6.5", optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSColor", "NSBezierPath", "NSImage"], optional = true }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std", "UIColor", "UIBezierPath", "UIImage"], optional = true }
+
+[features]
+default = []
