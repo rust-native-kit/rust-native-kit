@@ -1,11 +1,11 @@
 use objc2::{
     ClassType, DefinedClass, MainThreadOnly, Message, define_class, msg_send,
     rc::Retained,
-    runtime::{ProtocolObject, Sel},
+    runtime::{AnyObject, ProtocolObject, Sel},
 };
 use objc2_app_kit::{
-    NSColor, NSControl, NSControlTextEditingDelegate, NSFocusRingType, NSFont, NSTextField,
-    NSTextFieldCell, NSTextFieldDelegate, NSTextInputClient, NSTextView,
+    NSColor, NSControl, NSControlTextEditingDelegate, NSEvent, NSFocusRingType, NSFont, NSText,
+    NSTextField, NSTextFieldCell, NSTextFieldDelegate, NSTextInputClient, NSTextView, NSView,
 };
 use objc2_foundation::{
     MainThreadMarker, NSNotification, NSObject, NSObjectProtocol, NSRange, NSRect, NSString,
@@ -40,6 +40,39 @@ define_class!(
                 }
             }
             rect
+        }
+        // AppKit puts the editor of a focused field at the top of the frame
+        // it gets. Hand it the centered line, so the text stays in place.
+        #[unsafe(method(editWithFrame:inView:editor:delegate:event:))]
+        fn edit(
+            &self,
+            frame: NSRect,
+            view: &NSView,
+            editor: &NSText,
+            delegate: Option<&AnyObject>,
+            event: Option<&NSEvent>,
+        ) {
+            let frame = self.drawingRectForBounds(frame);
+            // SAFETY: Same selector and arguments as NSCell.
+            unsafe {
+                msg_send![super(self), editWithFrame: frame, inView: view, editor: editor, delegate: delegate, event: event]
+            }
+        }
+        #[unsafe(method(selectWithFrame:inView:editor:delegate:start:length:))]
+        fn select(
+            &self,
+            frame: NSRect,
+            view: &NSView,
+            editor: &NSText,
+            delegate: Option<&AnyObject>,
+            start: isize,
+            length: isize,
+        ) {
+            let frame = self.drawingRectForBounds(frame);
+            // SAFETY: Same selector and arguments as NSCell.
+            unsafe {
+                msg_send![super(self), selectWithFrame: frame, inView: view, editor: editor, delegate: delegate, start: start, length: length]
+            }
         }
     }
 );
