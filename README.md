@@ -81,4 +81,6 @@ The project is in early development. The API still changes, and nothing is publi
 
 ## License
 
-[MIT](LICENSE)
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT), at your option.
+
+Unless you state otherwise, any contribution you submit for inclusion in this project, as defined in the Apache License 2.0, is dual licensed as above, without additional terms or conditions.

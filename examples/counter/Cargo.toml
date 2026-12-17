@@ -3,6 +3,7 @@ name = "counter"
 version = "0.0.0"
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [package.metadata.rnkit]
 targets = ["ios", "android", "macos", "windows", "web"]

@@ -5,6 +5,7 @@ version.workspace = true
 edition.workspace = true
 repository.workspace = true
 publish.workspace = true
+license.workspace = true
 
 # The COM implementation macro in the Windows integration tests expands
 # to unsafe methods. The thread-bound storage itself forbids unsafe code.
