@@ -5,7 +5,7 @@ use rnkit_core::{Hook, PageState, ScopeId, ViewId};
 use rnkit_navigation::host::{LinkedPage, Operation, Page};
 use rnkit_renderer::{Kind, Layout, Renderer};
 use rnkit_view::{Alignment, Boundary, Node, PageContent};
-use rnkit_view::{PageLinks, PageVisit, VisitKind};
+use rnkit_view::{PageDetail, PageLinks, PageSlot, PageVisit, VisitKind};
 use std::{
     collections::HashMap,
     panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
@@ -15,7 +15,18 @@ struct Tab {
     first: Option<Node>,
     history: Vec<ViewId>,
 }
+/// Pages next to the tab bar live in `slot`. A covering detail lies above the
+/// whole shell.
+struct Frame {
+    shell: ViewId,
+    slot: ViewId,
+    detail: std::rc::Rc<dyn Fn(PageDetail, PageSlot) -> Node>,
+    inner: Option<(ViewId, PageState)>,
+    covered: Option<bool>,
+}
 struct Deck {
+    frame: Option<Frame>,
+    covers: bool,
     owner: ScopeId,
     tabs: Vec<Tab>,
     active: usize,
@@ -37,6 +48,14 @@ struct Location {
     title: std::rc::Rc<str>,
     path: Option<std::rc::Rc<str>>,
     dismissible: bool,
+    covers: bool,
+}
+
+pub(super) struct Options {
+    pub title: String,
+    pub dismissible: bool,
+    pub shell: Option<bool>,
+    pub path: Option<std::rc::Rc<str>>,
 }
 
 #[derive(Default)]
@@ -49,6 +68,25 @@ pub(super) struct Pages {
     back: HashMap<Option<ViewId>, ViewId>,
 }
 impl Pages {
+    /// The current page of the shell, also while a detail covers it.
+    fn inner(&self, deck: &Deck) -> Option<ViewId> {
+        let history = &deck.tabs[deck.active].history;
+        history
+            .iter()
+            .rev()
+            .find(|id| !self.roots[id].covers)
+            .copied()
+    }
+    fn covers(&self, previous: Option<ViewId>, requested: bool) -> bool {
+        previous.is_some_and(|id| requested || self.roots[&id].covers)
+    }
+    fn detail(&self, id: ViewId) -> Option<PageDetail> {
+        let page = &self.roots[&id];
+        page.previous.map(|_| PageDetail {
+            title: page.title.clone(),
+            back: page.dismissible.then_some(id),
+        })
+    }
     pub(super) fn accepts(&self, id: ViewId) -> bool {
         self.members.get(&id).is_none_or(Page::visible)
     }
@@ -93,6 +131,8 @@ impl<R: Renderer> Runtime<R> {
     }
     pub(super) fn make_deck(&mut self, owner: ScopeId, id: ViewId, pages: PageContent) {
         let PageContent {
+            frame,
+            covers,
             roots,
             initial,
             selection,
@@ -105,9 +145,12 @@ impl<R: Renderer> Runtime<R> {
         // Even a bare stack created before the window exists must read this
         // window's accessibility settings at the time of each navigation.
         let transition = transition.then(|| self.models.build(rnkit_view::environment));
+        let frame = frame.map(|frame| self.make_shell(owner, id, frame));
         self.pages_mut().decks.insert(
             id,
             Deck {
+                frame,
+                covers,
                 owner,
                 active: initial,
                 selection,
@@ -125,6 +168,36 @@ impl<R: Renderer> Runtime<R> {
         // A new deck can be built under a modal or in an inactive tab.
         // Build the initial page even while input to this layer is gated.
         self.activate_tab(id, initial);
+    }
+
+    fn make_shell(&mut self, owner: ScopeId, deck: ViewId, frame: rnkit_view::PageFrame) -> Frame {
+        let shell = self.ids.view();
+        self.pages_mut().inherit(shell, Some(deck));
+        self.routes.inherit_layer(shell, Some(deck));
+        self.renderer
+            .create(shell, Some(deck), Kind::Overlay, full_size());
+        self.instance(owner).items.push(Item::View(shell));
+        self.stats.created += 1;
+        let slot = PageSlot::default();
+        let mut appeared = Vec::new();
+        self.attach(
+            (frame.shell)(slot.clone()),
+            super::Owner::Scope(owner),
+            Some(shell),
+            Some((Alignment::Center, Default::default(), None)),
+            false,
+            &mut appeared,
+        );
+        for id in appeared {
+            self.scopes[&id].lifecycle.appear()
+        }
+        Frame {
+            shell,
+            slot: slot.get().expect("a place for the tab roots"),
+            detail: frame.detail,
+            inner: None,
+            covered: None,
+        }
     }
 
     pub(super) fn select_tab(&mut self, deck: ViewId, index: usize) {
@@ -157,12 +230,14 @@ impl<R: Renderer> Runtime<R> {
                     path,
                     title: "".into(),
                     dismissible: true,
+                    covers: false,
                 },
                 root,
                 Operation::Push,
             );
             #[cfg(rnkit_vm_guest)]
-            for (title, dismissible, path, node) in rnkit_navigation::guest::restore(&saved) {
+            for (title, dismissible, path, covers, node) in rnkit_navigation::guest::restore(&saved)
+            {
                 let Some(from) = self.pages().decks[&deck].visible() else {
                     break;
                 };
@@ -172,6 +247,7 @@ impl<R: Renderer> Runtime<R> {
                     previous: Some(from),
                     title: title.into(),
                     dismissible,
+                    covers: self.pages().covers(Some(from), covers),
                     path: path.map(Into::into),
                 };
                 self.mount_page(location, node, Operation::Push);
@@ -242,6 +318,7 @@ impl<R: Renderer> Runtime<R> {
                     previous: None,
                     title: "".into(),
                     dismissible: true,
+                    covers: false,
                     path: Some(root_path),
                 };
                 let id = self.attach_page(location, node, &mut appeared);
@@ -255,6 +332,9 @@ impl<R: Renderer> Runtime<R> {
                     previous,
                     title: page.title.into(),
                     dismissible: true,
+                    covers: self
+                        .pages()
+                        .covers(previous, self.pages().decks[&deck].covers),
                     path: Some(page.path),
                 };
                 let id = self.attach_page(location, page.node, &mut appeared);
@@ -305,9 +385,7 @@ impl<R: Renderer> Runtime<R> {
         &mut self,
         from: ViewId,
         operation: Operation,
-        title: String,
-        dismissible: bool,
-        path: Option<std::rc::Rc<str>>,
+        options: Options,
         build: Box<dyn FnOnce() -> Node>,
     ) {
         if !self.routes.accepts(from) {
@@ -317,8 +395,8 @@ impl<R: Renderer> Runtime<R> {
             return;
         };
         let mut location = original.clone();
-        location.title = title.into();
-        location.dismissible = dismissible;
+        location.title = options.title.into();
+        location.dismissible = options.dismissible;
         if self.pages().decks[&location.deck].visible() != Some(from) {
             return;
         }
@@ -327,11 +405,16 @@ impl<R: Renderer> Runtime<R> {
             Operation::Replace => location.previous,
             Operation::Reset => None,
         };
+        let p = self.pages();
+        let requested = options
+            .shell
+            .map_or(p.decks[&location.deck].covers, |shell| !shell);
+        location.covers = p.covers(location.previous, requested);
         if let Some(links) = &self.pages().decks[&location.deck].links {
             location.path = if location.previous.is_none() {
                 links.roots[location.index].clone()
             } else {
-                path
+                options.path
             };
         }
         self.mount_page(location, build(), operation);
@@ -413,31 +496,36 @@ impl<R: Renderer> Runtime<R> {
     }
 
     /// Insert a stable native root for this page before building the screen.
-    pub(super) fn page_root(&mut self, scope: ScopeId) -> Option<ViewId> {
+    pub(super) fn page_root(
+        &mut self,
+        scope: ScopeId,
+        appeared: &mut Vec<ScopeId>,
+    ) -> Option<ViewId> {
         let pages = self.routes.pages.as_mut()?;
         let (id, location) = pages.opening.take()?;
         let parent = pages.parent(Some(location.deck));
         let page = Page::new(id, scope, parent, location.previous.is_some());
         let deck = location.deck;
+        let frame = pages.decks[&deck].frame.as_ref();
+        let (container, frame) = match frame {
+            Some(frame) if !location.covers => (frame.slot, None),
+            Some(frame) => (deck, Some(frame.detail.clone())),
+            None => (deck, None),
+        };
+        let detail = PageDetail {
+            title: location.title.clone(),
+            back: location.dismissible.then_some(id),
+        };
         pages.roots.insert(id, location);
         pages.scopes.insert(scope, id);
         pages.members.insert(id, page);
         self.routes.inherit_layer(id, Some(deck));
-        self.renderer.create(
-            id,
-            Some(deck),
-            Kind::Overlay,
-            Layout {
-                placement: Some(Alignment::Center),
-                fill_width: true,
-                fill_height: true,
-                ..Layout::default()
-            },
-        );
+        self.renderer
+            .create(id, Some(container), Kind::Overlay, full_size());
         #[cfg(all(feature = "live", debug_assertions))]
         rnkit_inspect::view(
             id,
-            Some(deck),
+            Some(container),
             scope,
             "page",
             None,
@@ -445,7 +533,19 @@ impl<R: Renderer> Runtime<R> {
         );
         self.instance(scope).items.push(Item::View(id));
         self.stats.created += 1;
-        Some(id)
+        let Some(frame) = frame else {
+            return Some(id);
+        };
+        let slot = PageSlot::default();
+        self.attach(
+            frame(detail, slot.clone()),
+            super::Owner::Scope(scope),
+            Some(id),
+            Some((Alignment::Center, Default::default(), None)),
+            false,
+            appeared,
+        );
+        Some(slot.get().expect("a place for the page"))
     }
 
     fn swap_page(&mut self, old: Option<ViewId>, next: ViewId, kind: VisitKind) {
@@ -477,11 +577,26 @@ impl<R: Renderer> Runtime<R> {
         }
         self.pages().members[&next].set_visible(true);
         self.animate_page_change(old, next, kind);
+        // The shell can change its own page while a detail covers it.
+        let p = self.pages();
+        let d = &p.decks[&p.roots[&next].deck];
+        if let Some(frame) = &d.frame {
+            let shown = frame.inner.as_ref().map(|(id, _)| *id);
+            let wanted = p.inner(d);
+            let changed = [shown, wanted]
+                .into_iter()
+                .flatten()
+                .filter(|&id| shown != wanted && Some(id) != old && id != next)
+                .filter(|id| p.roots.contains_key(id))
+                .collect::<Vec<_>>();
+            for id in changed {
+                self.inner_visibility(id);
+            }
+        }
         self.assign_back(self.routes.layer(next), old, Some(next));
         let p = self.pages();
         let d = &p.decks[&p.roots[&next].deck];
         if let Some(binding) = &d.selection {
-            let page = &p.roots[&next];
             #[cfg(rnkit_vm_guest)]
             {
                 let history = d.tabs[d.active].history.iter().skip(1).map(|id| {
@@ -491,17 +606,16 @@ impl<R: Renderer> Runtime<R> {
                         page.title.as_ref(),
                         page.dismissible,
                         page.path.as_deref(),
+                        page.covers,
                     )
                 });
                 binding.history[d.active].set_if_changed(rnkit_navigation::guest::encode(history));
             }
             binding.active.set_if_changed(d.active);
+            binding.detail.set_if_changed(p.detail(next));
             binding
-                .detail
-                .set_if_changed(page.previous.map(|_| rnkit_view::PageDetail {
-                    title: page.title.clone(),
-                    back: page.dismissible.then_some(next),
-                }));
+                .inner
+                .set_if_changed(p.inner(d).and_then(|id| p.detail(id)));
         }
         if let Some(links) = &d.links {
             links.visit.set_if_changed(
@@ -517,9 +631,20 @@ impl<R: Renderer> Runtime<R> {
     // and back. Do not replay a transition on mount, restoration, focus or resize.
     fn animate_page_change(&mut self, old: Option<ViewId>, next: ViewId, kind: VisitKind) {
         use rnkit_animation::{Animation, Motion, Property};
-        let deck = self.pages().roots[&next].deck;
-        let Some(env) = self.pages().decks[&deck].transition else {
+        let p = self.pages();
+        let deck = p.roots[&next].deck;
+        let d = &p.decks[&deck];
+        let Some(env) = d.transition else {
             return;
+        };
+        // A change inside the shell leaves its bars alone.
+        let inside = [old, Some(next)]
+            .iter()
+            .flatten()
+            .all(|id| !p.roots[id].covers);
+        let deck = match &d.frame {
+            Some(frame) if inside => frame.slot,
+            _ => deck,
         };
         let enabled =
             old.is_some_and(|id| id != next) && kind != VisitKind::Restore && !env.reduce_motion();
@@ -650,25 +775,89 @@ impl<R: Renderer> Runtime<R> {
         false
     }
 
+    fn page_state(&self, id: ViewId) -> PageState {
+        let p = self.pages();
+        let here = &p.roots[&id];
+        let d = &p.decks[&here.deck];
+        let presentation = self.routes.layer(id);
+        let (container, visible) = match &d.frame {
+            Some(frame) if !here.covers => (frame.slot, p.inner(d) == Some(id)),
+            _ => (here.deck, d.visible() == Some(id)),
+        };
+        // Below the first covering detail lies the whole shell.
+        let previous = here.previous.map(|before| match &d.frame {
+            Some(frame) if here.covers && p.roots.get(&before).is_some_and(|page| !page.covers) => {
+                frame.shell
+            }
+            _ => before,
+        });
+        PageState {
+            tab_index: here.index,
+            container,
+            system_back: p.back.get(&presentation) == Some(&id),
+            presentation,
+            previous,
+            title: here.title.clone(),
+            dismissible: here.dismissible,
+            visible,
+            covers: here.covers,
+        }
+    }
+
+    /// Keep the current page in the shell, even below a covering detail.
+    fn inner_visibility(&mut self, id: ViewId) {
+        let state = self.page_state(id);
+        let p = self.pages_mut();
+        let frame = p.decks.get_mut(&p.roots[&id].deck).unwrap().frame.as_mut();
+        let frame = frame.expect("framed pages");
+        if state.visible {
+            let shown = (id, state.clone());
+            if frame.inner.as_ref() == Some(&shown) {
+                return;
+            }
+            frame.inner = Some(shown);
+        }
+        self.renderer.configure(id, 0, &Hook::new(state));
+        self.stats.writes += 1;
+    }
+
+    fn shell_visibility(&mut self, deck: ViewId) {
+        let presentation = self.routes.layer(deck);
+        let p = self.pages_mut();
+        let d = p.decks.get_mut(&deck).unwrap();
+        let covered = d.visible().is_some_and(|id| p.roots[&id].covers);
+        let tab_index = d.active;
+        let frame = d.frame.as_mut().expect("framed pages");
+        if frame.covered.replace(covered) == Some(covered) {
+            return;
+        }
+        let shell = frame.shell;
+        let state = PageState {
+            tab_index,
+            container: deck,
+            system_back: false,
+            presentation,
+            previous: None,
+            title: "".into(),
+            dismissible: false,
+            visible: !covered,
+            covers: false,
+        };
+        self.renderer.configure(shell, 0, &Hook::new(state));
+        self.stats.writes += 1;
+    }
+
     fn visibility(&mut self, id: ViewId) {
         let p = self.pages();
         let here = &p.roots[&id];
-        let visible = p.decks[&here.deck].visible() == Some(id);
-        let presentation = self.routes.layer(id);
-        self.renderer.configure(
-            id,
-            0,
-            &Hook::new(PageState {
-                tab_index: here.index,
-                container: here.deck,
-                system_back: p.back.get(&presentation) == Some(&id),
-                presentation,
-                previous: here.previous,
-                title: here.title.clone(),
-                dismissible: here.dismissible,
-                visible,
-            }),
-        );
+        if p.decks[&here.deck].frame.is_some() && !here.covers {
+            let deck = here.deck;
+            self.inner_visibility(id);
+            self.shell_visibility(deck);
+            return;
+        }
+        let state = self.page_state(id);
+        self.renderer.configure(id, 0, &Hook::new(state));
         self.stats.writes += 1;
     }
 
@@ -709,5 +898,14 @@ impl<R: Renderer> Runtime<R> {
                 self.swap_page(Some(id), previous, VisitKind::Back);
             }
         }
+    }
+}
+
+fn full_size() -> Layout {
+    Layout {
+        placement: Some(Alignment::Center),
+        fill_width: true,
+        fill_height: true,
+        ..Layout::default()
     }
 }

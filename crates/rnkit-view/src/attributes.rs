@@ -19,6 +19,9 @@ pub enum NativeHook {
     ButtonRules(Box<crate::ButtonRules>),
     /// Deferred screen roots, consumed by the window runtime.
     Pages(Box<PageContent>),
+    /// Reports which view a placeholder became.
+    #[doc(hidden)]
+    Slot(PageSlot),
     /// Callbacks stay in the runtime. A standard container installs one input adapter.
     Pointer(Box<rnkit_gesture::Subscriptions>),
     /// Applied once to every platform object that the view gets.
@@ -355,6 +358,8 @@ pub struct PageSelection {
     #[cfg(rnkit_vm_guest)]
     pub history: Vec<rnkit_reactive::State<String>>,
     pub detail: rnkit_reactive::State<Option<PageDetail>>,
+    /// The page inside the shell, which a covering detail leaves alone.
+    pub inner: rnkit_reactive::State<Option<PageDetail>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -364,7 +369,22 @@ pub struct PageDetail {
 }
 
 #[doc(hidden)]
+pub type PageSlot = std::rc::Rc<std::cell::Cell<Option<rnkit_core::ViewId>>>;
+
+/// Chrome around the pages of a deck. One shell holds the tab roots and every
+/// detail that keeps the tab bar. A covering detail brings its own bar, so the
+/// shell and the detail move as whole screens.
+#[doc(hidden)]
+pub struct PageFrame {
+    pub shell: Box<dyn FnOnce(PageSlot) -> crate::Node>,
+    pub detail: std::rc::Rc<dyn Fn(PageDetail, PageSlot) -> crate::Node>,
+}
+
+#[doc(hidden)]
 pub struct PageContent {
+    pub frame: Option<PageFrame>,
+    /// Whether a detail covers the tab bar unless its request says otherwise.
+    pub covers: bool,
     pub transition: bool,
     pub initial: usize,
     pub roots: Vec<crate::Node>,

@@ -178,7 +178,7 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         if controller.selectedIndex != index { controller.selectedIndex = index }
     }
 
-    func display(_ view: UIView, index: Int, id: UInt64, previous: UInt64, title: String, back: Bool, animate: Bool) {
+    func display(_ view: UIView, index: Int, id: UInt64, previous: UInt64, title: String, back: Bool, animate: Bool, covers: Bool) {
         guard pages.indices.contains(index) else { return }
         show(index)
         let nav = pages[index]
@@ -224,7 +224,7 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         if #available(iOS 14, *) { page.navigationItem.backButtonDisplayMode = .minimal }
         // On iPad a regular-width tab bar sits above the navigation bar.
         // Hiding it on push can leave the root's navigation item in place.
-        page.hidesBottomBarWhenPushed = nav.traitCollection.horizontalSizeClass == .compact
+        page.hidesBottomBarWhenPushed = covers && nav.traitCollection.horizontalSizeClass == .compact
         page.mount(view, id: id)
         if (nav.topViewController as? TabPage)?.pageID == previous {
             if animated {
@@ -328,11 +328,11 @@ public func selectTab(_ ptr: UnsafeMutableRawPointer, _ index: Int) {
 @MainActor @_cdecl("rnkit_tabs_page")
 public func showTabPage(_ ptr: UnsafeMutableRawPointer, _ content: UnsafeMutableRawPointer,
                         _ index: Int, _ id: UInt64, _ previous: UInt64, _ title: UnsafePointer<UInt8>,
-                        _ length: Int, _ back: Bool, _ animated: Bool) {
+                        _ length: Int, _ back: Bool, _ animated: Bool, _ covers: Bool) {
     let label = String(decoding: UnsafeBufferPointer(start: title, count: length), as: UTF8.self)
     let page = Unmanaged<UIView>.fromOpaque(content).takeUnretainedValue()
     Unmanaged<TabContainer>.fromOpaque(ptr).takeUnretainedValue()
-        .display(page, index: index, id: id, previous: previous, title: label, back: back, animate: animated)
+        .display(page, index: index, id: id, previous: previous, title: label, back: back, animate: animated, covers: covers)
 }
 
 @MainActor @_cdecl("rnkit_tabs_release")

@@ -1,5 +1,6 @@
 use super::{BarAction, BarIcon, TabItem, TabScaffold, press_feedback as feedback};
 use crate::{Node, prelude::*};
+use rnkit_view::PageDetail;
 use std::rc::Rc;
 
 #[derive(Clone, Copy)]
@@ -57,43 +58,60 @@ pub(super) fn build<K: Eq + Clone + 'static>(config: TabScaffold<K>) -> impl Vie
     let measure = width.clone();
     let header_width = width.clone();
     let metrics = move || (if crate::LIVE_SIZING { 0 } else { measure() }, dark());
-    let header_metrics = metrics.clone();
-    let header = keyed(
-        move || (header_metrics(), tabs.detail()),
-        move |(_, detail)| {
-            let width = header_width.clone();
-            if let Some(page) = detail {
-                return detail_bar(
-                    tabs,
-                    &config.back,
-                    page.title.to_string(),
-                    width,
-                    colors(),
-                    config.haptics,
-                )
-                .into_node();
-            }
-            root_bar(tabs, labels.clone(), &config.actions, width, colors()).into_node()
-        },
-    );
-    col! {
-        header,
-        config.pages.fill().grow(1),
-        keyed(metrics, move |_| bottom_bar(tabs, &items, width.clone(), colors(), config.haptics).into_node()),
-    }
-    .fill()
-    .background(move || colors().background)
+    let (haptics, actions) = (config.haptics, config.actions);
+    let (header_metrics, page_metrics) = (metrics.clone(), metrics.clone());
+    let page_width = width.clone();
+    let back = Rc::new(config.back);
+    let page_back = back.clone();
+    // The header, the pages next to the tab bar and the tab bar form one screen.
+    let shell = move |body| {
+        let header = keyed(
+            move || (header_metrics(), tabs.shell_detail()),
+            move |(_, detail)| {
+                let width = header_width.clone();
+                match detail {
+                    Some(page) => {
+                        detail_bar(tabs, &back, page, width, colors(), haptics).into_node()
+                    }
+                    None => root_bar(tabs, labels.clone(), &actions, width, colors()).into_node(),
+                }
+            },
+        );
+        col! {
+            header,
+            body,
+            keyed(metrics, move |_| bottom_bar(tabs, &items, width.clone(), colors(), haptics).into_node()),
+        }
+        .fill()
+        .background(move || colors().background)
+        .into_node()
+    };
+    // A covering detail is a screen of its own with its own header.
+    let detail = move |page: PageDetail, body| {
+        let (width, back) = (page_width.clone(), page_back.clone());
+        let header = keyed(page_metrics.clone(), move |_| {
+            detail_bar(tabs, &back, page.clone(), width.clone(), colors(), haptics).into_node()
+        });
+        col! { header, body }
+            .fill()
+            .background(move || colors().background)
+            .into_node()
+    };
+    col! { config.pages.framed(shell, detail).fill().grow(1) }
+        .fill()
+        .background(move || colors().background)
 }
 
 fn detail_bar<K: Eq + Clone + 'static>(
     tabs: TabsHandle<K>,
     back: &(String, Option<String>),
-    title: String,
+    page: PageDetail,
     width: Rc<dyn Fn() -> u16>,
     colors: Colors,
     haptics: bool,
 ) -> impl View {
-    let button = tabs.back_action().map(|go| {
+    let button = page.back.map(|id| {
+        let go = tabs.back_from(id);
         let content = match &back.1 {
             Some(source) => image(source.as_str()).size(21).into_node(),
             None => text("‹").font_size(26).foreground(colors.title).into_node(),
@@ -109,7 +127,7 @@ fn detail_bar<K: Eq + Clone + 'static>(
     row! {}
         .children(button)
         .child(
-            text(title)
+            text(&*page.title)
                 .bold()
                 .font_size(21)
                 .foreground(colors.title)

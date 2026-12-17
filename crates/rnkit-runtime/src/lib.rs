@@ -421,7 +421,7 @@ impl<R: Renderer> Runtime<R> {
             // through nested components to the first native control.
             let (parent, placement) = if let Some(root) = self.presentation_root(id) {
                 (Some(root), placement)
-            } else if let Some(root) = self.page_root(id) {
+            } else if let Some(root) = self.page_root(id, appeared) {
                 (
                     Some(root),
                     Some((Alignment::Center, Insets::default(), None)),
@@ -810,6 +810,10 @@ impl<R: Renderer> Runtime<R> {
                 NativeHook::Region(_) => unreachable!("region outside a stack"),
                 NativeHook::ButtonRules(_) => {
                     unreachable!("button rules consumed before native hooks")
+                }
+                NativeHook::Slot(slot) => {
+                    slot.set(Some(view));
+                    continue;
                 }
                 NativeHook::Pages(content) => {
                     self.make_deck(owner, view, *content);

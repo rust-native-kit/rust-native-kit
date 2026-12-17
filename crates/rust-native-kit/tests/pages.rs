@@ -110,19 +110,37 @@ fn hit(ui: &mut Ui, title: &str) {
     let button = id(ui, title);
     assert!(ui.press(button), "{title}")
 }
+fn page(ui: &Ui, id: ViewId) -> Option<PageState> {
+    let control = ui.renderer().controls().iter().find(|c| c.id == id)?;
+    control
+        .hooks
+        .iter()
+        .find_map(|h| h.get::<PageState>())
+        .cloned()
+}
+fn ancestors(ui: &Ui, id: ViewId) -> Vec<ViewId> {
+    let parent = |id| {
+        let control = ui.renderer().controls().iter().find(|c| c.id == id);
+        control.and_then(|c| c.parent)
+    };
+    std::iter::successors(parent(id), |&id| parent(id)).collect()
+}
+/// The innermost page on screen. A tab shell is the page around it.
 fn current(ui: &Ui) -> (ViewId, PageState) {
-    let mut active = ui
+    let hidden = |id: ViewId| page(ui, id).is_some_and(|p| !p.visible);
+    let shown = ui
         .renderer()
         .controls()
         .iter()
-        .filter_map(|c| {
-            c.hooks
-                .iter()
-                .find_map(|h| h.get::<PageState>())
-                .map(|p| (c.id, p.clone()))
-        })
-        .filter(|(_, p)| p.visible);
-    let result = active.next().unwrap();
+        .filter_map(|c| Some((c.id, page(ui, c.id)?)))
+        .filter(|(id, p)| p.visible && !ancestors(ui, *id).into_iter().any(hidden))
+        .collect::<Vec<_>>();
+    let mut active = shown.iter().filter(|(id, _)| {
+        !shown
+            .iter()
+            .any(|(other, _)| ancestors(ui, *other).contains(id))
+    });
+    let result = active.next().unwrap().clone();
     assert!(active.next().is_none());
     result
 }
@@ -807,6 +825,7 @@ fn shared_bars(record: Rc<Record>, animate: bool) -> impl View {
     .animated(animate)
     .fixed_header(true)
     .haptics(true)
+    .shell(true)
     .content_width(|| 344)
 }
 
@@ -869,6 +888,7 @@ fn shared_bars_keep_each_stack_and_only_animate_committed_visits() {
             })),
         );
         let menu = record.menu.get().unwrap();
+        // Shell routing moves only the page next to the bars.
         let deck = current(&ui).1.container;
         assert!(!has_transition(&mut ui, deck));
         assert!(!menu.can_go_back());
@@ -892,6 +912,60 @@ fn shared_bars_keep_each_stack_and_only_animate_committed_visits() {
         hit(&mut ui, "Back");
         assert_eq!(has_transition(&mut ui, deck), animate && !reduced);
         assert!(menu.detail_title().is_none());
+        ui.unmount();
+        assert_eq!(ui.live_counts(), LiveCounts::default());
+    }
+}
+
+#[screen]
+fn page_choices() -> impl View {
+    let nav = navigation();
+    let (inside, above) = (nav.clone(), nav.clone());
+    col! {
+        text("home"),
+        button("default").on_press(move || nav.push(more()).title("Default")),
+        button("inside").on_press(move || inside.push(more()).title("Inside").shell(true)),
+        button("above").on_press(move || above.push(more()).title("Above").shell(false)),
+    }
+}
+
+#[screen]
+fn choices(shell: bool) -> impl View {
+    let pages = tabs().tab(Item::Diary, page_choices());
+    tab_scaffold(pages, |_| {
+        TabItem::new("Journal", "Journal", BarIcon::new("icon.png", "book"))
+    })
+    .shell(shell)
+}
+
+fn on_screen(ui: &Ui, label: &str) -> bool {
+    let controls = ui.renderer().controls().iter();
+    controls.filter(|c| c.text == label).any(|c| {
+        !ancestors(ui, c.id)
+            .into_iter()
+            .any(|id| page(ui, id).is_some_and(|p| !p.visible))
+    })
+}
+
+#[test]
+fn a_detail_covers_the_tab_bar_unless_shell_routing_is_chosen() {
+    for (scaffold, press, shell) in [
+        (false, "default", false),
+        (true, "default", true),
+        (false, "inside", true),
+        (true, "above", false),
+    ] {
+        let mut ui = Runtime::new(TestRenderer::default());
+        ui.mount(choices(scaffold));
+        assert!(on_screen(&ui, "home"));
+        let bar = id(&ui, "Journal");
+        hit(&mut ui, press);
+        assert!(!on_screen(&ui, "home"));
+        assert_eq!(on_screen(&ui, "Journal"), shell, "{scaffold} {press}");
+        assert!(ui.system_back());
+        assert!(on_screen(&ui, "home") && on_screen(&ui, "Journal"));
+        // The bar was only covered. It keeps its native controls.
+        assert_eq!(id(&ui, "Journal"), bar);
         ui.unmount();
         assert_eq!(ui.live_counts(), LiveCounts::default());
     }

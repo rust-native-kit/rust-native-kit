@@ -71,6 +71,7 @@ pub struct TabScaffold<K: 'static> {
     items: Vec<TabItem>,
     actions: Vec<BarAction<K>>,
     animated: Option<bool>,
+    shell: bool,
     fixed_header: bool,
     haptics: bool,
     action_background: Option<Color>,
@@ -91,6 +92,7 @@ pub fn tab_scaffold<K: Eq + Clone + 'static>(
         width: None,
         actions: Vec::new(),
         animated: None,
+        shell: false,
         fixed_header: false,
         haptics: false,
         action_background: None,
@@ -151,6 +153,13 @@ impl<K> TabScaffold<K> {
         self.animated = Some(enabled);
         self
     }
+    /// Shell routing: keep the tab bar on screen while a detail is open. By
+    /// default a detail covers the tab bar and the header on every platform. One
+    /// request can choose for itself with `nav.push(screen).shell(true)`.
+    pub fn shell(mut self, enabled: bool) -> Self {
+        self.shell = enabled;
+        self
+    }
     /// Keep the tab title in place while the content scrolls. Custom bars
     /// already stay in place. UIKit uses a single row and a soft scroll edge.
     pub fn fixed_header(mut self, fixed: bool) -> Self {
@@ -199,6 +208,7 @@ impl<K: Eq + Clone + 'static> View for TabScaffold<K> {
         if let Some(enabled) = self.animated {
             self.pages = self.pages.animated(enabled);
         }
+        self.pages = self.pages.covers(!self.shell);
         #[cfg(rnkit_vm_guest)]
         if rnkit_platform::bars::guest::enabled() {
             return guest::build(self);

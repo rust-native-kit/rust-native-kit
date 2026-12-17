@@ -25,8 +25,8 @@ pub use pressable::{PressContent, PressState, Pressable, pressable};
 mod scroll;
 mod web;
 pub use attributes::{
-    Attributes, IntoColor, IntoLength, IntoRadius, NativeHook, PageContent, PageDetail, PageLinks,
-    PageSelection, PageVisit, SizeExt, SurfaceExt, VisitKind,
+    Attributes, IntoColor, IntoLength, IntoRadius, NativeHook, PageContent, PageDetail, PageFrame,
+    PageLinks, PageSelection, PageSlot, PageVisit, SizeExt, SurfaceExt, VisitKind,
 };
 pub use overlay::{InsetLayer, Layer, Overlay};
 pub use rnkit_animation::MotionTarget;

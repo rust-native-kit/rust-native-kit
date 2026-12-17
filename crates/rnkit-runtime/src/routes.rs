@@ -142,10 +142,17 @@ impl<R: Renderer> Runtime<R> {
                 operation,
                 title,
                 dismissible,
+                shell,
                 build,
             } => {
                 if self.scopes.contains_key(&owner) {
-                    self.change_page(from, operation, title, dismissible, path, build)
+                    let options = super::pages::Options {
+                        title,
+                        dismissible,
+                        shell,
+                        path,
+                    };
+                    self.change_page(from, operation, options, build)
                 }
             }
             Transition::Present {

@@ -161,6 +161,7 @@ pub mod host {
             operation: Operation,
             title: String,
             dismissible: bool,
+            shell: Option<bool>,
             build: Box<dyn FnOnce() -> Node>,
         },
         Present {
@@ -319,6 +320,7 @@ impl Navigator {
     pub fn present<D: IntoDestination>(&self, destination: D) -> Open<D::Screen> {
         Open {
             operation: None,
+            shell: None,
             path: None,
             nav: self.clone(),
             destination: destination.into_destination(),
@@ -424,6 +426,7 @@ pub fn sheet<S: Screen>(screen: S) -> Placement<S> {
 pub struct Open<S: Screen, const OBSERVED: bool = false> {
     nav: Navigator,
     operation: Option<host::Operation>,
+    shell: Option<bool>,
     path: Option<Rc<str>>,
     destination: Placement<S>,
     receive: Option<super::Receiver<S::Output>>,
@@ -443,6 +446,7 @@ impl<S: Screen> Open<S> {
     pub fn on_result(self, receive: impl FnOnce(Option<S::Output>) + 'static) -> Open<S, true> {
         Open {
             operation: self.operation,
+            shell: self.shell,
             path: self.path,
             nav: self.nav,
             destination: self.destination,
@@ -458,6 +462,13 @@ impl<S: Screen, const OBSERVED: bool> Open<S, OBSERVED> {
     }
     pub fn dismissible(mut self, enabled: bool) -> Self {
         self.destination.spec.dismissible = enabled;
+        self
+    }
+    /// Shell routing for this detail: keep the tab bar on screen, or cover it.
+    /// Without a call the detail follows its `tab_scaffold`, which covers the
+    /// tab bar by default. A detail above a covering one always covers.
+    pub fn shell(mut self, enabled: bool) -> Self {
+        self.shell = Some(enabled);
         self
     }
     /// Associate a pushed or replaced detail with an application path.
@@ -506,6 +517,7 @@ impl<S: Screen, const OBSERVED: bool> Open<S, OBSERVED> {
                 path: self.path,
                 operation,
                 title,
+                shell: self.shell,
                 dismissible: spec.dismissible,
                 build,
             });

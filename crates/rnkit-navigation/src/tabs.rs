@@ -3,7 +3,8 @@ use crate::{Navigator, navigation};
 use rnkit_core::ViewId;
 use rnkit_reactive::{State, state};
 use rnkit_view::{
-    Alignment, Attributes, NativeHook, Node, PageContent, Screen, SizeExt, SurfaceExt, View,
+    Alignment, Attributes, Boundary, NativeHook, Node, PageContent, PageDetail, PageFrame,
+    PageSlot, Screen, SizeExt, SurfaceExt, View,
 };
 use std::{
     cell::{Cell, OnceCell},
@@ -19,6 +20,7 @@ pub(crate) struct Menu<K> {
     #[cfg(rnkit_vm_guest)]
     history: Vec<State<String>>,
     detail: State<Option<rnkit_view::PageDetail>>,
+    inner: State<Option<rnkit_view::PageDetail>>,
 }
 
 /// A scope-owned key. Copying it into several buttons keeps no screen alive.
@@ -44,6 +46,11 @@ impl<K: Eq + Clone + 'static> TabsHandle<K> {
     pub fn detail(self) -> Option<rnkit_view::PageDetail> {
         self.0.with(|m| m.detail.get())
     }
+    /// The detail shown inside the shell, next to the tab bar.
+    #[doc(hidden)]
+    pub fn shell_detail(self) -> Option<rnkit_view::PageDetail> {
+        self.0.with(|m| m.inner.get())
+    }
     pub fn can_go_back(self) -> bool {
         self.0.with(|m| {
             m.detail
@@ -60,6 +67,14 @@ impl<K: Eq + Clone + 'static> TabsHandle<K> {
                 nav.back_from(id);
             })
         })
+    }
+    /// Back from one exact page, for a bar that is built before its page shows.
+    #[doc(hidden)]
+    pub fn back_from(self, page: ViewId) -> impl Fn() + 'static {
+        let nav = self.0.with(|m| m.nav.clone());
+        move || {
+            nav.back_from(page);
+        }
     }
     pub fn selected_index(self) -> usize {
         self.0.with(|m| m.active.get())
@@ -100,6 +115,8 @@ pub struct Tabs<K: 'static> {
     entries: Vec<(K, Node)>,
     initial: usize,
     transition: bool,
+    frame: Option<PageFrame>,
+    covers: bool,
     handle: OnceCell<TabsHandle<K>>,
     attributes: Attributes,
 }
@@ -112,6 +129,8 @@ pub fn tabs<K: Eq + Clone + 'static>() -> Tabs<K> {
         entries: Vec::new(),
         initial: 0,
         transition: true,
+        frame: None,
+        covers: true,
         handle: OnceCell::new(),
         attributes: Attributes::at_caller(),
     }
@@ -181,6 +200,35 @@ impl<K: Eq + Clone + 'static> Tabs<K> {
         self.transition = enabled;
         self
     }
+    /// Whether a detail covers the tab bar when its request does not say.
+    #[doc(hidden)]
+    pub fn covers(mut self, enabled: bool) -> Self {
+        self.covers = enabled;
+        self
+    }
+    /// Put the tab roots inside `shell` and give each covering detail a frame
+    /// of its own. Both receive the place for the page content.
+    #[doc(hidden)]
+    pub fn framed(
+        mut self,
+        shell: impl FnOnce(Node) -> Node + 'static,
+        detail: impl Fn(PageDetail, Node) -> Node + 'static,
+    ) -> Self {
+        let detail = Rc::new(detail);
+        let scope = |name, build: Box<dyn FnOnce() -> Node>| Node::Scope {
+            kind: Boundary::Component,
+            name,
+            build: Box::new(move |_| build()),
+        };
+        self.frame = Some(PageFrame {
+            shell: Box::new(move |slot| scope("tabs", Box::new(move || shell(body(slot))))),
+            detail: Rc::new(move |page, slot| {
+                let detail = detail.clone();
+                scope("page", Box::new(move || detail(page, body(slot))))
+            }),
+        });
+        self
+    }
     /// The declared order is also the native tab order.
     pub fn keys(&self) -> impl Iterator<Item = &K> {
         self.entries.iter().map(|(key, _)| key)
@@ -241,12 +289,40 @@ impl<K: Eq + Clone + 'static> Tabs<K> {
                 #[cfg(rnkit_vm_guest)]
                 history,
                 detail: state(|| None),
+                inner: state(|| None),
                 nav,
                 slot: Rc::default(),
             }))
         })
     }
 }
+/// The place of a page inside its frame. Tab changes move only this part.
+struct Body(Attributes);
+impl SizeExt for Body {
+    fn attributes(&mut self) -> &mut Attributes {
+        &mut self.0
+    }
+}
+impl SurfaceExt for Body {}
+impl View for Body {
+    fn into_node(self) -> Node {
+        Node::Overlay {
+            alignment: Alignment::Center,
+            attributes: self.0,
+            children: Vec::new(),
+        }
+    }
+}
+fn body(slot: PageSlot) -> Node {
+    let mut body = Body(Attributes::default()).fill();
+    if !rnkit_core::PageTransition::native() {
+        body = body.offset_x(0.0).opacity(1.0);
+    }
+    body.0.layout.grow = 1;
+    body.0.native.push(NativeHook::Slot(slot));
+    body.into_node()
+}
+
 impl<K: Eq + Clone + 'static> SizeExt for Tabs<K> {
     fn attributes(&mut self) -> &mut Attributes {
         &mut self.attributes
@@ -271,6 +347,7 @@ impl<K: Eq + Clone + 'static> View for Tabs<K> {
                 #[cfg(rnkit_vm_guest)]
                 history: menu.history.clone(),
                 detail: menu.detail,
+                inner: menu.inner,
             })
         });
         // The controls and the mounted deck must agree before the first
@@ -281,6 +358,8 @@ impl<K: Eq + Clone + 'static> View for Tabs<K> {
             self.initial = rnkit_reactive::untracked(|| selection.active.get());
         }
         let content = PageContent {
+            frame: self.frame,
+            covers: self.covers,
             transition: self.transition,
             roots: self.entries.into_iter().map(|(_, node)| node).collect(),
             initial: self.initial,

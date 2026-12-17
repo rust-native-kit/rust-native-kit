@@ -9,8 +9,8 @@ use std::{
 
 type Factory = fn(&[String]) -> Option<Node>;
 type Arguments = (&'static str, Vec<String>);
-type Saved = (String, Vec<String>, String, bool, Option<String>);
-type Restored = (String, bool, Option<String>, Node);
+type Saved = (String, Vec<String>, String, bool, Option<String>, bool);
+type Restored = (String, bool, Option<String>, bool, Node);
 thread_local! {
     static SCREENS:RefCell<HashMap<&'static str,Factory>>=RefCell::default();
     static ARGS:RefCell<HashMap<ViewId,Arguments>>=RefCell::default();
@@ -28,14 +28,16 @@ pub fn capture(name: &'static str, args: Vec<String>) {
         ARGS.with_borrow_mut(|a| a.remove(&id));
     });
 }
-pub fn encode<'a>(pages: impl Iterator<Item = (ViewId, &'a str, bool, Option<&'a str>)>) -> String {
+pub fn encode<'a>(
+    pages: impl Iterator<Item = (ViewId, &'a str, bool, Option<&'a str>, bool)>,
+) -> String {
     ARGS.with_borrow(|a| {
         let mut entries = vec![];
-        for (id, title, dismissible, path) in pages.take(64) {
+        for (id, title, dismissible, path, covers) in pages.take(64) {
             let Some((name, arguments)) = a.get(&id) else {
                 break;
             };
-            entries.push((name, arguments, title, dismissible, path));
+            entries.push((name, arguments, title, dismissible, path, covers));
         }
         if entries.is_empty() {
             return String::new();
@@ -62,9 +64,9 @@ pub fn restore(saved: &str) -> impl Iterator<Item = Restored> {
     pages
         .into_iter()
         .take(64)
-        .map_while(move |(name, args, title, dismissible, path)| {
+        .map_while(move |(name, args, title, dismissible, path, covers)| {
             let _ = &guard;
             let factory = SCREENS.with_borrow(|s| s.get(name.as_str()).copied())?;
-            Some((title, dismissible, path, factory(&args)?))
+            Some((title, dismissible, path, covers, factory(&args)?))
         })
 }

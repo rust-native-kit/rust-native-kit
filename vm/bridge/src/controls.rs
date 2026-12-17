@@ -352,6 +352,7 @@ impl Controls {
                     title,
                     dismissible,
                     visible,
+                    covers,
                     ..
                 } => {
                     #[cfg(debug_assertions)]
@@ -369,6 +370,7 @@ impl Controls {
                             title,
                             dismissible,
                             visible,
+                            covers,
                         }),
                     );
                 }

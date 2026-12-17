@@ -181,6 +181,7 @@ unsafe extern "C" {
         len: usize,
         back: bool,
         animated: bool,
+        covers: bool,
     );
     fn rnkit_tabs_release(ptr: *mut c_void);
 }
@@ -260,6 +261,7 @@ impl Binding {
                 state.title.len(),
                 back,
                 self.animate_next.replace(false),
+                state.covers,
             )
         }
     }

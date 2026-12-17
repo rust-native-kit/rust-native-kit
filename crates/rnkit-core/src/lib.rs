@@ -324,4 +324,6 @@ pub struct PageState {
     pub title: Rc<str>,
     pub dismissible: bool,
     pub visible: bool,
+    /// A detail that takes the whole window, above the tab bar.
+    pub covers: bool,
 }

@@ -30,6 +30,7 @@ pub enum Op {
         title: Rc<str>,
         dismissible: bool,
         visible: bool,
+        covers: bool,
     },
     Bars(u64, rnkit_platform::bars::Bars),
     History(u64, rnkit_platform::browser::Update),
@@ -85,6 +86,7 @@ impl Op {
                         title: p.title.clone(),
                         dismissible: p.dismissible,
                         visible: p.visible,
+                        covers: p.covers,
                     })
                 } else {
                     Err("native callback requires a native host")
