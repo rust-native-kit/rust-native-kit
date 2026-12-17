@@ -12,7 +12,7 @@ fn renders_guest_commands_atomically_and_ignores_detached_buttons() {
     let next = ops
         .iter()
         .find_map(|op| match op {
-            Command::Text(id, text) if &**text == "다음 쪽" => Some(*id),
+            Command::Text(id, text) if &**text == "Next page" => Some(*id),
             _ => None,
         })
         .unwrap();
@@ -23,7 +23,7 @@ fn renders_guest_commands_atomically_and_ignores_detached_buttons() {
     let find = |ops: &[Command]| {
         ops.iter()
             .find_map(|op| match op {
-                Command::Text(id, text) if &**text == "다음 쪽" => Some(*id),
+                Command::Text(id, text) if &**text == "Next page" => Some(*id),
                 _ => None,
             })
             .unwrap()
@@ -51,7 +51,7 @@ fn renders_guest_commands_atomically_and_ignores_detached_buttons() {
         renderer
             .take()
             .iter()
-            .any(|op| matches!(op, Command::Text(_, s) if &**s=="2 / 12쪽"))
+            .any(|op| matches!(op, Command::Text(_, s) if &**s=="2 / 12"))
     );
     assert!(tree.apply(&mut renderer, &second, true));
     assert_eq!(tree.button(button), None);

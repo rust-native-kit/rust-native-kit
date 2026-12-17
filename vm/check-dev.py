@@ -58,8 +58,8 @@ def verify(work, cli):
         inspected()
         source.write_text(original + "\nfn unfinished(")
         wait_for("Could not update preview")
-        added = original.replace('button("이전 쪽")',
-            'button("처음").on_press(move || page.set(1)),\n            button("이전 쪽")')
+        added = original.replace('button("Previous page")',
+            'button("처음").on_press(move || page.set(1)),\n            button("Previous page")')
         source.write_text(added.replace('move_page(page.get(), 1)', 'move_page(page.get(), 2)'))
         assert f"pid {pid})" in wait_for("VM ready #2")
         capture("added")

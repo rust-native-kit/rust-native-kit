@@ -71,8 +71,8 @@ pub fn prepare(bytes: &[u8], module: Module) -> [Case; 6] {
             })
             .unwrap()
     };
-    let next = find("다음 쪽");
-    let prev = find("이전 쪽");
+    let next = find("Next page");
+    let prev = find("Previous page");
     let mut events = vec![0, prev];
     events.extend([next; 12]);
     events.extend([prev; 12]);

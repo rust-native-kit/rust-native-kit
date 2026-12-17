@@ -17,8 +17,8 @@ pub fn verify(module: &Module) {
             })
             .expect("missing reader control")
     };
-    let next = find("다음 쪽");
-    let previous = find("이전 쪽");
+    let next = find("Next page");
+    let previous = find("Previous page");
     let initial = encode(&first);
     let accept = |bytes: &[u8]| bytes == initial;
     let mut reader = Screen::open(module, Limits::default(), accept).unwrap();
@@ -41,7 +41,7 @@ pub fn verify(module: &Module) {
     assert!(
         snapshot
             .iter()
-            .any(|op| matches!(op, Command::Text(_,s) if &**s=="3 / 12쪽"))
+            .any(|op| matches!(op, Command::Text(_,s) if &**s=="3 / 12"))
     );
     assert_eq!(reader.reconnect().unwrap(), encode(&snapshot));
     assert_eq!(reader.press(&controls, next), Err(Error::StaleAttachment));

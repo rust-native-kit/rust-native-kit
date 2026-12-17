@@ -117,11 +117,11 @@ impl Hosted {
             let prev = update.clone();
             let next = update.clone();
             col!{
-                text(move || format!("{} / {}쪽",page.get() as u32, (page.get() >> 32) & 0x3fff_ffff)),
+                text(move || format!("{} / {}",page.get() as u32, (page.get() >> 32) & 0x3fff_ffff)),
                 row!{
-                    button("이전 쪽").min_height(48).enabled(move ||page.get()&(1<<62)!=0)
+                    button("Previous page").min_height(48).enabled(move ||page.get()&(1<<62)!=0)
                         .on_press(move ||page.set((prev.borrow_mut())(-1))),
-                    button("다음 쪽").min_height(48).enabled(move ||page.get()&(1<<63)!=0)
+                    button("Next page").min_height(48).enabled(move ||page.get()&(1<<63)!=0)
                         .on_press(move ||page.set((next.borrow_mut())(1))),
                 }.gap(12),
             }.gap(12).padding(12)

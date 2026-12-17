@@ -43,14 +43,14 @@ fn main() {
         let (mut label, mut next, mut previous) = (None, None, None);
         visit(root, &mut |view| {
             if let Some(field) = view.downcast_ref::<NSTextField>()
-                && field.stringValue().to_string() == format!("{page} / 12쪽")
+                && field.stringValue().to_string() == format!("{page} / 12")
             {
                 label = Some(field.retain());
             }
             if let Some(button) = view.downcast_ref::<NSButton>() {
                 match button.title().to_string().as_str() {
-                    "다음 쪽" => next = Some(button.retain()),
-                    "이전 쪽" => previous = Some(button.retain()),
+                    "Next page" => next = Some(button.retain()),
+                    "Previous page" => previous = Some(button.retain()),
                     _ => {}
                 }
             }
@@ -96,7 +96,7 @@ fn main() {
                 assert!(tree.apply(&mut renderer, changes, false));
                 assert_eq!(
                     label.stringValue().to_string(),
-                    format!("{expected} / 12쪽")
+                    format!("{expected} / 12")
                 );
                 assert_eq!(previous.isEnabled(), expected > 1);
                 assert_eq!(next.isEnabled(), expected < 12);
@@ -144,7 +144,7 @@ fn main() {
             let (label, next, previous) = buttons(&window.contentView().unwrap(), 1);
             let check = |page| {
                 assert_eq!(fault.get(), None);
-                assert_eq!(label.stringValue().to_string(), format!("{page} / 12쪽"));
+                assert_eq!(label.stringValue().to_string(), format!("{page} / 12"));
                 assert_eq!(next.isEnabled(), page < 12);
                 assert_eq!(previous.isEnabled(), page > 1);
             };

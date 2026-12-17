@@ -50,7 +50,7 @@ fn main() {
                 labels.push(label.stringValue().to_string());
             }
         });
-        assert_eq!(labels, [format!("{n} / 12쪽")]);
+        assert_eq!(labels, [format!("{n} / 12")]);
     }
 
     let folder = PathBuf::from(std::env::args_os().nth(1).expect("run vm/check-dev.py"));
@@ -79,13 +79,13 @@ fn main() {
         };
         session.install(&mut renderer, load("initial")).unwrap();
         page(&root, 1);
-        press(&mut session, &mut renderer, "다음 쪽");
-        let stale = press(&mut session, &mut renderer, "다음 쪽");
+        press(&mut session, &mut renderer, "Next page");
+        let stale = press(&mut session, &mut renderer, "Next page");
         page(&root, 3);
         session.install(&mut renderer, load("added")).unwrap();
         session.event(&mut renderer, Event::Press(stale)).unwrap();
         page(&root, 3);
-        press(&mut session, &mut renderer, "다음 쪽");
+        press(&mut session, &mut renderer, "Next page");
         page(&root, 5);
         let before = button(&root, "처음").unwrap();
         let broken = Module::compile(&wat::parse_str(r#"(module (memory 1) (func (export "run_event") (param i64)(result i64) unreachable))"#).unwrap()).unwrap();
@@ -94,17 +94,17 @@ fn main() {
         page(&root, 5);
         press(&mut session, &mut renderer, "처음");
         page(&root, 1);
-        press(&mut session, &mut renderer, "다음 쪽");
+        press(&mut session, &mut renderer, "Next page");
         session.install(&mut renderer, load("removed")).unwrap();
         page(&root, 3);
         assert!(button(&root, "처음").is_none());
-        press(&mut session, &mut renderer, "다음 쪽");
+        press(&mut session, &mut renderer, "Next page");
         page(&root, 4);
         session.install(&mut renderer, load("retyped")).unwrap();
         page(&root, 7);
         session.install(&mut renderer, load("keyed")).unwrap();
         page(&root, 2);
-        press(&mut session, &mut renderer, "다음 쪽");
+        press(&mut session, &mut renderer, "Next page");
         session.install(&mut renderer, load("moved")).unwrap();
         page(&root, 3);
         session.install(&mut renderer, load("version")).unwrap();
