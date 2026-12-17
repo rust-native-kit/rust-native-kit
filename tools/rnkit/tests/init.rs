@@ -36,7 +36,7 @@ fn standalone_workspace_has_only_the_requested_hosts() {
     );
     let root = dir.join("My Reader");
     assert!(root.join("AGENTS.md").is_file());
-    assert!(root.join("src/screens/reader.rs").is_file());
+    assert!(root.join("src/theme.rs").is_file());
     assert_eq!(fs::read_dir(root.join("hosts")).unwrap().count(), 2);
     assert!(
         root.join("hosts/android/src/main/AndroidManifest.xml")
@@ -244,7 +244,7 @@ fn adding_platforms_preserves_sources_comments_and_lockfile() {
     text.push_str("\n# Handwritten settings\n[profile.release]\nopt-level = 2 # Keep this\n");
     fs::write(&manifest, text.replace('\n', "\r\n")).unwrap();
     let native = root.join("hosts/android/build.gradle");
-    let screen = root.join("src/screens/reader.rs");
+    let screen = root.join("src/app.rs");
     fs::write(&native, b"// user\n").unwrap();
     fs::write(&screen, b"// changed\n").unwrap();
     fs::write(root.join("Cargo.lock"), b"# application lock\n").unwrap();

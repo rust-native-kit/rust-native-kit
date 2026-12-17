@@ -5,9 +5,11 @@ use anyhow::{Result, bail};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Starter {
+    /// What `rnkit init` creates.
     #[default]
+    App,
+    /// The others drive the kit's own checks.
     Reader,
-    Tabs,
     Routing,
     Conversation,
     ListTabs,
@@ -18,14 +20,12 @@ impl std::str::FromStr for Starter {
 
     fn from_str(value: &str) -> Result<Self> {
         match value {
+            "app" => Ok(Self::App),
             "reader" => Ok(Self::Reader),
-            "tabs" => Ok(Self::Tabs),
             "routing" => Ok(Self::Routing),
             "conversation" => Ok(Self::Conversation),
             "list-tabs" => Ok(Self::ListTabs),
-            _ => bail!(
-                "unknown example {value:?}. Choose reader, tabs, routing, conversation or list-tabs"
-            ),
+            _ => bail!("unknown example {value:?}. Leave --example out for the standard app"),
         }
     }
 }
@@ -40,12 +40,39 @@ macro_rules! sources {
 }
 
 impl Starter {
+    /// The file to open first.
     pub fn entry(self) -> &'static str {
-        "src/app.rs"
+        match self {
+            Self::App => "src/screens/home.rs",
+            _ => "src/app.rs",
+        }
     }
 
     pub(super) fn files(self) -> Sources {
         match self {
+            Self::App => sources!(
+                "app/",
+                "src/lib.rs",
+                "src/app.rs",
+                "src/theme.rs",
+                "src/components/mod.rs",
+                "src/components/page.rs",
+                "src/router/mod.rs",
+                "src/router/routes.rs",
+                "src/router/tabs.rs",
+                "src/screens/mod.rs",
+                "src/screens/home.rs",
+                "src/screens/details.rs",
+                "src/screens/docs.rs",
+                "tests/ui.rs",
+                "assets/logo.png",
+                "assets/house-muted.png",
+                "assets/house-on.png",
+                "assets/compass-muted.png",
+                "assets/compass-on.png",
+                "assets/arrow-left.png",
+                "LUCIDE-LICENSE.txt",
+            ),
             Self::Reader => sources!(
                 "",
                 "src/lib.rs",
@@ -55,7 +82,7 @@ impl Starter {
                 "src/model.rs",
                 "tests/ui.rs",
             ),
-            Self::Tabs | Self::Routing => {
+            Self::Routing => {
                 let mut files = sources!(
                     "router/",
                     "src/lib.rs",
@@ -70,29 +97,17 @@ impl Starter {
                     "assets/arrow-left.png",
                     "LUCIDE-LICENSE.txt",
                 );
-                files.extend(if self == Self::Tabs {
-                    sources!(
-                        "tabs/",
-                        "src/app.rs",
-                        "src/router/mod.rs",
-                        "src/screens/mod.rs",
-                        "src/screens/library.rs",
-                        "src/screens/saved.rs",
-                        "tests/ui.rs"
-                    )
-                } else {
-                    sources!(
-                        "routing/",
-                        "src/app.rs",
-                        "src/router/mod.rs",
-                        "src/router/routes.rs",
-                        "src/screens/mod.rs",
-                        "src/screens/library.rs",
-                        "src/screens/saved.rs",
-                        "src/screens/story.rs",
-                        "tests/ui.rs"
-                    )
-                });
+                files.extend(sources!(
+                    "routing/",
+                    "src/app.rs",
+                    "src/router/mod.rs",
+                    "src/router/routes.rs",
+                    "src/screens/mod.rs",
+                    "src/screens/library.rs",
+                    "src/screens/saved.rs",
+                    "src/screens/story.rs",
+                    "tests/ui.rs"
+                ));
                 files
             }
             Self::Conversation => sources!(
@@ -139,7 +154,7 @@ impl Starter {
     pub(super) fn manifest(self, files: &Sources) -> Result<String> {
         match self {
             Self::Reader => Ok(String::new()),
-            Self::Conversation | Self::Tabs | Self::Routing => {
+            Self::App | Self::Routing | Self::Conversation => {
                 let images: Vec<_> = files
                     .iter()
                     .map(|(name, _)| name)
@@ -155,38 +170,39 @@ impl Starter {
         }
     }
 
+    /// What the app shows, where to start and the name of its UI test.
     pub(super) fn guide(self, template: &str) -> String {
-        let (intro, case, edits) = match self {
-            Self::Reader => (
-                "Edit the screen in `src/screens/reader.rs` and keep page rules in `src/model.rs`.",
-                "reader_pages",
-                "Change a button title in the reader to keep your current page. Editing the callback triggers a restart.",
-            ),
-            Self::Tabs => (
-                "Declare the tabs here. Edit labels and icons in `src/router/tabs.rs` and each independent screen in `src/screens/`.",
-                "retained_tabs",
-                "Advance one page, switch to Saved, and return to Library. The first tab keeps its reading position.",
+        let (intro, places, case) = match self {
+            Self::App => (
+                "Two tabs, and a details screen that Home opens.",
+                "- `src/screens/` has one file for each screen.\n- `src/router/tabs.rs` holds the tabs. `src/router/routes.rs` holds the addresses.\n- `src/components/` has what the screens share.\n- `src/theme.rs` holds the colors for light and dark mode.",
+                "open_details",
             ),
             Self::Routing => (
-                "The Library and Saved tabs share the shell in `src/router/tabs.rs`. Read `src/router/routes.rs` for the path allowlist and `src/screens/library.rs` for a typed push.",
+                "Stories with addresses for the checks of the kit.",
+                "- `src/screens/` has one file for each screen.\n- `src/router/routes.rs` holds the addresses.",
                 "story_routes",
-                "Try Read story, then Finish reading. Switch to Saved and use the book icon to open /library/river on the Library stack. Web uses browser history. Serve the app HTML for public paths with assets rooted at /, or use BrowserAddress::Fragment and set web.base_path to your deployment directory for static hosting.",
             ),
             Self::Conversation => (
-                "The conversation in `src/screens/inbox.rs` has 100,000 messages, a draft, details and an archive. The sample loads only visible rows. Its 16 illustrations are packaged with the app. To replace them, keep the paths in `src/app.rs` and the images list in Cargo.toml in sync.",
+                "A long conversation for the checks of the kit.",
+                "- `src/screens/inbox.rs` is the conversation, its details and its archive.\n- `src/app.rs` names the pictures in `assets/walk`.",
                 "conversation",
-                "Edit a message or open its details and return to check draft retention. Run the `send_from_keyboard` UI test to exercise Return.",
+            ),
+            Self::Reader => (
+                "A page counter for the checks of the kit.",
+                "- `src/screens/reader.rs` is the screen that `src/app.rs` opens.\n- `src/model.rs` holds its rules.",
+                "reader_pages",
             ),
             Self::ListTabs => (
-                "Each tab keeps its own reading position. The examples in `src/screens/edits.rs`, `src/screens/offset.rs` and `src/screens/scroll.rs` cover row changes, fixed rows and two scroll directions.",
+                "Lists for the checks of the kit.",
+                "- `src/screens/` has one file for each tab of `src/app.rs`.",
                 "reading_positions",
-                "Switch tabs and return to the list to check its current selection. Run `list_edits`, `list_offset` or `scroll_axes` for one tab, and `swapping` for repeated tab changes.",
             ),
         };
         template
             .replace("__ENTRY__", self.entry())
             .replace("__INTRO__", intro)
+            .replace("__PLACES__", places)
             .replace("__SCENARIO__", case)
-            .replace("__TRY__", edits)
     }
 }

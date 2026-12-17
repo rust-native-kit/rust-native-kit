@@ -15,7 +15,7 @@ with tempfile.TemporaryDirectory(prefix="rnkit reports ") as temp:
         paths = (base / ".cargo/config.toml").read_text().replace('"sources/', '"' + (base/"sources").as_posix() + '/')
         (Path(temp)/".cargo").mkdir()
         (Path(temp)/".cargo/config.toml").write_text(paths)
-    subprocess.run([exe, "init", app, "--name", "reader", "--targets", "web",
+    subprocess.run([exe, "init", app, "--name", "reader", "--example", "reader", "--targets", "web",
                     *(["--registry"] if base else [])], check=True)
     env = {**os.environ, "CARGO_BUILD_JOBS":"1", "CARGO_PROFILE_DEV_DEBUG":"0", "CARGO_PROFILE_TEST_DEBUG":"0"}
 

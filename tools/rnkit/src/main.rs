@@ -122,8 +122,8 @@ enum Command {
         name: Option<String>,
         #[arg(long, value_delimiter = ',')]
         targets: Vec<Target>,
-        /// Starter: reader, tabs, routing, conversation or list-tabs.
-        #[arg(long)]
+        /// One of the apps that the kit's own checks use.
+        #[arg(long, hide = true)]
         example: Option<rnkit_build::Starter>,
         /// Add an AGENTS.md for coding assistants.
         #[arg(long)]
@@ -511,11 +511,7 @@ fn run(cli: Cli) -> Result<()> {
             registry,
         } => {
             use Target::*;
-            let example = match example {
-                Some(example) => example,
-                None if targets.is_empty() => select::starter()?,
-                None => rnkit_build::Starter::default(),
-            };
+            let example = example.unwrap_or_default();
             let (targets, ai) = if targets.is_empty() {
                 select::select(&[Ios, Android, Macos, Windows, Web], true, ai)?
             } else {

@@ -1,6 +1,6 @@
 # Your first app
 
-This page builds a counter and changes it while it runs. Start with a project from the [quick start](quick-start.md), using the default `reader` template.
+This page builds a counter and changes it while it runs. Start with a project from the [quick start](quick-start.md).
 
 ## Write a screen
 

@@ -93,37 +93,6 @@ fn prompt(choices: &[Target], multi: bool, ai: bool) -> Result<(Vec<Target>, boo
     pick(choices, &items, multi, ai)
 }
 
-pub fn starter() -> Result<rnkit_build::Starter> {
-    if !interactive() {
-        return Ok(rnkit_build::Starter::default());
-    }
-    #[cfg(any(target_os = "macos", target_os = "linux", windows))]
-    {
-        use rnkit_build::Starter::*;
-        let choices = [
-            (Reader, "Reader         Single screen and local state"),
-            (Tabs, "Tabs           Two tabs with independent screens"),
-            (
-                Routing,
-                "Routing        Tab stacks, push, back and path resolution",
-            ),
-            (
-                Conversation,
-                "Conversation   Long lists, drafts and offline images",
-            ),
-            (
-                ListTabs,
-                "List tabs      Virtual lists and scroll positions",
-            ),
-        ];
-        let labels = choices.map(|(_, label)| label);
-        let (picked, _) = pick(&choices, &labels, false, false)?;
-        Ok(picked[0].0)
-    }
-    #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-    Ok(rnkit_build::Starter::default())
-}
-
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
 fn pick<T: Copy>(choices: &[T], items: &[&str], multi: bool, ai: bool) -> Result<(Vec<T>, bool)> {
     use crossterm::{

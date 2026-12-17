@@ -6,7 +6,7 @@ Choose the check that answers your question.
 | --- | --- |
 | `rnkit test --locked` | Cargo tests in the app workspace, including headless tests |
 | `rnkit test --target web --locked` | The Cargo tests and a host build |
-| `rnkit test reader_pages --target web --locked` | One named UI scenario observed on the running site |
+| `rnkit test open_details --target web --locked` | One named UI scenario observed on the running site |
 
 For a new project, run `cargo generate-lockfile` before the first locked command.
 Run both the workspace tests and the relevant scenarios in CI. A named scenario
@@ -272,15 +272,15 @@ controls the ordinary built application through the following interfaces.
 | Web | Playwright | Node.js, the `playwright` package visible from the app and the selected browser binaries |
 
 ```sh
-rnkit test reader_pages --target macos --locked
-rnkit test reader_pages --target windows --locked --release
+rnkit test open_details --target macos --locked
+rnkit test open_details --target windows --locked --release
 rnkit devices --target ios
-rnkit test reader_pages --target ios --device "iPhone 17 Pro" --locked
+rnkit test open_details --target ios --device "iPhone 17 Pro" --locked
 rnkit devices --target android
-rnkit test reader_pages --target android --device emulator-5554 --locked
+rnkit test open_details --target android --device emulator-5554 --locked
 npm install --save-dev playwright
 npx playwright install chromium webkit firefox
-rnkit test reader_pages --target web --browser chromium --release --locked --json
+rnkit test open_details --target web --browser chromium --release --locked --json
 ```
 
 Desktop and mobile runs need uninterrupted access to the selected desktop or
@@ -301,7 +301,7 @@ on the selected device. Use a dedicated test device with a compatible
 signing identity. A conflicting install fails without removing app data.
 
 ```sh
-rnkit test reader_pages --target android --release --android-test-key \
+rnkit test open_details --target android --release --android-test-key \
     --locked --device emulator-5554 --json
 ```
 

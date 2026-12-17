@@ -48,33 +48,17 @@ For Android set `ANDROID_HOME` and optionally `ANDROID_NDK_HOME`. The build uses
 
 The CLI builds the workspace layout created by `init`. Existing native projects, including the counter below, keep their own host commands.
 
-## Pick a starting screen
+## What you start with
 
-```sh
-rnkit init notes --example conversation --targets macos,ios,android,windows,web
-cd notes
-cargo generate-lockfile
-rnkit run --target macos --locked
-```
+The new app has two tabs, Home and Docs, and a details screen that Home opens. It follows light and dark mode.
 
-Use the host you have installed. The CLI includes all five examples.
-They generate editable Rust sources, native host projects and UI tests.
-Use `--ai` to generate guidance for that specific project.
+| File | What it holds |
+| --- | --- |
+| `src/screens/` | One file for each screen. Start in `home.rs`. |
+| `src/router/tabs.rs` | The tabs with their titles and icons |
+| `src/router/routes.rs` | The addresses, such as `/home/details` |
+| `src/components/` | What the screens share |
+| `src/theme.rs` | Colors for light and dark mode |
+| `tests/ui.rs` | The `open_details` test that drives the running app |
 
-| `--example` | Edit first | UI test |
-| --- | --- | --- |
-| `reader` (default) | `src/app.rs` | `reader_pages` |
-| `conversation` | `src/app.rs` | `conversation`, `send_from_keyboard` |
-| `tabs` | `src/app.rs` | `retained_tabs` |
-| `routing` | `src/app.rs` | `story_routes` |
-| `list-tabs` | `src/app.rs` | `reading_positions`, `list_edits`, `list_offset`, `scroll_axes`, `swapping` |
-
-The conversation uses in-memory data, a 100,000-message history and
-16 generated drawings shipped with the project. No photo service or Python
-installation is needed. In the [network fixture](../../scripts/inbox/README.md),
-the same screen instead exercises a local HTTP server and delayed loads.
-For independent screens and local state, start with `rnkit init shelf --example tabs --targets web`.
-To learn stacks, run `rnkit init stories --example routing --targets web`. Both keep the tab declaration in `src/app.rs`, shared bar settings in `src/router/tabs.rs` and screen bodies in `src/screens/`. The routing sample also resolves an application path in `src/router/routes.rs`. It demonstrates a direct push and opening a detail from another tab. On the web, open `/library/river` directly or use browser Back and Forward in both `rnkit dev web` and the release site. Neither sample requires an external service.
-
-The [four-tab reader](../../scripts/layout/README.md) covers scrolling, resizing
-rows, moving items and keeping a selection through tab switches.
+Add `--ai` to also create an `AGENTS.md` for coding assistants.

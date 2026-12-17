@@ -17,7 +17,7 @@ rnkit doctor --target web --tools
 cargo generate-lockfile
 rnkit test --locked
 # Optional UI test with Playwright and Chromium installed
-rnkit test reader_pages --target web --locked --json
+rnkit test open_details --target web --locked --json
 rnkit run --target web --locked
 rnkit build --target web --release --locked
 ```
@@ -103,34 +103,11 @@ example also maps incoming paths in `src/router/routes.rs`. Add
 `src/store/` for shared state and `src/data/` for data sources when needed.
 Keep native startup and configuration in `hosts/`.
 
-Run `rnkit init my-app` to choose an example and platforms interactively, or
-`rnkit init my-app --example routing --targets ios,android,macos,windows,web`
-to create a tabbed app with a detail screen on all five targets.
+`rnkit init my-app --targets ios,android,macos,windows,web`
 
-| `--example` | First screen | UI test |
-| --- | --- | --- |
-| `reader` (default) | `src/screens/reader.rs` | `reader_pages` |
-| `tabs` | `src/screens/library.rs` | `retained_tabs` |
-| `routing` | `src/screens/library.rs` | `story_routes` |
-| `conversation` | `src/screens/inbox.rs` | `conversation`, `send_from_keyboard` |
-| `list-tabs` | `src/screens/edits.rs` | `reading_positions`, `list_edits`, `list_offset`, `scroll_axes`, `swapping` |
-
-```sh
-rnkit init notes --example conversation --targets web
-cd notes
-cargo generate-lockfile
-rnkit test --locked
-rnkit run --target web --locked
-```
-
-All five examples include a test you can run without a device. For
-example, the conversation test checks that Return sends committed text
-only once. The list test checks that a hidden tab rejects an old tap and
-keeps its editing step when you return. Device and browser tests in
-`tests/ui.rs` run separately with the scenario names in the table.
-Each starts with a fresh app. For example, `rnkit test list_offset --target
-web --release --locked --json` opens the Fix tab before measuring it.
-`reading_positions` exercises all four tabs in the same app instance.
+The app has two tabs and a details screen. Start in `src/screens/home.rs`.
+`cargo test` runs its unit tests without a device, and `rnkit test open_details`
+drives the running app. See [what the new app contains](start/projects.md#what-you-start-with).
 
 The conversation has 100,000 messages and 16 generated illustrations.
 Use either the send button or the keyboard action. Run

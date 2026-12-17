@@ -1187,6 +1187,17 @@ impl Inner {
             return;
         };
         let background = background.argb() as i32;
+        // A screen that fills the window also colors what lies behind the
+        // status and navigation bars.
+        if control.parent == 0 && paint.radius == 0 {
+            let fills = control.view(env).get_layout_params().is_some_and(|params| {
+                params.width() == ViewGroup_LayoutParams::MATCH_PARENT
+                    && params.height() == ViewGroup_LayoutParams::MATCH_PARENT
+            });
+            if fills {
+                self.root.get(env).set_background_color(background);
+            }
+        }
         if let Some(fill) = &mut control.fill {
             // Keep color changes off the outline and clipping paths.
             if fill.color != background {

@@ -7,7 +7,7 @@ work=$(mktemp -d target/reader.XXXXXX)
 fixture=$(mktemp -d target/observer.XXXXXX)
 trap 'rm -rf "$work" "$fixture"' EXIT
 cli=target/debug/rnkit
-"$cli" init "$work" --name reader --targets "$1"
+"$cli" init "$work" --name reader --example reader --targets "$1"
 manifest="$work/Cargo.toml"
 "$cli" doctor --manifest-path "$manifest"
 cargo generate-lockfile --manifest-path "$manifest"

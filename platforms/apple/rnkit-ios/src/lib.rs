@@ -504,6 +504,7 @@ pub struct UIKit {
     row: Option<reuse::Row>,
     visible: Option<Retained<objc2_ui_kit::UILayoutGuide>>,
     top: Option<ViewId>,
+    covers: bool,
     tab_bar: Option<tabs::Binding>,
     root: Retained<UIView>,
     pointers: HashMap<ViewId, rnkit_swift::pointer::Binding>,
@@ -531,6 +532,7 @@ impl UIKit {
             row: None,
             visible: None,
             top: None,
+            covers: false,
             tab_bar: None,
             controls: HashMap::new(),
             pointers: HashMap::new(),
@@ -559,6 +561,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             root,
             visible: None,
             top: None,
+            covers: false,
             tab_bar: None,
             events,
             controls: HashMap::new(),
@@ -760,6 +763,7 @@ impl Renderer for UIKit {
                 .setActive(true);
         } else {
             self.top = Some(id);
+            self.covers = layout.fill_width && layout.fill_height && self.row.is_none();
             self.root.addSubview(view);
             let guide = self.root.safeAreaLayoutGuide();
             if layout.fill_width {
@@ -1118,6 +1122,11 @@ impl Renderer for UIKit {
             let view = control.view();
             view.setBackgroundColor(Some(&native_color(fill)));
             view.layer().setCornerRadius(paint.radius.into());
+            // A screen that fills the window also colors what lies behind the
+            // clock and the home indicator.
+            if self.covers && self.top == Some(id) && paint.radius == 0 {
+                self.root.setBackgroundColor(Some(&native_color(fill)));
+            }
         }
         if let Some(color) = paint.foreground {
             let argb = color.argb();

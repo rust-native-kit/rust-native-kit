@@ -286,16 +286,24 @@ impl Init<'_> {
             })
             .transpose()?;
         let mut files = starter.files();
+        // Only text carries the name. Pictures stay as they are.
+        for (path, bytes) in &mut files {
+            if path.ends_with(".rs")
+                && let Ok(text) = std::str::from_utf8(bytes)
+                && text.contains("__NAME__")
+            {
+                *bytes = text.replace("__NAME__", name).into_bytes();
+            }
+        }
         let settings = starter.manifest(&files)?;
         files.push((
             ".gitignore".into(),
             include_str!("../templates/ignore.txt").into(),
         ));
-        let platform_notes = match first {
-            Target::Ios => " Choose a paired iPhone, iPad or simulator in the terminal. Physical devices require Developer Mode, an Apple Development certificate and a compatible provisioning profile. Use `rnkit build ios --simulator` for a simulator build. For UI tests, use `rnkit devices ios` to find a booted simulator and pass `--device <UDID>`.".to_owned(),
-            Target::Android => " Choose a device or AVD in the terminal. Use `rnkit devices android` to list Android destinations. Add `--device <id>` to run and UI test commands.".to_owned(),
-            Target::Web => " Install Playwright and Chromium to run browser tests.".to_owned(),
-            _ => String::new(),
+        let platform_notes = if self.targets.contains(&Target::Ios) {
+            " A real iPhone needs Developer Mode and an Apple Development certificate."
+        } else {
+            ""
         };
         let requirement = first.other_host().map_or_else(String::new, |host| {
             format!("\nBuild the {} target on {host}.\n", first.name())
@@ -307,7 +315,7 @@ impl Init<'_> {
                 .replace("__NAME__", name)
                 .replace("__FIRST__", first.name())
                 .replace("__HOST__", &requirement)
-                .replace("__TOOLS__", &platform_notes)
+                .replace("__TOOLS__", platform_notes)
                 .into_bytes(),
         ));
         if self.ai {

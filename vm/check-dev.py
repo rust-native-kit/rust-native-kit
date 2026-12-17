@@ -16,7 +16,7 @@ KIT = Path(__file__).resolve().parents[1]
 
 def verify(work, cli):
     app = work / "reader app"
-    subprocess.run([cli, "init", app, "--name", "reader-preview", "--targets", "macos",
+    subprocess.run([cli, "init", app, "--name", "reader-preview", "--example", "reader", "--targets", "macos",
                     "--kit-path", KIT], check=True)
     source = app / "src/screens/reader.rs"
     original = source.read_text()

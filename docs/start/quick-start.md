@@ -20,7 +20,7 @@ rnkit init my-app
 cd my-app
 ```
 
-Pick a starting screen and your platforms with the arrow keys and Space.
+Pick your platforms with the arrow keys and Space. The app starts with two tabs and a details screen.
 
 ## 3. Run it
 
@@ -46,4 +46,4 @@ See [Create a project](projects.md) for exact versions and build outputs.
 
 - [Build your first app](first-app.md) step by step.
 - Learn how [state](../guide/state.md) and [layout](../guide/layout.md) work.
-- Start from a template with tabs, routes or a conversation in [Create a project](projects.md#pick-a-starting-screen).
+- See [what the new app contains](projects.md#what-you-start-with).

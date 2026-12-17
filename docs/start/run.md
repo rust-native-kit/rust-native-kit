@@ -14,7 +14,7 @@ rnkit dev web --port 0 --no-open
 rnkit test --filter changing_pages
 rnkit test --target web --locked
 # With Playwright and Chromium installed
-rnkit test reader_pages web --locked --json
+rnkit test open_details web --locked --json
 ```
 
 Every command works from any folder inside the app.
@@ -53,7 +53,7 @@ In an interactive terminal, `rnkit dev ios` and `rnkit run ios` list paired iPho
 
 On Android, select an authorized adb device, running emulator or installed AVD. The CLI starts a stopped AVD when selected. Wireless devices must already be paired and visible to adb. Run `rnkit devices ios` or `rnkit devices android` to see the selection IDs. Pass `--device ID` for unattended operation. A running session stays pinned to the selected device. UI tests use booted simulators and authorized adb devices.
 
-`rnkit test` runs Cargo tests in the app workspace. An explicit target adds a host build after the tests. Give a [UI scenario](../testing.md) by name to launch the built app and verify its behavior. The starter's `reader_pages` scenario has 30 steps across all five targets. It checks the page text and both button states through the host's accessibility or browser driver.
+`rnkit test` runs Cargo tests in the app workspace. An explicit target adds a host build after the tests. Give a [UI scenario](../testing.md) by name to launch the built app and verify its behavior. The `open_details` scenario of a new app opens the details screen and goes back through the host's accessibility or browser driver.
 
 For a [visual regression test](../testing.md#compare-rendered-pixels), add
 `app.element("note.title").expect_snapshot("title")` after a stable assertion

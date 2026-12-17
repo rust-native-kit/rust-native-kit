@@ -207,7 +207,7 @@ def verify(archives, working, targets, optimized):
     check(any(x["name"] == "button" for x in json.loads(result)["results"]),
           "CLI was packaged without a usable API index")
     app = working / "Fresh App"
-    subprocess.run([exe, "init", app, "--name", "reader", "--registry", "--ai",
+    subprocess.run([exe, "init", app, "--name", "reader", "--example", "reader", "--registry", "--ai",
                     "--targets", ",".join(TARGETS)], cwd=working, check=True)
     check("path =" not in (app / "Cargo.toml").read_text(), "App contains a local path")
     subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=app, check=True)
@@ -496,7 +496,7 @@ def check_ui(report, target, name, steps):
 
 def exercise_example(exe, root, project, stamp, example, targets, ui_args):
     name = {"reader": "reader", "conversation": "river", "list-tabs": "reading"}[example]
-    selection = [] if example == "reader" else ["--example", example]
+    selection = ["--example", example]
     subprocess.run([exe, "init", project, "--name", name, *selection, "--ai",
                     "--targets", ",".join(TARGETS)], cwd=root.parent, check=True)
     if example == "reader":
