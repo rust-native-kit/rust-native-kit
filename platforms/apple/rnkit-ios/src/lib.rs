@@ -591,6 +591,11 @@ impl Renderer for UIKit {
         }
         false
     }
+    fn settle(&mut self) {
+        let root = std::ptr::from_ref(&*self.root).cast_mut().cast();
+        // SAFETY: The native host retains its main-thread root.
+        unsafe { rnkit_swift::page::settle(root) }
+    }
     #[cfg(debug_assertions)]
     fn native_class(&self, id: ViewId) -> Option<String> {
         Some(

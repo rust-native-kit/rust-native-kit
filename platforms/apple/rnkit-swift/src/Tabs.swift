@@ -227,7 +227,11 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         page.hidesBottomBarWhenPushed = nav.traitCollection.horizontalSizeClass == .compact
         page.mount(view, id: id)
         if (nav.topViewController as? TabPage)?.pageID == previous {
-            nav.pushViewController(page, animated: animated)
+            if animated {
+                nav.pushViewController(page, animated: true)
+            } else {
+                UIView.performWithoutAnimation { nav.pushViewController(page, animated: false) }
+            }
         } else if let parent = nav.viewControllers.firstIndex(where: { ($0 as? TabPage)?.pageID == previous }) {
             preserveOutgoing()
             nav.setViewControllers(Array(nav.viewControllers.prefix(parent + 1)) + [page], animated: animated)

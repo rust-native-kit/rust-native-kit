@@ -116,7 +116,8 @@ impl<R: Renderer> Runtime<R> {
         let Some(mut slot) = self.preview.take() else {
             return false;
         };
-        if slot.pending.replace(false) {
+        let replaced = slot.pending.replace(false);
+        if replaced {
             if !slot.active {
                 slot.source = self.models.get_provider::<rnkit_view::WindowContext>();
                 if let Some(ctx) = &slot.source {
@@ -152,6 +153,9 @@ impl<R: Renderer> Runtime<R> {
                     eprintln!("VM resize failed ({e})");
                 }
             }
+        }
+        if replaced {
+            self.renderer.settle();
         }
         #[cfg(feature = "embedded")]
         if slot.session.borrow().failed()

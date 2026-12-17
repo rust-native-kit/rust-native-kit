@@ -6,6 +6,8 @@ thread_local! {static LISTENERS: Registry<Listener>=Registry::default();}
 unsafe extern "C" {
     #[cfg(target_os = "ios")]
     fn rnkit_page_transition(deck: *mut c_void, direction: i32);
+    #[cfg(target_os = "ios")]
+    fn rnkit_page_settle(root: *mut c_void);
     fn rnkit_page_set(
         host: *mut c_void,
         stack: *mut c_void,
@@ -25,6 +27,14 @@ unsafe extern "C" {
 pub unsafe fn transition(deck: *mut c_void, direction: i32) {
     // SAFETY: Swift uses the borrowed view synchronously.
     unsafe { rnkit_page_transition(deck, direction) }
+}
+
+/// # Safety
+/// The root must be a live UIView retained by the main-thread renderer.
+#[cfg(target_os = "ios")]
+pub unsafe fn settle(root: *mut c_void) {
+    // SAFETY: Swift uses the borrowed view synchronously.
+    unsafe { rnkit_page_settle(root) }
 }
 
 extern "C" fn back(token: u64) {

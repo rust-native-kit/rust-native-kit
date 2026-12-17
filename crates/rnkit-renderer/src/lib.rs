@@ -77,6 +77,9 @@ pub trait Renderer {
     fn native_page_transition(&mut self, _deck: ViewId, _animated: bool) -> bool {
         false
     }
+    /// Finish the layout of a tree that just replaced another one. Until then
+    /// a platform may animate the new views from their unfinished positions.
+    fn settle(&mut self) {}
     /// Run an ephemeral operation without restoring it after a reconnect.
     /// Immediate renderers receive a reserved, non-persistent hook slot.
     fn perform(&mut self, id: ViewId, hook: &Hook) {

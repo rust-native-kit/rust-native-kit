@@ -201,6 +201,15 @@ public func pageTransition(_ ptr: UnsafeMutableRawPointer, _ direction: Int32) {
     animation.duration = CATransaction.animationDuration()
     deck.layer.add(animation, forKey: "rnkit.page")
 }
+
+// A restored detail page hides the tab bar while its stack is still new. UIKit
+// animates that and takes every unfinished frame along, so finish them first.
+@_cdecl("rnkit_page_settle")
+public func pageSettle(_ ptr: UnsafeMutableRawPointer) {
+    let root = Unmanaged<UIView>.fromOpaque(ptr).takeUnretainedValue()
+    guard root.window != nil else { return }
+    UIView.performWithoutAnimation { root.layoutIfNeeded() }
+}
 #endif
 
 @_cdecl("rnkit_page_set")
