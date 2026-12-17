@@ -289,12 +289,7 @@ pub use rnkit_list::{
 
 mod browser;
 pub mod device;
-mod parts;
 pub use browser::BrowserHistoryExt;
-pub use parts::{
-    Checkbox, DateField, RadioGroup, Select, TimeField, badge, checkbox, date_field, divider, menu,
-    radio_group, refreshable, search_field, select, time_field,
-};
 pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserHistory};
 pub use rnkit_view::Attributes;
 mod bars;
@@ -304,6 +299,7 @@ pub use haptic::Haptic;
 
 pub mod prelude {
     pub use crate::PointerKind::{Mouse, Pen, Touch};
+    pub use crate::device;
     #[cfg(not(rnkit_vm_guest))]
     pub use crate::worker;
     pub use crate::{
@@ -333,10 +329,6 @@ pub mod prelude {
     pub use crate::{BarIcon, Haptic, TabItem, TabScaffold, press_feedback, tab_scaffold};
     #[cfg(feature = "canvas")]
     pub use crate::{Canvas, Drawing, canvas};
-    pub use crate::{
-        Checkbox, DateField, RadioGroup, Select, TimeField, badge, checkbox, date_field, device,
-        divider, menu, radio_group, refreshable, search_field, select, time_field,
-    };
     #[cfg(not(rnkit_vm_guest))]
     pub use crate::{
         ComputeError, Latest, Task, TaskStatus, compute, latest, sleep, task, worker_cancelled,

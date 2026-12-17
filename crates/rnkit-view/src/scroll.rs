@@ -30,21 +30,14 @@ pub struct ScrollEvents {
     change: Option<Box<dyn Fn(ScrollMetrics)>>,
     start: Option<Box<dyn Fn()>>,
     end: Option<Box<dyn Fn()>>,
-    pull: Option<Box<dyn Fn()>>,
     previous: Option<ScrollMetrics>,
 }
 impl ScrollEvents {
     pub fn observed(&self) -> bool {
-        self.change.is_some() || self.start.is_some() || self.end.is_some() || self.pull.is_some()
+        self.change.is_some() || self.start.is_some() || self.end.is_some()
     }
 
     pub fn receive(&mut self, offset: u32, max_offset: u32) {
-        if offset == rnkit_layout::PULLED {
-            if let Some(pull) = &self.pull {
-                pull();
-            }
-            return;
-        }
         let current = ScrollMetrics {
             offset: offset.min(max_offset),
             max_offset,
@@ -110,7 +103,6 @@ pub fn scroll_view(content: impl View) -> ScrollView {
             axis: Axis::Vertical,
             indicators: true,
             observe: false,
-            refresh: false,
             ios: Default::default(),
             android: Default::default(),
             macos: Default::default(),
@@ -214,12 +206,6 @@ impl ScrollView {
         self.events.end = Some(Box::new(f));
         self
     }
-    /// Runs when a finger pulls the start of a vertical view down and lets go.
-    /// A mouse cannot pull, so offer a button as well on a desktop.
-    pub fn on_pull(mut self, f: impl Fn() + 'static) -> Self {
-        self.events.pull = Some(Box::new(f));
-        self
-    }
 }
 
 impl SizeExt for ScrollView {
@@ -236,7 +222,6 @@ impl View for ScrollView {
             content: self.content,
             spec: ScrollSpec {
                 observe: self.events.observed(),
-                refresh: self.events.pull.is_some() && self.spec.axis == Axis::Vertical,
                 ..self.spec
             },
             events: self.events,

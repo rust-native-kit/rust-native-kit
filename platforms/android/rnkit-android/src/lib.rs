@@ -34,7 +34,6 @@ mod pages;
 mod pointer;
 mod predictive;
 mod press;
-mod pull;
 pub use press::request_click_feedback;
 mod typography;
 mod views;

@@ -13,8 +13,8 @@ use rnkit_windows_sdk::{
         Automation::AutomationProperties,
         Controls::{
             Button, Control, ControlTemplate, Grid, Orientation, Panel, Primitives::ButtonBase,
-            ProgressBar, RefreshContainer, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider,
-            StackPanel, TextBlock, TextBox, ToggleSwitch,
+            ProgressBar, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider, StackPanel,
+            TextBlock, TextBox, ToggleSwitch,
         },
         CornerRadius, DependencyObject, DependencyProperty, DependencyPropertyChangedCallback,
         FocusState, FrameworkElement, HorizontalAlignment,
@@ -333,7 +333,6 @@ enum Native {
         pending: Rc<Cell<Option<rnkit_renderer::ScrollTarget>>>,
         _loaded: EventRevoker,
         _changed: Option<EventRevoker>,
-        _pulled: Option<EventRevoker>,
     },
     Stack(StackPanel, Axis, Position),
     Weighted(Grid, Axis, Position),
@@ -964,20 +963,7 @@ impl Views {
                 } else {
                     None
                 };
-                // The system's own container tells a pull from a scroll.
-                let (pulled, element) = if spec.refresh {
-                    let container = RefreshContainer::new()?;
-                    container.SetContent(&view)?;
-                    let notify = Local::new(self.scrolled.clone());
-                    let pulled = container.RefreshRequested(move |_, _| {
-                        if let Some(notify) = notify.try_get() {
-                            notify(id, rnkit_layout::PULLED, 0);
-                        }
-                    })?;
-                    (Some(pulled), container.cast()?)
-                } else {
-                    (None, view.cast()?)
-                };
+                let element = view.cast()?;
                 (
                     Native::Scroll {
                         view,
@@ -985,7 +971,6 @@ impl Views {
                         pending,
                         _loaded: loaded,
                         _changed: changed,
-                        _pulled: pulled,
                     },
                     element,
                 )

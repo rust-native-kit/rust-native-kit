@@ -379,7 +379,6 @@ impl Control {
                         spec.indicators,
                         spec.ios.bounces,
                         spec.ios.directional_lock,
-                        spec.refresh.then_some(rnkit_layout::PULL_DISTANCE),
                         callback,
                     )
                 };

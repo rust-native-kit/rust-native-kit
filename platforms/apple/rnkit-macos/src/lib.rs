@@ -261,7 +261,6 @@ impl Control {
                         spec.indicators,
                         spec.macos.elasticity,
                         false,
-                        spec.refresh.then_some(rnkit_layout::PULL_DISTANCE),
                         callback,
                     )
                 };

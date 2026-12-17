@@ -809,12 +809,6 @@ impl Inner {
                     });
                     frame.set_on_scroll_change_listener(listener);
                 }
-                if spec.refresh {
-                    crate::pull::watch(frame.upcast(), &owner, density, {
-                        let notify = self.scrolled.clone();
-                        move |env| notify(env, id, rnkit_layout::PULLED, 0)
-                    });
-                }
                 let pending = PendingScroll::default();
                 let after = pending.clone();
                 let layout = owner.install(|| {

@@ -63,9 +63,7 @@ impl Controls {
         if let Event::Scroll(id, _offset, _max) = &event {
             let key = *self.guest.get(id)?;
             #[cfg(debug_assertions)]
-            if *_offset != rnkit_layout::PULLED {
-                self.offsets.insert(key, (*_offset).min(*_max));
-            }
+            self.offsets.insert(key, (*_offset).min(*_max));
             // Keep ordinary scroll events inside the native host.
             if matches!(self.nodes.get(&key), Some((_,Kind::Scroll(spec))) if !spec.observe) {
                 return None;
