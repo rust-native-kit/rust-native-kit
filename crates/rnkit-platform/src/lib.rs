@@ -1,6 +1,7 @@
 //! Thread-local input contract shared by the runtime and native adapters.
 pub mod bars;
 pub mod browser;
+pub mod device;
 use rnkit_core::ViewId;
 pub use rnkit_gesture::{
     GestureTimer, PointerBatch, PointerEvent, PointerKind, PointerListener, PointerPhase,

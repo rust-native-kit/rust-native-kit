@@ -149,6 +149,9 @@ impl Controls {
                 added.insert(key, (parent, kind));
                 continue;
             }
+            if matches!(op, Op::Device(_)) {
+                continue;
+            }
             let Some((_, kind)) = find(&key) else {
                 return false;
             };
@@ -174,7 +177,10 @@ impl Controls {
                             | Kind::Level(_)
                     ),
                     C::Level(..) => matches!(kind, Kind::Level(_)),
-                    C::Content(..) => matches!(kind, Kind::Overlay | Kind::Stack(_)),
+                    C::Content(..) => matches!(
+                        kind,
+                        Kind::Overlay | Kind::Stack(_) | Kind::Button | Kind::StyledButton { .. }
+                    ),
                     C::Scroll(..) => matches!(kind, Kind::Scroll(_)),
                     C::Field(..) => matches!(kind, Kind::TextField(_) | Kind::TextArea(_)),
                     C::Show(..) => matches!(kind, Kind::Presentation(_)),
@@ -317,6 +323,7 @@ impl Controls {
             let key = op.id();
             let id = || self.native[&key];
             match op {
+                Op::Device(call) => rnkit_platform::device::host::perform(call),
                 Op::Web(_, property) => {
                     // The same guest runs on every host. Others skip it.
                     #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]

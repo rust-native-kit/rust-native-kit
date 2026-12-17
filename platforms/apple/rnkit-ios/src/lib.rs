@@ -900,6 +900,20 @@ impl Renderer for UIKit {
                     });
                     stack.setLayoutMarginsRelativeArrangement(true);
                 }
+                Control::Pressable { binding, .. } => {
+                    binding.padding(p.start, p.top, p.end, p.bottom)
+                }
+                Control::Button(button, _) => {
+                    // UIKit replaces insets of exactly zero with its own.
+                    let edge = |n: u16| f64::from(n).max(0.01);
+                    #[allow(deprecated)]
+                    button.setContentEdgeInsets(UIEdgeInsets {
+                        top: edge(p.top),
+                        left: edge(p.start),
+                        bottom: edge(p.bottom),
+                        right: edge(p.end),
+                    });
+                }
                 _ => unreachable!("container settings"),
             }
             return;

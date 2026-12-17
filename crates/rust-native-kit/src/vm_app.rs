@@ -32,6 +32,16 @@ fn publish(slot: &'static LocalKey<Slot>, bytes: Vec<u8>) -> u64 {
     word
 }
 
+/// Requests leave with the commands of the turn that made them.
+fn with_requests(mut commands: Vec<rnkit_renderer::commands::Command>) -> Vec<u8> {
+    commands.extend(
+        rnkit_platform::device::guest::take()
+            .into_iter()
+            .map(|call| rnkit_renderer::commands::Command::Configure(0, crate::Hook::new(call))),
+    );
+    encode(commands)
+}
+
 pub fn prepare_input(len: u32) -> u32 {
     publish(&INPUT, vec![0; len as usize]) as u32
 }
@@ -61,8 +71,7 @@ pub fn input() -> u64 {
                     }
                 },
             )
-            .map(encode)
-            .unwrap_or_else(|| vec![0]),
+            .map_or_else(|| vec![0], with_requests),
         )
     })
 }
@@ -134,6 +143,6 @@ pub fn run_event(id: u64, app: fn() -> Node, capture: fn(Output)) -> u64 {
         } else {
             ui.press(*key, id).unwrap_or_default()
         };
-        publish(&BATCH, encode(commands))
+        publish(&BATCH, with_requests(commands))
     })
 }

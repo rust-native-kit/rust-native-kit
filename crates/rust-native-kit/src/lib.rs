@@ -288,6 +288,7 @@ pub use rnkit_list::{
 };
 
 mod browser;
+pub mod device;
 pub use browser::BrowserHistoryExt;
 pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserHistory};
 mod bars;

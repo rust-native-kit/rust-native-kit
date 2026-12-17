@@ -8,17 +8,17 @@ mod input;
 mod target;
 
 pub use application::Application;
-use objc2::{DowncastTarget, MainThreadOnly, Message, rc::Retained, runtime::ProtocolObject, sel};
+use objc2::{DowncastTarget, MainThreadOnly, Message, rc::Retained, runtime::ProtocolObject};
 use objc2_app_kit::{
     NSApplication, NSBackingStoreType, NSButton, NSControl, NSFont, NSLayoutAttribute, NSStackView,
     NSTextAlignment, NSTextField, NSUserInterfaceLayoutOrientation as Orientation, NSView,
     NSWindow, NSWindowStyleMask,
 };
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString, ns_string};
+use rnkit_apple::ActionTarget;
 /// The bindings for what the SDK declares and the crates of `objc2` leave
 /// out, behind the features of `rnkit-apple-sdk`.
 pub use rnkit_apple::sdk;
-use rnkit_apple::{ActionTarget, ButtonTarget};
 use rnkit_core::ViewId;
 use rnkit_layout::Axis;
 use rnkit_platform::EventSink;
@@ -149,10 +149,6 @@ enum Control {
     Stack(Retained<NSStackView>),
     Label(Retained<NSTextField>),
     Field(input::Field),
-    Button {
-        view: Retained<NSButton>,
-        _target: Retained<ButtonTarget>,
-    },
     #[cfg(feature = "canvas")]
     Canvas {
         binding: rnkit_swift::canvas::Binding,
@@ -180,7 +176,6 @@ impl Control {
             Self::Stack(view) => view,
             Self::Label(view) => view,
             Self::Field(field) => &field.view,
-            Self::Button { view, .. } => view,
             #[cfg(feature = "canvas")]
             Self::Canvas { view, .. } => view,
             Self::Image { view, .. } | Self::List { view, .. } => view,
@@ -235,8 +230,12 @@ impl Control {
                 let view = unsafe { Retained::from_raw(ptr.cast()) }.unwrap();
                 Self::Level { binding, view }
             }
-            Kind::Pressable { observe } | Kind::StyledButton { observe } => {
-                let styled = matches!(kind, Kind::StyledButton { .. });
+            Kind::Button | Kind::Pressable { .. } | Kind::StyledButton { .. } => {
+                let styled = !matches!(kind, Kind::Pressable { .. });
+                let observe = matches!(
+                    kind,
+                    Kind::Pressable { observe: true } | Kind::StyledButton { observe: true }
+                );
                 let events = sink.clone();
                 let callback = Box::new(move |change| match change {
                     Some(change) => events.interaction(id, change),
@@ -297,27 +296,6 @@ impl Control {
                 Self::Label(text)
             }
             Kind::TextField(hint) => Self::Field(input::Field::new(mtm, &hint, id, sink.clone())),
-            Kind::Button => {
-                let target = ButtonTarget::new(mtm, sink.clone(), id);
-                // SAFETY: ButtonTarget implements rnkitPress: with a single object
-                // parameter and stays alive until the button is disconnected.
-                let view = unsafe {
-                    NSButton::buttonWithTitle_target_action(
-                        ns_string!(""),
-                        Some(&target),
-                        Some(sel!(rnkitPress:)),
-                        mtm,
-                    )
-                };
-                view.setRefusesFirstResponder(false);
-                view.setBordered(false);
-                view.setFont(Some(&NSFont::systemFontOfSize(17.)));
-                view.setContentTintColor(Some(&objc2_app_kit::NSColor::textColor()));
-                Self::Button {
-                    view,
-                    _target: target,
-                }
-            }
             Kind::Native(create) => {
                 #[cfg(feature = "canvas")]
                 if let Some(surface) = create.get::<rnkit_canvas::Surface>() {
@@ -353,18 +331,6 @@ impl Control {
                 }
                 let create = create.get::<Create>().expect("a view declared for AppKit");
                 Self::Native((create.0)(mtm))
-            }
-        }
-    }
-}
-
-impl Drop for Control {
-    fn drop(&mut self) {
-        if let Self::Button { view, .. } = self {
-            // SAFETY: Disconnect both references before releasing the target.
-            unsafe {
-                view.setAction(None);
-                view.setTarget(None);
             }
         }
     }
@@ -762,6 +728,9 @@ impl Renderer for AppKit {
                         right: right.into(),
                     });
                 }
+                Control::Pressable { binding, .. } => {
+                    binding.padding(p.start, p.top, p.end, p.bottom)
+                }
                 _ => unreachable!("container settings"),
             }
             return;
@@ -950,7 +919,6 @@ impl Renderer for AppKit {
                 Control::Area { binding, .. } => binding.ink(argb),
                 Control::Field(field) => field.view.setTextColor(Some(&color)),
                 Control::Label(label) => label.setTextColor(Some(&color)),
-                Control::Button { view, .. } => view.setContentTintColor(Some(&color)),
                 #[cfg(feature = "canvas")]
                 Control::Canvas { .. } => unreachable!("foreground on a canvas"),
                 Control::Stack(_)
@@ -974,7 +942,6 @@ impl Renderer for AppKit {
         match &self.controls[&id] {
             Control::Field(field) => field.write(value, &string),
             Control::Label(text) => text.setStringValue(&string),
-            Control::Button { view, .. } => view.setTitle(&string),
             Control::Presentation { binding, .. } => binding.title(value),
             Control::Area { .. } => unreachable!(),
             Control::Level { binding, .. } => binding.label(value),
@@ -1014,10 +981,7 @@ impl Renderer for AppKit {
             view.setEnabled(enabled);
             return;
         }
-        let Control::Button { view, .. } = &self.controls[&id] else {
-            unreachable!("expected a button")
-        };
-        view.setEnabled(enabled);
+        unreachable!("expected a button")
     }
 
     fn remove(&mut self, id: ViewId) {
@@ -1060,16 +1024,10 @@ pub fn perform_click(control: &NSControl) {
 /// nested click animation. A disabled or detached button returns false.
 /// To animate an ordinary native control, use [`perform_click`].
 pub fn send_button_action(button: &NSButton) -> bool {
-    if !button.isEnabled() || button.action() != Some(sel!(rnkitPress:)) {
+    if !button.isEnabled() || !button.class().name().to_bytes().ends_with(b"ActionSurface") {
         return false;
     }
-    let Some(target) = button
-        .target()
-        .and_then(|t| t.downcast::<ButtonTarget>().ok())
-    else {
-        return false;
-    };
-    // SAFETY: The checked, retained RNKitButtonTarget implements this one-object
-    // selector. The sender is the button itself and never arbitrary user data.
-    unsafe { button.sendAction_to(Some(sel!(rnkitPress:)), Some(&target)) }
+    let target = button.target();
+    // SAFETY: A mounted Kit button targets itself with its own selector.
+    unsafe { button.sendAction_to(button.action(), target.as_deref()) }
 }

@@ -4,6 +4,7 @@ use std::ffi::c_void;
 type Listener = Box<dyn Fn(Option<PressChange>)>;
 thread_local! { static LISTENERS: Registry<Listener> = Registry::default(); }
 unsafe extern "C" {
+    fn rnkit_press_padding(view: *mut c_void, start: u16, top: u16, end: u16, bottom: u16);
     fn rnkit_press_paint(view: *mut c_void, background: u32, foreground: u32, radius: u16);
     fn rnkit_press_create(
         token: u64,
@@ -56,6 +57,10 @@ impl Binding {
     pub fn paint(&self, background: u32, foreground: u32, radius: u16) {
         // SAFETY: The renderer retains this native action for the life of the binding.
         unsafe { rnkit_press_paint(self.view, background, foreground, radius) }
+    }
+    pub fn padding(&self, start: u16, top: u16, end: u16, bottom: u16) {
+        // SAFETY: The renderer retains this native action for the life of the binding.
+        unsafe { rnkit_press_padding(self.view, start, top, end, bottom) }
     }
     /// A cached cell must retain no callback into its previous row.
     pub fn disconnect(&mut self) {

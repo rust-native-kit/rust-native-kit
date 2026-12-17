@@ -98,7 +98,7 @@ pub fn tab_scaffold<K: Eq + Clone + 'static>(
         fixed_header: false,
         haptics: false,
         action_background: None,
-        tint: Color::rgb(0, 122, 255),
+        tint: Color::rgb(99, 99, 102),
         appearance: None,
         back: ("Back".into(), None),
     }

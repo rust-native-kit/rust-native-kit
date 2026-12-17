@@ -21,6 +21,10 @@ pub trait Session {
     fn event(&mut self, renderer: &mut dyn Renderer, event: Event) -> Result<(), String>;
     fn resize(&mut self, renderer: &mut dyn Renderer, metrics: WindowMetrics)
     -> Result<(), String>;
+    /// Deliver what the system answered since the last turn.
+    fn poll(&mut self, _: &mut dyn Renderer) -> Result<(), String> {
+        Ok(())
+    }
     fn back(&mut self, renderer: &mut dyn Renderer) -> bool;
     fn close(&mut self, renderer: &mut dyn Renderer);
 }
@@ -42,6 +46,7 @@ pub(super) struct Preview {
     pub active: bool,
     source: Option<rnkit_view::WindowContext>,
     last: Option<WindowMetrics>,
+    _answers: Option<rnkit_dispatch::Subscription>,
     #[cfg(feature = "embedded")]
     pub fallback: Option<Node>,
 }
@@ -91,6 +96,7 @@ impl Preview {
             pending,
             source: None,
             last: None,
+            _answers: None,
             #[cfg(feature = "embedded")]
             fallback: None,
             active: false,
@@ -137,6 +143,14 @@ impl<R: Renderer> Runtime<R> {
                     self.live = transport;
                     rnkit_inspect::opened(self.window(), false);
                 }
+                let wake = Rc::downgrade(&self.wake);
+                let answers = rnkit_dispatch::Subscription::new(move || {
+                    if let Some(wake) = wake.upgrade() {
+                        wake();
+                    }
+                });
+                rnkit_platform::device::host::on_answer(answers.waker());
+                slot._answers = Some(answers);
                 slot.active = true;
             }
             slot.last = None;
@@ -158,6 +172,11 @@ impl<R: Renderer> Runtime<R> {
                     eprintln!("VM resize failed ({e})");
                 }
             }
+        }
+        if slot.active
+            && let Err(e) = slot.session.borrow_mut().poll(&mut self.renderer)
+        {
+            eprintln!("Input failed: {e}");
         }
         if replaced {
             self.renderer.settle();
@@ -212,6 +231,7 @@ pub(super) fn take_launch(ids: Rc<Ids>) -> Option<Preview> {
         active: false,
         source: None,
         last: None,
+        _answers: None,
         fallback: None,
     })
 }

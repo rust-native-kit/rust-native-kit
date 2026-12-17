@@ -36,12 +36,14 @@ pub enum Op {
     History(u64, rnkit_platform::browser::Update),
     PageSwitch(u64, rnkit_core::VisitKind, u64, rnkit_renderer::Transition),
     Web(u64, rnkit_core::WebProperty),
+    Device(rnkit_platform::device::Call),
 }
 
 impl Op {
     pub fn id(&self) -> u64 {
         match self {
             Self::Standard(c) => c.id(),
+            Self::Device(_) => 0,
             Self::Bars(id, ..)
             | Self::History(id, ..)
             | Self::PageSwitch(id, ..)
@@ -74,6 +76,8 @@ impl Op {
                     ))
                 } else if let Some(route) = h.get::<rnkit_platform::browser::Update>() {
                     Ok(Self::History(id, route.clone()))
+                } else if let Some(call) = h.get::<rnkit_platform::device::Call>() {
+                    Ok(Self::Device(call.clone()))
                 } else if let Some(property) = h.get::<rnkit_core::WebProperty>() {
                     Ok(Self::Web(id, property.clone()))
                 } else if let Some(m) = h.get::<Motion>() {
@@ -147,6 +151,7 @@ pub enum Input {
     Properties(Vec<u8>),
     Bar(u64, usize, Option<usize>),
     BrowserPath(u64, String),
+    Device(u64, rnkit_platform::device::Response),
 }
 impl Input {
     pub fn bytes(&self) -> Vec<u8> {
@@ -191,6 +196,18 @@ impl Input {
                 #[cfg(not(rnkit_vm_guest))]
                 {
                     let _ = (token, path);
+                    None
+                }
+            }
+            Self::Device(token, response) => {
+                #[cfg(rnkit_vm_guest)]
+                {
+                    rnkit_platform::device::guest::complete(token, response);
+                    ui.flush(key)
+                }
+                #[cfg(not(rnkit_vm_guest))]
+                {
+                    let _ = (token, response);
                     None
                 }
             }

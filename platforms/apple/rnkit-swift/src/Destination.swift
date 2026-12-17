@@ -40,8 +40,8 @@ private final class Destination: NSObject, NSWindowDelegate {
         NSLayoutConstraint.activate([
             child.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             child.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            container.widthAnchor.constraint(greaterThanOrEqualTo: child.widthAnchor, constant: 48),
-            container.heightAnchor.constraint(greaterThanOrEqualTo: child.heightAnchor, constant: 48)
+            container.widthAnchor.constraint(greaterThanOrEqualTo: child.widthAnchor),
+            container.heightAnchor.constraint(greaterThanOrEqualTo: child.heightAnchor)
         ])
     }
     func show(_ root: NSView) {

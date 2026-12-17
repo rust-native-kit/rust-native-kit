@@ -8,7 +8,6 @@ struct Colors {
     background: Color,
     title: Color,
     secondary: Color,
-    surface: Color,
     action: Option<Color>,
     tint: Color,
 }
@@ -20,7 +19,6 @@ impl Colors {
                 background: Color::rgb(20, 21, 24),
                 title: Color::WHITE,
                 secondary: Color::rgb(185, 190, 201),
-                surface: Color::rgb(44, 46, 52),
                 action,
                 tint,
             }
@@ -29,7 +27,6 @@ impl Colors {
                 background: Color::WHITE,
                 title: Color::rgb(24, 29, 42),
                 secondary: Color::rgb(107, 115, 132),
-                surface: Color::rgb(243, 245, 249),
                 action,
                 tint,
             }
@@ -129,7 +126,7 @@ fn detail_bar<K: Eq + Clone + 'static>(
         .child(
             text(&*page.title)
                 .bold()
-                .font_size(21)
+                .font_size(22)
                 .foreground(colors.title)
                 .text_align(TextAlign::Start)
                 .lines(1)
@@ -137,7 +134,7 @@ fn detail_bar<K: Eq + Clone + 'static>(
                 .bind_width(move || width().saturating_sub(space).max(1)),
         )
         .gap(10)
-        .padding_y(10)
+        .height(44)
 }
 
 fn root_bar<K: Eq + Clone + 'static>(
@@ -147,10 +144,10 @@ fn root_bar<K: Eq + Clone + 'static>(
     width: Rc<dyn Fn() -> u16>,
     colors: Colors,
 ) -> impl View {
-    let space = (actions.len() as u16).saturating_mul(48);
+    let space = (actions.len() as u16).saturating_mul(50);
     let title = text(move || items[tabs.selected_index()].title.clone())
         .bold()
-        .font_size(21)
+        .font_size(22)
         .foreground(colors.title)
         .text_align(TextAlign::Start)
         .lines(1)
@@ -167,13 +164,13 @@ fn root_bar<K: Eq + Clone + 'static>(
         .size(21);
         action(&item.label, picture.into_node(), colors).on_press(move || run(tabs.selected()))
     });
-    row! { title }.children(buttons).gap(6).padding_y(10)
+    row! { title }.children(buttons).gap(6).height(44)
 }
 
 fn action(label: &str, content: Node, colors: Colors) -> Pressable {
-    let button = feedback(pressable(label, content), 0.9).dimensions(42, 42);
+    let button = feedback(pressable(label, content), 0.9).dimensions(44, 44);
     match colors.action {
-        Some(color) => button.background(color).radius(21),
+        Some(color) => button.background(color).radius(22),
         None => button,
     }
 }
@@ -195,14 +192,13 @@ fn bottom_bar<K: Eq + Clone + 'static>(
     haptics: bool,
 ) -> impl View {
     let count = items.len() as u16;
-    let rule = width.clone();
     let buttons = items.iter().enumerate().map(|(index, item)| {
         let selected = move || tabs.selected_index() == index;
         let width = width.clone();
         let icon = item.icon.clone();
         let picture = image(move || icon.source(selected())).size(23);
         let label = text(item.label.as_str())
-            .font_size(12)
+            .font_size(10)
             .font_weight(FontWeight::Semibold)
             .foreground(move || {
                 if selected() {
@@ -212,20 +208,12 @@ fn bottom_bar<K: Eq + Clone + 'static>(
                 }
             });
         feedback(
-            pressable(
-                item.label.as_str(),
-                col! { picture, label }.gap(4).height(44),
-            ),
+            pressable(item.label.as_str(), col! { picture, label }.gap(3)),
             0.94,
         )
-        .offset_y(move || if selected() { -2.0 } else { 0.0 })
-        .height(64)
+        .height(50)
         .bind_width(move || (width().min(600) / count).max(1))
         .on_press(move || super::press_tab(tabs, index, haptics))
     });
-    col! {
-        view().height(1).bind_width(move ||rule()).background(colors.surface),
-        row! {}.children(buttons),
-    }
-    .background(colors.background)
+    row! {}.children(buttons)
 }

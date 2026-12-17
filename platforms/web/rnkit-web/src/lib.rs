@@ -427,7 +427,7 @@ impl Dom {
         let (tag, styles) = match kind {
             Kind::Presentation(_) => (
                 "dialog",
-                "padding:24px;border:0;border-radius:18px;box-shadow:0 14px 54px #0003;min-width:min(288px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;font:inherit;background:Canvas;color:CanvasText",
+                "padding:0;border:0;border-radius:18px;box-shadow:0 14px 54px #0003;min-width:min(288px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 32px);overflow:auto;font:inherit;background:Canvas;color:CanvasText",
             ),
             Kind::Level(LevelSpec::Progress { .. }) => {
                 ("progress", "display:block;margin:0;border:0")
@@ -573,7 +573,7 @@ impl Dom {
                 style.set_property("max-width", "100vw")?;
                 style.set_property("width", "min(440px, 100vw)")?;
                 style.set_property("border-radius", "18px 18px 0 0")?;
-                style.set_property("padding-bottom", "calc(24px + env(safe-area-inset-bottom))")?;
+                style.set_property("padding-bottom", "env(safe-area-inset-bottom)")?;
             }
             let events = self.events.clone();
             let handler = Closure::<dyn Fn(Event)>::own_aborting(move |event: Event| {

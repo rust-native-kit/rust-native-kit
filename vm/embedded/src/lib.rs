@@ -150,6 +150,7 @@ impl Session for Preview {
             return self.views.apply(r, &edits, false);
         }
         let candidate = self.staged.take().ok_or("no staged guest")?;
+        rnkit_platform::device::host::replaced();
         let installed = candidate.with_dependent(|_, screen| {
             self.views
                 .apply(r, screen.commands().map_err(|e| format!("{e:?}"))?, true)
@@ -165,6 +166,12 @@ impl Session for Preview {
     fn event(&mut self, r: &mut dyn Renderer, event: Event) -> Result<(), String> {
         if let Some(input) = self.views.input(event) {
             self.input(r, input)?;
+        }
+        Ok(())
+    }
+    fn poll(&mut self, r: &mut dyn Renderer) -> Result<(), String> {
+        for (token, response) in rnkit_platform::device::host::answers() {
+            self.input(r, Input::Device(token, response))?;
         }
         Ok(())
     }

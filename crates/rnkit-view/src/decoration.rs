@@ -156,6 +156,86 @@ impl Attributes {
         self.set_padding(amount.into_length());
     }
 
+    /// Split a native button into its own part and a frame for the border,
+    /// gradient and shadow. Padding stays on the button, which keeps it in the
+    /// press area. A frame without any of these is None.
+    #[doc(hidden)]
+    pub fn button_frame(&mut self) -> Option<Self> {
+        let mut layers = self.layers.take();
+        let padding = layers.as_mut().and_then(|layers| layers.padding.take());
+        let base = Insets::all(std::mem::take(&mut self.layout.padding));
+        match padding {
+            Some(padding) if padding.dynamic() => self.native.insert(
+                0,
+                NativeHook::bound(
+                    move || ContentLayout {
+                        padding: padding.read(),
+                        ..Default::default()
+                    },
+                    |s| Hook::new(*s),
+                ),
+            ),
+            fixed => {
+                let padding = fixed.as_ref().map_or(base, Padding::read);
+                if padding != Insets::default() {
+                    self.native.insert(
+                        0,
+                        NativeHook::Once(Hook::new(ContentLayout {
+                            padding,
+                            ..Default::default()
+                        })),
+                    );
+                }
+            }
+        }
+        let layers = layers.filter(|layers| {
+            layers.border.is_some() || layers.gradient.is_some() || layers.elevation.is_some()
+        })?;
+        // Both the frame and the button need the corners.
+        let stroke = layers.border.as_ref().map_or(0, |(width, _)| *width);
+        let (outer, inner) = match self.radius.take() {
+            None => (None, None),
+            Some(Prop::Fixed(n)) => (
+                Some(Prop::Fixed(n)),
+                Some(Prop::Fixed(n.saturating_sub(stroke))),
+            ),
+            Some(Prop::Dynamic(read)) => {
+                let read = std::rc::Rc::new(read);
+                let same = read.clone();
+                (
+                    Some(Prop::Dynamic(
+                        Box::new(move || read()) as Box<dyn Fn() -> u16>
+                    )),
+                    Some(Prop::Dynamic(
+                        Box::new(move || same().saturating_sub(stroke)) as Box<dyn Fn() -> u16>,
+                    )),
+                )
+            }
+        };
+        self.radius = inner;
+        self.layers = Some(layers);
+        let background = self.background.take();
+        let content = std::mem::take(&mut self.native);
+        let (moving, own): (Vec<_>, Vec<_>) = content
+            .into_iter()
+            .partition(|hook| matches!(hook, NativeHook::Motion(_)));
+        self.native = own;
+        let mut frame = Self {
+            #[cfg(all(feature = "live", debug_assertions))]
+            caller: self.caller,
+            layers: self.layers.take(),
+            layout: std::mem::take(&mut self.layout),
+            radius: outer,
+            native: moving,
+            ..Default::default()
+        };
+        self.background = background;
+        self.layout.stretch_width();
+        self.layout.stretch_height();
+        frame.decorate();
+        Some(frame)
+    }
+
     /// Take the size and everything that is drawn around a native editor.
     /// None when the app set nothing to draw. The rest stays on the editor,
     /// which then fills the returned container.

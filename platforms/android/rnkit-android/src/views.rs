@@ -610,6 +610,9 @@ impl Inner {
                 native
                     .view(env)
                     .set_padding_relative(start, top, end, bottom);
+                if let Native::Styled(style) = native {
+                    style.padding = [start, top, end, bottom];
+                }
                 if let Native::Stack {
                     view,
                     vertical,

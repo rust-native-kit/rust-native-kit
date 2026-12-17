@@ -1,6 +1,7 @@
 //! Built-in controls constructed with the same View contract as app components.
 use rnkit_view::{
-    Action, Attributes, IntoEnabled, IntoText, Node, Prop, SizeExt, SurfaceExt, View,
+    Action, Alignment, Attributes, DecorationExt, IntoEnabled, IntoLength, IntoText, Layer, Node,
+    PaddingExt, Prop, SizeExt, SurfaceExt, View,
 };
 use rnkit_view::{FontWeight, Hook, IntoColor, NativeHook, TextAlign, TextStyle};
 
@@ -190,6 +191,11 @@ impl Button {
         self.attributes.foreground = Some(color.into_color());
         self
     }
+    /// Space around the title. It is a part of the press area.
+    pub fn padding(mut self, value: impl IntoLength) -> Self {
+        self.attributes.pad(value);
+        self
+    }
     pub fn on_press<A: Action>(mut self, press: impl Fn() -> A + 'static) -> Self {
         self.press = Some(Box::new(move || press().execute()));
         self
@@ -201,14 +207,25 @@ impl SizeExt for Button {
     }
 }
 impl SurfaceExt for Button {}
+impl DecorationExt for Button {}
+impl PaddingExt for Button {}
 impl View for Button {
-    fn into_node(self) -> Node {
-        Node::Button {
+    fn into_node(mut self) -> Node {
+        let frame = self.attributes.button_frame();
+        let button = Node::Button {
             custom: None,
             title: self.title,
             enabled: self.enabled,
             press: self.press,
             attributes: self.attributes,
+        };
+        match frame {
+            Some(attributes) => Node::Overlay {
+                children: vec![Layer::from(button)],
+                alignment: Alignment::Center,
+                attributes,
+            },
+            None => button,
         }
     }
 }

@@ -73,12 +73,9 @@ pub(super) fn create<'a>(
     let body = LinearLayout::new_context(env, theme);
     body.set_orientation(LinearLayout::VERTICAL);
     body.set_gravity(Gravity::CENTER_HORIZONTAL);
-    let p = dp(24);
-    let handle = using_material && spec.dismissible;
-    body.set_padding(p, if handle { 0 } else { p }, p, p);
     body.set_minimum_width(dp(288));
     #[cfg(feature = "material")]
-    if handle {
+    if using_material && spec.dismissible {
         use rnkit_android_libraries::com::google::android::material::bottomsheet::BottomSheetDragHandleView;
         let grip = BottomSheetDragHandleView::new_context(env, theme);
         body.add_view_view(grip);
@@ -87,7 +84,7 @@ pub(super) fn create<'a>(
     heading.set_text_size_float(20.);
     heading.set_typeface_typeface_int(Null, 1);
     heading.set_gravity(Gravity::CENTER);
-    heading.set_padding(0, 0, 0, dp(16));
+    heading.set_padding(dp(16), dp(16), dp(16), dp(16));
     heading.set_visibility(View::GONE);
     if Build_VERSION::sdk_int(env) >= 28 {
         heading.set_accessibility_heading(true);

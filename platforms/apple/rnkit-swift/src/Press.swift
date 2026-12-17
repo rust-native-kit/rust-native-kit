@@ -12,23 +12,32 @@ private final class ActionSurface: NSButton {
     var observe = false
     var styled = false
     private var area: NSTrackingArea?
+    /// Space around the title, inside the press area.
+    var pad = NSEdgeInsetsZero { didSet { invalidateIntrinsicContentSize(); needsDisplay = true } }
+    private var label: NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        style.lineBreakMode = .byTruncatingTail
+        return NSAttributedString(string: title, attributes: [
+            .font: font ?? NSFont.systemFont(ofSize: 17),
+            .foregroundColor: ink ?? .textColor, .paragraphStyle: style,
+        ])
+    }
     override var intrinsicContentSize: NSSize {
-        styled ? super.intrinsicContentSize : NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric)
+        guard styled else { return NSSize(width: NSView.noIntrinsicMetric, height: NSView.noIntrinsicMetric) }
+        let size = label.size()
+        return NSSize(width: ceil(size.width) + pad.left + pad.right, height: ceil(size.height) + pad.top + pad.bottom)
     }
     var ink: NSColor?
     var customFill = false
     override func draw(_ dirtyRect: NSRect) {
         guard styled else { return }
-        let color = ink ?? .textColor
-        let style = NSMutableParagraphStyle()
-        style.alignment = .center
-        style.lineBreakMode = .byTruncatingTail
-        let label = NSAttributedString(string: title, attributes: [
-            .font: font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize),
-            .foregroundColor: color, .paragraphStyle: style,
-        ])
-        let height = ceil(label.size().height)
-        label.draw(in: NSRect(x: 0, y: round(bounds.midY-height/2), width: bounds.width, height: height))
+        let text = label
+        let height = ceil(text.size().height)
+        let box = NSRect(x: pad.left, y: 0, width: max(0, bounds.width - pad.left - pad.right), height: bounds.height)
+        let middle = isFlipped ? pad.top + (bounds.height - pad.top - pad.bottom) / 2
+            : pad.bottom + (bounds.height - pad.top - pad.bottom) / 2
+        text.draw(in: NSRect(x: box.minX, y: round(middle - height / 2), width: box.width, height: height))
     }
     override func hitTest(_ point: NSPoint) -> NSView? {
         super.hitTest(point) == nil ? nil : self
@@ -195,7 +204,7 @@ public func labelPress(_ raw: UnsafeMutableRawPointer, _ bytes: UnsafePointer<UI
     let control = Unmanaged<ActionSurface>.fromOpaque(raw).takeUnretainedValue()
     let value = String(decoding: UnsafeBufferPointer(start: bytes, count: len), as: UTF8.self)
     #if os(macOS)
-    if control.styled { control.title = value }
+    if control.styled { control.title = value; control.invalidateIntrinsicContentSize() }
     control.setAccessibilityLabel(value)
     #else
     if control.styled { control.setTitle(value, for: .normal) }
@@ -235,5 +244,20 @@ public func paintPress(_ raw: UnsafeMutableRawPointer, _ background: UInt32, _ f
     for state in [UIControl.State.normal, .disabled, .highlighted] {
         button.setTitleColor(ink ?? .label, for: state)
     }
+    #endif
+}
+
+@_cdecl("rnkit_press_padding")
+public func padPress(_ raw: UnsafeMutableRawPointer, _ start: UInt16, _ top: UInt16, _ end: UInt16, _ bottom: UInt16) {
+    let button = Unmanaged<ActionSurface>.fromOpaque(raw).takeUnretainedValue()
+    #if os(macOS)
+    let rtl = button.userInterfaceLayoutDirection == .rightToLeft
+    button.pad = NSEdgeInsets(top: CGFloat(top), left: CGFloat(rtl ? end : start),
+                              bottom: CGFloat(bottom), right: CGFloat(rtl ? start : end))
+    #else
+    let rtl = button.effectiveUserInterfaceLayoutDirection == .rightToLeft
+    // UIKit replaces insets of exactly zero with its own.
+    button.contentEdgeInsets = UIEdgeInsets(top: max(0.01, CGFloat(top)), left: max(0.01, CGFloat(rtl ? end : start)),
+                                            bottom: max(0.01, CGFloat(bottom)), right: max(0.01, CGFloat(rtl ? start : end)))
     #endif
 }

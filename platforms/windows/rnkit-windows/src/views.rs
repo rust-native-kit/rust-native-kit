@@ -616,6 +616,8 @@ impl Views {
                                 -grid.BorderThickness()?.Left,
                             ))?;
                         }
+                        Native::Button { button, .. } => button.SetPadding(padding)?,
+                        Native::Styled(action) => action.button.SetPadding(padding)?,
                         _ => unreachable!("container settings"),
                     }
                 }
