@@ -113,7 +113,7 @@ private final class PageAnimator: NSObject, UIViewControllerAnimatedTransitionin
             to.layoutIfNeeded()
             motion.place(to, at: arrive)
         }
-        motion.run({
+        motion.run(interactive: context.isInteractive, {
             self.motion.place(to, at: .rest)
             self.motion.place(from, at: leave)
         }, completion: {
@@ -127,8 +127,56 @@ private final class PageAnimator: NSObject, UIViewControllerAnimatedTransitionin
 /// UIKit turns its edge swipe off as soon as a delegate has this method, even
 /// when it returns nil. Keep it out of the delegate of every other page.
 @MainActor
-private final class CustomTransitions: NSObject, UINavigationControllerDelegate {
+private final class CustomTransitions: NSObject, UINavigationControllerDelegate, UIGestureRecognizerDelegate {
     weak var container: TabContainer?
+    private var interaction: UIPercentDrivenInteractiveTransition?
+
+    /// The system's swipe is off on these pages. This one plays their own
+    /// transition backwards under the finger.
+    func attach(_ nav: UINavigationController) {
+        let swipe = UIScreenEdgePanGestureRecognizer(target: self, action: #selector(pan(_:)))
+        swipe.edges = nav.view.effectiveUserInterfaceLayoutDirection == .rightToLeft ? .right : .left
+        swipe.delegate = self
+        nav.view.addGestureRecognizer(swipe)
+    }
+
+    private func stack(_ gesture: UIGestureRecognizer) -> UINavigationController? {
+        container?.pages.first { $0.viewIfLoaded === gesture.view }
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        guard let nav = stack(gestureRecognizer), nav.delegate === self, interaction == nil,
+              nav.transitionCoordinator == nil, nav.viewControllers.count > 1,
+              let page = nav.topViewController as? TabPage else { return false }
+        return page.motion != nil && !page.navigationItem.hidesBackButton
+    }
+
+    @objc private func pan(_ swipe: UIScreenEdgePanGestureRecognizer) {
+        guard let nav = stack(swipe), let view = swipe.view else { return }
+        let direction: CGFloat = swipe.edges == .right ? -1 : 1
+        let width = max(view.bounds.width, 1)
+        let part = max(0, min(1, swipe.translation(in: view).x * direction / width))
+        switch swipe.state {
+        case .began:
+            interaction = UIPercentDrivenInteractiveTransition()
+            nav.popViewController(animated: true)
+        case .changed:
+            interaction?.update(part)
+        case .ended, .cancelled, .failed:
+            let speed = swipe.velocity(in: view).x * direction / width
+            if swipe.state == .ended && part + speed * 0.2 > 0.45 {
+                interaction?.finish()
+            } else {
+                interaction?.cancel()
+            }
+            interaction = nil
+        default: break
+        }
+    }
+
+    func navigationController(_ navigationController: UINavigationController,
+                              interactionControllerFor animationController: UIViewControllerAnimatedTransitioning)
+        -> UIViewControllerInteractiveTransitioning? { interaction }
 
     func navigationController(_ navigationController: UINavigationController,
                               animationControllerFor operation: UINavigationController.Operation,
@@ -180,6 +228,7 @@ private final class TabContainer: UIView, UITabBarControllerDelegate, UINavigati
         }
         for nav in pages {
             nav.delegate = self
+            custom.attach(nav)
             let item = nav.viewControllers[0].navigationItem
             if #available(iOS 14, *) { item.backButtonDisplayMode = .minimal }
             if fixedHeader {

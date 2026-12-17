@@ -38,7 +38,7 @@ nav.push(detail(id)).transition(
 tab_scaffold(pages, item).transition(Transition::fade()); // the default of an app
 ```
 
-`slide`, `slide_up`, `fade`, `zoom`, `none` and `platform` are ready to use. In `enter` describe where the new page starts, and in `exit` where the page below ends up. Offsets are fractions of the page, so `offset(0.0, 1.0)` is one full height below. On iOS a chosen transition replaces the edge swipe of that page.
+`slide`, `slide_up`, `fade`, `zoom`, `none` and `platform` are ready to use. In `enter` describe where the new page starts, and in `exit` where the page below ends up. Offsets are fractions of the page, so `offset(0.0, 1.0)` is one full height below. On iOS the edge swipe plays a chosen transition backwards under the finger.
 
 ## Stacks, tabs and links
 

@@ -43,7 +43,13 @@ struct PageMotion {
         view.alpha = pose.opacity
     }
 
-    func run(_ changes: @escaping () -> Void, completion: @escaping () -> Void) {
+    /// A finger sets the pace itself, so nothing may delay or bend it.
+    func run(interactive: Bool = false, _ changes: @escaping () -> Void, completion: @escaping () -> Void) {
+        if interactive {
+            UIView.animate(withDuration: max(duration, 0.1), delay: 0, options: [.curveLinear],
+                           animations: changes) { _ in completion() }
+            return
+        }
         if curve == 4 {
             UIView.animate(withDuration: duration, delay: delay, usingSpringWithDamping: 0.78,
                            initialSpringVelocity: 0, options: [], animations: changes) { _ in completion() }
