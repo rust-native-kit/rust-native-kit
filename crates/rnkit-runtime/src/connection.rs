@@ -79,6 +79,10 @@ impl Connections {
     pub fn reconnect(&self, key: u64) -> Option<(u64, Vec<Command>)> {
         self.reconnect_in(key, None)
     }
+    /// The number of the window behind a key.
+    pub fn window(&self, key: u64) -> Option<rnkit_core::WindowId> {
+        Some(self.0.get(key)?.ui.try_borrow().ok()?.window())
+    }
     #[cfg(all(feature = "live", debug_assertions))]
     pub fn native_class(&self, key: u64, view: u64, name: String) {
         if let Some(session) = self.0.get(key)

@@ -5,6 +5,8 @@ mod tabs;
 pub use tabs::TabBar;
 mod input;
 mod reuse;
+#[cfg(debug_assertions)]
+mod tools;
 
 /// A button shows its title and nothing else until the app styles it.
 fn plain_button(button: &UIButton) {
@@ -500,6 +502,8 @@ fn translate(view: &UIView, value: rnkit_layout::Point) {
 }
 
 pub struct UIKit {
+    #[cfg(debug_assertions)]
+    tools: tools::Tools,
     extensions: rnkit_swift::Extensions,
     row: Option<reuse::Row>,
     visible: Option<Retained<objc2_ui_kit::UILayoutGuide>>,
@@ -541,6 +545,8 @@ impl UIKit {
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
+            #[cfg(debug_assertions)]
+            tools: Default::default(),
             events,
         }
     }
@@ -571,6 +577,8 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
+            #[cfg(debug_assertions)]
+            tools: Default::default(),
         });
         host.mount(row);
         host.with_runtime(|ui| {
@@ -641,6 +649,13 @@ impl Renderer for UIKit {
                     self.groups
                         .attach(parent, control.view(), layout.grow, stack.axis(), true);
                 }
+                #[cfg(debug_assertions)]
+                self.tools.created(
+                    id,
+                    &control.native_view().retain(),
+                    &self.root,
+                    &self.events,
+                );
                 self.controls.insert(id, control);
                 return;
             }
@@ -799,6 +814,13 @@ impl Renderer for UIKit {
                 .constraintEqualToAnchor(&vertical.centerYAnchor())
                 .setActive(true);
         }
+        #[cfg(debug_assertions)]
+        self.tools.created(
+            id,
+            &control.native_view().retain(),
+            &self.root,
+            &self.events,
+        );
         self.controls.insert(id, control);
     }
     fn configure(&mut self, id: ViewId, _slot: usize, hook: &Hook) {
@@ -1223,6 +1245,8 @@ impl Renderer for UIKit {
         self.timers.remove(&id);
         self.pointers.remove(&id);
         self.groups.remove(id);
+        #[cfg(debug_assertions)]
+        self.tools.removed(id);
         let control = self.controls.remove(&id).expect("missing UIKit view");
         if let Some(row) = &mut self.row {
             row.release(id, control);

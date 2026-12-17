@@ -92,6 +92,8 @@ pub mod page;
 pub mod pointer;
 #[cfg(feature = "press")]
 pub mod press;
+#[cfg(all(feature = "device", debug_assertions))]
+pub mod screen;
 
 #[cfg(feature = "scroll")]
 pub mod scroll;

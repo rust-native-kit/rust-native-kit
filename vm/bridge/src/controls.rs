@@ -33,6 +33,10 @@ impl Controls {
             ..Self::default()
         }
     }
+    /// The native view behind a view of the guest.
+    pub fn native(&self, key: u64) -> Option<ViewId> {
+        self.native.get(&key).copied()
+    }
     pub fn accepts(&self, batch: &[u8]) -> bool {
         decode(batch).is_ok_and(|ops| self.validate(&ops, true))
     }

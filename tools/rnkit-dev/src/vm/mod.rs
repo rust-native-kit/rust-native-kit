@@ -166,6 +166,9 @@ app = {{ package = {}, path = {}, features = {} }}
 rust-native-kit = {}
 [profile.release]
 opt-level = 1
+# DevTools reads the views of the app through these.
+debug-assertions = true
+overflow-checks = false
 incremental = true
 codegen-units = 32
 [profile.release.package.rnkit_vm_guest]
@@ -187,6 +190,14 @@ overflow-checks = true
         } else {
             config
         };
+        // DevTools shows places relative to the app. An update never holds the
+        // path of the machine that made it.
+        let project = if self.production {
+            String::new()
+        } else {
+            root.to_string_lossy().into_owned()
+        };
+        fs::write(self.dir.path().join("src/project.txt"), project)?;
         fs::write(self.dir.path().join("Cargo.toml"), config)?;
         if source.lock.is_file() {
             fs::copy(&source.lock, self.dir.path().join("Cargo.lock"))?;
@@ -205,7 +216,7 @@ overflow-checks = true
         // previews now reuse the same guest when their inputs match.
         let wrapper = self.cache.join("wrapper");
         fs::create_dir_all(wrapper.join("src"))?;
-        for file in ["Cargo.toml", "src/lib.rs"] {
+        for file in ["Cargo.toml", "src/lib.rs", "src/project.txt"] {
             let bytes = fs::read(self.dir.path().join(file))?;
             let dst = wrapper.join(file);
             if fs::read(&dst).ok().as_ref() != Some(&bytes) {
@@ -319,7 +330,7 @@ overflow-checks = true
         } else {
             "Cargo.lock"
         };
-        for file in ["Cargo.toml", lock, "src/lib.rs"] {
+        for file in ["Cargo.toml", lock, "src/lib.rs", "src/project.txt"] {
             fs::read(wrapper.join(file))
                 .unwrap_or_default()
                 .hash(&mut hash);

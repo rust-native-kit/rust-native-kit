@@ -114,6 +114,7 @@ impl Options {
             limit: self.limit,
             capacity: self.capacity,
             duration_ms: self.duration_ms,
+            ..Default::default()
         };
         if params.run.is_none() && self.query != Query::Session {
             let response = perform(&client, Call::new(1, "session.open", Params::default()))?;
@@ -300,5 +301,11 @@ fn display(report: Report) {
             }
             more(next);
         }
+        // `rnkit look` and DevTools read these.
+        Report::Screen { .. }
+        | Report::Image { .. }
+        | Report::Pressed {}
+        | Report::Edited {}
+        | Report::Adjusted {} => {}
     }
 }

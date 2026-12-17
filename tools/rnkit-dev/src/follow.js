@@ -68,7 +68,7 @@
       if (status.probe && status.probe !== previousProbe) {
         const request = status.probe;
         for (let i = 0; i < 100 && !globalThis.__rnkitInspect; i++) await sleep(12);
-        const answer = globalThis.__rnkitInspect?.(request);
+        const answer = (await picture(request)) ?? globalThis.__rnkitInspect?.(request);
         if (answer) {
           await fetch("/__rnkit/inspection", {
             method: "POST",

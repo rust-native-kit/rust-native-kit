@@ -21,6 +21,7 @@ fn capture(output: Output) {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn run_event(id: u64) -> u64 {
+    guest::project(include_str!("project.txt"));
     guest::run_event(id, root, capture)
 }
 #[unsafe(no_mangle)]

@@ -2,6 +2,8 @@
 pub mod bars;
 pub mod browser;
 pub mod device;
+#[cfg(debug_assertions)]
+pub mod screen;
 use rnkit_core::ViewId;
 pub use rnkit_gesture::{
     GestureTimer, PointerBatch, PointerEvent, PointerKind, PointerListener, PointerPhase,

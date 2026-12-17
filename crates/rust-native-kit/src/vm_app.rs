@@ -53,6 +53,11 @@ pub fn prepare_input(len: u32) -> u32 {
 }
 
 pub fn input() -> u64 {
+    #[cfg(all(feature = "guest-live", debug_assertions))]
+    if let Some(call) = INPUT.with_borrow(|body| Input::question(body)) {
+        INPUT.take();
+        return publish(&BATCH, rnkit_live::answer_host(&call));
+    }
     APP.with_borrow(|(ui, key)| {
         publish(
             &BATCH,
@@ -122,6 +127,12 @@ pub fn take_output() -> u64 {
         return 0;
     }
     publish(&PRINTED, text)
+}
+
+/// The folder of the app on the development machine.
+pub fn project(_root: &'static str) {
+    #[cfg(all(feature = "guest-live", debug_assertions))]
+    rnkit_live::project(_root);
 }
 
 /// Open the app for zero, or press the control with this ID.

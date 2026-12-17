@@ -125,7 +125,12 @@ impl Site {
             *index = augmented.into_bytes().into();
             files.insert(
                 JS.into(),
-                (JS_TYPE, Arc::from(&include_bytes!("follow.js")[..])),
+                (
+                    JS_TYPE,
+                    Arc::from(
+                        concat!(include_str!("picture.js"), include_str!("follow.js")).as_bytes(),
+                    ),
+                ),
             );
         }
         Ok(Self {

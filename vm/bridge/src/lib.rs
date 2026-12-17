@@ -119,6 +119,12 @@ struct Batch {
 pub fn encode(commands: Vec<Command>) -> Vec<u8> {
     let commands = commands
         .into_iter()
+        // It lends the position of a running animation to the app, which the
+        // interpreter cannot reach. The app then reads the target instead.
+        .filter(|command| {
+            !matches!(command, Command::Configure(_, hook)
+                if hook.get::<rnkit_renderer::MotionProbe>().is_some())
+        })
         .map(Op::convert)
         .collect::<Result<Vec<_>, _>>()
         .map_err(str::to_owned);
@@ -152,8 +158,33 @@ pub enum Input {
     Bar(u64, usize, Option<usize>),
     BrowserPath(u64, String),
     Device(u64, rnkit_platform::device::Response),
+    /// A question of the development tools. The answer is not a command batch.
+    Inspect(Vec<u8>),
 }
 impl Input {
+    /// The view that an input of a person goes to.
+    pub fn view(&self) -> Option<u64> {
+        match self {
+            Self::Press(id)
+            | Self::Edit(id, _)
+            | Self::Adjust(id, _)
+            | Self::Scroll(id, ..)
+            | Self::Interaction(id, _)
+            | Self::Pointer(id, _) => Some(*id),
+            _ => None,
+        }
+    }
+    /// The body of [`Self::Inspect`], or none for every other input.
+    pub fn question(bytes: &[u8]) -> Option<Vec<u8>> {
+        // Each variant starts with its number, so nothing else is decoded.
+        if bytes.first() != Some(&12) {
+            return None;
+        }
+        match postcard::from_bytes(bytes).ok()? {
+            Self::Inspect(call) => Some(call),
+            _ => None,
+        }
+    }
     pub fn bytes(&self) -> Vec<u8> {
         postcard::to_allocvec(self).expect("serialize VM input")
     }
@@ -217,6 +248,7 @@ impl Input {
                 }
                 ui.flush(key)
             }
+            Self::Inspect(_) => None,
             Self::Back => ui.system_back(key),
             Self::Window(metrics) => {
                 report(metrics);
@@ -232,3 +264,16 @@ impl Input {
     }
 }
 pub use rnkit_image::Source as ImageSource;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_a_question_of_the_tools_is_taken_out_of_the_input() {
+        let call = Input::Inspect(b"{}".to_vec()).bytes();
+        assert_eq!(Input::question(&call).as_deref(), Some(&b"{}"[..]));
+        for other in [Input::Press(12), Input::Back, Input::Properties(vec![12])] {
+            assert_eq!(Input::question(&other.bytes()), None);
+        }
+    }
+}

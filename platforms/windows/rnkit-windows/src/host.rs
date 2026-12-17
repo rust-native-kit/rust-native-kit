@@ -8,11 +8,11 @@ use rnkit_windows_sdk::Microsoft::UI::Xaml::Controls::Panel;
 use windows_core::Result;
 
 thread_local! {
-    static WINDOWS: Connections = Connections::default();
-    static VIEWS: ControlHosts<Views> = ControlHosts::default();
+    pub(super) static WINDOWS: Connections = Connections::default();
+    pub(super) static VIEWS: ControlHosts<Views> = ControlHosts::default();
 }
 
-fn deliver(key: u64, commands: Vec<Command>) -> Result<()> {
+pub(super) fn deliver(key: u64, commands: Vec<Command>) -> Result<()> {
     VIEWS.with(|all| {
         all.deliver(
             key,
@@ -41,7 +41,7 @@ fn deliver(key: u64, commands: Vec<Command>) -> Result<()> {
 }
 
 /// A change that an event caused has no caller to return an error to.
-fn changed(result: Result<()>) {
+pub(super) fn changed(result: Result<()>) {
     if let Err(error) = result {
         panic!("a control did not take a change: {error}");
     }
@@ -136,6 +136,8 @@ pub(super) fn open_configured<V: View>(
         close(key);
         return Err(error);
     }
+    #[cfg(debug_assertions)]
+    crate::tools::opened(key, root);
     Ok(key)
 }
 
@@ -152,6 +154,8 @@ pub fn open_url(key: u64, url: &str) -> Result<bool> {
 
 /// Ends a window: its controls and its state.
 pub fn close(key: u64) {
+    #[cfg(debug_assertions)]
+    crate::tools::closed(key);
     crate::desktop::closed(key);
     if let Some(mut views) = VIEWS.with(|all| all.remove(key)) {
         // A window that is going away may refuse; its controls go with it.

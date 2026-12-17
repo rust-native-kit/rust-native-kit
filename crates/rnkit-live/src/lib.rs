@@ -5,7 +5,7 @@
 mod snapshot;
 use rnkit_animation::AnimationClock;
 #[cfg(debug_assertions)]
-pub use rnkit_inspect::declared;
+pub use rnkit_inspect::{answer_host, declared, project};
 use rnkit_live_protocol::{Patch, Slot, Value};
 use rnkit_reactive::{State, state};
 use rnkit_style::Color;

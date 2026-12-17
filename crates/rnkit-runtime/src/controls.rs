@@ -32,6 +32,11 @@ impl<V> ControlHosts<V> {
         assert!(self.views.borrow_mut().insert(key, views).is_none());
     }
 
+    /// Look at controls that no command changes right now.
+    pub fn read<T>(&self, key: u64, look: impl FnOnce(&V) -> T) -> Option<T> {
+        self.views.try_borrow().ok()?.get(&key).map(look)
+    }
+
     /// Return idle controls immediately. Active controls are retired by the
     /// dispatcher as soon as the current command returns.
     pub fn remove(&self, key: u64) -> Option<V> {

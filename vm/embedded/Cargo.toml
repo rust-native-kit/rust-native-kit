@@ -16,7 +16,7 @@ unsafe_code = "forbid"
 
 [features]
 default = []
-dev = ["rnkit-runtime/live","rnkit-vm-bridge/inspect"]
+dev = ["rnkit-runtime/live","rnkit-vm-bridge/inspect","dep:rnkit-inspect"]
 
 [dependencies]
 self_cell = "1.2"
@@ -27,6 +27,7 @@ rnkit-platform = { workspace = true }
 rnkit-renderer = { workspace = true }
 rnkit-core = { workspace = true }
 rnkit-layout = { workspace = true }
+rnkit-inspect = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 web-sys = { version = "0.3", features = ["console"] }

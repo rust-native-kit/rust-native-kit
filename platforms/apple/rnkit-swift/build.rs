@@ -149,6 +149,8 @@ fn main() {
     if device {
         println!("cargo:rerun-if-changed=src/Device.swift");
         command.arg("src/Device.swift");
+        println!("cargo:rerun-if-changed=src/Screen.swift");
+        command.arg("src/Screen.swift");
         for framework in ["Security", "UserNotifications"] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }

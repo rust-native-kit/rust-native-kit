@@ -75,6 +75,8 @@ impl Preview {
             if self.halted {
                 return Ok(false);
             }
+            #[cfg(all(feature = "dev", debug_assertions))]
+            let started = rnkit_inspect::now();
             let result = screen.input(&token, &input.bytes()).map(<[u8]>::to_vec);
             print(&screen.output());
             let batch = &result.map_err(|e| {
@@ -84,6 +86,10 @@ impl Preview {
             let changed = !rnkit_vm_bridge::decode(batch)?.is_empty();
             if changed {
                 self.views.apply(r, batch, false)?;
+            }
+            #[cfg(all(feature = "dev", debug_assertions))]
+            if let Some(view) = input.view() {
+                rnkit_inspect::turn(view, started);
             }
             Ok(changed)
         });
@@ -116,18 +122,34 @@ impl Session for Preview {
                 guest.with_dependent_mut(|_, screen| screen.snapshot().unwrap_or_default())
             })
             .unwrap_or_default();
+        let refused = Cell::new(None);
         let candidate = Guest::try_new(module, |m| {
             Screen::resume_with(
                 m,
                 Limits::default(),
                 &state,
-                |bytes| self.views.accepts(bytes),
+                |bytes| match rnkit_vm_bridge::decode(bytes) {
+                    Ok(_) => self.views.accepts(bytes),
+                    // Such as a view that only a native build has.
+                    Err(reason) => {
+                        refused.set(Some(reason));
+                        false
+                    }
+                },
                 print,
             )
         })
         .map_err(|e| {
             self.stopped = matches!(e, Error::Guest(_));
-            format!("startup failed: {e:?}")
+            let problem = match refused.take() {
+                Some(reason) => reason,
+                None => format!("startup failed: {e:?}"),
+            };
+            // A browser has no error output. Its console reaches the terminal.
+            if cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
+                print(problem.as_bytes());
+            }
+            problem
         })?;
         self.edits = None;
         self.staged = Some(candidate);
@@ -181,6 +203,18 @@ impl Session for Preview {
         metrics: rnkit_layout::WindowMetrics,
     ) -> Result<(), String> {
         self.input(r, Input::Window(metrics)).map(|_| ())
+    }
+    #[cfg(feature = "dev")]
+    fn inspect(&mut self, call: &[u8]) -> Option<Vec<u8>> {
+        let guest = self.active.as_mut().filter(|_| !self.halted)?;
+        let question = Input::Inspect(call.to_vec()).bytes();
+        guest.with_dependent_mut(|_, screen| {
+            let token = screen.attachment();
+            screen.input(&token, &question).ok().map(<[u8]>::to_vec)
+        })
+    }
+    fn native(&self, view: u64) -> Option<rnkit_core::ViewId> {
+        self.views.native(view)
     }
     fn back(&mut self, r: &mut dyn Renderer) -> bool {
         self.input(r, Input::Back).unwrap_or(false)

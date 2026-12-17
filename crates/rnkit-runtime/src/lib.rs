@@ -6,6 +6,8 @@ mod effects;
 mod host;
 #[cfg(all(feature = "live", debug_assertions))]
 mod inspect;
+#[cfg(all(feature = "live", debug_assertions))]
+mod look;
 #[cfg(any(feature = "embedded", all(feature = "live", debug_assertions)))]
 #[doc(hidden)]
 pub mod preview;
@@ -547,6 +549,8 @@ impl<R: Renderer> Runtime<R> {
             attributes.caller,
             self.renderer.native_class(id),
         );
+        #[cfg(all(feature = "live", debug_assertions))]
+        look::created(id, layout);
         self.stats.created += 1;
         self.instance(owner).items.push(Item::View(id));
         if let Some((_, _, Some(translation))) = placement {
@@ -674,6 +678,8 @@ impl<R: Renderer> Runtime<R> {
                             level.displayed = n;
                         }
                         self.renderer.set_level(id, n);
+                        #[cfg(all(feature = "live", debug_assertions))]
+                        look::level(id, n);
                         self.stats.writes += 1;
                     }
                     Prop::Dynamic(read) => {
@@ -761,6 +767,8 @@ impl<R: Renderer> Runtime<R> {
             Prop::Fixed(flag) => {
                 self.buttons.get_mut(&id).unwrap().enabled = flag;
                 self.renderer.set_enabled(id, flag);
+                #[cfg(all(feature = "live", debug_assertions))]
+                look::enabled(id, flag);
                 self.stats.writes += 1;
             }
             Prop::Dynamic(read) => self.bind(owner, id, Property::Enabled(Computed::new(read))),
@@ -839,6 +847,8 @@ impl<R: Renderer> Runtime<R> {
                 }
                 NativeHook::Once(hook) => {
                     self.renderer.configure(view, slot, &hook);
+                    #[cfg(all(feature = "live", debug_assertions))]
+                    look::configure(view, &hook);
                     self.stats.writes += 1;
                 }
                 NativeHook::Bound(read) => {
@@ -860,6 +870,8 @@ impl<R: Renderer> Runtime<R> {
         match attributes.into_paint() {
             Some(Prop::Fixed(value)) => {
                 self.renderer.set_paint(view, value);
+                #[cfg(all(feature = "live", debug_assertions))]
+                look::paint(view, value);
                 self.stats.writes += 1;
             }
             Some(Prop::Dynamic(read)) => {
@@ -874,6 +886,8 @@ impl<R: Renderer> Runtime<R> {
         match value {
             Prop::Fixed(value) => {
                 self.renderer.set_text(view, &value);
+                #[cfg(all(feature = "live", debug_assertions))]
+                look::text(view, &value);
                 self.stats.writes += 1;
             }
             Prop::Dynamic(read) => self.bind(owner, view, Property::Text(Computed::new(read))),
@@ -970,8 +984,13 @@ impl<R: Renderer> Runtime<R> {
         };
         #[cfg(all(feature = "live", debug_assertions))]
         let _input = rnkit_inspect::input(view, rnkit_inspect::Input::Edit);
-        if scope.enter(|| editor.receive(edit, |value| self.renderer.received_text(view, value)))
-            == Some(true)
+        if scope.enter(|| {
+            editor.receive(edit, |value| {
+                #[cfg(all(feature = "live", debug_assertions))]
+                look::text(view, value);
+                self.renderer.received_text(view, value)
+            })
+        }) == Some(true)
         {
             (self.notify)(id);
         }
@@ -1019,6 +1038,8 @@ impl<R: Renderer> Runtime<R> {
         let _input = rnkit_inspect::input(view, rnkit_inspect::Input::Adjust);
         target.displayed = value;
         self.renderer.received_level(view, value);
+        #[cfg(all(feature = "live", debug_assertions))]
+        look::level(view, value);
         if let Some(id) = target.binding {
             let Property::Level(c) = &mut self.bindings.get_mut(&id).unwrap().property else {
                 unreachable!()

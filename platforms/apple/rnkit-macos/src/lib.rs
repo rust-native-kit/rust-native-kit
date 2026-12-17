@@ -6,6 +6,8 @@ mod desktop;
 pub use desktop::{run, run_with_window};
 mod input;
 mod target;
+#[cfg(debug_assertions)]
+mod tools;
 
 pub use application::Application;
 use objc2::{DowncastTarget, MainThreadOnly, Message, rc::Retained, runtime::ProtocolObject};
@@ -338,6 +340,8 @@ impl Control {
 
 type Dimension = Retained<objc2_app_kit::NSLayoutConstraint>;
 pub struct AppKit {
+    #[cfg(debug_assertions)]
+    tools: tools::Tools,
     sizes: HashMap<ViewId, (Dimension, Option<Dimension>)>,
     extensions: rnkit_swift::Extensions,
     window: Option<Retained<NSWindow>>,
@@ -425,6 +429,8 @@ impl AppKit {
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
+            #[cfg(debug_assertions)]
+            tools: Default::default(),
             anchors: HashMap::new(),
             sizes: HashMap::new(),
             fills: HashMap::new(),
@@ -458,6 +464,8 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             motions: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
+            #[cfg(debug_assertions)]
+            tools: Default::default(),
             anchors: HashMap::new(),
             sizes: HashMap::new(),
             fills: HashMap::new(),
@@ -617,6 +625,9 @@ impl AppKit {
                 .constraintEqualToAnchor(&self.content.centerYAnchor())
                 .setActive(true);
         }
+        #[cfg(debug_assertions)]
+        self.tools
+            .created(id, &control.view().retain(), &self.content, &self.events);
         self.controls.insert(id, control);
     }
 }
@@ -1000,6 +1011,8 @@ impl Renderer for AppKit {
         self.sizes.remove(&id);
         self.fills.remove(&id);
         self.groups.remove(id);
+        #[cfg(debug_assertions)]
+        self.tools.removed(id);
         let control = self.controls.remove(&id).expect("missing native view");
         control.view().removeFromSuperview();
     }

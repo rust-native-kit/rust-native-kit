@@ -76,7 +76,7 @@ rnkit-ota = { workspace=true, optional=true, features=["automatic"] }
 
 [features]
 ota = ["dep:rnkit-ota","rnkit-android/ota"]
-guest-live = ["dep:rnkit-live", "rnkit-macros/live"]
+guest-live = ["dep:rnkit-live", "rnkit-macros/live", "rnkit-runtime/live"]
 dev-vm = ["live","dep:rnkit-vm-embedded","rnkit-vm-embedded/dev"]
 live = ["dep:rnkit-live", "rnkit-runtime/live", "rnkit-macros/live", "rnkit-android/live", "rnkit-windows/live"]
 canvas = ["dep:rnkit-canvas","rnkit-ios/canvas","rnkit-macos/canvas","rnkit-android/canvas","rnkit-windows/canvas","rnkit-web/canvas"]

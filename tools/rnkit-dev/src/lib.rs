@@ -7,6 +7,15 @@ mod device_io;
 mod host;
 mod inspect;
 pub use inspect::Client as Inspector;
+/// Where DevTools leaves the notes about the running app.
+pub fn notes_file(manifest: &Path, target: Target) -> Result<PathBuf> {
+    let root = manifest.canonicalize()?;
+    let root = root.parent().context("project root")?;
+    Ok(root
+        .join("target/rnkit")
+        .join(target.name())
+        .join("notes.json"))
+}
 /// Whether a development session of this app answers on this computer.
 pub fn is_running(manifest: &std::path::Path, target: rnkit_build::Target) -> bool {
     Inspector::connect(manifest, target).is_ok_and(|client| client.reachable())

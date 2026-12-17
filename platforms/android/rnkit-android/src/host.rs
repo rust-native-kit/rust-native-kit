@@ -7,8 +7,8 @@ use rnkit_runtime::{Connections, ControlHosts};
 use rnkit_view::View;
 
 thread_local! {
-    static WINDOWS: Connections = Connections::default();
-    static VIEWS: ControlHosts<Views> = ControlHosts::default();
+    pub(super) static WINDOWS: Connections = Connections::default();
+    pub(super) static VIEWS: ControlHosts<Views> = ControlHosts::default();
 }
 
 #[cfg(feature = "ota")]
@@ -18,7 +18,7 @@ pub fn ota_directory() -> Option<std::path::PathBuf> {
     OTA_DIR.with_borrow(Clone::clone)
 }
 
-fn deliver(env: Env<'_>, key: u64, commands: Vec<Command>) {
+pub(super) fn deliver(env: Env<'_>, key: u64, commands: Vec<Command>) {
     let Ok(()) = VIEWS.with(|all| {
         all.deliver(
             key,
@@ -131,12 +131,16 @@ pub fn open<V: View>(root: &FrameLayout, previous: u64, screen: impl FnOnce() ->
     });
     VIEWS.with(|all| all.insert(key, views));
     deliver(root.env(), key, commands);
+    #[cfg(debug_assertions)]
+    crate::tools::opened(key, root);
     key
 }
 
 /// Lets go of the views of an Activity that is going away. The state stays,
 /// and [`open`] continues it with the same key.
 pub fn disconnect(env: Env<'_>, key: u64) {
+    #[cfg(debug_assertions)]
+    crate::tools::closed(key);
     if let Some(mut views) = VIEWS.with(|all| all.remove(key)) {
         WINDOWS.with(|windows| {
             windows.disconnect_window(key);

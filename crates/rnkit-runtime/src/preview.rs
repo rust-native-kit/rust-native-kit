@@ -25,6 +25,14 @@ pub trait Session {
     fn poll(&mut self, _: &mut dyn Renderer) -> Result<(), String> {
         Ok(())
     }
+    /// A question of the development tools for the running app.
+    fn inspect(&mut self, _: &[u8]) -> Option<Vec<u8>> {
+        None
+    }
+    /// The native view behind a view of the app.
+    fn native(&self, _: u64) -> Option<ViewId> {
+        None
+    }
     fn back(&mut self, renderer: &mut dyn Renderer) -> bool;
     fn close(&mut self, renderer: &mut dyn Renderer);
 }
@@ -40,6 +48,27 @@ pub fn register(factory: Factory) {
 pub fn control(kind: &Kind) -> &'static str {
     super::inspect::control(kind)
 }
+#[cfg(all(feature = "live", debug_assertions))]
+struct Link {
+    window: WindowId,
+    session: std::rc::Weak<RefCell<Box<dyn Session>>>,
+    mounted: Rc<Cell<bool>>,
+}
+#[cfg(all(feature = "live", debug_assertions))]
+impl rnkit_inspect::Guest for Link {
+    fn active(&self) -> bool {
+        self.mounted.get()
+    }
+    fn window(&self) -> u64 {
+        self.window.number()
+    }
+    fn ask(&self, call: &[u8]) -> Option<Vec<u8>> {
+        self.session.upgrade()?.try_borrow_mut().ok()?.inspect(call)
+    }
+    fn native(&self, view: u64) -> Option<ViewId> {
+        self.session.upgrade()?.try_borrow().ok()?.native(view)
+    }
+}
 pub(super) struct Preview {
     pub session: Rc<RefCell<Box<dyn Session>>>,
     pending: Rc<Cell<bool>>,
@@ -47,12 +76,17 @@ pub(super) struct Preview {
     source: Option<rnkit_view::WindowContext>,
     last: Option<WindowMetrics>,
     _answers: Option<rnkit_dispatch::Subscription>,
+    #[cfg(all(feature = "live", debug_assertions))]
+    link: Option<Rc<dyn rnkit_inspect::Guest>>,
+    #[cfg(all(feature = "live", debug_assertions))]
+    mounted: Rc<Cell<bool>>,
     #[cfg(feature = "embedded")]
     pub fallback: Option<Node>,
 }
 impl Preview {
     #[cfg(all(feature = "live", debug_assertions))]
     pub fn new(live: &rnkit_live::Root, ids: Rc<Ids>) -> Option<Self> {
+        let window = ids.window();
         let session = Rc::new(RefCell::new(FACTORY.get()?(ids)));
         let weak = Rc::downgrade(&session);
         let pending = Rc::new(Cell::new(false));
@@ -91,7 +125,16 @@ impl Preview {
                 }
             }
         });
+        let mounted = Rc::new(Cell::new(false));
+        let link: Rc<dyn rnkit_inspect::Guest> = Rc::new(Link {
+            window,
+            session: Rc::downgrade(&session),
+            mounted: mounted.clone(),
+        });
+        rnkit_inspect::host_guest(&link);
         Some(Self {
+            link: Some(link),
+            mounted,
             session,
             pending,
             source: None,
@@ -156,6 +199,11 @@ impl<R: Renderer> Runtime<R> {
             slot.last = None;
             if let Err(e) = slot.session.borrow_mut().install(&mut self.renderer) {
                 eprintln!("VM mount failed ({e})");
+            }
+            #[cfg(all(feature = "live", debug_assertions))]
+            {
+                slot.mounted.set(slot.link.is_some());
+                rnkit_inspect::replaced();
             }
         }
         if slot.active
@@ -232,6 +280,10 @@ pub(super) fn take_launch(ids: Rc<Ids>) -> Option<Preview> {
         source: None,
         last: None,
         _answers: None,
+        #[cfg(all(feature = "live", debug_assertions))]
+        link: None,
+        #[cfg(all(feature = "live", debug_assertions))]
+        mounted: Rc::default(),
         fallback: None,
     })
 }

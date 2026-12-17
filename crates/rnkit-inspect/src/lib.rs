@@ -1,15 +1,17 @@
-//! Development-only observations. Handles here never hold application values,
-//! closures, views or the lifetime of an owner. The runtime mirrors identities,
+//! Development-only observations. Handles here never hold closures, views or the
+//! lifetime of an owner. A look copies what the screen shows. The runtime mirrors identities,
 //! hierarchy and subscription edges on its UI thread.
 #![cfg(debug_assertions)]
 mod query;
+mod screen;
 mod trace;
 pub use query::handle;
 pub use rnkit_inspect_protocol::{self as protocol, Input};
+pub use screen::{Guest, answer_host, configured, host_guest, look, moved, now, replaced, turn};
 pub use trace::{applied, calculated, command, evaluate, input, schedule, writing};
 
 use rnkit_core::{BindingId, ScopeId, ViewId, WindowId};
-use rnkit_inspect_protocol::{Location, Node, Stage, Window};
+use rnkit_inspect_protocol::{Location, Look, Node, Stage, Window};
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, HashMap},
@@ -24,6 +26,7 @@ struct Registry {
     states: HashMap<u64, Location>,
     recorder: trace::Recorder,
     revision: u64,
+    changes: u64,
     run: String,
 }
 struct Tree {
@@ -32,7 +35,10 @@ struct Tree {
     bindings: HashMap<u64, Property>,
 }
 struct Item {
+    /// None for a component, which has no native view.
+    id: Option<ViewId>,
     node: Node,
+    look: Look,
     bindings: Vec<u64>,
 }
 struct Property {
@@ -79,7 +85,7 @@ impl Registry {
             })
             .unwrap_or(scope)
     }
-    fn add(&mut self, window: WindowId, node: Node) {
+    fn add(&mut self, window: WindowId, node: Node, view: Option<ViewId>) {
         let Some(tree) = self.edit(window) else {
             return;
         };
@@ -93,6 +99,8 @@ impl Registry {
         tree.nodes.insert(
             id,
             Item {
+                id: view,
+                look: Look::default(),
                 node,
                 bindings: vec![],
             },
@@ -138,8 +146,18 @@ impl Registry {
     }
 }
 
+thread_local! { static PROJECT: Cell<&'static str> = const { Cell::new("") }; }
+/// The compiler names a reloaded file by its full path. Take this folder off.
+pub fn project(root: &'static str) {
+    PROJECT.set(root);
+}
 fn source(file: &str, line: u32, column: u32) -> Option<Location> {
-    let file = file.replace('\\', "/");
+    let root = PROJECT.get();
+    let inside = (!root.is_empty())
+        .then(|| file.strip_prefix(root))
+        .flatten()
+        .map(|rest| rest.trim_start_matches(['/', '\\']));
+    let file = inside.unwrap_or(file).replace('\\', "/");
     if file.len() > 240
         || !file.ends_with(".rs")
         || !file.starts_with("src/")
@@ -180,6 +198,7 @@ pub fn opened(window: WindowId, embedded: bool) {
             bindings: 0,
             subscriptions: 0,
             embedded,
+            changes: 0,
         };
         r.windows.insert(
             window,
@@ -224,6 +243,7 @@ pub fn scope(
                 callsite: None,
                 native: None,
             },
+            None,
         )
     });
     Building(BUILDING.replace(Some(id)), PhantomData)
@@ -271,6 +291,7 @@ pub fn view(
                 callsite: None,
                 native: native.filter(|name| valid_class(name)),
             },
+            Some(id),
         )
     });
 }

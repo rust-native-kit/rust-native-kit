@@ -383,3 +383,107 @@ fn a_component_explains_derived_edges_cleanup_and_the_real_native_write_count() 
     assert!(dependencies(root.generation()).is_empty());
     assert_eq!(ui.live_counts().subscriptions, 2);
 }
+
+/// A tool reads what the screen shows, and presses like a person does.
+#[test]
+fn the_screen_tells_its_texts_colors_and_places() {
+    use rnkit_platform::{EventSink, screen};
+    use std::{cell::RefCell, rc::Rc};
+
+    struct Host(Rc<RefCell<Vec<u64>>>);
+    impl screen::Window for Host {
+        fn size(&self) -> [f32; 2] {
+            [390., 800.]
+        }
+        fn frame(&self, view: u64) -> Option<[f32; 4]> {
+            Some([view as f32, 10., 100., 44.04])
+        }
+        fn picture(&self, deliver: screen::Deliver) {
+            deliver(Some(screen::Picture {
+                format: "png",
+                bytes: b"picture".to_vec(),
+            }))
+        }
+        fn events(&self) -> EventSink {
+            let presses = self.0.clone();
+            EventSink::new(move |event| {
+                if let rnkit_platform::Event::Press(id) = event {
+                    presses.borrow_mut().push(id.generation());
+                }
+            })
+        }
+    }
+    #[screen]
+    fn page() -> impl View {
+        let saved = state(|| false);
+        button(row! { text(move || if saved.get() { "Saved" } else { "Save" }) }.gap(8))
+            .background(Color::rgb(1, 2, 3))
+            .foreground(Color::WHITE)
+            .radius(12)
+            .padding_x(20)
+            .padding_y(10)
+            .on_press(move || saved.set(true))
+    }
+    let mut app = Runtime::new(TestRenderer::default());
+    app.mount(page());
+    let window = app.window().number();
+    let presses = Rc::default();
+    let shown = screen::show(window, Host(Rc::clone(&presses)));
+    let p = Params {
+        window: Some(window),
+        ..session()
+    };
+    let read = || {
+        let Report::Screen { parts, width, .. } = request("screen.read", p.clone()).unwrap() else {
+            panic!()
+        };
+        assert_eq!(width, 390.);
+        parts
+    };
+    let parts = read();
+    let find = |kind: &str| parts.iter().find(|part| part.node.kind == kind).unwrap();
+    let button = find("pressable").node.id;
+    assert_eq!(find("pressable").rect.unwrap()[3], 44.);
+    assert_eq!(find("pressable").look.text.as_deref(), Some("Save"));
+    let surface = &find("stack").look;
+    assert_eq!(surface.background, Some(0x010203));
+    assert_eq!(
+        (surface.radius, surface.padding),
+        (12, Some([10, 20, 10, 20]))
+    );
+    assert_eq!(find("row").look.gap, 8);
+    assert_eq!(find("text").look.foreground, Some(0xffffff));
+    // The first binding belongs to the color, which no state changes here.
+    let reads = |part: &rnkit_inspect_protocol::Part| {
+        part.bindings.iter().map(|b| b.reads.len()).sum::<usize>()
+    };
+    assert_eq!(reads(find("text")), 1);
+
+    let one = Params {
+        view: Some(button),
+        ..p.clone()
+    };
+    assert_eq!(
+        request("input.press", one.clone()).unwrap(),
+        Report::Pressed {}
+    );
+    assert_eq!(*presses.borrow(), [button]);
+    let buttons = app.renderer().buttons("Save").next().unwrap();
+    app.press(buttons);
+    let after = read();
+    assert!(
+        after
+            .iter()
+            .any(|part| part.look.text.as_deref() == Some("Saved"))
+    );
+
+    let Report::Image { data, format, .. } = request("screen.image", p.clone()).unwrap() else {
+        panic!()
+    };
+    assert_eq!((format.as_str(), data.as_str()), ("png", "cGljdHVyZQ=="));
+    drop(shown);
+    assert_eq!(
+        request("screen.image", p).unwrap_err().message,
+        "STALE_WINDOW"
+    );
+}

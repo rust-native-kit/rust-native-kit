@@ -5,13 +5,17 @@ use rnkit_inspect_protocol::{Counts, Event, Fault, Input, Params, Profile, Repor
 use std::{cell::Cell, collections::VecDeque, marker::PhantomData, rc::Rc};
 
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-fn micros() -> u64 {
+pub(super) fn micros() -> u64 {
     use std::time::Instant;
     thread_local! { static START:Instant=Instant::now(); }
     START.with(|t| t.elapsed().as_micros() as u64)
 }
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-fn micros() -> u64 {
+#[cfg(rnkit_vm_guest)]
+pub(super) fn micros() -> u64 {
+    0
+}
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
+pub(super) fn micros() -> u64 {
     thread_local! {static CLOCK:Option<web_sys::Performance>=web_sys::window().and_then(|w| w.performance());}
     CLOCK.with(|p| p.as_ref().map_or(0, |p| (p.now() * 1000.0) as u64))
 }
@@ -94,6 +98,17 @@ impl Recorder {
             next,
             gap,
         })
+    }
+    /// An input took as long as everything that ran because of it.
+    fn finish(&mut self, seq: u64) {
+        let first = self.last - self.events.len() as u64;
+        let now = micros().saturating_sub(self.start);
+        if let Some(event) = seq
+            .checked_sub(first + 1)
+            .and_then(|index| self.events.get_mut(index as usize))
+        {
+            event.duration_us = Some(now.saturating_sub(event.at_us));
+        }
     }
     fn push(&mut self, mut event: Event) -> u64 {
         let now = micros();
@@ -180,10 +195,18 @@ impl Registry {
 pub struct Action(Option<(u64, ViewId)>, PhantomData<Rc<()>>);
 impl Drop for Action {
     fn drop(&mut self) {
-        INPUT.set(self.0)
+        let ended = INPUT.replace(self.0);
+        if ended != self.0
+            && let Some((seq, _)) = ended
+        {
+            access(|r| r.recorder.finish(seq));
+        }
     }
 }
 pub fn input(view: ViewId, kind: Input) -> Action {
+    if matches!(kind, Input::Scroll | Input::Adjust | Input::Edit) {
+        super::moved();
+    }
     let previous = INPUT.get();
     if RECORD.get() {
         access(|r| {

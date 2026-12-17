@@ -84,12 +84,16 @@ impl Binding {
                 }
                 *last = Some(paint);
                 host.set_paint(self.view, paint);
+                #[cfg(all(feature = "live", debug_assertions))]
+                crate::look::paint(self.view, paint);
             }
             Property::Paint(value) => {
                 let Some(&new) = value.changed(&mut self.tracker) else {
                     return false;
                 };
                 host.set_paint(self.view, new);
+                #[cfg(all(feature = "live", debug_assertions))]
+                crate::look::paint(self.view, new);
             }
             Property::Level(value) => {
                 let Some(&new) = value.changed(&mut self.tracker) else {
@@ -99,18 +103,24 @@ impl Binding {
                     level.displayed = new;
                 }
                 host.set_level(self.view, new);
+                #[cfg(all(feature = "live", debug_assertions))]
+                crate::look::level(self.view, new);
             }
             Property::Field(editor) => {
                 let Some(value) = editor.refresh(&mut self.tracker) else {
                     return false;
                 };
                 host.set_text(self.view, value);
+                #[cfg(all(feature = "live", debug_assertions))]
+                crate::look::text(self.view, value);
             }
             Property::Text(value) => {
                 let Some(new) = value.changed(&mut self.tracker) else {
                     return false;
                 };
                 host.set_text(self.view, new);
+                #[cfg(all(feature = "live", debug_assertions))]
+                crate::look::text(self.view, new);
             }
             Property::Enabled(value) => {
                 let Some(&new) = value.changed(&mut self.tracker) else {
@@ -121,12 +131,16 @@ impl Binding {
                     .expect("missing button")
                     .enable(new);
                 host.set_enabled(self.view, new);
+                #[cfg(all(feature = "live", debug_assertions))]
+                crate::look::enabled(self.view, new);
             }
             Property::Native(slot, value) => {
                 let Some(new) = value.changed(&mut self.tracker) else {
                     return false;
                 };
                 host.configure(self.view, *slot, new);
+                #[cfg(all(feature = "live", debug_assertions))]
+                crate::look::configure(self.view, new);
             }
         }
         true

@@ -50,3 +50,10 @@ rnkit-platform.workspace = true
 rnkit-layout.workspace = true
 rnkit-renderer.workspace = true
 rnkit-apple.workspace = true
+
+[dev-dependencies]
+rnkit-components.workspace = true
+
+[[test]]
+name = "tools"
+harness = false

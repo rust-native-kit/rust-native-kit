@@ -3045,6 +3045,7 @@ dependencies = [
  "getrandom 0.4.3",
  "rnkit-core",
  "rnkit-inspect-protocol",
+ "rnkit-platform",
  "serde_json",
  "web-sys",
 ]
@@ -3172,6 +3173,7 @@ dependencies = [
  "objc2-quartz-core",
  "rnkit-apple",
  "rnkit-canvas",
+ "rnkit-components",
  "rnkit-core",
  "rnkit-image",
  "rnkit-layout",
@@ -3406,6 +3408,7 @@ name = "rnkit-vm-embedded"
 version = "0.1.0"
 dependencies = [
  "rnkit-core",
+ "rnkit-inspect",
  "rnkit-layout",
  "rnkit-platform",
  "rnkit-renderer",

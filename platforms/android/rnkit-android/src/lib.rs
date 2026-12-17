@@ -14,6 +14,8 @@ use jni::{
 use rnkit_renderer::commands::{Command, encode, wire_layout};
 
 mod accessibility;
+#[cfg(debug_assertions)]
+mod tools;
 pub use rnkit_android_image::image_cache;
 mod activity;
 #[cfg(feature = "canvas")]

@@ -4,13 +4,17 @@ use crate::{Inspector, desktop};
 use anyhow::{Context, Result, ensure};
 use rnkit_build::Target;
 use rnkit_inspect_protocol::{Call, REQUEST_LIMIT, Reply};
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 const INDEX: &str = include_str!("index.html");
 const CSS: &str = include_str!("panel.css");
 const SCRIPT: &str = include_str!("panel.js");
-const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
 fn answer(req: Request, status: u16, content_type: &str, body: &str) {
     let mut response = Response::from_string(body).with_status_code(StatusCode(status));
@@ -40,8 +44,56 @@ struct Panel {
     origin: String,
     key: String,
     client: Inspector,
+    root: PathBuf,
+    notes: PathBuf,
+}
+/// The most that all notes of one session can hold.
+const NOTES: usize = 64 * 1024;
+
+/// A Rust file of the app itself. A link or `..` cannot lead out of `src`.
+fn source(root: &Path, file: &str) -> Option<String> {
+    if !file.starts_with("src/") || !file.ends_with(".rs") {
+        return None;
+    }
+    let inside = root.join("src").canonicalize().ok()?;
+    let path = root.join(file).canonicalize().ok()?;
+    let small = path.metadata().ok()?.len() <= 2 << 20;
+    (path.starts_with(inside) && small)
+        .then(|| std::fs::read_to_string(path).ok())
+        .flatten()
 }
 impl Panel {
+    /// What the page asks of this process and not of the app.
+    fn local(&self, path: &str, body: &[u8]) -> Option<serde_json::Value> {
+        let value: serde_json::Value = serde_json::from_slice(body).ok()?;
+        match path {
+            "/about" => {
+                let manifest = std::fs::read_to_string(self.root.join("Cargo.toml")).ok()?;
+                let name = manifest
+                    .lines()
+                    .find_map(|line| line.trim().strip_prefix("name"))?
+                    .trim_start_matches([' ', '='])
+                    .trim_matches([' ', '"', '\'']);
+                Some(serde_json::json!({"name": name}))
+            }
+            "/source" => {
+                let text = source(&self.root, value["file"].as_str()?)?;
+                Some(serde_json::json!({"text": text}))
+            }
+            // An AI assistant reads the notes from here, through `rnkit mcp`.
+            "/notes" => {
+                let notes = value["notes"].as_array()?;
+                let done = if notes.is_empty() {
+                    let _ = std::fs::remove_file(&self.notes);
+                    Ok(())
+                } else {
+                    std::fs::write(&self.notes, serde_json::to_vec(notes).ok()?)
+                };
+                done.ok().map(|()| serde_json::json!({}))
+            }
+            _ => None,
+        }
+    }
     fn serve(&self, mut req: Request) {
         if single(&req, "Host") != Some(self.host.as_str()) {
             return reject(req, 403);
@@ -50,29 +102,41 @@ impl Panel {
             let (kind, body) = match req.url() {
                 "/" => ("text/html;charset=utf-8", INDEX),
                 "/panel.js" => ("text/javascript;charset=utf-8", SCRIPT),
-                "/base.js" => ("text/javascript;charset=utf-8", include_str!("base.js")),
-                "/trace.js" => ("text/javascript;charset=utf-8", include_str!("trace.js")),
+                "/app.js" => ("text/javascript;charset=utf-8", include_str!("app.js")),
                 "/panel.css" => ("text/css;charset=utf-8", CSS),
                 "/favicon.ico" => return reject(req, 204),
                 _ => return reject(req, 404),
             };
             return answer(req, 200, kind, body);
         }
-        if req.method() != &Method::Post || req.url() != "/rpc" {
+        let path = req.url().to_owned();
+        let local = matches!(path.as_str(), "/about" | "/source" | "/notes");
+        if req.method() != &Method::Post || !(local || path == "/rpc") {
             return reject(req, 405);
         }
+        let limit = if path == "/notes" {
+            NOTES
+        } else {
+            REQUEST_LIMIT
+        };
         if single(&req, "Origin") != Some(self.origin.as_str())
             || single(&req, "X-Rnkit-Panel") != Some(self.key.as_str())
             || single(&req, "Content-Type") != Some("application/json")
         {
             return reject(req, 403);
         }
-        let Some(size) = req.body_length().filter(|n| *n > 0 && *n <= REQUEST_LIMIT) else {
+        let Some(size) = req.body_length().filter(|n| *n > 0 && *n <= limit) else {
             return reject(req, 413);
         };
         let mut body = vec![0; size];
         if req.as_reader().read_exact(&mut body).is_err() {
             return reject(req, 400);
+        }
+        if local {
+            return match self.local(&path, &body) {
+                Some(value) => answer(req, 200, "application/json", &value.to_string()),
+                None => reject(req, 404),
+            };
         }
         let reply = match Call::decode(&body) {
             Ok(call) => match self.client.request(&call) {
@@ -112,6 +176,12 @@ impl Served {
             origin,
             key,
             client,
+            notes: crate::notes_file(manifest, target)?,
+            root: manifest
+                .canonicalize()?
+                .parent()
+                .context("project root")?
+                .to_owned(),
         });
         // Reserve a second reader for assets and disconnects during a slow probe.
         let server = Arc::new(server);
@@ -161,4 +231,36 @@ pub fn devtools(manifest: &Path, target: Target, port: u16, no_open: bool) -> Re
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::source;
+    #[test]
+    fn only_rust_files_below_src_can_be_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir_all(root.join("src/screens")).unwrap();
+        std::fs::write(root.join("src/screens/home.rs"), "fn home() {}").unwrap();
+        std::fs::write(root.join("secret.rs"), "key").unwrap();
+        std::fs::write(root.join("src/key.txt"), "key").unwrap();
+        assert_eq!(
+            source(root, "src/screens/home.rs").as_deref(),
+            Some("fn home() {}")
+        );
+        for other in [
+            "secret.rs",
+            "src/../secret.rs",
+            "src/key.txt",
+            "/etc/hosts",
+            "src/none.rs",
+        ] {
+            assert_eq!(source(root, other), None, "{other}");
+        }
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(root.join("secret.rs"), root.join("src/link.rs")).unwrap();
+            assert_eq!(source(root, "src/link.rs"), None);
+        }
+    }
 }

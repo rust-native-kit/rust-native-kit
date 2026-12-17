@@ -1,15 +1,30 @@
-use super::{Registry, SESSION};
-use rnkit_inspect_protocol::{Answer, Binding, Call, Fault, METHODS, Probe, Read, Report, VERSION};
+use super::{Item, Registry, SESSION, Tree};
+use rnkit_inspect_protocol::{
+    Answer, Binding, Call, Fault, METHODS, Probe, Read, Report, VERSION, Window,
+};
 use std::ops::Bound::{Excluded, Unbounded};
 
 pub fn handle(request: Probe, build: &str) -> Answer {
     let result = if build != request.build || request.version != VERSION {
         Err(Fault::stale_run())
+    } else if let Err(fault) = request.call.validate() {
+        Err(fault)
+    } else if let Some(result) = (request.call.method != "session.open")
+        .then(|| super::screen::answer(&request.call))
+        .flatten()
+    {
+        result
     } else {
         SESSION.with_borrow_mut(|registry| registry.query(&request.call, build))
     };
     request.respond(result)
 }
+/// The interpreter has no source of randomness, and only its host asks it.
+#[cfg(rnkit_vm_guest)]
+fn token() -> Result<String, Fault> {
+    Ok("guest".into())
+}
+#[cfg(not(rnkit_vm_guest))]
 fn token() -> Result<String, Fault> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes).map_err(|_| Fault::new(-32009, "SESSION_UNAVAILABLE"))?;
@@ -32,7 +47,7 @@ fn page<'a, T: 'a, U>(
     (items, range.next().and(last))
 }
 impl Registry {
-    fn query(&mut self, call: &Call, build: &str) -> Result<Report, Fault> {
+    pub(super) fn query(&mut self, call: &Call, build: &str) -> Result<Report, Fault> {
         call.validate()?;
         let p = &call.params;
         let method = call.method.as_str();
@@ -53,18 +68,22 @@ impl Registry {
                 methods: METHODS.iter().copied().map(str::to_owned).collect(),
             });
         }
-        if Some(self.run.as_str()) != p.run.as_deref() {
+        if !cfg!(rnkit_vm_guest) && Some(self.run.as_str()) != p.run.as_deref() {
             return Err(Fault::stale_run());
         }
         let range = (Excluded(p.after.unwrap_or(0)), Unbounded);
         match method {
             "window.list" => {
-                let (windows, next) = page(self.windows.range(range), p.page(), |t| t.info.clone());
+                let (windows, next) = page(self.windows.range(range), p.page(), |t| Window {
+                    changes: self.changes,
+                    ..t.info.clone()
+                });
                 Ok(Report::Windows { windows, next })
             }
             "profile.start" => self.recorder.start(p),
             "profile.stop" => Ok(self.recorder.stop()),
             "trace.since" => self.recorder.read(p),
+            "screen.read" => self.screen(call),
             _ => {
                 let window = p.window.ok_or_else(Fault::invalid)?;
                 let tree = self.windows.get(&window).ok_or_else(Fault::stale_window)?;
@@ -99,36 +118,7 @@ impl Registry {
                 if method != "state.dependencies" {
                     return Err(Fault::denied());
                 }
-                // Cap copied edges as well as the number of properties. Both
-                // untruncated totals are part of the response.
-                let mut budget = 512;
-                let bindings = item
-                    .bindings
-                    .iter()
-                    .take(128)
-                    .filter_map(|&id| {
-                        let prop = tree.bindings.get(&id)?;
-                        let n = prop.keys.len().min(budget);
-                        budget -= n;
-                        let reads = prop
-                            .keys
-                            .iter()
-                            .take(n)
-                            .map(|key| Read {
-                                state: format!("{key:x}"),
-                                source: self.states.get(key).cloned(),
-                            })
-                            .collect();
-                        Some(Binding {
-                            id,
-                            property: prop.property.to_string(),
-                            source: prop.source.clone(),
-                            output: prop.output.map(|id| format!("{id:x}")),
-                            dependencies: prop.keys.len(),
-                            reads,
-                        })
-                    })
-                    .collect();
+                let bindings = self.bindings(tree, item, &mut 512);
                 Ok(Report::Dependencies {
                     window,
                     view,
@@ -137,5 +127,36 @@ impl Registry {
                 })
             }
         }
+    }
+
+    /// Cap the copied edges as well as the number of properties. The reply
+    /// holds both untruncated totals.
+    pub(super) fn bindings(&self, tree: &Tree, item: &Item, budget: &mut usize) -> Vec<Binding> {
+        item.bindings
+            .iter()
+            .take(128)
+            .filter_map(|&id| {
+                let prop = tree.bindings.get(&id)?;
+                let n = prop.keys.len().min(*budget);
+                *budget -= n;
+                let reads = prop
+                    .keys
+                    .iter()
+                    .take(n)
+                    .map(|key| Read {
+                        state: format!("{key:x}"),
+                        source: self.states.get(key).cloned(),
+                    })
+                    .collect();
+                Some(Binding {
+                    id,
+                    property: prop.property.to_string(),
+                    source: prop.source.clone(),
+                    output: prop.output.map(|id| format!("{id:x}")),
+                    dependencies: prop.keys.len(),
+                    reads,
+                })
+            })
+            .collect()
     }
 }

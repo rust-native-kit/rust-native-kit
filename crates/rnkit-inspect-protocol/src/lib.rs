@@ -1,8 +1,9 @@
 //! The app and local tools share one typed, read-only diagnostic interface.
-//! No text values, keystrokes, list keys, pointers or arbitrary selectors cross it.
+//! Only `screen.read` and `screen.image` carry what the screen shows. No raw
+//! pointers, paths outside the project or arbitrary selectors cross it.
 use serde::{Deserialize, Serialize};
 
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 pub const REQUEST_LIMIT: usize = 8 * 1024;
 pub const REPLY_LIMIT: usize = 512 * 1024;
 pub const PAGE: u16 = 128;
@@ -17,7 +18,14 @@ pub const METHODS: &[&str] = &[
     "profile.start",
     "profile.stop",
     "trace.since",
+    "screen.read",
+    "screen.image",
+    "input.press",
+    "input.edit",
+    "input.adjust",
 ];
+/// The longest text that a tool can put in a field.
+pub const TEXT_LIMIT: usize = 2000;
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Params {
@@ -37,6 +45,10 @@ pub struct Params {
     pub capacity: Option<u16>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<u16>,
 }
 impl Params {
     pub fn page(&self) -> usize {
@@ -79,8 +91,12 @@ impl Call {
             return Err(Fault::new(-32601, "METHOD_NOT_FOUND"));
         }
         let open = self.method == "session.open";
-        let tree = self.method == "tree.snapshot";
-        let one = matches!(self.method.as_str(), "view.inspect" | "state.dependencies");
+        let tree = matches!(self.method.as_str(), "tree.snapshot" | "screen.read");
+        let image = self.method == "screen.image";
+        let one = matches!(
+            self.method.as_str(),
+            "view.inspect" | "state.dependencies" | "input.press" | "input.edit" | "input.adjust"
+        );
         let pages = tree || matches!(self.method.as_str(), "window.list" | "trace.since");
         let start = self.method == "profile.start";
         if (open && *p != Params::default())
@@ -88,7 +104,10 @@ impl Call {
                 && p.run
                     .as_deref()
                     .is_none_or(|s| s.is_empty() || s.len() > 80))
-            || ((tree || one) != p.window.is_some())
+            || ((tree || one || image) != p.window.is_some())
+            || ((self.method == "input.edit") != p.text.is_some())
+            || ((self.method == "input.adjust") != p.value.is_some())
+            || p.text.as_ref().is_some_and(|text| text.len() > TEXT_LIMIT)
             || (one != p.view.is_some())
             || (!pages && (p.after.is_some() || p.limit.is_some()))
             || (!start && (p.duration_ms.is_some() || p.capacity.is_some()))
@@ -159,11 +178,19 @@ impl Fault {
     pub fn denied() -> Self {
         Self::new(-32005, "PERMISSION_DENIED")
     }
+    /// The host is still drawing the picture. Ask again in a moment.
+    pub fn pending() -> Self {
+        Self::new(-32014, "IMAGE_PENDING")
+    }
+    /// This host cannot draw one. The tool can still show the views.
+    pub fn no_image() -> Self {
+        Self::new(-32015, "IMAGE_UNSUPPORTED")
+    }
     pub fn too_large() -> Self {
         Self::new(-32006, "RESPONSE_TOO_LARGE")
     }
 }
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Reply {
     pub jsonrpc: String,
@@ -217,6 +244,9 @@ pub struct Window {
     pub bindings: usize,
     pub subscriptions: usize,
     pub embedded: bool,
+    /// Grows with every value that the app writes to the screen.
+    #[serde(default)]
+    pub changes: u64,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -237,6 +267,64 @@ pub struct Node {
     pub callsite: Option<Location>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub native: Option<String>,
+}
+/// What one view shows. A value that the app never set is absent.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Look {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    /// The name for a screen reader, when the app gives one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The identifier that a UI test uses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub test_id: Option<String>,
+    /// Colors are 0xRRGGBB.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background: Option<u32>,
+    /// Both ends and the direction.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gradient: Option<(u32, u32, u8)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub foreground: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border: Option<(u16, u32)>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub radius: u16,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub elevation: u16,
+    /// Top, end, bottom and start.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub padding: Option<[u16; 4]>,
+    #[serde(skip_serializing_if = "is_zero")]
+    pub gap: u16,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_size: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub font_weight: Option<u16>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    /// The position of a switch, slider, checkbox or picker.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<u16>,
+}
+fn is_zero(value: &u16) -> bool {
+    *value == 0
+}
+/// A view with its place on the screen, in logical units from the top left.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub node: Node,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rect: Option<[f32; 4]>,
+    #[serde(default)]
+    pub look: Look,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub bindings: Vec<Binding>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -345,7 +433,7 @@ pub struct Profile {
     pub dropped: u64,
     pub counts: Counts,
 }
-#[derive(Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Report {
     Session {
@@ -388,6 +476,23 @@ pub enum Report {
         next: Option<u64>,
         gap: Option<u64>,
     },
+    Screen {
+        window: u64,
+        revision: u64,
+        width: f32,
+        height: f32,
+        parts: Vec<Part>,
+        next: Option<u64>,
+    },
+    /// A JPEG or PNG of the whole window in base64.
+    Image {
+        window: u64,
+        format: String,
+        data: String,
+    },
+    Pressed {},
+    Edited {},
+    Adjusted {},
 }
 impl Report {
     pub fn method(&self) -> &'static str {
@@ -400,6 +505,11 @@ impl Report {
             Self::Started { .. } => "profile.start",
             Self::Stopped { .. } => "profile.stop",
             Self::Trace { .. } => "trace.since",
+            Self::Screen { .. } => "screen.read",
+            Self::Image { .. } => "screen.image",
+            Self::Pressed {} => "input.press",
+            Self::Edited {} => "input.edit",
+            Self::Adjusted {} => "input.adjust",
         }
     }
 }
@@ -473,7 +583,7 @@ mod tests {
         );
         assert_eq!(Call::decode(b"{").unwrap_err().code, -32700);
         assert_eq!(
-            Call::new(2, "input.press", Params::default())
+            Call::new(2, "input.unknown", Params::default())
                 .validate()
                 .unwrap_err()
                 .code,
