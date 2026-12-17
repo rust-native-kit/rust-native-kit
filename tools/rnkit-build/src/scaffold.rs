@@ -319,13 +319,18 @@ impl Init<'_> {
                 .into_bytes(),
         ));
         if self.ai {
-            files.push((
-                "AGENTS.md".into(),
-                starter
+            let guide = crate::assistant::guide(
+                &starter
                     .guide(include_str!("../templates/ai.md"))
-                    .replace("__NAME__", name)
-                    .into_bytes(),
-            ));
+                    .replace("__NAME__", name),
+            );
+            let all = std::iter::once(("AGENTS.md", guide)).chain(crate::assistant::new_files());
+            for (path, text) in all {
+                // Someone can have such a file before the app exists.
+                if !directory.join(path).exists() {
+                    files.push((path.into(), text.into_bytes()));
+                }
+            }
         }
         files.extend(host_files(self.targets, name));
         check_conflicts(&directory, &files, &["Cargo.toml", "Cargo.lock"])?;

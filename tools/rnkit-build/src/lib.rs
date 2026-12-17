@@ -1,10 +1,12 @@
 //! Read only the application's package.metadata.rnkit. These helpers are
 //! build tools, independent of the application runtime and target SDKs.
 mod android;
+mod assistant;
 pub use android::{
     AndroidAbi, GRADLE_VERSION, NDK_VERSION, android_environment, android_home,
     gradle_distributions, gradle_executable, java_home,
 };
+pub use assistant::assistant_files;
 mod build;
 mod context;
 mod diagnostics;

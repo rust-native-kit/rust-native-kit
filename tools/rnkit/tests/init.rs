@@ -132,7 +132,7 @@ fn conflict_list_precedes_writing_and_no_reinitialization() {
         &["init", ".", "--name", "reader", "--targets", "ios", "--ai"],
         false,
     );
-    assert!(err.contains("App.swift") && err.contains("AGENTS.md"));
+    assert!(err.contains("App.swift") && !err.contains("AGENTS.md"));
     assert_eq!(
         fs::read_to_string(root.join("hosts/ios/App.swift")).unwrap(),
         "mine"
@@ -147,7 +147,9 @@ fn conflict_list_precedes_writing_and_no_reinitialization() {
     ];
     rnkit(root, &args, true);
     let app = root.join("reader");
-    assert!(!app.join("AGENTS.md").exists());
+    for file in ["AGENTS.md", "CLAUDE.md", ".mcp.json", ".cursor/mcp.json"] {
+        assert!(app.join(file).is_file(), "{file}");
+    }
     let report = rnkit(&app, &["doctor"], true);
     for name in ["iOS", "Android", "macOS", "Windows", "Web"] {
         assert!(report.lines().any(|line| line == name), "{report}");

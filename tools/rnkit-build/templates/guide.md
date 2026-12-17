@@ -25,6 +25,7 @@ __PLACES__
 - `Cargo.toml` holds the app's name, icon, images and permissions.
 - `hosts/` has a small native project for each platform.
 - `tests/ui.rs` drives the running app.
+- `AGENTS.md` teaches AI assistants how to write this app, and `.mcp.json` lets them see it while `rnkit dev` runs.
 
 ## More commands
 

@@ -93,7 +93,7 @@ dev session once after upgrading the CLI or native host.
 
 Start in a directory outside the SDK with `rnkit` on PATH. The CLI ships
 the examples and their Rust UI tests. Select one or more targets separated
-by commas. Specify `--ai` to include an AGENTS.md for the selected app.
+by commas. Each app gets an AGENTS.md for AI assistants. `--no-ai` leaves it out.
 
 Open `src/app.rs` first. Each host calls the same entry exported by
 `src/lib.rs`. Put each screen in `src/screens/`. The tabs and routing

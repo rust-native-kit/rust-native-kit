@@ -2,6 +2,7 @@ import { existsSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
+import { assistantPages } from './llms.mts'
 
 const repo = 'https://github.com/rust-native-kit/rust-native-kit'
 const base = '/rust-native-kit/'
@@ -29,6 +30,10 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ['node_modules/**'],
+  buildEnd(site) {
+    const address = `https://rust-native-kit.github.io${base}`
+    assistantPages(docs, site.outDir, address, site.site.themeConfig.sidebar)
+  },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
     ['meta', { name: 'theme-color', content: '#0B0D14' }],
@@ -73,6 +78,7 @@ export default defineConfig({
           { text: 'Create a project', link: '/start/projects' },
           { text: 'Hot reload', link: '/start/hot-reload' },
           { text: 'Run and edit an app', link: '/start/run' },
+          { text: 'Work with an AI assistant', link: '/start/ai' },
           { text: 'App settings', link: '/start/settings' }
         ]
       },

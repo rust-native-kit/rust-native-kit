@@ -27,6 +27,9 @@ features:
   - title: Over-the-air updates
     details: Send a signed fix to a released app from your own server. An update that fails is taken back by itself.
     link: /ota
+  - title: Your AI can see the app
+    details: A new app teaches assistants the kit and lets them look at the running app, press its buttons and check their own work.
+    link: /start/ai
   - title: The whole SDK within reach
     details: Place any view class of a platform in a screen, or call its SDK from Rust when the shared API is not enough.
     link: /native/

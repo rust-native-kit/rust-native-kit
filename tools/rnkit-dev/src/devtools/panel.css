@@ -133,3 +133,4 @@ textarea{flex:1;resize:none;border:0;outline:0;background:none;padding:5px 0;lin
 .try{margin-left:auto;align-self:flex-start;padding:6px 12px;border-radius:8px;background:var(--raise);font-weight:550;transition:background .15s,scale .3s var(--glide)}.try:hover{background:var(--wash);color:var(--ember)}.try:active{scale:.95}
 .drawn #planes{visibility:visible}.drawn #shot{opacity:0!important}.drawn .plane{overflow:hidden;font:500 13px/1.3 system-ui;color:#14161c}.drawn:not(.layers) .plane{pointer-events:none}
 #shot{visibility:hidden}#info.still>*{animation:none}.facts code{font:12px var(--mono);overflow:hidden;text-overflow:ellipsis}
+#linked{color:var(--soft);font-size:12px;text-align:center;animation:rise .4s var(--glide)}

@@ -1,7 +1,189 @@
 # __NAME__
 
-- Start at __ENTRY__. __INTRO__ Place screen bodies in src/screens, shared controls in src/components and route declarations in src/router. Keep hosts limited to platform setup.
-- Use rust_native::prelude and the native layout system. Preserve the user's host customizations.
-- Read `rnkit context --json` for the selected targets and source paths. Check the version in Cargo.lock. Find current signatures with `rnkit api button --common --json`.
-- Use `rnkit doctor --json` and `rnkit check --target <platform> --json` for affected hosts. Run `rnkit test --target <platform> --locked` once there is a Cargo.lock. Check real UI behavior separately.
-- Report the platforms actually tested. Never edit generated build output or commit credentials.
+A native app in Rust, made with Rust Native Kit (`rust-native-kit`, imported as `rust_native`). One codebase runs on iOS, Android, macOS, Windows and the web. It is not React, Flutter or a web view. Each view is a control of the platform.
+
+Start at `__ENTRY__`. __INTRO__
+
+## How to work here
+
+1. Look up a name before you use it. Do not guess from other frameworks.
+   `rnkit api button --common` prints the real signature, its file and an example.
+2. Edit the code in `src/`. `hosts/` holds a small native project for each platform, and rarely needs a change.
+3. Check it: `rnkit check --target web --json`, then `cargo test`.
+4. See it. While `rnkit dev` runs, use the `rnkit` MCP server or the same commands in a shell:
+
+| MCP tool | Shell | What you get |
+| --- | --- | --- |
+| `rnkit_look` | `rnkit look` | A picture of the running app and every view with its text, place, colors and line of code |
+| `rnkit_press` | `rnkit press "Save"` | Presses a button like a person, then tells what changed |
+| `rnkit_type` | `rnkit type "Email" "a@b.c"` | Puts text in a field |
+| `rnkit_set` | `rnkit set "Volume" 40` | Moves a slider, switch or picker |
+| `rnkit_logs` | `rnkit logs` | Prints of the app, panics and the result of the last reload |
+| `rnkit_notes` | `rnkit notes` | What a person marked on the screen in DevTools. Do these first |
+
+A saved file reloads the open app in about a second. Look again after each change to the screen, and say which platforms you really saw. If no session runs, ask the person to start `rnkit dev web`.
+
+## A screen
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+pub fn counter() -> impl View {
+    let count = state(|| 0);
+    col! {
+        text(move || format!("{} taps", count.get())).font_size(28).bold(),
+        button("Add")
+            .background(Color::rgb(40, 84, 220))
+            .foreground(Color::WHITE)
+            .radius(14)
+            .on_press(move || count.inc()),
+    }
+    .gap(16)
+    .padding(24)
+}
+```
+
+- `#[screen]` is a page. `#[component]` is a reusable part with state of its own. Both return `impl View`. A plain `fn` can return a view too.
+- The function runs **once**, when the view appears. It does not run again when state changes.
+- So a value that changes goes in a closure: `text(move || count.get().to_string())`. `text(count.get().to_string())` shows the first value forever. This is the most common mistake.
+- `State` is `Copy`. Use it in many closures with `move` and no `clone()`.
+
+## State
+
+| Need | Write |
+| --- | --- |
+| Local value | `let n = state(\|\| 0);` then `n.get()`, `n.set(1)`, `n.update(\|v\| *v += 1)` |
+| Read a large value | `items.with(\|list\| list.len())` |
+| Value made from others | `let total = derived(move \|\| a.get() + b.get());` |
+| Run code on a change | `effect(move \|\| { let id = selected.get(); ... });` |
+| Shared by several screens | `#[model] struct Cart { items: Vec<Item> }`, then `let cart = model::<Cart>();` and `cart.items.get()` |
+| Keep it after a restart | `device::storage::save(key, text)` and `device::storage::load(key, move \|text\| ...)` |
+
+Finish a `with` before you write the same state.
+
+## Layout
+
+- `col! { a, b }` from top to bottom, `row! { a, b }` along the line, `stack! { back, front }` on top of each other. Children end with a comma.
+- `.gap(12)` between children. `.padding(16)`, `.padding_x(16)`, `.padding_y(8)` inside.
+- Children sit in the middle. Use `.align(Align::Start)` to move them to the start.
+- `.width(200)`, `.height(48)`, `.size(40)`. `.fill()`, `.fill_width()` and `.fill_height()` take the space of the parent. `.grow(1)` shares the rest of a row or column. `spacer()` pushes apart.
+- Long text needs `.lines(0)` and a width, or it stays on one line.
+- A long page goes in `scroll_view(col! { ... })`. A long list goes in `list(...)`.
+- Sizes are whole logical units, the same on every platform. Numbers are integers: `.padding(16)`, not `16.0`.
+
+## Look
+
+- Nothing is drawn unless you set it. `.background(color)`, `.foreground(color)`, `.border(1, color)`, `.radius(12)`, `.elevation(4)`, `.gradient(...)`, `.clip()`.
+- `Color::rgb(40, 84, 220)`, `Color::WHITE`. A color that follows light and dark: `Token::new(light, dark)`.
+- Text: `.font_size(17)`, `.bold()`, `.lines(0)`. A text has no padding, background or corners of its own. Put it in a stack: `col! { text("New") }.padding(8).background(color).radius(8)`.
+- Keep colors and sizes of the app in one file, such as `src/theme.rs`.
+
+## Buttons, icons and images
+
+```rust
+use rust_native::prelude::*;
+
+#[component]
+pub fn save(done: State<bool>) -> impl View {
+    button(row! { icon("assets/logo.png").size(20), text("Save") }.gap(8))
+        .background(Color::rgb(40, 84, 220))
+        .foreground(Color::WHITE)
+        .radius(12)
+        .pressed(|style| style.scale(0.97))
+        .enabled(move || !done.get())
+        .on_press(move || done.set(true))
+}
+```
+
+- `button` takes text, `icon(...)` or any view. There is no separate icon button. The content follows the `foreground` of the button.
+- A button without text needs `.label("Save")` for screen readers and for tests.
+- A button cannot hold another button, a field or a scroll view.
+- `image("assets/photo.jpg")` and `icon("assets/name.png")`. List each file under `images` in `[package.metadata.rnkit.app]` in Cargo.toml, or it stays empty. An icon uses only the shape of the file, so give it a transparent background.
+
+## Input
+
+`text_field().placeholder("Email").value(email)` binds a `State<String>`. `text_area()` has several lines. `switch("Sound").value(on)`, `slider("Volume").range(0..=100).value(volume)` and `checkbox("Agree").value(agreed)` take the state in `.value`. `select("City", ["Seoul", "Busan"], index)`, `date_picker("Day", day)` and `time_picker("Time", time)` take it as the last argument. They are the controls of the platform. Do not build your own.
+
+## Moving between screens
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+pub fn home() -> impl View {
+    let nav = navigation();
+    button("Open").on_press(move || nav.push(detail(7)).title("Detail"))
+}
+
+#[screen]
+fn detail(id: u32) -> impl View {
+    let nav = navigation();
+    col! {
+        text(format!("Item {id}")),
+        button("Back").on_press(move || nav.back()),
+    }
+}
+```
+
+- The app root holds `tabs()` or `navigation_stack(home())`. A screen gets its own `navigation()`.
+- `nav.present(sheet(screen()))` and `modal(screen())` open above the page.
+- The system back gesture, the Back key and browser history work by themselves.
+
+## Content that comes and goes
+
+`when(move || open.get(), || panel())` shows a view while the condition holds. `keyed(move || kind.get(), |kind| ...)` makes the content again when its key changes, which loses its state. Use `keyed` only if the structure changes. For a new color, size or text use a closure on the property.
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+pub fn names() -> impl View {
+    list(vec![(1_u64, "Ada"), (2, "Grace"), (3, "Linus")])
+        .key(|(id, _)| *id)
+        .render(|(_, name)| row! { text(*name) }.padding(16))
+}
+```
+
+The key of a row is a `u64` that stays with the item.
+
+## Motion
+
+`.animation(Animation::spring())` on a view animates the `opacity`, `scale`, `rotation`, `offset_x` and `offset_y` you bind with closures. `Animation::ease_out()` with `.duration_ms(200)` has no bounce.
+
+## Device
+
+`device::clipboard::copy`, `device::share`, `device::open_link`, `device::toast`, `device::notify`, `device::locate`, `device::take_photo` and more. Name each permission in Cargo.toml under `[package.metadata.rnkit.app]`, not in the native project.
+
+## Async work
+
+Call `task(async move { ... })` in an event. It ends with its screen. `latest()` keeps only the newest request. Never block the UI thread. Move heavy work to a `#[worker]` function and `compute`.
+
+## Tests
+
+```rust
+use rnkit_test::TestRenderer;
+use rust_native::{Runtime, prelude::*};
+
+#[test]
+fn a_press_adds_one() {
+    #[screen]
+    fn page() -> impl View {
+        let count = state(|| 0);
+        button(move || format!("{}", count.get())).on_press(move || count.inc())
+    }
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(page());
+    let button = ui.renderer().buttons("0").next().unwrap();
+    ui.press(button);
+    assert!(ui.renderer().buttons("1").next().is_some());
+}
+```
+
+## Rules
+
+- Use what the kit has before you write a control yourself.
+- Change only what was asked. Keep the native files of the person.
+- Never edit files under `target/`, and never commit keys.
+
+More: https://rust-native-kit.github.io/rust-native-kit/llms.txt

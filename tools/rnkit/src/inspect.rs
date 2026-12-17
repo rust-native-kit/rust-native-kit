@@ -85,7 +85,7 @@ impl Options {
                     && self.duration_ms.is_none(),
                 "Pass parameters in each JSON-RPC request"
             );
-            return super::stdio::serve(manifest, target, false);
+            return super::stdio::serve(manifest, target);
         }
         let target = super::operations::select(&Project::read(manifest)?, self.target)?;
         let client = Inspector::connect(manifest, target)?;

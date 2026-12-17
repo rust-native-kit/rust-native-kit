@@ -44,7 +44,7 @@ pub fn docs() -> impl View {
 }
 
 /// Opens a page of the documentation in the browser.
-fn link(title: &'static str, words: &'static str, path: &'static str) -> Pressable {
+fn link(title: &'static str, words: &'static str, path: &'static str) -> Button {
     let face = row! {
         col! {
             text(title).font_size(17).bold().foreground(INK),

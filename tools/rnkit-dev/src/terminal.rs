@@ -70,6 +70,49 @@ fn lines(text: &str) {
     }
 }
 
+/// What another program can read about this session: the prints of the app and
+/// the result of each reload.
+static LOG: Mutex<Option<(std::path::PathBuf, std::fs::File, u64)>> = Mutex::new(None);
+const LOG_LIMIT: u64 = 512 * 1024;
+
+pub(crate) fn log_to(path: std::path::PathBuf) -> std::io::Result<()> {
+    let file = std::fs::File::create(&path)?;
+    *LOG.lock().unwrap_or_else(|e| e.into_inner()) = Some((path, file, 0));
+    Ok(())
+}
+pub(crate) fn record(text: &str) {
+    let mut log = LOG.lock().unwrap_or_else(|e| e.into_inner());
+    let Some((path, file, size)) = &mut *log else {
+        return;
+    };
+    if *size > LOG_LIMIT {
+        let Ok(new) = std::fs::File::create(&*path) else {
+            return;
+        };
+        (*file, *size) = (new, 0);
+    }
+    if writeln!(file, "{text}").is_ok() {
+        *size += text.len() as u64 + 1;
+    }
+}
+/// Print a message of this session and keep it for other programs.
+macro_rules! note {
+    ($($text:tt)*) => {{
+        let text = format!($($text)*);
+        println!("{text}");
+        $crate::terminal::record(&text);
+    }};
+}
+/// The same for a problem.
+macro_rules! problem {
+    ($($text:tt)*) => {{
+        let text = format!($($text)*);
+        eprintln!("{text}");
+        $crate::terminal::record(&text);
+    }};
+}
+pub(crate) use {note, problem};
+
 /// Messages of a build tool, as it wrote them.
 pub(crate) fn tool(line: &str) {
     lines(line);
@@ -136,6 +179,7 @@ pub(crate) fn app(text: &str) {
             Some(root) => line.replace(root.as_str(), ""),
             None => line,
         };
+        record(&format!("app | {line}"));
         let failed = line.contains("panicked at ") || line.contains("FATAL EXCEPTION");
         let line = if failed { paint("31", &line) } else { line };
         lines(&format!("{} {line}", dim("app |")));

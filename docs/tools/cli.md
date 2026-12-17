@@ -9,6 +9,11 @@
 | `rnkit run ios` | Runs the app once |
 | `rnkit build ios` | Builds a release |
 | `rnkit test` | Runs tests |
+| `rnkit devtools` | Opens [DevTools](../devtools.md) for the running app |
+| `rnkit look` | Lists what the running app shows. `--picture screen.jpg` saves a picture |
+| `rnkit press "Save"` | Presses a button of the running app and tells what changed |
+| `rnkit logs` | Shows what the running app printed |
+| `rnkit ai` | Prepares the app for [AI assistants](../start/ai.md) |
 | `rnkit target add web` | Adds a platform to an app |
 | `rnkit upgrade` | Updates the CLI and the kit version of the app together |
 | `rnkit clean` | Shows what build output takes up, then deletes it after a question |

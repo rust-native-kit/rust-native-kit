@@ -176,7 +176,7 @@ impl Served {
             origin,
             key,
             client,
-            notes: crate::notes_file(manifest, target)?,
+            notes: crate::session_file(manifest, target, "notes.json")?,
             root: manifest
                 .canonicalize()?
                 .parent()

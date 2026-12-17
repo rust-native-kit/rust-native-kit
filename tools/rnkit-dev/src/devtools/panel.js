@@ -209,6 +209,7 @@ function showNotes(){
   $('notes').replaceChildren(...notes.map((q,i)=>{const r=el('div','nt'),b=el('button'),x=el('button','x');b.type=x.type='button';b.append(q.text,el('small','',short(label(all.get(q.id)||q.was),34)));b.onclick=()=>choose(q.id);x.append(icon('close'));x.setAttribute('aria-label','Remove note');x.onclick=()=>{notes.splice(i,1);showNotes();saved();};r.append(el('b','',i+1),b,x);return r;}));
   $('pins').replaceChildren(...notes.map((q,i)=>{const at=rect(q.id),r=clip(at||[0,0,0,0]),p=el('button','pin',i+1);p.hidden=!at;p.style.left=r[0]+r[2]+'px';p.style.top=r[1]+'px';if(i<notes.length-1)p.style.animation='none';p.title=q.text;p.onclick=()=>choose(q.id);return p;}));
   document.querySelector('#hand .a').textContent=notes.length>1?`Copy ${notes.length} notes for AI`:'Copy for AI';
+  $('linked').hidden=!notes.length;
 }
 function describe(id,note,i){
   const n=all.get(id)||notes.find(q=>q.id===id)?.was,r=rect(id)||n.r,out=[`${i}. ${n.c?`Component \`${n.c}\``:`${NAMES[n.k]||n.k}${n.t?` "${short(n.t,60)}"`:''}`}${n.src?` at ${n.src.file}:${n.src.line}`:''}`];let c=n;while(c&&!c.c)c=all.get(c.p);

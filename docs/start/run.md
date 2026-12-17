@@ -81,17 +81,8 @@ Compatible guest swaps can retain a selected tab, detail route, supported screen
 
 The bridge handles styled content, buttons with content, packaged images, window metrics, text editing, levels, scrolling, navigation and a subset of list operations. See [state identity, build requirements and limits](../../vm/README.md#local-macos-preview).
 
-## Inspect an app and trace updates
+## Look inside the app
 
-Keep `rnkit dev` running, open the app, and use another terminal in the same project.
+Press `d` to open [DevTools](../devtools.md): click a view on the live screen to see its size, colors, state and line of code.
 
-```sh
-rnkit devtools --target web
-rnkit inspect --target web tree
-rnkit inspect --target web start
-# Press a button in the app.
-rnkit inspect --target web stop
-rnkit inspect --target web trace
-```
-
-Use the same target as the app. The local panel shows mounted instances, native controls, Rust source locations, subscriptions and a bounded recording. Look for repeated work, merged writes and skipped updates. An editor can use `rnkit inspect rpc` and an MCP client can use `rnkit mcp` with the same `--target`. Read the [DevTools guide](../devtools.md) for access, privacy, limitations and examples.
+In a shell, `rnkit look` lists what the app shows, and `rnkit press "Save"` presses a button. An [AI assistant](ai.md) uses the same tools.

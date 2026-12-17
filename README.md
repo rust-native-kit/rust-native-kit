@@ -54,6 +54,7 @@ pub fn counter() -> impl View {
 - **Over-the-air updates.** Send a signed fix to a released app from your own server.
 - **Small updates.** A change in state updates only the properties that read it.
 - **The whole SDK within reach.** Place any platform view in a screen and call its API from Rust.
+- **Made for AI assistants too.** A new app brings a guide for them, and tools to see the running app, press its buttons and read what changed.
 - **One test for every platform.** Write a UI scenario in Rust and run it against the real app.
 
 ## Quick start
@@ -72,6 +73,10 @@ The [quick start](https://rust-native-kit.github.io/rust-native-kit/start/quick-
 ## Hot reload
 
 Keep `rnkit dev` running and save a file. A new color, text or size appears without compiling. After a change to the code, the open app takes the new code and keeps simple state, the open screen and the scroll position. [How hot reload works](https://rust-native-kit.github.io/rust-native-kit/start/hot-reload)
+
+## DevTools
+
+Press `d` in the terminal of `rnkit dev`. Pick a view on the live screen to see its size, colors, state and line of code, replay what a press changed, and spread the layers apart. Write a note on a view and hand it to your AI assistant. [Open DevTools](https://rust-native-kit.github.io/rust-native-kit/devtools)
 
 ## Over-the-air updates
 

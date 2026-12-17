@@ -3,6 +3,7 @@ use clap::{Parser, Subcommand};
 use rnkit_build::{Project, Target};
 use std::path::PathBuf;
 
+mod agent;
 mod api;
 mod compare;
 mod doctor;
@@ -40,11 +41,16 @@ enum Command {
     },
     /// Inspect trees, dependencies and bounded traces of a running rnkit dev session.
     Inspect(inspect::Options),
-    /// Serve read-only inspector tools to a local MCP client over stdin/stdout.
+    /// Serve tools for a coding assistant (MCP) over stdin and stdout.
     Mcp {
+        /// By default, the app that runs.
         #[arg(long)]
-        target: Target,
+        target: Option<Target>,
     },
+    #[command(flatten)]
+    Agent(agent::Action),
+    /// Add the guide and the tools for coding assistants to this project.
+    Ai,
     /// Open the local inspector and update timeline for a running dev session.
     Devtools {
         #[arg(long)]
@@ -125,8 +131,11 @@ enum Command {
         /// One of the apps that the kit's own checks use.
         #[arg(long, hide = true)]
         example: Option<rnkit_build::Starter>,
-        /// Add an AGENTS.md for coding assistants.
+        /// Leave out AGENTS.md and the connection for coding assistants.
         #[arg(long)]
+        no_ai: bool,
+        /// The default. Kept for scripts that name it.
+        #[arg(long, hide = true, conflicts_with = "no_ai")]
         ai: bool,
         /// SDK checkout to reference from the new Cargo workspace.
         #[arg(long)]
@@ -380,7 +389,13 @@ fn run(cli: Cli) -> Result<()> {
             }
         }
         Command::Inspect(options) => options.execute(&cli.manifest_path)?,
-        Command::Mcp { target } => stdio::serve(&cli.manifest_path, target, true)?,
+        Command::Mcp { target } => stdio::assistant(&cli.manifest_path, target)?,
+        Command::Agent(action) => action.run(&cli.manifest_path)?,
+        Command::Ai => {
+            for file in rnkit_build::assistant_files(&cli.manifest_path)? {
+                println!("{file}");
+            }
+        }
         Command::Devtools {
             target,
             port,
@@ -505,17 +520,18 @@ fn run(cli: Cli) -> Result<()> {
             directory,
             name,
             targets,
-            ai,
+            no_ai,
+            ai: _,
             example,
             kit_path,
             registry,
         } => {
             use Target::*;
             let example = example.unwrap_or_default();
-            let (targets, ai) = if targets.is_empty() {
-                select::select(&[Ios, Android, Macos, Windows, Web], true, ai)?
+            let targets = if targets.is_empty() {
+                select::select(&[Ios, Android, Macos, Windows, Web], true)?
             } else {
-                (targets, ai)
+                targets
             };
             let kit = if registry {
                 None
@@ -528,7 +544,7 @@ fn run(cli: Cli) -> Result<()> {
                 name: name.as_deref(),
                 targets: &targets,
                 kit: kit.as_deref(),
-                ai,
+                ai: !no_ai,
             };
             let path = init.create_with(example)?;
             let first = init.first_build()?;

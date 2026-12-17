@@ -1,23 +1,50 @@
-# Inspect a running app
+# DevTools
 
-Press `d` in the terminal of `rnkit dev`. From another terminal, run `rnkit devtools --target web` in the same app. Replace `web` with `macos`, `ios`, `android` or `windows` to inspect a native host. The inspector UI runs in a local browser for each target.
+See the running app, find the code behind each view and hand changes to an AI assistant.
 
-For a macOS VM session, wait for `VM ready` and run `rnkit inspect --target macos windows` from the same app. The process ID printed by the CLI stays the same during a successful guest swap. Refresh the tree after a structural edit. The inspector sees host controls, but guest-side bindings and subscriptions may be absent.
+Press `d` in the terminal of `rnkit dev`. From another terminal, run `rnkit devtools` in the same app. DevTools opens in a browser and follows the app on every platform, a real phone included.
 
-## Follow a change
+## Pick a view
 
-1. Pick the reader's text node in the tree. Check its component, the native class, the declaration and the state read by its text binding. Two instances of the same component have separate IDs.
-2. Start a recording. Move to the next page in the app, then stop the recording.
-3. Follow the input and writes to the scheduled bindings. A second write can reuse a scheduled calculation. An unchanged result can skip the renderer call. Compare the counters with the number of controls created and removed.
-4. Copy the location to find the declaration in the app. Refresh the tree if the app has mounted another screen. A rebuild gives you a new run ID, even if a small piece of state was restored.
+Move over the picture of the app and click. A frame shows the size of the view and the distance to what surrounds it. Padding is green and gaps are purple. Double-click to zoom in, and press `0` to see the whole screen again.
 
-A component can also own `effect` and `derived` bindings. Select the component to see them. A derived binding has an `output` state ID. Match it against a control’s reads to follow an update through the shared calculation. Model computations belong to the window root and can outlive the first component that asked for them.
+The right side shows:
 
-A source location refers to the compiled source. Some helpers, external packages and native children have no location in the local project. A component can own multiple native children. `parent` describes the logical hierarchy, `control_parent` the host hierarchy. State identifiers are opaque strings. Live-editable literals may contribute development-only bindings.
+- **Size and padding** as a box.
+- **Look**: colors, corners, border, font. Click a color to copy it as Rust.
+- **State it follows**. Point at a name to see every view that follows the same state.
+- **Code**: the line that made the view.
+- **Press** runs the action of a button in the app.
 
-The trace measures work inside the Rust UI runtime. Its **apply** event records a property handed to a renderer. OS layout, display presentation and input-to-photon latency require platform instrumentation. Action IDs link synchronous work within a handled input. A later asynchronous update can have no action ID.
+The left side lists what is on the screen. Rows and columns that only hold one view stay hidden until you turn on **Show layout wrappers**.
 
-## Use the CLI
+## Replay a press
+
+Press something in the app. It appears under **Recent presses**. Click it to see the screen before and after, with a flash on each view that changed, and to read how many properties were updated and how many views were made again.
+
+## See the layers
+
+Press `L` to spread the screen apart. Drag to turn it. This shows what lies on top of what.
+
+## Give it to an AI
+
+Pick a view, write what should change and press Enter. A number marks the place. Add as many notes as you like. **Copy for AI** copies them with the place in the code, the current values and the state behind each view.
+
+An assistant that is [connected to the app](start/ai.md) reads the notes by itself. Tell it "see my notes".
+
+## Keys
+
+| Key | What it does |
+| --- | --- |
+| Arrow keys | Move through the list |
+| `Esc` | Select what surrounds the view |
+| `F` | Zoom to the view |
+| `0` | Show the whole screen |
+| `L`, `V` | Layers, and back to the screen |
+| `N` | Write a note |
+| `/` | Find a view |
+
+## Read the raw data
 
 ```sh
 rnkit inspect --target web session --json
@@ -46,7 +73,7 @@ Start `rnkit inspect rpc --target web` from the project and exchange UTF-8 [JSON
 {"jsonrpc":"2.0","id":1,"method":"session.open","params":{}}
 ```
 
-Use the returned `result.run` on all further calls. Protocol version 1 exposes these methods.
+Use the returned `result.run` on all further calls. Protocol version 2 has these methods.
 
 | Method | Required parameters | Optional parameters |
 | --- | --- | --- |
@@ -58,33 +85,19 @@ Use the returned `result.run` on all further calls. Protocol version 1 exposes t
 | `profile.start` | run | duration_ms, capacity |
 | `profile.stop` | run | none |
 | `trace.since` | run | after, limit |
+| `screen.read` | run, window | after, limit, revision |
+| `screen.image` | run, window | none |
+| `input.press` | run, window, view | none |
+| `input.edit` | run, window, view, text | none |
+| `input.adjust` | run, window, view, value | none |
 
-Use a page size of 1–128. Pass a non-null `next` as the next page's `after`. For a tree, also pass the revision from the first response. Discard partial pages on `STALE_SNAPSHOT`. Refresh the relevant window or instance on `STALE_VIEW` or `STALE_WINDOW`. On `STALE_RUN`, start again with `session.open`. A dependency report includes totals and up to 128 bindings and 512 edges. Check totals before concluding that all reads have been listed. See the [wire types](../crates/rnkit-inspect-protocol/src/lib.rs) and [client test](../tools/rnkit/check-stdio.cjs).
-
-## AI integration
-
-Configure an [MCP stdio client](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio) to launch `rnkit` with arguments `["mcp", "--target", "web"]` in the project directory. The [tool list](../tools/rnkit/src/stdio/tools.rs) contains eight read-only calls. Two work even when the app is closed.
-
-- `rnkit_context` returns selected targets, the SDK versions in Cargo.lock and relative project paths. The host listing is restricted to the configured platform.
-- `rnkit_api` accepts a `query`, an optional `scope` of `common` or `native`, and bounded `limit` and `offset` values. Pass `simulator: true` for iOS native tables. A native search needs the installed SDK tables. Both calls use the project and target chosen when starting the server. Neither accepts arbitrary paths.
-
-Inspect `lock.status` before using suggestions. The local tools read the current lock on each call without executing Cargo. The values `matching`, `mismatch` and `multiple` compare the locked versions of `rust-native-kit` with the CLI package version. A missing lock or dependency is `unknown`. If a lock is unreadable, context fails and API discovery can still report `unreadable` for a recognized app. Outside an app the API response omits `lock`. A matching version cannot verify a local checkout's contents.
-
-A search with zero hits may include `suggestions`. Each candidate refers to an indexed declaration. Query its name to obtain the signature, feature requirements and platform details before using it. SDK hints still have unverified runtime status.
-
-Start the app with `rnkit dev` for the remaining six calls.
-
-- Start with `rnkit_session`, `rnkit_windows`, then `rnkit_tree`.
-- Select an instance with `rnkit_view` and follow `rnkit_dependencies`.
-- Read an existing recording with `rnkit_trace`. The developer controls recording in DevTools or the CLI.
-
-The bridge supports the [2026-07-28 protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning) and [initialization](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle) for the 2025-11-25, 2025-06-18 and 2025-03-26 versions. It exposes no build commands, arbitrary file reads, input injection or evaluation of source code.
+Use a page size of 1–128. Pass a non-null `next` as the next page's `after`. For a tree, also pass the revision from the first response. Discard partial pages on `STALE_SNAPSHOT`. Refresh the relevant window or instance on `STALE_VIEW` or `STALE_WINDOW`. On `STALE_RUN`, start again with `session.open`. A dependency report includes totals and up to 128 bindings and 512 edges. Check totals before concluding that all reads have been listed. `screen.image` can answer `IMAGE_PENDING` while a platform still draws. Ask again after a moment. Windows answers `IMAGE_UNSUPPORTED`. See the [wire types](../crates/rnkit-inspect-protocol/src/lib.rs) and [client test](../tools/rnkit/check-stdio.cjs).
 
 ## Local access
 
-The inspector and web preview bind to loopback. The optional [paired iPhone transport](sdk.md#choose-a-development-device) uses the private developer tunnel. Keep the local `target/rnkit/<target>/inspector.session` file and the temporary DevTools URL private. Stop both commands when finished. Do not expose either port through a public tunnel. Only connect tools you trust. Component names, relative source locations, native class names, timings and activity can still reveal project details.
+DevTools and the web preview listen on this computer only. The [paired iPhone transport](sdk.md#choose-a-development-device) uses the private developer tunnel. The address holds a key for one session, so do not share it, and do not open the port through a public tunnel.
 
-The diagnostic protocol omits input values, label text, keystrokes, state values, list keys, raw pointers and screenshots. Live editing and opt-in state restoration have separate data paths. Use only non-sensitive values in `dev::state`. Regular `rnkit build` and `rnkit run` do not start an inspector. Restart the development session if a device disconnects or the development host no longer answers.
+DevTools, `rnkit look` and the AI tools show what the app shows: texts, pictures, and text that you typed into a field. Use test data while you share your screen or let an assistant read the app. `rnkit build` and `rnkit run` leave all of this out.
 
 ## Reproduce the runtime measurement
 

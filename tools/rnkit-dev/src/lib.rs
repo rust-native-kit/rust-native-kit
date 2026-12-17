@@ -7,14 +7,14 @@ mod device_io;
 mod host;
 mod inspect;
 pub use inspect::Client as Inspector;
-/// Where DevTools leaves the notes about the running app.
-pub fn notes_file(manifest: &Path, target: Target) -> Result<PathBuf> {
+use terminal::{note, problem};
+/// What the app printed and how the last reloads ended.
+pub const LOG: &str = "dev.log";
+/// A file that a session leaves for other tools, such as [`LOG`].
+pub fn session_file(manifest: &Path, target: Target, name: &str) -> Result<PathBuf> {
     let root = manifest.canonicalize()?;
     let root = root.parent().context("project root")?;
-    Ok(root
-        .join("target/rnkit")
-        .join(target.name())
-        .join("notes.json"))
+    Ok(root.join("target/rnkit").join(target.name()).join(name))
 }
 /// Whether a development session of this app answers on this computer.
 pub fn is_running(manifest: &std::path::Path, target: rnkit_build::Target) -> bool {
@@ -113,6 +113,15 @@ impl Launch {
             Some(device) => session::claim(target, device)?,
             None => None,
         };
+        if self.dev {
+            let log = session_file(&manifest, target, LOG)?;
+            if let Some(folder) = log.parent() {
+                std::fs::create_dir_all(folder)?;
+            }
+            // Notes of an earlier session point at another screen.
+            let _ = std::fs::remove_file(session_file(&manifest, target, "notes.json")?);
+            terminal::log_to(log)?;
+        }
         let events = watch::Events::new(root, target, self.dev, &self.watch)?;
         let mut inspector = self
             .dev
@@ -129,11 +138,11 @@ impl Launch {
         let mut rebuild = true;
         if self.dev {
             if cfg!(debug_assertions) {
-                eprintln!(
+                problem!(
                     "This rnkit CLI is a debug build. Use the installed release CLI for faster reloads."
                 );
             }
-            println!(
+            note!(
                 "Watching {} for {} changes",
                 terminal::shown(root),
                 target.name()
@@ -160,7 +169,7 @@ impl Launch {
                                 stamp = format!("vm-{stamp}");
                                 prepared = Some(app);
                             }
-                            Err(e) => eprintln!("Using native dev ({e:#})."),
+                            Err(e) => problem!("Using native dev ({e:#})."),
                         }
                     }
                     if events.stopping() {
@@ -209,23 +218,23 @@ impl Launch {
                                 candidate = None;
                                 stopped = true;
                                 terminal::release();
-                                eprintln!("Hot reload did not start ({e:#}).");
+                                problem!("Hot reload did not start ({e:#}).");
                             }
                         }
                     }
                     active = Some(stamp);
                     baseline = candidate.filter(|base| base.unchanged(root));
                     if stopped {
-                        eprintln!("Save a change or press R to start the app again.");
+                        problem!("Save a change or press R to start the app again.");
                         return Ok(());
                     }
                     if self.dev && baseline.is_none() {
-                        eprintln!(
+                        problem!(
                             "Source changed during compilation or was unavailable. The next edit will rebuild."
                         );
                     }
                     number += 1;
-                    println!(
+                    note!(
                         "Ready {} #{number} ({:.2}s)",
                         target.name(),
                         started.elapsed().as_secs_f32()
@@ -238,7 +247,7 @@ impl Launch {
                         return Err(e);
                     }
                     host.failed();
-                    eprintln!("Build or launch failed: {e:#}\nWaiting for the next edit.");
+                    problem!("Build or launch failed: {e:#}\nWaiting for the next edit.");
                 }
                 // The first launch can still ask about signing. Take single
                 // keys only after it.
@@ -268,7 +277,7 @@ impl Launch {
                     if panel.is_none() {
                         match devtools::Served::start(&manifest, target, 0) {
                             Ok(served) => panel = Some(served),
-                            Err(e) => eprintln!("Cannot open DevTools: {e:#}"),
+                            Err(e) => problem!("Cannot open DevTools: {e:#}"),
                         }
                     }
                     if let Some(panel) = &panel {
@@ -277,14 +286,14 @@ impl Launch {
                     watch::EventReason::Idle
                 }
                 Some(keys::Key::Reload) if embedded.is_some() => {
-                    println!("Reloading {}", target.name());
+                    note!("Reloading {}", target.name());
                     // Send a whole guest, even when no source has changed.
                     baseline = None;
                     watch::EventReason::Sources(Default::default())
                 }
                 Some(keys::Key::Reload) => watch::EventReason::Rebuild,
                 Some(keys::Key::Restart) => {
-                    println!("Restarting {}", target.name());
+                    note!("Restarting {}", target.name());
                     active = None;
                     watch::EventReason::Rebuild
                 }
@@ -309,7 +318,7 @@ impl Launch {
                         })
                     {
                         host.failed();
-                        eprintln!(
+                        problem!(
                             "Could not update preview: {}: {error}. Waiting for the next edit.",
                             file.display()
                         );
@@ -329,7 +338,7 @@ impl Launch {
                             match base.update(root, paths.clone()) {
                                 live::Update::Publish(edit) => match host.apply(edit) {
                                     Ok(_) => {
-                                        println!(
+                                        note!(
                                             "Patched {} in {}ms",
                                             target.name(),
                                             started.elapsed().as_millis()
@@ -341,7 +350,7 @@ impl Launch {
                                         // The host may have missed the patch. Its slot
                                         // baseline is no longer known to be in sync.
                                         baseline = None;
-                                        eprintln!(
+                                        problem!(
                                             "Property update unavailable ({e:#}). Compiling guest."
                                         );
                                     }
@@ -359,7 +368,7 @@ impl Launch {
                             Ok(image) => match driver.send(&host, stamp, image, target) {
                                 Ok(()) => {
                                     baseline = candidate.filter(|base| base.unchanged(root));
-                                    println!(
+                                    note!(
                                         "Updated {} in {}ms",
                                         target.name(),
                                         started.elapsed().as_millis()
@@ -370,17 +379,17 @@ impl Launch {
                                 Err(e) if e.is::<live::Stopped>() => {
                                     host.failed();
                                     host.poll();
-                                    eprintln!("{e}. Keeping the last working screen.");
+                                    problem!("{e}. Keeping the last working screen.");
                                     rebuild = false;
                                     continue;
                                 }
                                 Err(e) => {
-                                    eprintln!("VM unavailable ({e:#}). Rebuilding native host.")
+                                    problem!("VM unavailable ({e:#}). Rebuilding native host.")
                                 }
                             },
                             Err(e) => {
                                 host.failed();
-                                eprintln!(
+                                problem!(
                                     "VM update failed ({e:#}). Keeping the last working screen."
                                 );
                                 rebuild = false;
@@ -403,7 +412,7 @@ impl Launch {
                                     || "published to preview".to_string(),
                                     |n| format!("{n} properties updated"),
                                 );
-                                println!(
+                                note!(
                                     "Patched {} #{edits} ({}ms, {kind})",
                                     target.name(),
                                     started.elapsed().as_millis()
@@ -412,7 +421,7 @@ impl Launch {
                             }
                             Err(e) => {
                                 baseline = None;
-                                eprintln!("Could not apply changes ({e:#}). Rebuilding.");
+                                problem!("Could not apply changes ({e:#}). Rebuilding.");
                                 true
                             }
                         },

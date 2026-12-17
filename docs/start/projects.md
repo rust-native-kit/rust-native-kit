@@ -14,7 +14,7 @@ rnkit doctor --target web --tools
 rnkit build web --locked
 ```
 
-Run `rnkit init my-app` in an interactive terminal to choose a starter and then platforms with the arrow keys, Space and Enter. Passing `--targets` skips the picker and uses the reader unless you specify `--example`. For the current directory use `rnkit init . --name reader --targets web`. Pass `--ai` to include AGENTS.md. Init checks for conflicts before writing. Use `--kit-path <checkout>` when the CLI was built elsewhere. Keep the SDK and app in the same relative locations or update the local workspace dependency paths in Cargo.toml.
+Run `rnkit init my-app` in an interactive terminal to choose a starter and then platforms with the arrow keys, Space and Enter. Passing `--targets` skips the picker and uses the reader unless you specify `--example`. For the current directory use `rnkit init . --name reader --targets web`. Every app gets an [AGENTS.md and a connection for AI assistants](ai.md). Pass `--no-ai` to leave them out. Init checks for conflicts before writing. Use `--kit-path <checkout>` when the CLI was built elsewhere. Keep the SDK and app in the same relative locations or update the local workspace dependency paths in Cargo.toml.
 
 The first build suggestion in the CLI and generated README uses the first selected target if its host OS matches. Otherwise it looks for the local desktop and then another selected target supported on this OS. `rnkit doctor <platform>` checks the tools.
 
@@ -61,4 +61,4 @@ The new app has two tabs, Home and Docs, and a details screen that Home opens. I
 | `src/theme.rs` | Colors for light and dark mode |
 | `tests/ui.rs` | The `open_details` test that drives the running app |
 
-Add `--ai` to also create an `AGENTS.md` for coding assistants.
+The app comes with an `AGENTS.md` for [AI assistants](ai.md).

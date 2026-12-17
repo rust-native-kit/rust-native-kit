@@ -1,6 +1,7 @@
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
 
+// The app shows its first page with "Next page" enabled when this starts.
 module.exports = async function checkPanel(cli, root, browser, page, shotDir) {
   const tools = spawn(cli, ['devtools','--target','web','--no-open'], { cwd:root });
   const exited = new Promise(r => tools.once('exit',r));
@@ -16,83 +17,56 @@ module.exports = async function checkPanel(cli, root, browser, page, shotDir) {
     assert(url,'missing private DevTools address');
     const origin = new URL(url).origin;
     const key = new URL(url).hash.slice(1);
-    const post = (headers, body) => fetch(origin+'/rpc', {method:'POST',headers:{
+    const post = (path, headers, body) => fetch(origin+path, {method:'POST',headers:{
       'X-Rnkit-Panel':key,'Origin':origin,'Content-Type':'application/json',...headers},body});
-    assert.equal((await post({'X-Rnkit-Panel':'none'},'{}')).status,403);
-    assert.equal((await post({'Origin':'http://127.0.0.1:9'},'{}')).status,403);
-    assert.equal((await post({},'a'.repeat(8193))).status,413);
+    for (const path of ['/rpc','/source','/notes','/about']) {
+      assert.equal((await post(path,{'X-Rnkit-Panel':'none'},'{}')).status,403);
+      assert.equal((await post(path,{'Origin':'http://127.0.0.1:9'},'{}')).status,403);
+    }
+    assert.equal((await post('/rpc',{},'a'.repeat(8193))).status,413);
     assert.equal((await fetch(origin+'/Cargo.toml')).status,404);
-    const badCall = await post({},JSON.stringify({jsonrpc:'2.0',id:1,method:'state.write'}));
+    assert.equal((await post('/source',{},JSON.stringify({file:'Cargo.toml'}))).status,404);
+    assert.equal((await post('/source',{},JSON.stringify({file:'src/../Cargo.toml'}))).status,404);
+    const badCall = await post('/rpc',{},JSON.stringify({jsonrpc:'2.0',id:1,method:'state.write'}));
     assert.equal((await badCall.json()).error.code,-32601);
     const errors=[];
-    ui=await browser.newPage({viewport:{width:1024,height:675},colorScheme:'light'});
+    ui=await browser.newPage({viewport:{width:1280,height:800},colorScheme:'light'});
     ui.on('pageerror', e=>errors.push(String(e)));
     ui.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text().slice(0,120))});
-    ui.setDefaultTimeout(7000);
-    const ready = async () => ui.waitForFunction(() => !document.querySelector('#refresh').disabled &&
-        document.querySelector('#platform').classList.contains('ready'));
-    const screenshot = async name => {
-      if (shotDir) await ui.screenshot({path:shotDir+'/panel-'+name+'.png',fullPage:true});
-      assert(await ui.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'page overflow '+name);
-    };
+    ui.setDefaultTimeout(9000);
     const nav=await ui.goto(url);
     assert.match(nav.headers()['content-security-policy'],/frame-ancestors 'none'/);
-    await ready();
+    await ui.locator('.vrow').first().waitFor();
     assert.equal(ui.url(),origin+'/');
-    assert.equal(await ui.locator('.entry').count(),6);
-    assert.equal(await ui.locator('#details h1').innerText(),'text');
-    assert.match(await ui.locator('#details').innerText(),/reader\.rs:11/);
-    assert.match(await ui.locator('#details').innerText(),/reader\.rs:9/);
-    assert.doesNotMatch(await ui.locator('body').innerText(),/Next page|Previous page|12/);
-    await screenshot('inspect');
-    await ui.locator('#search').fill('button');
-    assert.equal(await ui.locator('.entry .label').getByText('text',{exact:true}).count(),0);
-    await ui.locator('.entry').last().click();
-    await ready();
-    assert.equal(await ui.locator('#details h1').innerText(),'button');
-    await ui.locator('#search').clear();
-    await ui.locator('.disclose').first().click();
-    assert.equal(await ui.locator('.entry').count(),1);
-    await ui.locator('.disclose').first().click();
-    await ui.locator('.entry').filter({hasText:'text'}).first().click();
-    await ready();
-    await ui.locator('#hierarchy .record').click();
-    await ready();
-    await ui.locator('#history .record.active').waitFor();
-    await page.getByRole('button',{name:'Next page'}).click();
-    await page.getByText('3 / 12').waitFor();
-    await ui.locator('#history .record.active').click();
-    await ready();
-    await ui.locator('#events .tag.apply').first().waitFor();
-    for (const [key,expected] of Object.entries({inputs:1,writes:1,calculations:3,applied:1,unchanged:2}))
-      assert.equal(await ui.locator('[data-metric="'+key+'"] strong').innerText(),String(expected));
-    await ui.locator('#related').check();
-    assert.equal(await ui.locator('#events .tag.input').count(),1);
-    await ui.emulateMedia({colorScheme:'dark'});
-    await screenshot('trace');
-    await ui.setViewportSize({width:320,height:650});
-    await screenshot('small-trace');
-    await ui.locator('#events tr').filter({has:ui.locator('.tag.apply')}).locator('button').first().click();
-    await ready();
-    assert.equal(await ui.locator('#details h1').innerText(),'text');
-    await screenshot('small-inspect');
-    assert(await ui.locator('.entry[aria-pressed=true]').evaluate(el => {
-      const r=el.getBoundingClientRect(),node=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
-      return el.contains(node);
-    }), 'selected row must not be under the header');
-    await ui.reload();
-    await ready();
-    assert.deepEqual(errors,[]);
+    const row = name => ui.locator('.vrow', {hasText:name}).first();
+    await row('Next page').click();
+    assert.equal(await ui.locator('#info h1').innerText(),'Next page');
+    assert.match(await ui.locator('#info').innerText(),/src\/screens\/reader\.rs:\d+/);
+    assert(await ui.locator('#shot').evaluate(image=>image.naturalWidth>0),'no picture of the app');
+    // A press in DevTools reaches the app, and the app's answer comes back.
+    const before = await page.getByText(/^\d+ \/ 12$/).innerText();
+    await ui.locator('.try').click();
+    await ui.locator('.step').first().waitFor();
+    const after = await page.getByText(/^\d+ \/ 12$/).innerText();
+    assert.equal(Number.parseInt(after),Number.parseInt(before)+1);
+    await ui.locator('.step').last().click();
+    assert.match(await ui.locator('#info').innerText(),/state changed/);
+    await ui.click('#now');
+    await ui.keyboard.press('l');
+    await ui.locator('.plane').first().waitFor({state:'attached'});
+    await ui.keyboard.press('v');
+    await ui.fill('#note','Less space here');
+    await ui.press('#note','Enter');
+    await ui.locator('.pin').waitFor();
+    if (shotDir) await ui.screenshot({path:shotDir+'/devtools.png'});
+    const {execFileSync} = require('node:child_process');
+    assert.match(execFileSync(cli,['notes'],{cwd:root,encoding:'utf8'}),/Less space here/);
     await page.getByRole('button',{name:'Previous page'}).click();
-    await page.getByText('2 / 12').waitFor();
-    console.log('DevTools tree, bindings, trace, refresh, compact layout and access checks OK');
-  } catch(e) {
-    if(ui) console.error((await ui.locator('body').innerText().catch(()=>'' )).slice(0,500));
-    throw e;
+    assert.deepEqual(errors,[]);
   } finally {
-    if(ui)await ui.close();
-    if(tools.exitCode===null) tools.kill('SIGINT');
-    setTimeout(()=>tools.kill('SIGKILL'),4000).unref();
+    await ui?.close();
+    tools.kill('SIGINT');
     await exited;
   }
+  console.log('DevTools shows the live app, presses it and keeps notes');
 };

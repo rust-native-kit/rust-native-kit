@@ -1,7 +1,6 @@
 //! Stateless, metadata-bearing MCP requests and the initialization-based
-//! stdio transport both share the same read-only tool registry.
+//! stdio transport both share the same tools.
 use super::{error, tools};
-use rnkit_inspect_protocol::{Call, Reply};
 use serde_json::{Value, json};
 
 const MODERN: &str = "2026-07-28";
@@ -9,7 +8,7 @@ const LEGACY: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const VERSIONS: [&str; 4] = [MODERN, LEGACY[0], LEGACY[1], LEGACY[2]];
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 const CAPS_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
-const USAGE: &str = "Use rnkit_context and rnkit_api locally. For a running RNKit development host call rnkit_session first. Data contains structural metadata only. Request recording in the developer UI.";
+const USAGE: &str = "Rust Native Kit builds native apps in Rust. Read AGENTS.md in the project first. Look up names with rnkit_api and never guess them. While rnkit dev runs, see the app with rnkit_look, use it with rnkit_press, rnkit_type and rnkit_set, and read rnkit_logs when something is off. Look again after each change to a screen.";
 fn info() -> Value {
     json!({"name":"rust-native-kit","version":env!("CARGO_PKG_VERSION")})
 }
@@ -25,11 +24,13 @@ fn success(id: Value, mut data: Value, modern: bool) -> String {
 pub(super) struct Server {
     legacy: Option<&'static str>,
     initialized: bool,
-    sequence: u64,
     local: Option<tools::Local>,
 }
 impl Server {
-    pub(super) fn for_project(manifest: std::path::PathBuf, target: rnkit_build::Target) -> Self {
+    pub(super) fn for_project(
+        manifest: std::path::PathBuf,
+        target: Option<rnkit_build::Target>,
+    ) -> Self {
         Self {
             local: Some(tools::Local {
                 manifest,
@@ -39,7 +40,7 @@ impl Server {
             ..Self::default()
         }
     }
-    pub fn handle(&mut self, line: &[u8], invoke: impl FnOnce(&Call) -> Reply) -> Option<String> {
+    pub fn handle(&mut self, line: &[u8]) -> Option<String> {
         let Ok(frame) = serde_json::from_slice::<Value>(line) else {
             return Some(error(Value::Null, -32700, "Parse error").to_string());
         };
@@ -109,10 +110,7 @@ impl Server {
             "tools/list" if params.get("cursor").is_none() => tools::list(),
             "tools/list" => return invalid(),
             "tools/call" => {
-                self.sequence += 1;
-                let Some(mut result) =
-                    tools::request(&params, self.sequence, self.local.as_ref(), invoke)
-                else {
+                let Some(mut result) = tools::request(&params, self.local.as_ref()) else {
                     return invalid();
                 };
                 if !modern && self.legacy == Some("2025-03-26") {
@@ -136,14 +134,9 @@ impl Server {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rnkit_inspect_protocol::{METHODS, Report, VERSION};
     fn request(server: &mut Server, method: &str, params: Value) -> Value {
         let frame = json!({"jsonrpc":"2.0","id":"hello","method":method,"params":params});
-        let result = server
-            .handle(frame.to_string().as_bytes(), |_| {
-                panic!("must not call app")
-            })
-            .unwrap();
+        let result = server.handle(frame.to_string().as_bytes()).unwrap();
         serde_json::from_str(&result).unwrap()
     }
     fn modern() -> Value {
@@ -168,8 +161,8 @@ mod tests {
         );
     }
     #[test]
-    fn legacy_handshake_and_read_only_registry() {
-        let mut server = Server::default();
+    fn legacy_handshake_lists_the_tools_and_rejects_wrong_arguments() {
+        let mut server = Server::for_project("Cargo.toml".into(), None);
         let reply = request(
             &mut server,
             "initialize",
@@ -178,21 +171,24 @@ mod tests {
         assert_eq!(reply["result"]["protocolVersion"], LEGACY[1]);
         assert!(
             server
-                .handle(
-                    br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
-                    |_| unreachable!()
-                )
+                .handle(br#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
                 .is_none()
         );
         let tools = request(&mut server, "tools/list", json!({}));
         assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 8);
-        assert!(!tools.to_string().contains("profile.start"));
+        for tool in tools["result"]["tools"].as_array().unwrap() {
+            let acts = ["rnkit_press", "rnkit_type", "rnkit_set"]
+                .contains(&tool["name"].as_str().unwrap());
+            assert_eq!(tool["annotations"]["readOnlyHint"], !acts);
+        }
         for args in [
-            json!({"name":"profile.start","arguments":{"run":"a"}}),
-            json!({"name":"rnkit_trace","arguments":{"run":"a","duration_ms":1}}),
-            json!({"name":"rnkit_session","arguments":{"path":"other"}}),
-            json!({"name":"rnkit_view","arguments":{"window":1,"view":2}}),
-            json!({"name":"rnkit_tree","arguments":{"run":"a","window":1,"after":2}}),
+            json!({"name":"profile.start","arguments":{}}),
+            json!({"name":"rnkit_press","arguments":{}}),
+            json!({"name":"rnkit_press","arguments":{"on":""}}),
+            json!({"name":"rnkit_press","arguments":{"on":3}}),
+            json!({"name":"rnkit_set","arguments":{"on":"Volume","value":-1}}),
+            json!({"name":"rnkit_look","arguments":{"target":"tv"}}),
+            json!({"name":"rnkit_look","arguments":{"path":"other"}}),
         ] {
             assert_eq!(
                 request(&mut server, "tools/call", args)["error"]["code"],
@@ -209,7 +205,7 @@ mod tests {
             "[package]\nname='reader'\n[package.metadata.rnkit]\ntargets=['web','ios']\n",
         )
         .unwrap();
-        let mut server = Server::for_project(manifest, rnkit_build::Target::Web);
+        let mut server = Server::for_project(manifest, Some(rnkit_build::Target::Web));
         let mut call = |name: &str, args: Value| {
             let mut params = modern();
             params["name"] = json!(name);
@@ -247,7 +243,7 @@ mod tests {
         assert_eq!(spelling["suggestions"][0]["name"], "Button::on_press");
         for (name, args) in [
             ("rnkit_context", json!({"path":"other"})),
-            ("rnkit_api", json!({"query":"button","target":"ios"})),
+            ("rnkit_api", json!({"query":"button","target":"tv"})),
             ("rnkit_api", json!({"query":"button","limit":11})),
             ("rnkit_api", json!({"query":"button","simulator":true})),
             ("rnkit_api", json!({"query":"button","kitPath":"elsewhere"})),
@@ -257,30 +253,22 @@ mod tests {
         }
     }
     #[test]
-    fn session_metadata_includes_only_exposed_methods() {
-        let mut params = modern();
-        params["name"] = json!("rnkit_session");
-        let input = json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":params});
-        let out = Server::default()
-            .handle(input.to_string().as_bytes(), |call| {
-                assert_eq!(call.method, "session.open");
-                call.answer(Ok(Report::Session {
-                    version: VERSION,
-                    run: "a".into(),
-                    build: "b".into(),
-                    platform: "web".into(),
-                    methods: METHODS.iter().map(|s| s.to_string()).collect(),
-                }))
-            })
-            .unwrap();
-        assert!(!out.contains("profile."));
-        let data: Value = serde_json::from_str(&out).unwrap();
-        assert_eq!(
-            data["result"]["structuredContent"]["methods"]
-                .as_array()
-                .unwrap()
-                .len(),
-            6
-        );
+    fn without_a_running_app_a_tool_says_how_to_start_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = dir.path().join("Cargo.toml");
+        std::fs::write(
+            &manifest,
+            "[package]\nname='reader'\n[package.metadata.rnkit]\ntargets=['web']\n[package.metadata.rnkit.app]\ndisplay_name='Reader'\n",
+        )
+        .unwrap();
+        let mut server = Server::for_project(manifest, None);
+        for name in ["rnkit_look", "rnkit_logs", "rnkit_notes"] {
+            let mut params = modern();
+            params["name"] = json!(name);
+            let reply = request(&mut server, "tools/call", params);
+            let text = reply["result"]["content"][0]["text"].as_str().unwrap();
+            assert!(text.contains("rnkit dev"), "{name}: {text}");
+            assert!(!text.contains(dir.path().to_str().unwrap()));
+        }
     }
 }

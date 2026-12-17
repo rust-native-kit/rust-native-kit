@@ -53,9 +53,9 @@ impl Drop for Terminal {
     }
 }
 
-pub fn select(choices: &[Target], multi: bool, ai: bool) -> Result<(Vec<Target>, bool)> {
+pub fn select(choices: &[Target], multi: bool) -> Result<Vec<Target>> {
     if !multi && choices.len() == 1 {
-        return Ok((choices.to_vec(), false));
+        return Ok(choices.to_vec());
     }
     let option = if multi { "--targets" } else { "--target" };
     ensure!(
@@ -67,17 +67,17 @@ pub fn select(choices: &[Target], multi: bool, ai: bool) -> Result<(Vec<Target>,
             .collect::<Vec<_>>()
             .join(", ")
     );
-    prompt(choices, multi, ai)
+    prompt(choices, multi)
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
-fn prompt(_: &[Target], _: bool, _: bool) -> Result<(Vec<Target>, bool)> {
+fn prompt(_: &[Target], _: bool) -> Result<Vec<Target>> {
     anyhow::bail!("specify the target on the command line")
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
-fn prompt(choices: &[Target], multi: bool, ai: bool) -> Result<(Vec<Target>, bool)> {
-    let mut items = choices
+fn prompt(choices: &[Target], multi: bool) -> Result<Vec<Target>> {
+    let items = choices
         .iter()
         .map(|t| match t {
             Target::Ios => "iOS + iPadOS (macOS, Xcode)",
@@ -87,14 +87,11 @@ fn prompt(choices: &[Target], multi: bool, ai: bool) -> Result<(Vec<Target>, boo
             Target::Web => "Web (wasm-pack)",
         })
         .collect::<Vec<_>>();
-    if multi && !ai {
-        items.push("Include AGENTS.md");
-    }
-    pick(choices, &items, multi, ai)
+    pick(choices, &items, multi)
 }
 
 #[cfg(any(target_os = "macos", target_os = "linux", windows))]
-fn pick<T: Copy>(choices: &[T], items: &[&str], multi: bool, ai: bool) -> Result<(Vec<T>, bool)> {
+fn pick<T: Copy>(choices: &[T], items: &[&str], multi: bool) -> Result<Vec<T>> {
     use crossterm::{
         cursor,
         event::{self, Event, KeyCode, KeyModifiers},
@@ -143,16 +140,13 @@ fn pick<T: Copy>(choices: &[T], items: &[&str], multi: bool, ai: bool) -> Result
                 KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                     anyhow::bail!(Cancelled)
                 }
-                KeyCode::Enter if !multi => return Ok((vec![choices[index]], false)),
+                KeyCode::Enter if !multi => return Ok(vec![choices[index]]),
                 KeyCode::Enter if selected[..choices.len()].contains(&true) => {
-                    return Ok((
-                        choices
-                            .iter()
-                            .enumerate()
-                            .filter_map(|(i, t)| selected[i].then_some(*t))
-                            .collect(),
-                        ai || selected.get(choices.len()) == Some(&true),
-                    ));
+                    return Ok(choices
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(i, t)| selected[i].then_some(*t))
+                        .collect());
                 }
                 _ => {}
             }

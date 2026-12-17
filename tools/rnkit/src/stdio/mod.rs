@@ -1,5 +1,5 @@
-//! Line-delimited JSON only. The server never forwards paths, values, file
-//! reads, shell commands, native selectors or raw eval from the caller.
+//! Line-delimited JSON only. The server never forwards file reads, shell
+//! commands, native selectors or raw eval from the caller.
 mod mcp;
 mod tools;
 
@@ -28,18 +28,32 @@ fn invoke(manifest: &Path, target: Target, call: &Call) -> Reply {
     })
 }
 
-pub(super) fn serve(manifest: &Path, target: Target, mcp: bool) -> Result<()> {
+/// Tools for a coding assistant. Without a target, each call finds the app
+/// that runs.
+pub(super) fn assistant(manifest: &Path, target: Option<Target>) -> Result<()> {
     let manifest = manifest.canonicalize()?;
+    if let Some(target) = target {
+        enabled(&manifest, target)?;
+    }
+    let mut server = mcp::Server::for_project(manifest, target);
+    lines(io::stdin().lock(), io::stdout().lock(), |line| {
+        server.handle(line)
+    })
+}
+fn enabled(manifest: &Path, target: Target) -> Result<()> {
     ensure!(
-        Project::read(&manifest)?.config().targets.contains(&target),
+        Project::read(manifest)?.config().targets.contains(&target),
         "Target is not enabled in this project"
     );
-    let mut server = mcp::Server::for_project(manifest.clone(), target);
-    lines(io::stdin().lock(), io::stdout().lock(), |line| {
-        if mcp {
-            return server.handle(line, |call| invoke(&manifest, target, call));
-        }
-        match Call::decode(line) {
+    Ok(())
+}
+pub(super) fn serve(manifest: &Path, target: Target) -> Result<()> {
+    let manifest = manifest.canonicalize()?;
+    enabled(&manifest, target)?;
+    lines(
+        io::stdin().lock(),
+        io::stdout().lock(),
+        |line| match Call::decode(line) {
             Ok(call) => Some(invoke(&manifest, target, &call).encode()),
             Err(fault) => {
                 let object: Value = serde_json::from_slice(line).unwrap_or_default();
@@ -53,8 +67,8 @@ pub(super) fn serve(manifest: &Path, target: Target, mcp: bool) -> Result<()> {
                     .unwrap_or_default();
                 Some(error(id, fault.code, &fault.message).to_string())
             }
-        }
-    })
+        },
+    )
 }
 
 // read_line/read_until grow without bound on a missing newline. Drain the

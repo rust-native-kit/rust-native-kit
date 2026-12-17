@@ -9,7 +9,7 @@ use std::{
 pub(crate) fn select(project: &Project, target: Option<Target>) -> Result<Target> {
     Ok(match target {
         Some(t) => t,
-        None => crate::select::select(&project.config().targets, false, false)?.0[0],
+        None => crate::select::select(&project.config().targets, false)?[0],
     })
 }
 #[derive(Args)]
