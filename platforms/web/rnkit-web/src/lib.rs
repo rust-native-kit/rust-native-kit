@@ -18,11 +18,6 @@ use web_sys::{
     HtmlInputElement, HtmlTextAreaElement, InputEvent,
 };
 
-/// The bindings for what the standards of the web declare and `web-sys`
-/// leaves out. They sit next to that crate: a type that `web-sys` has is
-/// the type of `web-sys`, and what it lacks is a trait here.
-pub use rnkit_web_sdk as sdk;
-
 /// What [`native`] puts in a hook.
 struct Create(Box<dyn Fn(&Document) -> Element>);
 /// What [`NativeExt::with_native`] puts in a hook.
