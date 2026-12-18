@@ -223,6 +223,54 @@ impl Graph {
             .and_then(|p| p.manifest_path.parent())
             .context("missing adapter package directory")
     }
+    /// Images of library packages reachable through normal dependencies,
+    /// declared under `[package.metadata.rnkit] images`.
+    pub(crate) fn images(&self, app: &crate::images::Images) -> Result<crate::images::Images> {
+        let mut images = app.clone();
+        let nodes: BTreeMap<_, _> = self
+            .resolve
+            .nodes
+            .iter()
+            .map(|node| (node.id.as_str(), node))
+            .collect();
+        let mut stack = vec![self.root()];
+        let mut visited = BTreeSet::new();
+        while let Some(id) = stack.pop() {
+            if !visited.insert(id) {
+                continue;
+            }
+            if let Some(node) = nodes.get(id) {
+                stack.extend(
+                    node.deps
+                        .iter()
+                        .filter(|dep| dep.dep_kinds.iter().any(|kind| kind.kind.is_none()))
+                        .map(|dep| dep.pkg.as_str()),
+                );
+            }
+        }
+        for package in self
+            .packages
+            .iter()
+            .filter(|p| visited.contains(p.id.as_str()))
+        {
+            let list = &package.metadata["rnkit"]["images"];
+            if list.is_null() {
+                continue;
+            }
+            let paths: Vec<String> = serde_json::from_value(list.clone()).with_context(|| {
+                format!(
+                    "{} [package.metadata.rnkit] images must be a list of paths",
+                    package.manifest_path.display()
+                )
+            })?;
+            let dir = package
+                .manifest_path
+                .parent()
+                .context("missing package directory")?;
+            images.package(&package.name, dir, &paths)?;
+        }
+        Ok(images)
+    }
     pub(crate) fn candidates(&self) -> bool {
         self.packages
             .iter()

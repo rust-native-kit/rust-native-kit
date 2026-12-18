@@ -2,7 +2,7 @@
 
 Ship Swift, Kotlin, C# or JavaScript sources inside a Rust package.
 
-An ordinary Rust dependency needs only Cargo. For a package with native source files, see [the five-platform observer](../../tools/rnkit-build/tests/fixtures/observer). To try the example in a generated app, add these sections to its manifest and adjust the relative path to your SDK checkout.
+An ordinary Rust dependency needs only Cargo. A package with images lists them under `[package.metadata.rnkit] images` and names them with `asset!("assets/...")`. Apps bundle them automatically, see [Images inside a package](../guide/images.md#images-inside-a-package). For a package with native source files, see [the five-platform observer](../../tools/rnkit-build/tests/fixtures/observer). To try the example in a generated app, add these sections to its manifest and adjust the relative path to your SDK checkout.
 
 ```toml
 [dependencies.observer]

@@ -100,6 +100,7 @@ pub fn save(done: State<bool>) -> impl View {
 - A button without text needs `.label("Save")` for screen readers and for tests.
 - A button cannot hold another button, a field or a scroll view.
 - `image("assets/photo.jpg")` and `icon("assets/name.png")`. List each file under `images` in `[package.metadata.rnkit.app]` in Cargo.toml, or it stays empty. An icon uses only the shape of the file, so give it a transparent background.
+- In a library package use `image(asset!("assets/photo.jpg"))` and list the file under `images` in `[package.metadata.rnkit]` of that package. Apps that depend on it bundle the file by themselves.
 
 ## Input
 

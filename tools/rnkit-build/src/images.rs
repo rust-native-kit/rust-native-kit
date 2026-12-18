@@ -2,7 +2,7 @@
 //! files into their resource directory. Only names derived from the declared
 //! inputs are written. Changing a source does not rename it.
 use anyhow::{Context, Result, ensure};
-use rnkit_asset::{FOLDER, IMAGE_LIMIT, image_path};
+use rnkit_asset::{FOLDER, IMAGE_LIMIT, PACKAGE, image_path};
 use std::{
     collections::BTreeMap,
     fs::{self, File},
@@ -10,8 +10,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Debug)]
-pub(crate) struct Images(BTreeMap<String, PathBuf>);
+/// Output name to the package directory and the path inside it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Images(BTreeMap<String, (PathBuf, PathBuf)>);
 
 fn open(root: &Path, source: &Path) -> Result<File> {
     let mut path = root.to_path_buf();
@@ -68,27 +69,51 @@ fn distributable(file: &fs::Metadata) -> bool {
 
 impl Images {
     pub(crate) fn read(root: &Path, paths: &[String]) -> Result<Self> {
-        let mut files = BTreeMap::new();
+        let mut images = Self::default();
         for path in paths {
-            let output = image_path(path).with_context(||format!(
-                "invalid app.images entry {path:?}, use assets/ followed by a PNG, JPEG, GIF or WebP path"
-            ))?;
-            let name = output.rsplit('/').next().unwrap();
-            let source = PathBuf::from(path);
-            let mut header = [0; 12];
-            open(root, &source)
-                .and_then(|mut file| Ok(file.read_exact(&mut header)?))
-                .with_context(|| format!("cannot read app image {path}"))?;
-            ensure!(
-                valid_type(name, &header),
-                "image type does not match its name {path}"
-            );
-            ensure!(
-                files.insert(name.to_owned(), source).is_none(),
-                "duplicate destination for app image {path}"
-            );
+            images.add(root, path, path).with_context(|| {
+                format!(
+                    "invalid app.images entry {path:?}, use assets/ followed by a PNG, JPEG, GIF or WebP path"
+                )
+            })?;
         }
-        Ok(Self(files))
+        Ok(images)
+    }
+
+    /// Images a library package lists under `[package.metadata.rnkit] images`.
+    /// Its code names them with `asset!("assets/...")`.
+    pub(crate) fn package(&mut self, name: &str, root: &Path, paths: &[String]) -> Result<()> {
+        for path in paths {
+            let logical = format!("{PACKAGE}{name}/{path}");
+            self.add(root, &logical, path).with_context(|| {
+                format!(
+                    "invalid image {path:?} of package {name}, use assets/ followed by a PNG, JPEG, GIF or WebP path"
+                )
+            })?;
+        }
+        Ok(())
+    }
+
+    fn add(&mut self, root: &Path, logical: &str, path: &str) -> Result<()> {
+        let output = image_path(logical).context("invalid image path")?;
+        ensure!(path.starts_with("assets/"), "invalid image path");
+        let name = output.rsplit('/').next().unwrap();
+        let source = PathBuf::from(path);
+        let mut header = [0; 12];
+        open(root, &source)
+            .and_then(|mut file| Ok(file.read_exact(&mut header)?))
+            .with_context(|| format!("cannot read image {}", root.join(path).display()))?;
+        ensure!(
+            valid_type(name, &header),
+            "image type does not match its name {path}"
+        );
+        ensure!(
+            self.0
+                .insert(name.to_owned(), (root.to_owned(), source))
+                .is_none(),
+            "duplicate destination for image {logical}"
+        );
+        Ok(())
     }
 
     pub(crate) fn any(&self) -> bool {
@@ -97,7 +122,7 @@ impl Images {
 
     // Check all existing names before touching anything. The directory is
     // reserved for the build. Avoid changing timestamps for identical bytes.
-    pub(crate) fn stage(&self, root: &Path, base: &Path) -> Result<()> {
+    pub(crate) fn stage(&self, base: &Path) -> Result<()> {
         let dir = base.join(FOLDER);
         ensure!(
             !base.is_symlink() && !dir.is_symlink(),
@@ -125,7 +150,7 @@ impl Images {
             return Ok(());
         }
         // Keep peak memory independent of the total size of the bundle.
-        for (name, path) in &self.0 {
+        for (name, (root, path)) in &self.0 {
             let mut bytes = Vec::new();
             open(root, path)?
                 .take(IMAGE_LIMIT + 1)
@@ -195,7 +220,7 @@ images = ["assets/표지/아침 하늘.png"]
         let root = temp.path();
         let project = sample(root);
         let resources = root.join("out");
-        project.images.stage(root, &resources).unwrap();
+        project.images.stage(&resources).unwrap();
         let logical = &project.config.app.images[0];
         let file = resources.join(image_path(logical).unwrap());
         let path = root.join(logical);
@@ -206,7 +231,7 @@ images = ["assets/표지/아침 하늘.png"]
             use std::os::unix::fs::PermissionsExt;
             assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o644);
             fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).unwrap();
-            project.images.stage(root, &resources).unwrap();
+            project.images.stage(&resources).unwrap();
             assert_eq!(file.metadata().unwrap().permissions().mode() & 0o777, 0o644);
         }
         fs::File::options()
@@ -216,18 +241,18 @@ images = ["assets/표지/아침 하늘.png"]
             .set_modified(SystemTime::UNIX_EPOCH)
             .unwrap();
         let time = file.metadata().unwrap().modified().unwrap();
-        project.images.stage(root, &resources).unwrap();
+        project.images.stage(&resources).unwrap();
         assert_eq!(file.metadata().unwrap().modified().unwrap(), time);
         image::DynamicImage::new_rgb8(3, 4).save(&path).unwrap();
-        project.images.stage(root, &resources).unwrap();
+        project.images.stage(&resources).unwrap();
         assert_eq!(fs::read(&file).unwrap(), fs::read(&path).unwrap());
         let none = Images::read(root, &[]).unwrap();
         let unknown = resources.join(FOLDER).join("notes.txt");
         fs::write(&unknown, "leave this alone").unwrap();
-        assert!(none.stage(root, &resources).is_err());
+        assert!(none.stage(&resources).is_err());
         assert!(file.exists());
         fs::remove_file(unknown).unwrap();
-        none.stage(root, &resources).unwrap();
+        none.stage(&resources).unwrap();
         assert!(!resources.join(FOLDER).exists());
         assert!(path.exists());
     }
@@ -271,7 +296,7 @@ images = ["assets/표지/아침 하늘.png"]
         assert!(Images::read(root, &["assets/../cover.jpg".into()]).is_err());
         fs::write(root.join(&a), b"ordinary text in a png").unwrap();
         assert!(Project::read(&root.join("Cargo.toml")).is_err());
-        assert!(project.images.stage(root, &root.join("new")).is_err());
+        assert!(project.images.stage(&root.join("new")).is_err());
         let file = File::create(root.join(&a)).unwrap();
         file.set_len(IMAGE_LIMIT + 1).unwrap();
         assert!(Images::read(root, &[a]).is_err());
@@ -291,11 +316,11 @@ images = ["assets/표지/아침 하늘.png"]
         let output = root.join("public");
         fs::create_dir(&output).unwrap();
         symlink(root.join("assets"), output.join(FOLDER)).unwrap();
-        assert!(project.images.stage(root, &output).is_err());
+        assert!(project.images.stage(&output).is_err());
         assert!(input.exists());
         fs::remove_file(&input).unwrap();
         symlink(root.join("assets/private.png"), input).unwrap();
-        assert!(project.images.stage(root, &root.join("new")).is_err());
+        assert!(project.images.stage(&root.join("new")).is_err());
         assert!(Project::read(&root.join("Cargo.toml")).is_err());
         symlink(root.join("assets/표지"), root.join("assets/linked")).unwrap();
         assert!(Images::read(root, &["assets/linked/아침 하늘.png".into()]).is_err());

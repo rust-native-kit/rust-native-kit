@@ -43,7 +43,7 @@ impl Frame {
         if !scale.is_finite() || scale <= 0.0 {
             return None;
         }
-        let url = if url.starts_with("assets/") {
+        let url = if url.starts_with("assets/") || url.starts_with(rnkit_asset::PACKAGE) {
             rnkit_asset::image_path(url)?
         } else if supported(url) {
             url.to_owned()
@@ -78,6 +78,21 @@ fn supported(url: &str) -> bool {
     scheme == "https"
         || (scheme == "http"
             && matches!(authority.split(':').next(), Some("127.0.0.1" | "localhost")))
+}
+
+/// Name an image that ships inside the library package calling this macro.
+/// List the same path under `[package.metadata.rnkit] images` in that
+/// package's Cargo.toml. Every app that depends on it then bundles the file.
+///
+/// ```
+/// # use rnkit_image::{asset, image};
+/// let star = image(asset!("assets/star.png"));
+/// ```
+#[macro_export]
+macro_rules! asset {
+    ($path:literal) => {
+        concat!("crate:", env!("CARGO_PKG_NAME"), "/", $path)
+    };
 }
 
 #[must_use]

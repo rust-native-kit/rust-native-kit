@@ -25,12 +25,37 @@ fn device_name(segment: &str) -> bool {
     false
 }
 
-/// Return a portable bundle path for a logical path under the app's assets/.
+/// Prefix of an image that belongs to a library package instead of the app.
+/// `crate:<package>/assets/<path>` names `assets/<path>` inside that package.
+pub const PACKAGE: &str = "crate:";
+
+/// Split `crate:<package>/assets/<path>` into the package name and the path
+/// inside that package.
+pub fn package_image(source: &str) -> Option<(&str, &str)> {
+    let rest = source.strip_prefix(PACKAGE)?;
+    let (name, path) = rest.split_once('/')?;
+    let valid = !name.is_empty()
+        && name.len() <= 64
+        && name.starts_with(|c: char| c.is_ascii_alphabetic())
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'));
+    (valid && path.starts_with("assets/")).then_some((name, path))
+}
+
+/// Return a portable bundle path for a logical path under the app's assets/,
+/// or for `crate:<package>/assets/...` inside a library package.
 /// The name, including case and Unicode spelling, is the lookup key. Short
 /// ASCII names work on every host and keep web URLs independent of escaping.
 /// The build rejects duplicate destinations, including any hash collision.
 pub fn image_path(source: &str) -> Option<String> {
-    let path = source.strip_prefix("assets/")?;
+    let (key, path) = match package_image(source) {
+        Some((_, inner)) => (source, inner.strip_prefix("assets/")?),
+        None => {
+            let path = source.strip_prefix("assets/")?;
+            (path, path)
+        }
+    };
     for segment in path.split('/') {
         if segment.is_empty()
             || segment.starts_with('.')
@@ -50,7 +75,7 @@ pub fn image_path(source: &str) -> Option<String> {
     }
     // Stable FNV-1a for a resource name. Do not use Rust's randomized
     // HashMap state or rely on a toolchain's DefaultHasher implementation.
-    let hash = path.bytes().fold(0xcbf29ce484222325u64, |v, b| {
+    let hash = key.bytes().fold(0xcbf29ce484222325u64, |v, b| {
         (v ^ u64::from(b)).wrapping_mul(0x100000001b3)
     });
     Some(format!("{FOLDER}/{hash:016x}.{ext}"))
@@ -79,6 +104,28 @@ mod tests {
         }
         for ext in ["jpeg", "jpg", "PNG", "WeBP", "gif"] {
             assert!(image_path(&format!("assets/test.{ext}")).is_some());
+        }
+    }
+
+    #[test]
+    fn package_images_have_their_own_names() {
+        let own = image_path("crate:cards/assets/star.png").unwrap();
+        assert!(own.starts_with("rnkit-images/") && own.ends_with(".png"));
+        assert_ne!(Some(own.clone()), image_path("assets/star.png"));
+        assert_ne!(Some(own), image_path("crate:other/assets/star.png"));
+        assert_eq!(
+            package_image("crate:my_cards-2/assets/a/b.jpg"),
+            Some(("my_cards-2", "assets/a/b.jpg"))
+        );
+        for bad in [
+            "crate:/assets/a.png",
+            "crate:cards/a.png",
+            "crate:cards/assets/../a.png",
+            "crate:ca rds/assets/a.png",
+            "crate:1cards/assets/a.png",
+            "crate:cards/assets/a.svg",
+        ] {
+            assert!(image_path(bad).is_none(), "{bad}");
         }
     }
 

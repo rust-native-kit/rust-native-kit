@@ -97,7 +97,7 @@ pub use rnkit_gesture::{
     IntoGesture, PointerBatch, PointerEvent, PointerKind, PointerPhase, Recognition, Recognizer,
     double_tap, drag, long_press, pinch, prefer, race, rotation, sequence, swipe, tap, together,
 };
-pub use rnkit_image::{Image, ImageCache, ImageCacheStats, ImageFit, icon, image};
+pub use rnkit_image::{Image, ImageCache, ImageCacheStats, ImageFit, asset, icon, image};
 
 /// Manage decoded thumbnails on the calling UI thread. HTTP caches remain
 /// under the control of each platform. Call from the same thread as the views.
@@ -344,7 +344,7 @@ pub mod prelude {
         prefer, race, rotation, sequence, swipe, tap, together,
     };
     pub use crate::{FontWeight, TextAlign, TextStyle};
-    pub use crate::{Image, ImageFit, icon, image};
+    pub use crate::{Image, ImageFit, asset, icon, image};
     pub use crate::{
         OpenWindow, PageVisit, Route, Tabs, TabsHandle, VisitKind, WindowError, WindowHandle,
         link_path, navigation_stack, on_open_url, open_window, route, tabs,

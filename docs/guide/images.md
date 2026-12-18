@@ -35,6 +35,35 @@ A browser needs the site to serve an image on first access.
 See the [offline image check](../../scripts/pictures/README.md) for inspecting
 a release and testing the same screen on multiple hosts.
 
+## Images inside a package
+
+A library package can ship its own images. Every app that depends on it
+bundles them without copying files. List them in the package's Cargo.toml,
+not under `app`:
+
+```toml
+[package.metadata.rnkit]
+images = ["assets/star.png"]
+```
+
+Name them with `asset!` in the package's code. It points at the package's
+own `assets/` folder, so the same path in the app or in another package
+never collides.
+
+```rust
+use rust_native::prelude::*;
+
+pub fn rating() -> impl View {
+    icon(asset!("assets/star.png")).size(16)
+}
+```
+
+The build follows the app's normal dependencies, including packages from
+crates.io, and applies the same checks as for app images. Keep `assets/` in
+the published files. Cargo includes it unless the package sets `include` or
+`exclude` in a way that leaves it out. In the app's own code keep using
+`image("assets/...")`.
+
 ## Network images
 
 ```rust

@@ -415,7 +415,7 @@ impl Project {
 
     /// Use the same logical resource names in a local preview as in a packaged app.
     pub fn stage_images(&self, resources: &Path) -> Result<()> {
-        self.images.stage(&self.root, resources)
+        self.images.stage(resources)
     }
 
     pub fn config(&self) -> &Config {

@@ -562,3 +562,46 @@ fn release_rules_keep_jni_signatures_and_follow_active_extensions() -> Result<()
     assert!(!rules.exists());
     Ok(())
 }
+
+#[test]
+fn package_images_follow_normal_dependencies() -> Result<()> {
+    let temp = tempdir()?;
+    let dir = temp.path();
+    local_crate(
+        dir,
+        "demo",
+        r#"
+[workspace]
+resolver="3"
+[dependencies]
+cards={path="../cards"}
+[dev-dependencies]
+pictures={path="../pictures"}
+"#,
+    )?;
+    for name in ["cards", "pictures"] {
+        local_crate(
+            dir,
+            name,
+            "[package.metadata.rnkit]\nimages=[\"assets/star.png\"]\n",
+        )?;
+        let file = dir.join(name).join("assets/star.png");
+        fs::create_dir_all(file.parent().unwrap())?;
+        image::DynamicImage::new_rgb8(2, 2).save(&file)?;
+    }
+    let root = dir.join("demo");
+    let data = cargo(&root, &["metadata", "--format-version", "1"])?;
+    let graph = Graph::parse(&data, &root.join("Cargo.toml"))?;
+    let images = graph.images(&crate::images::Images::default())?;
+    let out = dir.join("out");
+    images.stage(&out)?;
+    let name = rnkit_asset::image_path("crate:cards/assets/star.png").unwrap();
+    assert_eq!(
+        fs::read(out.join(name))?,
+        fs::read(dir.join("cards/assets/star.png"))?
+    );
+    assert_eq!(fs::read_dir(out.join(rnkit_asset::FOLDER))?.count(), 1);
+    save(&dir.join("cards"), "assets/star.png", "not a picture")?;
+    assert!(graph.images(&crate::images::Images::default()).is_err());
+    Ok(())
+}

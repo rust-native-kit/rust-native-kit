@@ -2,6 +2,7 @@
 use super::{
     Plan, Project, Target,
     extensions::{Built, Graph},
+    images::Images,
 };
 use anyhow::{Context, Result, ensure};
 use serde_json::Value;
@@ -255,11 +256,6 @@ impl Build {
         let _output = crate::locks::host(&build.root, target)?;
         if target != Target::Web {
             project.emit(target, &build.generated)?;
-            if matches!(target, Target::Windows | Target::Android) {
-                project
-                    .images
-                    .stage(&project.root, &build.generated.join("assets"))?;
-            }
         }
         let mut android_id = None;
         let (path, description) = match target {
@@ -464,11 +460,11 @@ impl HostBuild<'_> {
         }
     }
 
-    fn stage(&self, plan: &Plan) -> Result<()> {
+    fn stage(&self, plan: &Plan, images: &Images) -> Result<()> {
         if let Some(track) = self.track {
             track(plan)?;
         }
-        plan.stage(self.project, &self.out)
+        plan.stage_with(self.project, images, &self.out)
     }
 
     fn compile(
@@ -478,11 +474,12 @@ impl HostBuild<'_> {
         extension: Option<&str>,
     ) -> Result<(PathBuf, Plan)> {
         let apple = matches!(self.target, Target::Macos | Target::Ios);
+        let images = graph.images(&self.project.images)?;
         // Swift is part of the Rust link, so stage the exact set before
         // linking, then compare with the build which produced the artifact.
         let before = if apple && graph.candidates() {
             let plan = self.check_plan(graph, self.diagnostics)?;
-            self.stage(&plan)?;
+            self.stage(&plan, &images)?;
             Some(plan)
         } else {
             None
@@ -569,7 +566,7 @@ impl HostBuild<'_> {
                 "native dependencies changed between check and link, rebuild the app"
             );
         } else if self.target != Target::Android {
-            self.stage(&plan)?;
+            self.stage(&plan, &images)?;
         }
         Ok((built.host()?, plan))
     }
@@ -579,6 +576,8 @@ impl HostBuild<'_> {
             crate::msix::stage(self.project, &self.host, &self.generated)?;
         }
         let graph = self.graph()?;
+        let images = graph.images(&self.project.images)?;
+        images.stage(&self.generated.join("assets"))?;
         let (library, _) = self.compile(&graph, None, Some("dll"))?;
         let kit = graph.stage_sdk(self.target, &self.generated)?;
         let dir = self.out.join("app");
@@ -630,7 +629,7 @@ impl HostBuild<'_> {
             "missing Rust DLL"
         );
         // An unpackaged output can retain resources from an older build.
-        self.project.images.stage(&self.project.root, &dir)?;
+        images.stage(&dir)?;
         Ok((dir.join("App.exe"), "WinUI x64, unpackaged"))
     }
 
@@ -639,7 +638,8 @@ impl HostBuild<'_> {
         // Resolve --locked before wasm-pack runs its own metadata command.
         let graph = self.graph()?;
         self.project.emit(Target::Web, &site)?;
-        self.project.images.stage(&self.project.root, &site)?;
+        let images = graph.images(&self.project.images)?;
+        images.stage(&site)?;
         if graph.candidates()
             || self.diagnostics
             || (self.options.release && graph.may_link_tools())
@@ -648,7 +648,7 @@ impl HostBuild<'_> {
             // exact same profile first, then let it reuse the output.
             self.compile(&graph, None, Some("wasm"))?;
         } else {
-            self.stage(&Plan::new(Target::Web))?;
+            self.stage(&Plan::new(Target::Web), &images)?;
         }
         step("Building the web app with wasm-pack");
         let mut cmd = Command::new("wasm-pack");
@@ -681,7 +681,9 @@ impl HostBuild<'_> {
     }
 
     fn macos(&self) -> Result<(PathBuf, &'static str)> {
-        let (binary, _) = self.compile(&self.graph()?, None, None)?;
+        let graph = self.graph()?;
+        let images = graph.images(&self.project.images)?;
+        let (binary, _) = self.compile(&graph, None, None)?;
         let bundle = self.out.join("App.app");
         let contents = bundle.join("Contents");
         fs::create_dir_all(contents.join("MacOS"))?;
@@ -697,9 +699,7 @@ impl HostBuild<'_> {
             .current_dir(&self.generated)
             .args(["-c", "Merge Info.plist"])
             .arg(&plist))?;
-        self.project
-            .images
-            .stage(&self.project.root, &contents.join("Resources"))?;
+        images.stage(&contents.join("Resources"))?;
         let icon = contents.join("Resources/rnkit.icns");
         if self.project.adds_icon(Target::Macos) {
             fs::create_dir_all(contents.join("Resources"))?;
@@ -734,7 +734,9 @@ impl HostBuild<'_> {
             )
         };
         debug_assert_eq!(triple, self.triple);
-        let (library, _) = self.compile(&self.graph()?, None, Some("a"))?;
+        let graph = self.graph()?;
+        let images = graph.images(&self.project.images)?;
+        let (library, _) = self.compile(&graph, None, Some("a"))?;
         let products = self.out.join("products");
         step("Building the iOS app with Xcode");
         let mut cmd = Command::new("xcodebuild");
@@ -784,7 +786,7 @@ impl HostBuild<'_> {
         }
         run(cmd.arg("build"))?;
         let app = products.join("App.app");
-        self.project.images.stage(&self.project.root, &app)?;
+        images.stage(&app)?;
         // Whoever signs the app next finds its capabilities beside it.
         fs::copy(&entitlements, app.with_extension("entitlements"))?;
         Ok((app, description))
@@ -818,10 +820,11 @@ impl HostBuild<'_> {
             }
         }
         let plan = common.context("no Android ABI configured")?;
-        self.stage(&plan)?;
-        let kit = sdk
-            .context("missing Android SDK")?
-            .stage_sdk(self.target, &self.generated)?;
+        let sdk = sdk.context("missing Android SDK")?;
+        let images = sdk.images(&self.project.images)?;
+        images.stage(&self.generated.join("assets"))?;
+        self.stage(&plan, &images)?;
+        let kit = sdk.stage_sdk(self.target, &self.generated)?;
         let dir = self.generated.join("jniLibs");
         for (abi, library) in libraries {
             let libs = dir.join(abi.name());
@@ -843,7 +846,7 @@ impl HostBuild<'_> {
         let mut command = Command::new(gradle);
         crate::android_environment(&mut command);
         let script = self.generated.join("extensions/extensions.gradle");
-        if !plan.installed.is_empty() || android.configure_gradle() || self.project.images.any() {
+        if !plan.installed.is_empty() || android.configure_gradle() || images.any() {
             command.arg("--init-script").arg(script);
         }
         if android.abis.is_some() {

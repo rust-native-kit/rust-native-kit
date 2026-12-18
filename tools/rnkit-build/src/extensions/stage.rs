@@ -132,7 +132,17 @@ fn save(path: &Path, data: &[u8]) -> Result<()> {
 }
 
 impl Plan {
+    #[cfg(test)]
     pub(crate) fn stage(&self, project: &Project, out: &Path) -> Result<()> {
+        self.stage_with(project, &project.images, out)
+    }
+    /// `images` are the app's images together with those of its packages.
+    pub(crate) fn stage_with(
+        &self,
+        project: &Project,
+        images: &crate::images::Images,
+        out: &Path,
+    ) -> Result<()> {
         let mut files = Tree::default();
         let mut swift = Vec::new();
         let mut artifacts = BTreeSet::new();
@@ -202,7 +212,7 @@ impl Plan {
                 // Gradle reads plain coordinates. Extension metadata cannot inject Gradle code.
                 if !self.installed.is_empty()
                     || project.config.android.configure_gradle()
-                    || project.images.any()
+                    || images.any()
                 {
                     let mut rules = String::from(include_str!("rnkit.pro"));
                     let keep = self
@@ -221,7 +231,7 @@ impl Plan {
                     files.add("extensions.gradle", include_str!("extensions.gradle"))?;
                 }
             }
-            Target::Windows if !self.installed.is_empty() || project.images.any() => {
+            Target::Windows if !self.installed.is_empty() || images.any() => {
                 let host = project.root.join("hosts/windows");
                 ensure!(
                     fs::read_to_string(host.join("App.csproj"))?.contains("Extensions.props"),
@@ -245,7 +255,7 @@ impl Plan {
                     props.push_str("  <Compile Include=\"$(MSBuildThisFileDirectory)src/**/*.cs\" Link=\"Ext/%(RecursiveDir)%(Filename)%(Extension)\" />\n</ItemGroup>");
                     files.add("src/RnkitExtensions.g.cs", super::native::windows(&entries))?;
                 }
-                if project.images.any() {
+                if images.any() {
                     props.push_str(r#"<ItemGroup>
   <Content Include="$(RnkitGenerated)/assets/rnkit-images/*" Link="rnkit-images/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 </ItemGroup>"#);
