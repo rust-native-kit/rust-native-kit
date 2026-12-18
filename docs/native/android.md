@@ -11,7 +11,7 @@ With the `android-os` feature, `api_version(env)` reads the major and minor SDK 
 Local interface listeners installed in Android control factories or configuration closures belong to that view. Removing the control or disconnecting the Activity revokes them. A detached listener returns the Java default for its return type. Shared proxies, work outside those closures and the logical screen have their own lifetimes. `Subclass::state` now returns a guard that dereferences to the value. For identity checks borrow `&*guard`. JNI argument implementations must uphold the unsafe `Arg` contract. Temporary locals cannot escape their JNI frame.
 
 
-- Each Java package is a Cargo feature. Types always compile. Members compile with their feature.
+- Each Java package with functions is a Cargo feature, 297 of them, which keeps the crate under the 300 features that crates.io takes. Types always compile. Members compile with their feature. The three packages that have only constants, `android.telephony.ims.stub`, `dalvik.annotation.optimization` and `javax.xml`, have no feature, and their constants always compile.
 - A reference is the JNI handle: `&TextView` has no wrapper and no reference count. Use `global()` to keep one beyond the current native call.
 - `@NonNull` returns are `&T` and the others `Option<&T>`. Declared exceptions are a `Result`. Others unwind to the boundary and are thrown again in Java. `catch` stops one earlier.
 - Each of the 1,099 interfaces has an `_Impl` trait with `implement` and `implement_local`. The 477 with one abstract method also take a closure through `from_fn` and `from_fn_local`. A small embedded class and `java.lang.reflect.Proxy` carry the calls, so an app writes no Java.

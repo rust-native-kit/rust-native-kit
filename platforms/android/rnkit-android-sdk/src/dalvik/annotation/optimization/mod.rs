@@ -2,9 +2,7 @@
 #[allow(unused_imports)]
 use ::rnkit_jni::bind as j;
 
-#[cfg(feature = "dalvik-annotation-optimization")]
 mod impls;
-#[cfg(feature = "dalvik-annotation-optimization")]
 #[allow(unused_imports)]
 pub use impls::*;
 

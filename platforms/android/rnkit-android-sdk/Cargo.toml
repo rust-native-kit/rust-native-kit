@@ -36,8 +36,7 @@ name = "extend"
 required-features = ["extend", "java-io", "java-lang", "java-util", "java-util-function"]
 
 [features]
-default = []
-# The members of every package, and classes that Rust extends.
+# The members of every package with functions, and classes that Rust extends.
 all = [
     "extend",
     "android",
@@ -230,7 +229,6 @@ all = [
     "android-telephony-gsm",
     "android-telephony-ims",
     "android-telephony-ims-feature",
-    "android-telephony-ims-stub",
     "android-telephony-mbms",
     "android-telephony-satellite",
     "android-text",
@@ -258,7 +256,6 @@ all = [
     "android-widget-photopicker",
     "android-window",
     "dalvik-annotation",
-    "dalvik-annotation-optimization",
     "dalvik-bytecode",
     "dalvik-system",
     "java-awt-font",
@@ -318,7 +315,6 @@ all = [
     "javax-security-auth-x500",
     "javax-security-cert",
     "javax-sql",
-    "javax-xml",
     "javax-xml-datatype",
     "javax-xml-namespace",
     "javax-xml-parsers",
@@ -534,7 +530,6 @@ android-telephony-euicc = []
 android-telephony-gsm = []
 android-telephony-ims = []
 android-telephony-ims-feature = []
-android-telephony-ims-stub = []
 android-telephony-mbms = []
 android-telephony-satellite = []
 android-text = []
@@ -562,7 +557,6 @@ android-widget-inline = []
 android-widget-photopicker = []
 android-window = []
 dalvik-annotation = []
-dalvik-annotation-optimization = []
 dalvik-bytecode = []
 dalvik-system = []
 java-awt-font = []
@@ -622,7 +616,6 @@ javax-security-auth-login = []
 javax-security-auth-x500 = []
 javax-security-cert = []
 javax-sql = []
-javax-xml = []
 javax-xml-datatype = []
 javax-xml-namespace = []
 javax-xml-parsers = []

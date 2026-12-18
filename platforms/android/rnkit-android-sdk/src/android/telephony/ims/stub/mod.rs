@@ -2,16 +2,14 @@
 #[allow(unused_imports)]
 use ::rnkit_jni::bind as j;
 
-#[cfg(feature = "android-telephony-ims-stub")]
 mod impls;
-#[cfg(feature = "android-telephony-ims-stub")]
 #[allow(unused_imports)]
 pub use impls::*;
 #[cfg(feature = "extend")]
 mod extends;
 #[cfg(feature = "extend")]
 pub use extends::*;
-#[cfg(all(feature = "extend", feature = "android-telephony-ims-stub"))]
+#[cfg(feature = "extend")]
 mod overrides;
 
 /// `android.telephony.ims.stub.ImsRegistrationImplBase`

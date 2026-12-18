@@ -8,9 +8,7 @@ pub mod parsers;
 pub mod transform;
 pub mod validation;
 pub mod xpath;
-#[cfg(feature = "javax-xml")]
 mod impls;
-#[cfg(feature = "javax-xml")]
 #[allow(unused_imports)]
 pub use impls::*;
 
