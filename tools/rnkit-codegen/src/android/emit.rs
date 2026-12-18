@@ -1025,25 +1025,9 @@ pub(super) fn generate_selected(api: &Api, names: &Names, selected: Option<&Libr
             .iter()
             .any(|found| plans.contains_key(found.name.as_str()));
         let has_members = types.iter().any(|found| !opaque(found));
-        if has_members {
-            let feature = names::feature(package);
-            let _ = writeln!(
-                module,
-                "#[cfg(feature = \"{feature}\")]\nmod impls;\n#[cfg(feature = \"{feature}\")]\n#[allow(unused_imports)]\npub use impls::*;"
-            );
-            if extended {
-                // The types of a class that Rust extends are compiled with the
-                // feature `extend`, because the ones of another package build
-                // on them. Their functions need the feature of the package too.
-                let _ = writeln!(
-                    module,
-                    "#[cfg(feature = \"extend\")]\nmod extends;\n#[cfg(feature = \"extend\")]\npub use extends::*;\n\
-                     #[cfg(all(feature = \"extend\", feature = \"{feature}\"))]\nmod overrides;"
-                );
-            }
-            module.push('\n');
-            output.features.push(feature);
-        }
+        // Whether the members need a feature is known once they are written,
+        // so the lines that bring them in go here afterwards.
+        let members_at = module.len();
         let head = format!("{HEADER}#[allow(unused_imports)]\nuse ::rnkit_jni::bind as j;\n\n");
         let mut impls = head.clone();
         let mut extends = head.clone();
@@ -1188,6 +1172,44 @@ pub(super) fn generate_selected(api: &Api, names: &Names, selected: Option<&Libr
                 });
             }
         }
+        if has_members {
+            // A package with only constants has no feature: they cost nothing
+            // to compile, and crates.io takes at most 300 features.
+            let functions = impls.lines().any(|line| {
+                let line = line.trim_start();
+                line.starts_with("fn ") || line.starts_with("pub fn ")
+            });
+            let feature = functions.then(|| names::feature(package));
+            let mut members = String::new();
+            match &feature {
+                Some(feature) => {
+                    let _ = writeln!(
+                        members,
+                        "#[cfg(feature = \"{feature}\")]\nmod impls;\n#[cfg(feature = \"{feature}\")]\n#[allow(unused_imports)]\npub use impls::*;"
+                    );
+                }
+                None => {
+                    members.push_str("mod impls;\n#[allow(unused_imports)]\npub use impls::*;\n")
+                }
+            }
+            if extended {
+                // The types of a class that Rust extends are compiled with the
+                // feature `extend`, because the ones of another package build
+                // on them. Their functions need the feature of the package too.
+                let overrides = match &feature {
+                    Some(feature) => format!("all(feature = \"extend\", feature = \"{feature}\")"),
+                    None => "feature = \"extend\"".to_owned(),
+                };
+                let _ = writeln!(
+                    members,
+                    "#[cfg(feature = \"extend\")]\nmod extends;\n#[cfg(feature = \"extend\")]\npub use extends::*;\n\
+                     #[cfg({overrides})]\nmod overrides;"
+                );
+            }
+            members.push('\n');
+            module.insert_str(members_at, &members);
+            output.features.extend(feature);
+        }
         output.files.insert(format!("src/{package}/mod.rs"), module);
         if has_members {
             output
@@ -1220,7 +1242,7 @@ pub fn crate_files(output: &mut Output, package: &str, description: &str, level:
          [[test]]\nname = \"jvm\"\nrequired-features = [\"java-lang\", \"java-util\"]\n\n\
          [[test]]\nname = \"callbacks\"\nrequired-features = [\"java-lang\", \"java-util\", \"java-util-concurrent\", \"java-util-function\"]\n\n\
          [[test]]\nname = \"extend\"\nrequired-features = [\"extend\", \"java-io\", \"java-lang\", \"java-util\", \"java-util-function\"]\n\n\
-         [features]\ndefault = []\n# The members of every package, and classes that Rust extends.\nall = [\n    \"extend\",\n"
+         [features]\n# The members of every package with functions, and classes that Rust extends.\nall = [\n    \"extend\",\n"
     );
     for feature in &output.features {
         let _ = writeln!(manifest, "    \"{feature}\",");
