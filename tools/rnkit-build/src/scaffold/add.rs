@@ -60,7 +60,6 @@ fn append_profile(doc: &mut DocumentMut, settings: &str) -> Result<()> {
     // codegen or symbol settings, including settings for targets added later.
     for path in [
         &["profile", "rnkit-web"][..],
-        &["profile", "dev", "package", "rnkit-web-sdk"],
         &["profile", "dev", "package", "rnkit-windows-sdk"],
         &["profile", "dev", "package", "rnkit-android-sdk"],
     ] {

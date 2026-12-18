@@ -56,7 +56,7 @@ fn standalone_workspace_has_only_the_requested_hosts() {
     assert!(root.join("hosts/web/index.html").is_file());
     let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
     assert!(manifest.contains("[profile.rnkit-web]"));
-    assert!(manifest.contains("[profile.dev.package.rnkit-web-sdk]"));
+    assert!(!manifest.contains("rnkit-web-sdk"));
     assert!(manifest.contains("[profile.dev.package.rnkit-android-sdk]"));
     assert!(!manifest.contains("rnkit-windows-sdk"));
     assert!(

@@ -14,8 +14,18 @@ No standard declares the language itself in Web IDL. [`api-js.tsv`](../../platfo
 | The web platform, 349 standards | 23,437 | 23,135 | 7,637 | 7,637 (100%) |
 | The language, 85 objects | 1,034 | 1,034 | 1,015 | 1,015 (100%) |
 
+crates.io takes at most 300 features and `rnkit-web-sdk` has one for each of its 1,540 types, so it is not on crates.io. An app takes it from git, with the features of the types it uses. `Cargo.lock` keeps the commit until `cargo update`.
+
+```sh
+cargo add rnkit-web-sdk --target 'cfg(target_arch = "wasm32")' \
+  --git https://github.com/rust-native-kit/rust-native-kit \
+  --features css,CssUnitValue,Element,UrlPattern,UrlPatternInit
+```
+
+Debug builds are faster with `incremental = false` and `debug = false` under `[profile.dev.package.rnkit-web-sdk]`.
+
 ```rust
-use rust_native::web::sdk::{ElementExt, UrlPattern, UrlPatternInit, css};
+use rnkit_web_sdk::{ElementExt, UrlPattern, UrlPatternInit, css};
 
 let init = UrlPatternInit::new();
 init.set_pathname("/books/:id");

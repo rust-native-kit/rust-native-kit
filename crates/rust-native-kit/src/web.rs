@@ -1,6 +1,6 @@
 //! A browser owns the mounted tree through the returned WebApp handle.
 use crate::{Host, View};
-pub use rnkit_web::{Address, History, NativeExt, listen, native, sdk};
+pub use rnkit_web::{Address, History, NativeExt, listen, native};
 use rnkit_web::{Dom, MountPoint};
 use wasm_bindgen::prelude::*;
 

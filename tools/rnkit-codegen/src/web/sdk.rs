@@ -2133,7 +2133,9 @@ description = "Rust bindings for the web APIs that web-sys leaves out"
 version.workspace = true
 edition.workspace = true
 repository.workspace = true
-publish.workspace = true
+# crates.io takes at most 300 features and this crate has one for each
+# type, so apps take it from git until crates.io allows it more.
+publish = false
 license.workspace = true
 homepage.workspace = true
 keywords = ["bindings", "browser", "wasm", "web"]

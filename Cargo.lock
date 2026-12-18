@@ -3446,7 +3446,6 @@ dependencies = [
  "rnkit-renderer",
  "rnkit-runtime",
  "rnkit-view",
- "rnkit-web-sdk",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

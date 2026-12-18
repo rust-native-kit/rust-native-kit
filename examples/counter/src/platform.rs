@@ -87,9 +87,10 @@ mod target {
 #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod target {
     use super::MARK;
+    use rnkit_web_sdk::ElementExt;
     use rust_native::{
         prelude::*,
-        web::{listen, native, sdk::ElementExt},
+        web::{listen, native},
     };
     use wasm_bindgen::JsCast;
     use web_sys::{HtmlElement, HtmlInputElement};
@@ -101,7 +102,7 @@ mod target {
             let input: HtmlInputElement = input.unchecked_into();
             input.set_type("checkbox");
             // What the page tells a screen reader that the checkbox is.
-            // `web-sys` leaves the attribute out, and `sdk` has it.
+            // `web-sys` leaves the attribute out, and `rnkit-web-sdk` has it.
             input.set_role(Some("switch"));
             let update = update.clone();
             // The listener reads the element from the event. Holding the

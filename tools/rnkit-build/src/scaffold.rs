@@ -155,7 +155,9 @@ fn host_files(requested: &[Target], name: &str) -> Sources {
 
 fn profile_settings(requested: &[Target]) -> String {
     let mut profiles = String::new();
-    for t in [Target::Android, Target::Windows, Target::Web] {
+    // An app takes `rnkit-web-sdk` from git only when it wants it, and Cargo
+    // warns about a profile for a package that is not there.
+    for t in [Target::Android, Target::Windows] {
         if requested.contains(&t) {
             profiles.push_str(&format!(
                 "\n[profile.dev.package.rnkit-{}-sdk]\nincremental = false\ndebug = false\n",
