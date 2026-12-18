@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes to Rust Native Kit are listed here. Every package of the
+kit shares one version and is released together.
+
+## 0.1.0 - 2026-12-18
+
+The first public release.
+
+### Apps
+
+- Write an app once in Rust and run it on iOS, Android, macOS, Windows and the
+  web. Each platform shows its own controls: `UIButton` and `UISwitch` on
+  iPhone, Android views, AppKit on the Mac, WinUI on Windows and HTML elements
+  in the browser.
+- Views: `text`, `button` (text, an icon or any view inside), `image`, `icon`,
+  `text_field`, `text_area`, `switch`, `checkbox`, `radio`, `select`,
+  `slider`, `progress`, `date_picker`, `time_picker`, lists for 100,000 rows,
+  scroll views, drawing with `canvas`, dialogs, sheets and toasts.
+- Layout with `col!`, `row!` and stacks, with gaps, padding, alignment,
+  borders, corner radius, shadows and themes for light and dark mode.
+- State with `state`, `derived` and `effect`. A change updates only the
+  properties that read it.
+- Navigation with screens, tabs, a stack with native back gestures, deep links
+  and extra windows on the desktop.
+- Animation with `animate` and timelines, and gestures such as tap, drag,
+  pinch, rotation and swipe.
+- Images from the app bundle and from the network, with a shared cache.
+  Library packages can ship their own images with `asset!`. Apps that depend
+  on them bundle the files by themselves.
+- Permissions for camera, location, photos and more, declared once in
+  Cargo.toml for every platform.
+- The whole platform SDK from Rust: generated bindings for Apple, Android,
+  Windows and web APIs, and any native view inside a screen.
+- Native packages: a Rust package can carry Swift, Kotlin, C# or JavaScript
+  sources that the build adds to the app.
+
+### Tools
+
+- `rnkit init` creates a working app with two tabs, an icon, tests and hosts
+  for every platform.
+- `rnkit dev` runs the app and follows every save. Colors, text and sizes
+  change without compiling. Code changes apply in about a second on the web and
+  keep the open screen, scroll position and simple state.
+- DevTools: press `d` in `rnkit dev` to pick a view on the live screen, see
+  its size, colors, state and line of code, press buttons from the panel and
+  leave notes for an AI assistant.
+- Help for AI assistants: new apps include `AGENTS.md`, `CLAUDE.md` and MCP
+  settings. `rnkit look`, `press`, `type`, `set`, `logs` and `notes` let an
+  assistant see the running app, use it and check its work. `rnkit ai` adds
+  the same to an existing app.
+- `rnkit build` makes release builds: an iOS app, an APK or app bundle, a Mac
+  app, an MSIX or portable ZIP for Windows and a static web site.
+- Over-the-air updates: send a signed fix to a released app from your own
+  server.
+- `rnkit test` runs one UI scenario written in Rust against the real app on
+  every platform.
+- `rnkit doctor` shows which platform tools are missing.
+
+### Documentation
+
+- Guides, a tutorial and the API reference at
+  <https://rust-native-kit.github.io/rust-native-kit/>, with `llms.txt` for AI
+  assistants.
