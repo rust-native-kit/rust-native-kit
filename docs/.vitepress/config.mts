@@ -5,7 +5,7 @@ import { defineConfig } from 'vitepress'
 import { assistantPages } from './llms.mts'
 
 const repo = 'https://github.com/rust-native-kit/rust-native-kit'
-const base = '/rust-native-kit/'
+const base = '/'
 const docs = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = resolve(docs, '..')
 
@@ -31,7 +31,7 @@ export default defineConfig({
   lastUpdated: true,
   srcExclude: ['node_modules/**'],
   buildEnd(site) {
-    const address = `https://rust-native-kit.github.io${base}`
+    const address = `https://rnkit.dev${base}`
     assistantPages(docs, site.outDir, address, site.site.themeConfig.sidebar)
   },
   head: [

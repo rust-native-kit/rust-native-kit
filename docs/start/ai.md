@@ -52,7 +52,7 @@ Any MCP client can start `rnkit mcp` in the folder of the app. It talks over sta
 { "mcpServers": { "rnkit": { "command": "rnkit", "args": ["mcp"] } } }
 ```
 
-With several apps running at once, add `"--target", "web"` to the arguments. For a chat without tools, paste [llms.txt](https://rust-native-kit.github.io/rust-native-kit/llms.txt) or the longer [llms-full.txt](https://rust-native-kit.github.io/rust-native-kit/llms-full.txt).
+With several apps running at once, add `"--target", "web"` to the arguments. For a chat without tools, paste [llms.txt](https://rnkit.dev/llms.txt) or the longer [llms-full.txt](https://rnkit.dev/llms-full.txt).
 
 ## Privacy
 

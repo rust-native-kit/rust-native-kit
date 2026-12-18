@@ -107,7 +107,7 @@ Keep native startup and configuration in `hosts/`.
 
 The app has two tabs and a details screen. Start in `src/screens/home.rs`.
 `cargo test` runs its unit tests without a device, and `rnkit test open_details`
-drives the running app. See [what the new app contains](https://rust-native-kit.github.io/rust-native-kit/start/projects#what-you-start-with).
+drives the running app. See [what the new app contains](https://rnkit.dev/start/projects#what-you-start-with).
 
 The conversation has 100,000 messages and 16 generated illustrations.
 Use either the send button or the keyboard action. Run
