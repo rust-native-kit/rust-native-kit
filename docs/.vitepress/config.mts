@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
@@ -8,6 +8,38 @@ const repo = 'https://github.com/rust-native-kit/rust-native-kit'
 const base = '/'
 const docs = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = resolve(docs, '..')
+const site = 'https://rnkit.dev'
+const title = 'Rust Native Kit'
+const description = 'Build native apps for iOS, Android, macOS, Windows and the web in Rust.'
+
+// Search results and link previews show a page's description. Without one in
+// the front matter, use the first paragraph of the page, cut at a sentence.
+function summary(page: string): string | undefined {
+  let text: string
+  try {
+    text = readFileSync(join(docs, page), 'utf8')
+  } catch {
+    return undefined
+  }
+  const body = text.replace(/^---\n[\s\S]*?\n---\n/, '')
+  for (const block of body.split(/\n\s*\n/)) {
+    const line = block.trim()
+    if (/^(#|```|\||<|>|-|\*|\d+\.|:::|!\[)/.test(line)) continue
+    const plain = line
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/[`*_]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+    if (plain.length < 40) continue
+    let out = ''
+    for (const sentence of plain.split(/(?<=[.!?])\s+/)) {
+      if (out && out.length + 1 + sentence.length > 160) break
+      out = out ? `${out} ${sentence}` : sentence
+    }
+    return out
+  }
+  return undefined
+}
 
 // Pages link to sources with paths that also work on GitHub. On the site those
 // files live in the repository.
@@ -25,20 +57,39 @@ function sourceLink(href: string, page: string) {
 
 export default defineConfig({
   base,
-  title: 'Rust Native Kit',
-  description: 'Build native apps for iOS, Android, macOS, Windows and the web in Rust.',
+  title,
+  description,
   cleanUrls: true,
   lastUpdated: true,
   srcExclude: ['node_modules/**'],
+  sitemap: { hostname: site },
+  transformPageData(pageData) {
+    const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+    const url = `${site}/${path}`
+    pageData.description ||= summary(pageData.relativePath) ?? description
+    const name = pageData.frontmatter.layout === 'home' ? title : `${pageData.title} | ${title}`
+    pageData.frontmatter.head ??= []
+    pageData.frontmatter.head.push(
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: name }],
+      ['meta', { property: 'og:description', content: pageData.description }]
+    )
+  },
   buildEnd(site) {
-    const address = `https://rnkit.dev${base}`
+    const address = `${site}${base}`
     assistantPages(docs, site.outDir, address, site.site.themeConfig.sidebar)
   },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
     ['meta', { name: 'theme-color', content: '#0B0D14' }],
-    ['meta', { property: 'og:title', content: 'Rust Native Kit' }],
-    ['meta', { property: 'og:description', content: 'Native apps, written in Rust.' }]
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: title }],
+    ['meta', { property: 'og:image', content: `${site}/og.png` }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:alt', content: 'Rust Native Kit: native apps, written in Rust' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }]
   ],
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },

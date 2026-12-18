@@ -1,5 +1,8 @@
 ---
 layout: home
+title: Rust Native Kit
+titleTemplate: Native iOS, Android, macOS, Windows and web apps in Rust
+description: Build native iOS, Android, macOS, Windows and web apps from one Rust codebase, with the platform's own controls, hot reload and over-the-air updates.
 hero:
   name: Rust Native Kit
   text: Native apps, written in Rust
