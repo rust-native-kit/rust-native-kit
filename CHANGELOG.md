@@ -3,6 +3,18 @@
 All notable changes to Rust Native Kit are listed here. Every package of the
 kit shares one version and is released together.
 
+## Unreleased
+
+### Fixed
+
+- Windows: the pages of a tab scaffold fill the window, so the tab bar sits at
+  the bottom instead of right below the content.
+- Windows: content shorter than its scroll view starts at the top instead of
+  the middle.
+- Hot reload and over-the-air updates: an input that no view takes, such as a
+  late event of a covered screen, is no longer reported as
+  `Input failed: invalid command batch`. An update is not given up for it.
+
 ## 0.1.0 - 2026-12-18
 
 The first public release.

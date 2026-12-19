@@ -135,6 +135,10 @@ pub fn encode(commands: Vec<Command>) -> Vec<u8> {
     .expect("encode VM commands")
 }
 
+/// What the app answers to an input that none of its views takes, such as a
+/// late event of a screen that another one covers. It is not a command batch.
+pub const DECLINED: &[u8] = &[0];
+
 pub fn decode(bytes: &[u8]) -> Result<Vec<Op>, String> {
     let (batch, tail) =
         postcard::take_from_bytes::<Batch>(bytes).map_err(|_| "invalid command batch")?;
@@ -268,6 +272,13 @@ pub use rnkit_image::Source as ImageSource;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_declined_input_is_never_taken_for_commands() {
+        assert!(decode(DECLINED).is_err());
+        let nothing = encode(Vec::new());
+        assert_ne!(nothing, DECLINED);
+        assert!(decode(&nothing).unwrap().is_empty());
+    }
     #[test]
     fn only_a_question_of_the_tools_is_taken_out_of_the_input() {
         let call = Input::Inspect(b"{}".to_vec()).bytes();

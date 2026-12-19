@@ -83,6 +83,11 @@ impl Preview {
                 self.halted = true;
                 format!("the app stopped: {e:?}. Save a fix, or press r to reload it")
             })?;
+            // Nothing in the app took the input. That is no failure: a
+            // packaged update must not be given up for a late event.
+            if batch.as_slice() == rnkit_vm_bridge::DECLINED {
+                return Ok(false);
+            }
             let changed = !rnkit_vm_bridge::decode(batch)?.is_empty();
             if changed {
                 self.views.apply(r, batch, false)?;

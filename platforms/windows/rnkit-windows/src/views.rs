@@ -1450,7 +1450,21 @@ impl Views {
                     }
                     action.button.SetContent(&element)?;
                 }
-                Native::Scroll { view, .. } => view.SetContent(&element)?,
+                Native::Scroll {
+                    view, horizontal, ..
+                } => {
+                    // Content shorter than the viewport starts where the
+                    // scrolling starts, as on every other platform. Its own
+                    // alignment would otherwise center it in the viewport.
+                    if layout.placement.is_none() {
+                        if *horizontal && !layout.fill_width {
+                            element.SetHorizontalAlignment(HorizontalAlignment::Left)?;
+                        } else if !*horizontal && !layout.fill_height {
+                            element.SetVerticalAlignment(VerticalAlignment::Top)?;
+                        }
+                    }
+                    view.SetContent(&element)?
+                }
                 _ => unreachable!(),
             }
             self.controls.insert(

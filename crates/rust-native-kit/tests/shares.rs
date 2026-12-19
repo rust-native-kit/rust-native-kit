@@ -135,3 +135,47 @@ fn growth_owns_the_main_axis_and_extended_opcodes_keep_their_placeholders() {
     assert_eq!(&record[40..], b"Notes");
     assert!(host.close(key));
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Tab {
+    Home,
+}
+
+#[screen]
+fn first() -> impl View {
+    text("first")
+}
+
+#[screen]
+fn scaffold() -> impl View {
+    tab_scaffold(tabs().tab(Tab::Home, first()), |_| {
+        TabItem::new("Home", "Home", BarIcon::new("icon.png", "house"))
+    })
+}
+
+// WinUI builds a column as a grid only when the column says that a child
+// takes the space that is left. Without it the tab bar follows the content.
+#[test]
+fn pages_of_a_tab_scaffold_grow_inside_a_column_that_knows_it() {
+    let host = Connections::default();
+    let (_, commands) = host.open(scaffold());
+    let mut stacks = std::collections::HashMap::new();
+    let mut growing = 0;
+    for op in &commands {
+        let Command::Create(id, parent, kind, layout) = op else {
+            continue;
+        };
+        if matches!(kind, Kind::Stack(_)) {
+            stacks.insert(*id, layout.weighted);
+        }
+        if layout.grow > 0 {
+            growing += 1;
+            assert_eq!(
+                stacks.get(parent),
+                Some(&true),
+                "view {id} grows in a stack that is not weighted"
+            );
+        }
+    }
+    assert!(growing >= 2, "the deck and the pages inside it grow");
+}

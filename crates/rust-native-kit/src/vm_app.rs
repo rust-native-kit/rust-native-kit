@@ -82,7 +82,7 @@ pub fn input() -> u64 {
                     }
                 },
             )
-            .map_or_else(|| vec![0], with_requests),
+            .map_or_else(|| rnkit_vm_bridge::DECLINED.to_vec(), with_requests),
         )
     })
 }

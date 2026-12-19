@@ -61,7 +61,7 @@ pub(super) fn build<K: Eq + Clone + 'static>(config: TabScaffold<K>) -> impl Vie
     let back = Rc::new(config.back);
     let page_back = back.clone();
     // The header, the pages next to the tab bar and the tab bar form one screen.
-    let shell = move |body| {
+    let shell = move |body: Node| {
         let header = keyed(
             move || (header_metrics(), tabs.shell_detail()),
             move |(_, detail)| {
@@ -74,9 +74,11 @@ pub(super) fn build<K: Eq + Clone + 'static>(config: TabScaffold<K>) -> impl Vie
                 }
             },
         );
+        // The column must know that the pages take the space that is left.
+        // WinUI lays a column out as a grid only when it is told so.
         col! {
             header,
-            body,
+            body.grow(1),
             keyed(metrics, move |_| bottom_bar(tabs, &items, width.clone(), colors(), haptics).into_node()),
         }
         .fill()
@@ -84,12 +86,12 @@ pub(super) fn build<K: Eq + Clone + 'static>(config: TabScaffold<K>) -> impl Vie
         .into_node()
     };
     // A covering detail is a screen of its own with its own header.
-    let detail = move |page: PageDetail, body| {
+    let detail = move |page: PageDetail, body: Node| {
         let (width, back) = (page_width.clone(), page_back.clone());
         let header = keyed(page_metrics.clone(), move |_| {
             detail_bar(tabs, &back, page.clone(), width.clone(), colors(), haptics).into_node()
         });
-        col! { header, body }
+        col! { header, body.grow(1) }
             .fill()
             .background(move || colors().background)
             .into_node()
