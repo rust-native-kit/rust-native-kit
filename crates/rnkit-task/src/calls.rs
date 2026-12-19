@@ -57,6 +57,7 @@ pub use host::{Function, Later, Run, add, serve};
 #[cfg(not(rnkit_vm_guest))]
 mod host {
     use super::seal;
+    use crate::callback::host::calling;
     use rnkit_dispatch::Subscription;
     use rnkit_platform::{
         api::Entry,
@@ -130,15 +131,18 @@ mod host {
     /// Let the interpreter of this thread find the `#[api]` functions.
     pub fn serve() {
         rnkit_platform::api::install(resolve);
+        rnkit_platform::api::on_hush(crate::callback::host::hush);
     }
 
     fn resolve(key: &str) -> Option<Entry> {
         let run = find(key)?.run;
         Some(match run {
-            Run::Now(run) => Box::new(move |input, _| Some(seal(guarded(|| run(input))))),
+            Run::Now(run) => {
+                Box::new(move |input, _| Some(seal(guarded(|| calling(|| run(input))))))
+            }
             Run::Later(start) => Box::new(move |input, token| {
                 let answer = Box::new(promise(token));
-                match guarded(|| start(input)) {
+                match guarded(|| calling(|| start(input))) {
                     Ok(future) => spawn(future, answer),
                     Err(words) => answer(Response::Bytes(seal(Err(words)))),
                 }

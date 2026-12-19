@@ -1,7 +1,9 @@
 //! Local futures follow their screen. Only independent values cross to workers.
 //! On every wake the UI thread polls a future in its original scope.
+mod callback;
 pub mod calls;
 mod resource;
+pub use callback::{Callback, callback};
 pub use resource::{AsyncAction, AsyncState, Resource, async_action, resource};
 use rnkit_dispatch::Subscription;
 use rnkit_lifecycle::{Updater, updater};

@@ -155,8 +155,9 @@ pub use rnkit_style::{GradientDirection, LinearGradient};
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use rnkit_task::install_runtime;
 pub use rnkit_task::{
-    AsyncAction, AsyncState, ComputeError, Latest, Resource, Task, TaskOutput, TaskStatus, Worker,
-    async_action, compute, latest, resource, sleep, task, worker_cancelled,
+    AsyncAction, AsyncState, Callback, ComputeError, Latest, Resource, Task, TaskOutput,
+    TaskStatus, Worker, async_action, callback, compute, latest, resource, sleep, task,
+    worker_cancelled,
 };
 pub use rnkit_view::GestureExt;
 pub use rnkit_view::IntoScalar;
@@ -395,12 +396,13 @@ pub mod prelude {
     pub use crate::{
         BarIcon, Haptic, StatusBar, TabItem, TabScaffold, press_feedback, tab_scaffold,
     };
+    pub use crate::{
+        Callback, ComputeError, Latest, Task, TaskStatus, callback, compute, latest, sleep, task,
+        worker_cancelled,
+    };
     #[cfg(feature = "canvas")]
     pub use crate::{Canvas, Drawing, canvas};
     pub use crate::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};
-    pub use crate::{
-        ComputeError, Latest, Task, TaskStatus, compute, latest, sleep, task, worker_cancelled,
-    };
     pub use crate::{Derived, derived, effect, untracked};
     pub use crate::{
         Direction, Gesture, GestureEvent, GestureExt, GestureInput, GesturePhase, GestureSet,

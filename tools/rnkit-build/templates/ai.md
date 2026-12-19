@@ -177,6 +177,8 @@ pub async fn load_profile(id: u64) -> Result<Profile, String> {
 }
 ```
 
+A function that keeps telling a screen something takes a `Callback<T>` and calls `.call(value)` from any thread until it returns `false`. The screen passes `callback(move |value: T| ...)`.
+
 A package that `rnkit dev` names as not compiling for hot reload goes below `[target.'cfg(not(target_arch = "wasm32"))'.dependencies]` in Cargo.toml, and is named only inside `#[api]` functions.
 
 ## Tests

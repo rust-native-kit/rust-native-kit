@@ -18,6 +18,10 @@ release.
   function, to code beside it, or to a module that is kept out of the
   screens builds the app again, and `rnkit dev` says so. See the new guide
   "Network, files and databases".
+- `Callback<T>` lets an `#[api]` function tell a screen when something
+  happens, from any thread and as often as it likes: a message from a
+  server, a step of a download. A screen makes one with `callback(|value|
+  ...)`. It ends with the screen, and the function hears that.
 - An update over the air can call the `#[api]` functions of the app in the
   store. `rnkit ota pack` lists them, and an app refuses an update that
   asks for one it does not have or one that changed.

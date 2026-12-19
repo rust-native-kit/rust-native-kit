@@ -310,6 +310,27 @@ fn fingerprint(call: &Call) -> Option<PathBuf> {
     )
 }
 
+/// The screens are compiled without the bodies of `#[api]` functions, so what
+/// only those bodies use looks unused: an import, a helper. The build of the
+/// app itself tells the truth about them. Leave such a warning out for a
+/// file that has `#[api]` functions.
+fn only_the_app_uses(message: &serde_json::Value, folder: &Path) -> bool {
+    let unused = matches!(
+        message["code"]["code"].as_str(),
+        Some("dead_code" | "unused_imports")
+    );
+    unused
+        && message["spans"].as_array().is_some_and(|spans| {
+            spans
+                .iter()
+                .filter(|span| span["is_primary"] == true)
+                .filter_map(|span| span["file_name"].as_str())
+                .any(|file| {
+                    fs::read_to_string(folder.join(file)).is_ok_and(|text| text.contains("#[api]"))
+                })
+        })
+}
+
 /// Errors about the files of other crates, not about the edited source.
 const OUTDATED: [&str; 8] = [
     "E0460", "E0461", "E0462", "E0463", "E0464", "E0514", "E0519", "E0786",
@@ -337,6 +358,7 @@ fn run(call: &Call) -> Result<Outcome> {
         .with_context(|| format!("cannot run {}", call.program))?;
     let mut messages = Vec::new();
     let mut outdated = false;
+    let mut hidden = 0;
     let errors = child.stderr.take().context("missing compiler messages")?;
     for line in BufReader::new(errors).split(b'\n').map_while(Result::ok) {
         let Ok(message) = serde_json::from_slice::<serde_json::Value>(&line) else {
@@ -346,6 +368,19 @@ fn run(call: &Call) -> Result<Outcome> {
         };
         if let Some(code) = message["code"]["code"].as_str() {
             outdated |= OUTDATED.contains(&code);
+        }
+        if only_the_app_uses(&message, &call.folder) {
+            hidden += 1;
+            continue;
+        }
+        // The count would name warnings that nobody sees.
+        if hidden > 0
+            && message["code"].is_null()
+            && message["message"]
+                .as_str()
+                .is_some_and(|text| text.ends_with("emitted"))
+        {
+            continue;
         }
         if let Some(text) = message["rendered"].as_str() {
             messages.push(text.trim_end().to_owned());
@@ -380,6 +415,30 @@ mod tests {
     fn args(text: &str) -> Vec<String> {
         text.split(' ').map(str::to_owned).collect()
     }
+    #[test]
+    fn a_warning_about_what_only_api_functions_use_is_left_out() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::create_dir(tmp.path().join("src")).unwrap();
+        fs::write(
+            tmp.path().join("src/api.rs"),
+            "use std::fs;\n#[api]\nfn read() {}\n",
+        )
+        .unwrap();
+        fs::write(tmp.path().join("src/home.rs"), "use std::fs;\n").unwrap();
+        let warning = |code: &str, file: &str| {
+            serde_json::json!({
+                "code": { "code": code },
+                "spans": [{ "is_primary": true, "file_name": file }],
+            })
+        };
+        let hidden = |code, file| only_the_app_uses(&warning(code, file), tmp.path());
+        assert!(hidden("unused_imports", "src/api.rs") && hidden("dead_code", "src/api.rs"));
+        // A screen file keeps its warnings, and so does every other kind.
+        assert!(!hidden("unused_imports", "src/home.rs"));
+        assert!(!hidden("unused_variables", "src/api.rs"));
+        assert!(!hidden("dead_code", "src/gone.rs"));
+    }
+
     #[test]
     fn recorded_calls_name_their_files_and_never_hold_tokens() {
         let call = Call {

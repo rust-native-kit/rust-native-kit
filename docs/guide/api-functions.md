@@ -65,6 +65,40 @@ serde = { version = "1", features = ["derive"] }
 
 State, views and closures stay on the side of the screens. Pass the values they hold.
 
+## Tell a screen when something happens
+
+A function that watches something, such as a stream from a server, takes a `Callback`. It can call it from any thread, as often as it likes:
+
+```rust
+#[api]
+pub fn watch_chat(room: String, changed: Callback<Message>) {
+    std::thread::spawn(move || {
+        for message in connect(&room) {
+            // False when the screen is gone: stop.
+            if !changed.call(message) {
+                break;
+            }
+        }
+    });
+}
+```
+
+A screen makes the callback and decides what a value does:
+
+```rust
+#[screen]
+pub fn chat() -> impl View {
+    let messages = state(Vec::<Message>::new);
+    watch_chat(
+        "home".to_string(),
+        callback(move |message: Message| messages.update(|all| all.push(message))),
+    );
+    // ...
+}
+```
+
+The closure runs on the UI thread, in the order of the calls. The callback ends with the screen that made it. After that `call` returns `false`, and `is_closed()` says the same.
+
 ## Keep a package out of the screens
 
 A package that cannot be compiled for the interpreter stops hot reload for the whole app. `rnkit dev` names it:
