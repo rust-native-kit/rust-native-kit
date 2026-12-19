@@ -143,6 +143,8 @@ impl Binding {
         self.lease.take();
         if let Some(icon) = &self.icon {
             let uri = self.frame.request(source, 1.).and_then(|request| {
+                // WinUI loads the shape of an icon by itself and does not tell.
+                rnkit_image::status::settle(request.watch, true);
                 // A bundled picture lies next to the program.
                 let url = if request.url.starts_with("rnkit-images/") {
                     let folder = std::env::current_exe().ok()?.parent()?.join(&request.url);

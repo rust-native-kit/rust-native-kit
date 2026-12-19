@@ -153,8 +153,7 @@ pub struct Lease {
 impl Drop for Lease {
     fn drop(&mut self) {
         self.live.set(false);
-        // A view that shows another picture now hears nothing of this one.
-        crate::status::forget(self.watch);
+        crate::status::release(self.watch);
         if let Some(release) = self.release.take() {
             release()
         }
@@ -217,6 +216,7 @@ impl<T: 'static> Pool<T> {
         let id = state.next;
         let live = Rc::new(Cell::new(true));
         let watch = key.watch;
+        crate::status::hold(watch);
         let mut expired = None;
         if let Some(entry) = state.cached.get_mut(&key) {
             if entry.expires > now() {

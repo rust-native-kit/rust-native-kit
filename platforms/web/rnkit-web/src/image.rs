@@ -52,6 +52,8 @@ pub(super) struct Binding {
     shape: Option<Element>,
     lease: Option<Lease>,
     source: String,
+    /// The number of the source, for the load that follows a new size.
+    watch: u64,
 }
 impl Binding {
     pub fn new(doc: &Document, frame: &Frame) -> Result<(Element, Self), JsValue> {
@@ -91,6 +93,7 @@ impl Binding {
                 shape,
                 lease: None,
                 source: String::new(),
+                watch: 0,
             },
         ))
     }
@@ -102,17 +105,20 @@ impl Binding {
         self.frame.width = width;
         self.frame.height = height;
         if !self.source.is_empty() {
-            self.load(&Source(self.source.clone(), 0), true);
+            self.load(&Source(self.source.clone(), self.watch), true);
         }
     }
     pub fn set(&mut self, source: &Source) {
         self.source.clone_from(&source.0);
+        self.watch = source.1;
         self.load(source, false);
     }
     fn mask(&self, shape: &Element, source: &Source) {
         use web_sys::HtmlElement;
         let css = shape.unchecked_ref::<HtmlElement>().style();
         let url = self.frame.request(source, 1.).and_then(|request| {
+            // The browser loads a shape by itself and does not tell.
+            rnkit_image::status::settle(request.watch, true);
             BASE.with(|base| web_sys::Url::new_with_base(&request.url, base.get()?).ok())
         });
         let mask = url.map_or_else(

@@ -427,6 +427,31 @@ fn a_view_that_waits_hears_once_whether_its_picture_arrived() {
     pool.finish(job.get(), Some(1), 100, 60_000);
     assert!(said().is_empty());
 
+    // A view that takes another size drops its load and starts one more
+    // for the same number, in either order. It still hears.
+    for drop_first in [true, false] {
+        let number = wait("resized");
+        let old = pool.load(asked("d", number), start(&job), |_| {}, |_| {});
+        let wider = |watch| Request {
+            width: 160,
+            watch,
+            ..key("d")
+        };
+        let new = if drop_first {
+            drop(old);
+            pool.load(wider(number), start(&job), |_| {}, |_| {})
+        } else {
+            let new = pool.load(wider(number), start(&job), |_| {}, |_| {});
+            drop(old);
+            new
+        };
+        // Other views come and go meanwhile.
+        status::token();
+        pool.finish(job.get(), None, 0, 0);
+        assert_eq!(said(), [("resized", false)]);
+        drop(new);
+    }
+
     // A source that no platform can load has failed before any load.
     let frame = Frame {
         width: 40,

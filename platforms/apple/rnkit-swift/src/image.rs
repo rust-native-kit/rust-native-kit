@@ -75,6 +75,9 @@ pub struct Binding {
     lease: Option<Lease>,
     #[cfg(target_os = "macos")]
     source: String,
+    /// The number of the source, for the load that follows a new size.
+    #[cfg(target_os = "macos")]
+    watch: u64,
 }
 impl Binding {
     /// # Safety
@@ -100,6 +103,8 @@ impl Binding {
                 lease: None,
                 #[cfg(target_os = "macos")]
                 source: String::new(),
+                #[cfg(target_os = "macos")]
+                watch: 0,
             },
         )
     }
@@ -141,12 +146,15 @@ impl Binding {
             rnkit_image_resize(self.view, width, height);
         }
         self.lease.take();
-        self.load(&Source(self.source.clone(), 0), true);
+        self.load(&Source(self.source.clone(), self.watch), true);
     }
     pub fn set(&mut self, source: &Source) {
         self.clear();
         #[cfg(target_os = "macos")]
-        self.source.clone_from(&source.0);
+        {
+            self.source.clone_from(&source.0);
+            self.watch = source.1;
+        }
         self.load(source, false);
     }
     fn load(&mut self, source: &Source, _keep: bool) {
