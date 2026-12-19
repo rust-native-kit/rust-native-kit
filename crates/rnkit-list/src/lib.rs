@@ -176,6 +176,8 @@ impl<T> Store<T> {
 pub struct List<T> {
     store: Rc<Store<T>>,
     attributes: Attributes,
+    /// What a pull of the person runs.
+    pulled: Option<Rc<dyn Fn()>>,
 }
 pub struct ListHandle<T>(Weak<Store<T>>);
 impl<T> Clone for ListHandle<T> {
@@ -239,6 +241,7 @@ impl<T: 'static, I: IntoIterator<Item = T>, K: Fn(&T) -> u64 + 'static> Keyed<I,
                 attrs.layout.min_height = 192;
                 attrs
             },
+            pulled: None,
         })
     }
 }
@@ -256,10 +259,30 @@ impl<T: 'static> List<T> {
         self.store.follow.set(follow);
         self
     }
+    /// Let the person pull the list down to load it again. `load` runs when
+    /// they do. The platform shows its own sign of work for as long as
+    /// `refreshing` is true: set that state when the load starts and clear
+    /// it when the load ends. iOS and Android have this gesture. A desktop
+    /// and a browser have none and never call `load`.
+    #[must_use]
+    pub fn refresh(
+        mut self,
+        refreshing: impl Fn() -> bool + 'static,
+        load: impl Fn() + 'static,
+    ) -> Self {
+        self.pulled = Some(Rc::new(load));
+        self.attributes
+            .native
+            .push(rnkit_view::NativeHook::bound(refreshing, |on| {
+                rnkit_core::Hook::new(rnkit_view::Refreshing(*on))
+            }));
+        self
+    }
     #[doc(hidden)]
     pub fn source(&self) -> Source {
         Source {
             data: self.store.clone(),
+            pulled: self.pulled.clone(),
             parent: rnkit_lifecycle::try_updater(),
             models: matches!(&self.store.render, RowRenderer::View(_))
                 .then(rnkit_reactive::ModelScope::current),
@@ -534,6 +557,7 @@ impl<T> Data for Store<T> {
 
 #[derive(Clone)]
 pub struct Source {
+    pulled: Option<Rc<dyn Fn()>>,
     parent: Option<rnkit_lifecycle::Updater>,
     data: Rc<dyn Data>,
     models: Option<rnkit_reactive::ModelScope>,
@@ -541,6 +565,20 @@ pub struct Source {
     pub viewport_height: u16,
 }
 impl Source {
+    /// Whether the person can pull this list down to load it again.
+    pub fn can_pull(&self) -> bool {
+        self.pulled.is_some()
+    }
+    /// The person pulled. A platform says so from its own gesture, outside
+    /// an event of the kit: run the load in the screen of the list and draw
+    /// what it changed.
+    pub fn pull(&self) {
+        let Some(load) = &self.pulled else { return };
+        match &self.parent {
+            Some(owner) => drop(owner.run(|| load())),
+            None => load(),
+        }
+    }
     pub fn len(&self) -> usize {
         self.data.len()
     }

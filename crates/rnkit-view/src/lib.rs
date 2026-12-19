@@ -32,7 +32,7 @@ pub use overlay::{InsetLayer, Layer, Overlay};
 pub use rnkit_animation::MotionTarget;
 pub use rnkit_core::{FieldCommand, Hook, ITEM_SEPARATOR, LevelSpec};
 use rnkit_layout::Axis;
-pub use rnkit_layout::{Alignment, BoundSize, Insets, LIVE_SIZING, Point, Position};
+pub use rnkit_layout::{Alignment, BoundSize, Insets, LIVE_SIZING, Point, Position, Refreshing};
 use rnkit_lifecycle::Dismiss;
 pub use rnkit_style::{Font, FontWeight, TextAlign, TextStyle};
 pub use scroll::{ScrollEvents, ScrollHandle, ScrollMetrics, ScrollView, scroll_view};

@@ -101,7 +101,7 @@ pub fn save(done: State<bool>) -> impl View {
 - `button` takes text, `icon(...)` or any view. There is no separate icon button. The content follows the `foreground` of the button.
 - A button without text needs `.label("Save")` for screen readers and for tests.
 - A button cannot hold another button, a field or a scroll view.
-- `scroll_view(content).refresh(move || loading.get(), move || { loading.set(true); /* load, then loading.set(false) */ })` lets the person pull to load again, on iOS and Android.
+- `scroll_view(content).refresh(move || loading.get(), move || { loading.set(true); /* load, then loading.set(false) */ })` lets the person pull to load again, on iOS and Android. A `list` takes the same `.refresh(...)`.
 - A `list` takes rows of several kinds: make the item an enum with heads and rows, give every one a unique key, and return `.into_node()` from each arm of `render`.
 - `image(url).on_load(move |ok| loaded.set(Some(ok)))` tells once whether the picture arrived (`true`) or failed (`false`). Keep a `State<Option<bool>>` and show a `spinner()` or a text beside the image meanwhile.
 - `image("assets/photo.jpg")` and `icon("assets/name.png")`. List each file under `images` in `[package.metadata.rnkit.app]` in Cargo.toml, or it stays empty. An icon uses only the shape of the file, so give it a transparent background.

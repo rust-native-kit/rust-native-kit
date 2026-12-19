@@ -1010,8 +1010,14 @@ impl Renderer for UIKit {
             return;
         }
         if let Some(&rnkit_layout::Refreshing(on)) = hook.get::<rnkit_layout::Refreshing>() {
-            if let Some(Control::Scroll { binding, .. }) = self.controls.get(&id) {
-                binding.refreshing(on);
+            match self.controls.get(&id) {
+                Some(Control::Scroll { binding, .. }) => binding.refreshing(on),
+                Some(Control::List { view, .. }) => {
+                    let list = std::ptr::from_ref(&**view).cast_mut().cast();
+                    // SAFETY: The control keeps the list that Swift made.
+                    unsafe { rnkit_swift::list::refreshing(list, on) }
+                }
+                _ => {}
             }
             return;
         }

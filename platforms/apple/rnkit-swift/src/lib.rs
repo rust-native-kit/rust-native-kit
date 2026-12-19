@@ -228,6 +228,16 @@ pub mod list {
             delta: i32,
             flag: bool,
         );
+        fn rnkit_swift_list_refreshing(view: *mut c_void, on: bool);
+    }
+    /// Let the person pull the list down, and show work or end it. Only iOS
+    /// has such a control.
+    ///
+    /// # Safety
+    /// Call on the main thread with a live view that [`create`] returned.
+    pub unsafe fn refreshing(view: *mut c_void, on: bool) {
+        // SAFETY: Forwarded to the caller.
+        unsafe { rnkit_swift_list_refreshing(view, on) }
     }
     /// # Safety
     /// Call on the main thread and keep the returned +1 view alive through

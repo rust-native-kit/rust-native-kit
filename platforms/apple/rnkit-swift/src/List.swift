@@ -489,6 +489,30 @@ extension ListHost: UICollectionViewDelegate {
 public func makeList(_ token:UInt64,_ width:UInt16,_ height:UInt16,_ bind:BindRow?)->UnsafeMutableRawPointer {
     Unmanaged.passRetained(ListHost(token,width,height,bind)).toOpaque()
 }
+#if !os(macOS)
+extension ListHost {
+    /// The person can pull the list down to load it again. The control of
+    /// the system shows work for as long as the app says so.
+    func refreshing(_ on: Bool) {
+        if rows.refreshControl == nil {
+            let control = UIRefreshControl()
+            control.addTarget(self, action: #selector(pulled), for: .valueChanged)
+            rows.refreshControl = control
+            // A list shorter than its view can be pulled too.
+            rows.alwaysBounceVertical = true
+        }
+        guard let control = rows.refreshControl, control.isRefreshing != on else { return }
+        if on { control.beginRefreshing() } else { control.endRefreshing() }
+    }
+    @objc private func pulled() { rnkit_list_pulled(positions.token) }
+}
+#endif
+@MainActor @_cdecl("rnkit_swift_list_refreshing")
+public func refreshList(_ ptr: UnsafeMutableRawPointer, _ on: Bool) {
+    #if !os(macOS)
+    Unmanaged<ListHost>.fromOpaque(ptr).takeUnretainedValue().refreshing(on)
+    #endif
+}
 @MainActor @_cdecl("rnkit_swift_change")
 public func changeList(_ ptr:UnsafeMutableRawPointer,_ kind:Int32,_ index:Int32,_ offset:Int64,_ delta:Int32,_ flag:Bool){
     Unmanaged<ListHost>.fromOpaque(ptr).takeUnretainedValue().change(kind,index,offset,delta,flag)

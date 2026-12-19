@@ -124,6 +124,13 @@ pub extern "C" fn rnkit_list_index(token: u64, key: u64) -> i32 {
         .map_or(-1, |i| i as i32)
 }
 
+/// The person pulled the list down to load it again.
+#[unsafe(no_mangle)]
+pub extern "C" fn rnkit_list_pulled(token: u64) {
+    if let Some(source) = lookup(token) {
+        source.pull()
+    }
+}
 #[unsafe(no_mangle)]
 pub extern "C" fn rnkit_list_count(token: u64) -> i32 {
     lookup(token).map_or(0, |s| s.len() as i32)

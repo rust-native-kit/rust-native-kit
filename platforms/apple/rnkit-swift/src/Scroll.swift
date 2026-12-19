@@ -125,6 +125,8 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
             let control = UIRefreshControl()
             control.addTarget(self, action: #selector(pulled), for: .valueChanged)
             refreshControl = control
+            // Content shorter than the view can be pulled too.
+            alwaysBounceVertical = true
         }
         guard let control = refreshControl, control.isRefreshing != on else { return }
         if on { control.beginRefreshing() } else { control.endRefreshing() }

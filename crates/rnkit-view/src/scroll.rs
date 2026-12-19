@@ -215,6 +215,14 @@ impl ScrollView {
         self.events.end = Some(Box::new(f));
         self
     }
+    /// The pull alone, for a view that brings the hook of [`Self::refresh`]
+    /// in its own attributes, as a list does.
+    #[doc(hidden)]
+    pub fn on_pull(mut self, load: impl Fn() + 'static) -> Self {
+        self.events.pulled = Some(Box::new(load));
+        self.spec.android.refresh = true;
+        self
+    }
     /// Let the person pull the content down to load it again. `load` runs
     /// when they do. The platform shows its own sign of work for as long as
     /// `refreshing` is true, so set that state when the load starts and

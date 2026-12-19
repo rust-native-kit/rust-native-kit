@@ -231,3 +231,46 @@ fn a_pull_loads_again_and_the_view_shows_work_until_the_app_says_done() {
     let bytes = encode(&[Command::Refreshing(pane, true)]);
     assert_eq!(bytes.last(), Some(&1));
 }
+
+#[screen]
+fn inbox(loads: Rc<Cell<u32>>) -> impl View {
+    let loading = state(|| false);
+    list(0..5u64)
+        .key(|id| *id)
+        .render(|id| format!("Mail {id}"))
+        .refresh(
+            move || loading.get(),
+            move || {
+                loads.set(loads.get() + 1);
+                loading.set(true);
+            },
+        )
+}
+
+#[test]
+fn a_list_can_be_pulled_and_shows_work_while_it_loads() {
+    use rust_native::Refreshing;
+    let loads = Rc::new(Cell::new(0));
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(inbox(loads.clone()));
+    let showing = |ui: &Runtime<TestRenderer>| {
+        ui.renderer().controls()[0]
+            .hooks
+            .iter()
+            .find_map(|hook| hook.get::<Refreshing>().map(|shown| shown.0))
+    };
+    let Kind::Native(create) = &ui.renderer().controls()[0].kind else {
+        panic!("a list is a view of the platform")
+    };
+    let source = create.get::<rnkit_list::Source>().unwrap().clone();
+    assert!(source.can_pull());
+    assert_eq!(showing(&ui), Some(false));
+    // The platform tells of the pull from its own gesture.
+    source.pull();
+    ui.flush();
+    assert_eq!(loads.get(), 1);
+    assert_eq!(showing(&ui), Some(true));
+    // A list without `.refresh` cannot be pulled.
+    let plain = list(0..2u64).key(|id| *id).render(|id| format!("{id}"));
+    assert!(!plain.source().can_pull());
+}

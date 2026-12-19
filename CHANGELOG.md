@@ -20,8 +20,9 @@ release.
   no bar.
 - `image(url).on_load(|ok| ...)` tells when a picture has arrived or could
   not be loaded, for a spinner or a text in its place.
-- `scroll_view(...).refresh(refreshing, load)`: pull the content down to
-  load it again, on iOS and Android.
+- `scroll_view(...).refresh(refreshing, load)` and
+  `list(...).refresh(refreshing, load)`: pull the content down to load it
+  again, on iOS and Android.
 
 ### Documentation
 

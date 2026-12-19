@@ -62,6 +62,11 @@ pub(super) fn viewport(source: Source, attributes: Attributes) -> Node {
             }
         });
         *scroll.attributes() = attributes;
+        // The scroll view of the platform has the pull. The hook that says
+        // whether the list loads came with the attributes.
+        if let Some(load) = source.pulled.clone() {
+            scroll = scroll.on_pull(move || load());
+        }
         let handle = scroll.handle();
         let updates = source.clone();
         let listener: Rc<Listener> = Rc::new(move |change| {

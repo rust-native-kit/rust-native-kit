@@ -36,6 +36,33 @@ The viewport defaults to 300 × 192 logical units. Set its initial dimensions wi
 | Remove a record or empty the list | `remove(key)` returns the item, `clear()` discards all |
 | Navigate | `scroll_to_start()`, `scroll_to_key(key)`, `scroll_to_end()` |
 
+## Pull to load again
+
+`.refresh(refreshing, load)` lets the person pull the list down, as on a [scroll view](scrolling.md#pull-to-load-again). `load` runs when they do, and the platform shows its own sign of work for as long as `refreshing` is true.
+
+```rust
+#[screen]
+fn inbox() -> impl View {
+    let loading = state(|| false);
+    let mail = list(0..20u64).key(|id| *id).render(|id| format!("Mail {id}"));
+    let rows = mail.handle();
+    mail.refresh(
+        move || loading.get(),
+        move || {
+            loading.set(true);
+            let rows = rows.clone();
+            task(async move {
+                let newer = fetch().await;
+                let _ = rows.prepend(newer);
+                loading.set(false);
+            });
+        },
+    )
+}
+```
+
+iOS and Android have the gesture. A desktop and a browser have none and never call `load`.
+
 ## Sections
 
 A list takes rows of several kinds, each with its own height. Put the heads of the sections into the same data as the rows, and render each kind in its own way.

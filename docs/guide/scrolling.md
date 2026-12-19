@@ -76,7 +76,7 @@ fn news() -> impl View {
 | Android | the swipe-to-refresh layout of AndroidX around the scroll view |
 | macOS, Windows, Web | nothing: these have no such gesture, and `load` never runs. Offer a button there. |
 
-Only a vertical `scroll_view` has it. A `list` has no pull yet.
+A vertical `scroll_view` and a [`list`](lists.md#pull-to-load-again) have it.
 
 ## Scroll adapter changes
 

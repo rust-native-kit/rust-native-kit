@@ -313,6 +313,7 @@ impl<T: 'static> Grid<T> {
     pub fn source(&self) -> Source {
         Source {
             data: self.table.clone(),
+            pulled: None,
             parent: rnkit_lifecycle::try_updater(),
             models: Some(rnkit_reactive::ModelScope::current()),
             width: self.attributes.layout.min_width.max(1),

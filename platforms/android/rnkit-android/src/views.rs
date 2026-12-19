@@ -131,6 +131,8 @@ enum Native {
     List {
         view: rnkit_list_bridge::android::Viewport,
         _mount: rnkit_list::Mount,
+        /// The layout around a list that the person can pull.
+        refresh: Option<crate::refresh::Refresh>,
     },
     #[cfg(feature = "canvas")]
     Canvas(Box<crate::canvas::Binding>),
@@ -200,8 +202,12 @@ struct Control {
 impl Native {
     fn view<'env>(&'env self, env: Env<'env>) -> &'env View {
         match self {
-            // The parent holds the layout around the scroll view.
+            // The parent holds the layout around the scroll view or the list.
             Native::Scroll {
+                refresh: Some(refresh),
+                ..
+            }
+            | Native::List {
                 refresh: Some(refresh),
                 ..
             } => refresh.view(env),
@@ -679,6 +685,10 @@ impl Inner {
                 if let Native::Scroll {
                     refresh: Some(refresh),
                     ..
+                }
+                | Native::List {
+                    refresh: Some(refresh),
+                    ..
                 } = &self.controls[&id].native
                 {
                     refresh.show(env, on);
@@ -992,9 +1002,24 @@ impl Inner {
                     crate::close,
                 );
                 view.view(env).set_clip_to_outline(true);
+                let refresh = if source.can_pull() {
+                    let owner = ListenerScope::default();
+                    let list = source.clone();
+                    let pulled = owner.install(|| {
+                        rnkit_android_sdk::java::lang::Runnable::from_fn_local(env, move |_| {
+                            list.pull()
+                        })
+                    });
+                    let refresh = crate::refresh::Refresh::around(env, view.view(env), pulled);
+                    listeners = Some(owner);
+                    refresh
+                } else {
+                    None
+                };
                 Native::List {
                     view,
                     _mount: mount,
+                    refresh,
                 }
             }
             Kind::Native(create) => {
@@ -1035,7 +1060,16 @@ impl Inner {
             view.set_minimum_height(height);
         }
         let wrap = ViewGroup_LayoutParams::WRAP_CONTENT;
-        let bounded = matches!(control.native, Native::Image(_) | Native::Scroll { .. });
+        // The layout around a list has no size of its own to measure.
+        let bounded = matches!(
+            control.native,
+            Native::Image(_)
+                | Native::Scroll { .. }
+                | Native::List {
+                    refresh: Some(_),
+                    ..
+                }
+        );
         let w = if layout.fill_width {
             ViewGroup_LayoutParams::MATCH_PARENT
         } else if bounded {
