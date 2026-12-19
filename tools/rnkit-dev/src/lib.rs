@@ -1,5 +1,6 @@
 //! Host selection, local preview and native process ownership for the CLI.
 //! Applications do not depend on this crate.
+mod api;
 mod desktop;
 mod devtools;
 pub use devtools::devtools;
@@ -24,7 +25,6 @@ mod keys;
 mod live;
 mod logs;
 mod mobile;
-mod native;
 mod session;
 mod terminal;
 pub use terminal::{can_ask, confirm, shown as shown_path};
@@ -137,7 +137,7 @@ impl Launch {
         let mut active: Option<String> = None;
         let mut edits = 0;
         let mut rebuild = true;
-        let mut natives = native::Parts::default();
+        let mut apis = api::Parts::default();
         if self.dev {
             if cfg!(debug_assertions) {
                 problem!(
@@ -157,7 +157,7 @@ impl Launch {
                     let mut app = Project::read(&manifest)?;
                     host.configure(&mut app)?;
                     // Before the compiler starts, like the coordinates below.
-                    let parts = self.dev.then(|| native::Parts::read(root));
+                    let parts = self.dev.then(|| api::Parts::read(root));
                     let mut stamp = live::stamp();
                     let mut prepared = None;
                     // Why this build reloads no screens, to say once it runs.
@@ -224,7 +224,7 @@ impl Launch {
                     }
                     host.launch(self, artifact, &stamp, active.as_deref())?;
                     if let Some(parts) = parts {
-                        natives = parts;
+                        apis = parts;
                     }
                     if let Some(cause) = unreloadable {
                         problem!("Hot reload is off: {cause} for it.\n{}", cause.advice());
@@ -320,14 +320,14 @@ impl Launch {
                 }
             };
             // The screens reload in place. A save that changes the app itself,
-            // such as a native function, needs the app built again.
+            // such as an `#[api]` function, needs the app built again.
             let event = match event {
                 watch::EventReason::Sources(saved) if embedded.is_some() => {
                     let reloadable = embedded.as_ref().and_then(|driver| driver.sources(root));
-                    match natives.changed(root, &saved, reloadable.as_ref()) {
+                    match apis.changed(root, &saved, reloadable.as_ref()) {
                         Some(file) => {
                             note!(
-                                "Native code changed ({}). Building the app again.",
+                                "API code changed ({}). Building the app again.",
                                 file.display().to_string().replace('\\', "/")
                             );
                             watch::EventReason::Rebuild
@@ -422,7 +422,7 @@ impl Launch {
                                     rebuild = false;
                                     continue;
                                 }
-                                Err(e) if e.is::<live::NativeChanged>() => {
+                                Err(e) if e.is::<live::ApiChanged>() => {
                                     note!("{e}. Building the app again.")
                                 }
                                 Err(e) => {

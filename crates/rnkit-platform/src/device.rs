@@ -110,6 +110,9 @@ pub enum Request {
         light: Option<bool>,
         hidden: bool,
     },
+    /// Nobody in the guest listens to this number any more. An `#[api]`
+    /// function that still sends to it hears that the listener is gone.
+    Hush(u64),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -159,6 +162,10 @@ pub fn request(request: Request, reply: impl FnOnce(Response) + 'static) {
     match request {
         // No platform is asked: the kit keeps the time itself.
         Request::Wait(ms) => clock::after(ms, Box::new(move || reply(Response::Done))),
+        Request::Hush(listener) => {
+            crate::api::hush(host::asking(), listener);
+            reply(Response::Done)
+        }
         request => match PERFORM.get() {
             Some(perform) => perform(request, Box::new(reply)),
             None => reply(Response::Unsupported),
@@ -251,10 +258,19 @@ pub struct Call {
 pub mod guest {
     use super::*;
     use std::collections::HashMap;
+    type Listener = std::rc::Rc<dyn Fn(Response)>;
     thread_local! {
         static NEXT: Cell<u64> = const { Cell::new(1) };
         static WAITING: RefCell<HashMap<u64, Reply>> = RefCell::default();
+        static LISTENING: RefCell<HashMap<u64, Listener>> = RefCell::default();
         static OUTBOX: RefCell<Vec<Call>> = const { RefCell::new(Vec::new()) };
+    }
+    /// Hear every answer that the host gives under the number, until
+    /// [`forget`]. An `#[api]` function sends them as often as it likes.
+    pub fn listen(hear: impl Fn(Response) + 'static) -> u64 {
+        let token = NEXT.replace(NEXT.get() + 1);
+        LISTENING.with_borrow_mut(|all| all.insert(token, std::rc::Rc::new(hear)));
+        token
     }
     pub(super) fn send(request: Request, reply: Reply) {
         let token = NEXT.replace(NEXT.get() + 1);
@@ -273,6 +289,8 @@ pub mod guest {
     pub fn forget(token: u64) {
         let reply = WAITING.with_borrow_mut(|all| all.remove(&token));
         drop(reply);
+        let listener = LISTENING.with_borrow_mut(|all| all.remove(&token));
+        drop(listener);
     }
     pub fn take() -> Vec<Call> {
         OUTBOX.take()
@@ -284,7 +302,11 @@ pub mod guest {
     pub fn complete(token: u64, response: Response) {
         let reply = WAITING.with_borrow_mut(|all| all.remove(&token));
         if let Some(reply) = reply {
-            reply(response)
+            return reply(response);
+        }
+        let listener = LISTENING.with_borrow(|all| all.get(&token).cloned());
+        if let Some(hear) = listener {
+            hear(response)
         }
     }
 }
@@ -347,6 +369,28 @@ pub mod host {
                     }
                 });
             }
+        }
+    }
+    /// The guest that asks right now: the one that starts, or else the one
+    /// that runs.
+    pub fn asking() -> u64 {
+        STARTING.get().unwrap_or(GUEST.get())
+    }
+    /// The way of many answers to the guest that asks now, for a listener
+    /// of [`guest::listen`]. It says whether that guest can still hear.
+    pub fn stream(token: u64) -> impl Fn(Response) -> bool + 'static {
+        let guest = asking();
+        move |response| {
+            if guest < GUEST.get() {
+                return false;
+            }
+            READY.with_borrow_mut(|all| all.push((guest, token, response)));
+            WAKE.with_borrow(|wake| {
+                if let Some(wake) = wake {
+                    wake.wake_by_ref();
+                }
+            });
+            true
         }
     }
     /// The answers that have arrived for the guest that runs now.

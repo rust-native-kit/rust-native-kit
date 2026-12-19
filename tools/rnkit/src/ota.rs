@@ -197,12 +197,12 @@ impl Options {
                 };
                 let (name, index) = package.sign(cert, seed(&signer_seed_file)?, &image)?;
                 host.verify_as(update.bridge, &index, &image)?;
-                if !update.natives.is_empty() {
+                if !update.apis.is_empty() {
                     println!(
-                        "The update calls {} native function{} of the app: {}.\nAn app takes it only if it was built with each of them as it is now.",
-                        update.natives.len(),
-                        if update.natives.len() == 1 { "" } else { "s" },
-                        update.natives.join(", ")
+                        "The update calls {} #[api] function{} of the app: {}.\nAn app takes it only if it was built with each of them as it is now.",
+                        update.apis.len(),
+                        if update.apis.len() == 1 { "" } else { "s" },
+                        update.apis.join(", ")
                     );
                 }
                 fs::create_dir_all(out.join("patches"))?;

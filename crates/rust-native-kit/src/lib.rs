@@ -228,37 +228,37 @@ macro_rules! __rnkit_live_body {
     };
 }
 
-pub use rnkit_macros::{native, worker};
+pub use rnkit_macros::{api, worker};
 
-/// What `#[native]` leaves of a function: the function itself in the app, or
+/// What `#[api]` leaves of a function: the function itself in the app, or
 /// the call to it in a screen that runs in the interpreter.
 #[cfg(not(rnkit_vm_guest))]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __native_item {
+macro_rules! __api_item {
     (app { $($app:tt)* } screen { $($screen:tt)* }) => { $($app)* };
 }
 #[cfg(rnkit_vm_guest)]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __native_item {
+macro_rules! __api_item {
     (app { $($app:tt)* } screen { $($screen:tt)* }) => { $($screen)* };
 }
 
-/// A build that carries the interpreter lists its native functions as the
+/// A build that carries the interpreter lists its `#[api]` functions as the
 /// program loads, the way a linker runs the constructors of C++. Every other
 /// build has nothing to list.
 #[cfg(all(not(rnkit_vm_guest), any(feature = "ota", feature = "dev-vm")))]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __native_register {
+macro_rules! __api_register {
     ($key:expr, $run:expr) => {
         #[allow(unsafe_code, non_upper_case_globals)]
         const _: () = {
-            static FUNCTION: $crate::__private::native::Function =
-                $crate::__private::native::Function::new($key, $run);
+            static FUNCTION: $crate::__private::api::Function =
+                $crate::__private::api::Function::new($key, $run);
             extern "C" fn __rnkit_native() {
-                $crate::__private::native::add(&FUNCTION)
+                $crate::__private::api::add(&FUNCTION)
             }
             #[used]
             #[cfg_attr(
@@ -277,7 +277,7 @@ macro_rules! __native_register {
 #[cfg(not(all(not(rnkit_vm_guest), any(feature = "ota", feature = "dev-vm"))))]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __native_register {
+macro_rules! __api_register {
     ($key:expr, $run:expr) => {};
 }
 
@@ -286,8 +286,8 @@ macro_rules! __native_register {
 pub mod vm_app;
 #[doc(hidden)]
 pub mod __private {
-    /// What `#[native]` writes.
-    pub mod native {
+    /// What `#[api]` writes.
+    pub mod api {
         #[cfg(rnkit_vm_guest)]
         pub use rnkit_task::calls::guest::{later, now};
         #[cfg(not(rnkit_vm_guest))]
@@ -299,7 +299,7 @@ pub mod __private {
     // The parameter lives in that crate so only the host depends on its value.
     #[inline]
     pub fn host_entry<V>(build: Option<&'static str>, app: fn() -> V) -> fn() -> V {
-        // The interpreter of this build finds the native functions of the app.
+        // The interpreter of this build finds the `#[api]` functions of the app.
         #[cfg(all(not(rnkit_vm_guest), any(feature = "ota", feature = "dev-vm")))]
         rnkit_task::calls::serve();
         #[cfg(all(feature = "ota", not(target_family = "wasm")))]
@@ -414,7 +414,7 @@ pub mod prelude {
         link_path, navigation_stack, on_open_url, open_window, route, tabs,
     };
     pub use crate::{ToastMotion, Toaster, toaster};
-    pub use crate::{native, worker};
+    pub use crate::{api, worker};
 
     /// `with_native`, for the view types of the platform being built for.
     #[cfg(target_os = "android")]

@@ -214,7 +214,8 @@ pub(super) fn perform(request: Request, reply: Reply) {
         Request::Authenticate(_)
         | Request::Haptic { .. }
         | Request::StatusBar { .. }
-        | Request::Wait(_) => reply(Response::Unsupported),
+        | Request::Wait(_)
+        | Request::Hush(_) => reply(Response::Unsupported),
     }
 }
 

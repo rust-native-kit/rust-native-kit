@@ -1,6 +1,6 @@
-# Native functions
+# Network, files and databases
 
-Mark a function with `#[native]` when it reaches the platform: a socket, a file, a database, or a Rust library that uses them. Your screens call it like any other function, and they still hot reload.
+Mark a function with `#[api]` when it uses the network, a file, a database, a thread, or a Rust library that uses them. Your screens call it like any other function, and they still hot reload.
 
 ```rust
 use rust_native::prelude::*;
@@ -12,7 +12,7 @@ pub struct Profile {
     pub posts: u32,
 }
 
-#[native]
+#[api]
 pub async fn load_profile(id: u64) -> Result<Profile, String> {
     let url = format!("https://api.example.org/profiles/{id}");
     let reply = reqwest::get(url).await.map_err(|e| e.to_string())?;
@@ -43,11 +43,11 @@ pub fn profile() -> impl View {
 
 While `rnkit dev` runs, and after an [update over the air](/ota), your screens run in an interpreter inside the app. That is what lets a save show up in a second. The interpreter has no sockets, no files and no C libraries.
 
-A function marked `#[native]` stays machine code in the app. The screens send it their arguments, it runs in the app, and its result comes back.
+A function marked `#[api]` stays machine code in the app. The screens send it their arguments, it runs in the app, and its result comes back.
 
 In an app from `rnkit build` the mark does nothing. The function is called directly, at no cost.
 
-## What a native function can take and give
+## What an `#[api]` function can take and give
 
 | | |
 | --- | --- |
@@ -75,7 +75,7 @@ Keep `tokio` out of them. In Cargo.toml, move it below
     [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ```
 
-Do what it says, and use the package only inside native functions:
+Do what it says, and use the package only inside `#[api]` functions:
 
 ```toml
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -84,7 +84,7 @@ rusqlite = { version = "0.32", features = ["bundled"] }
 ```
 
 ```rust
-#[native]
+#[api]
 pub fn count_notes() -> Result<u32, String> {
     let db = rusqlite::Connection::open(path()).map_err(|e| e.to_string())?;
     db.query_row("select count(*) from notes", [], |row| row.get(0))
@@ -94,7 +94,7 @@ pub fn count_notes() -> Result<u32, String> {
 
 Write the package's name inside the function, as above, or put `use` lines there. A `use` at the top of the file is compiled for the screens too.
 
-A whole module can stay out as well. Only native functions may call it:
+A whole module can stay out as well. Only `#[api]` functions may call it:
 
 ```rust
 #[cfg(not(target_arch = "wasm32"))]
@@ -106,27 +106,27 @@ mod database;
 | You change | `rnkit dev` |
 | --- | --- |
 | A screen or a component | Shows it in about a second and keeps the state |
-| A native function | Builds the app again and starts it |
-| Other code in a file with native functions | Builds the app again and starts it |
+| An `#[api]` function | Builds the app again and starts it |
+| Other code in a file with `#[api]` functions | Builds the app again and starts it |
 | A module that is kept out of the screens | Builds the app again and starts it |
 
-`rnkit dev` prints `Native code changed (src/api.rs). Building the app again.` when it does so.
+`rnkit dev` prints `API code changed (src/api.rs). Building the app again.` when it does so.
 
-Keep native functions in files of their own, such as `src/api.rs`. Then a save to a screen never builds the app.
+Keep `#[api]` functions in files of their own, such as `src/api.rs`. Then a save to a screen never builds the app.
 
-One case is not seen: a helper in another file that both a screen and a native function call. A change to it reaches the screens at once and the native function at the next build. Press `R` to build the app again.
+One case is not seen: a helper in another file that both a screen and an `#[api]` function call. A change to it reaches the screens at once and the `#[api]` function at the next build. Press `R` to build the app again.
 
 ## Updates over the air
 
-An update changes screens. It cannot change a native function, because that is machine code of the app in the store.
+An update changes screens. It cannot change an `#[api]` function, because that is machine code of the app in the store.
 
-`rnkit ota pack` lists the native functions that the update calls. An app takes the update only if it was built with each of them as they are in your source now. Otherwise it keeps what it has and writes `native code changed` with the name of the function to its log.
+`rnkit ota pack` lists the `#[api]` functions that the update calls. An app takes the update only if it was built with each of them as they are in your source now. Otherwise it keeps what it has and writes `api functions changed` with the name of the function to its log.
 
-So when a fix needs a change in a native function, ship a store build.
+So when a fix needs a change in an `#[api]` function, ship a store build.
 
 ## Rules to remember
 
-- A native function runs on the UI thread, like a handler. Long work belongs in an `async fn` that awaits, or in [`compute`](/guide/background).
+- An `#[api]` function runs on the UI thread, like a handler. Long work belongs in an `async fn` that awaits, or in [`compute`](/guide/background).
 - An `async fn` runs with the kit's Tokio runtime, so Tokio types work inside it.
-- A panic inside a native function ends that call. The screen that called it stops, as it does for a panic of its own.
-- An app that forbids `unsafe_code` has to allow it for native functions. The mark writes the few lines that connect the function, and Rust counts them as unsafe.
+- A panic inside an `#[api]` function ends that call. The screen that called it stops, as it does for a panic of its own.
+- An app that forbids `unsafe_code` has to allow it for `#[api]` functions. The mark writes the few lines that connect the function, and Rust counts them as unsafe.

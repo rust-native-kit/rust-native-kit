@@ -1,4 +1,4 @@
-//! Native functions: the ones that an app marks with `#[native]`.
+//! The functions that an app marks with `#[api]`.
 //!
 //! In a finished app they are ordinary functions. While the screens of the
 //! app run in the interpreter, for hot reload or after an update over the
@@ -7,10 +7,10 @@
 //! as bytes, the function runs in the host, and its value comes back.
 use serde::{Serialize, de::DeserializeOwned};
 
-/// A value that can cross between a screen and a native function.
+/// A value that can cross between a screen and an `#[api]` function.
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` cannot cross between a screen and a native function",
-    label = "a native function takes and gives values that serde can write and read",
+    message = "`{Self}` cannot cross between a screen and an #[api] function",
+    label = "an #[api] function takes and gives values that serde can write and read",
     note = "derive `serde::Serialize` and `serde::Deserialize` for `{Self}`, or pass a value that has them"
 )]
 pub trait Wire: Serialize + DeserializeOwned {}
@@ -59,8 +59,8 @@ mod host {
     use super::seal;
     use rnkit_dispatch::Subscription;
     use rnkit_platform::{
+        api::Entry,
         device::{Response, host::promise},
-        native::Entry,
     };
     use std::{
         cell::{Cell, RefCell},
@@ -84,7 +84,7 @@ mod host {
         Later(fn(&[u8]) -> Result<Later, String>),
     }
 
-    /// One native function of the app. `#[native]` writes this.
+    /// One `#[api]` function of the app. The attribute writes this.
     pub struct Function {
         /// The package, file and name, and a mark of what the function says.
         /// A screen asks for exactly this, so a function that has changed
@@ -107,7 +107,7 @@ mod host {
     /// needs no memory: each is added while the program loads, before `main`.
     static LAST: Mutex<Option<&'static Function>> = Mutex::new(None);
 
-    /// Add one function of the app. `#[native]` calls this as the program
+    /// Add one function of the app. `#[api]` calls this as the program
     /// loads. A second call for the same function changes nothing.
     pub fn add(function: &'static Function) {
         let mut last = LAST.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -127,9 +127,9 @@ mod host {
         None
     }
 
-    /// Let the interpreter of this thread find the native functions.
+    /// Let the interpreter of this thread find the `#[api]` functions.
     pub fn serve() {
-        rnkit_platform::native::install(resolve);
+        rnkit_platform::api::install(resolve);
     }
 
     fn resolve(key: &str) -> Option<Entry> {
@@ -234,7 +234,7 @@ pub mod guest {
         task::{Context, Poll, Waker},
     };
 
-    /// The import of one native function: where its arguments are, how long
+    /// The import of one `#[api]` function: where its arguments are, how long
     /// they are, and the number of a later answer or zero for one at once.
     /// It gives the length of the answer that waits.
     pub type Call = extern "C" fn(*const u8, u32, u64) -> u32;
@@ -243,13 +243,13 @@ pub mod guest {
 
     fn sent<A: Serialize>(name: &str, args: &A) -> Vec<u8> {
         encode(args).unwrap_or_else(|e| {
-            panic!("native function `{name}`: an argument cannot be sent ({e})")
+            panic!("#[api] function `{name}`: an argument cannot be sent ({e})")
         })
     }
     fn received<R: DeserializeOwned>(name: &str, answer: &[u8]) -> R {
         open(answer)
             .and_then(decode)
-            .unwrap_or_else(|e| panic!("native function `{name}`: {e}"))
+            .unwrap_or_else(|e| panic!("#[api] function `{name}`: {e}"))
     }
 
     /// Call a function that answers before it returns.
@@ -314,7 +314,7 @@ pub mod guest {
         call(input.as_ptr(), input.len() as u32, token);
         match (Wait { token, slot }).await {
             Response::Bytes(answer) => received(name, &answer),
-            other => panic!("native function `{name}`: the app answered {other:?}"),
+            other => panic!("#[api] function `{name}`: the app answered {other:?}"),
         }
     }
 }
@@ -394,15 +394,15 @@ mod tests {
             add(function);
         }
         serve();
-        assert!(rnkit_platform::native::resolve("test/src/calls.rs:double#2").is_none());
-        let mut double = rnkit_platform::native::resolve("test/src/calls.rs:double#1").unwrap();
+        assert!(rnkit_platform::api::resolve("test/src/calls.rs:double#2").is_none());
+        let mut double = rnkit_platform::api::resolve("test/src/calls.rs:double#1").unwrap();
         let answer = double(&encode(&(21u32,)).unwrap(), 0).unwrap();
         assert_eq!(decode::<u32>(open(&answer).unwrap()), Ok(42));
         // Arguments of another shape fail in words, without a panic.
         let answer = double(&encode(&("twenty",)).unwrap(), 0).unwrap();
         assert!(open(&answer).is_err());
 
-        let mut slow = rnkit_platform::native::resolve("test/src/calls.rs:slow#1").unwrap();
+        let mut slow = rnkit_platform::api::resolve("test/src/calls.rs:slow#1").unwrap();
         assert!(slow(&encode(&(4u32,)).unwrap(), 11).is_none());
         assert!(slow(&encode(&(0u32,)).unwrap(), 12).is_none());
         let started = std::time::Instant::now();

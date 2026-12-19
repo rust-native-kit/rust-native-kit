@@ -9,16 +9,16 @@ release.
 
 ### Added
 
-- `#[native]` marks a function that reaches the platform: a socket, a
-  file, a database, or a library that uses them. An app with such code
+- `#[api]` marks a function that uses the network, a file, a database, a
+  thread, or a library that uses them. An app with such code
   could not hot reload at all. Now its screens reload in place and call
   the function, which stays machine code in the app. Plain and `async`
   functions work, with arguments and a result that serde can write and
-  read. In a finished app the mark does nothing. A change to a native
+  read. In a finished app the mark does nothing. A change to such a
   function, to code beside it, or to a module that is kept out of the
   screens builds the app again, and `rnkit dev` says so. See the new guide
-  "Native functions".
-- An update over the air can call the native functions of the app in the
+  "Network, files and databases".
+- An update over the air can call the `#[api]` functions of the app in the
   store. `rnkit ota pack` lists them, and an app refuses an update that
   asks for one it does not have or one that changed.
 

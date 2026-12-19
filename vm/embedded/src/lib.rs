@@ -93,8 +93,8 @@ fn place(key: &str) -> &str {
 /// guest asks for. The guest was compiled from the same functions, and asks
 /// for each by a mark of what it says. So a guest that is newer than the app
 /// finds one missing here, before any of its code has run.
-fn natives(module: &Module) -> Result<Vec<Host>, String> {
-    use rnkit_platform::native::{CHANGED, MODULE, TAKE, resolve};
+fn apis(module: &Module) -> Result<Vec<Host>, String> {
+    use rnkit_platform::api::{CHANGED, MODULE, TAKE, resolve};
     // The answer of the last call waits here until the guest has made room.
     let waiting = Rc::new(RefCell::new(Vec::<u8>::new()));
     let mut missing = Vec::new();
@@ -221,7 +221,7 @@ impl Session for Preview {
     fn stage(&mut self, image: &[u8]) -> Result<(), String> {
         self.stopped = false;
         let module = Module::load(image)?;
-        let hosts = natives(&module)?;
+        let hosts = apis(&module)?;
         if self.active.is_none() {
             mark_start();
         }
@@ -233,7 +233,7 @@ impl Session for Preview {
             })
             .unwrap_or_default();
         let refused = Cell::new(None);
-        // A native function that the first screen calls answers this guest,
+        // An `#[api]` function that the first screen calls answers this guest,
         // also when the answer is ready before the guest is on the screen.
         let (arriving, candidate) = rnkit_platform::device::host::starting(|| {
             Guest::try_new(module, |m| {

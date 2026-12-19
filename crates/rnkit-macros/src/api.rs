@@ -1,4 +1,4 @@
-//! `#[native]`: a function of the app that stays machine code.
+//! `#[api]`: a function of the app that stays machine code.
 use crate::kit_path;
 use proc_macro2::{Span, TokenStream as Tokens};
 use quote::{format_ident, quote};
@@ -33,7 +33,7 @@ pub fn expand(function: ItemFn) -> Tokens {
     if !sig.generics.params.is_empty() || sig.generics.where_clause.is_some() {
         return refuse(
             &sig.generics,
-            "a native function has concrete types: its arguments travel as bytes",
+            "an #[api] function has concrete types: its arguments travel as bytes",
         );
     }
     if sig.constness.is_some()
@@ -43,15 +43,15 @@ pub fn expand(function: ItemFn) -> Tokens {
     {
         return refuse(
             sig,
-            "a native function is a plain `fn` or `async fn`, without const, unsafe or extern",
+            "an #[api] function is a plain `fn` or `async fn`, without const, unsafe or extern",
         );
     }
     let kit = kit_path();
-    let wire = quote!(#kit::__private::native);
+    let wire = quote!(#kit::__private::api);
     let (mut vars, mut types, mut owned, mut pass) = (vec![], vec![], vec![], vec![]);
     for (index, input) in sig.inputs.iter().enumerate() {
         let FnArg::Typed(input) = input else {
-            return refuse(input, "a native function is free: it cannot receive self");
+            return refuse(input, "an #[api] function is free: it cannot receive self");
         };
         let var = format_ident!("__a{index}");
         let ty = &*input.ty;
@@ -59,7 +59,7 @@ pub fn expand(function: ItemFn) -> Tokens {
             Type::Reference(to) if to.mutability.is_some() => {
                 return refuse(
                     ty,
-                    "a native function gets a copy of its arguments, so it cannot change one in place. Return the new value",
+                    "an #[api] function gets a copy of its arguments, so it cannot change one in place. Return the new value",
                 );
             }
             Type::Reference(to) => {
@@ -68,7 +68,7 @@ pub fn expand(function: ItemFn) -> Tokens {
                 pass.push(quote!(&#var));
             }
             Type::ImplTrait(_) => {
-                return refuse(ty, "a native function has concrete types: name the type");
+                return refuse(ty, "an #[api] function has concrete types: name the type");
             }
             _ => {
                 owned.push(quote!(#ty));
@@ -81,7 +81,7 @@ pub fn expand(function: ItemFn) -> Tokens {
     let result = match &sig.output {
         ReturnType::Default => quote!(()),
         ReturnType::Type(_, ty) if matches!(**ty, Type::ImplTrait(_)) => {
-            return refuse(ty, "a native function has concrete types: name the type");
+            return refuse(ty, "an #[api] function has concrete types: name the type");
         }
         ReturnType::Type(_, ty) => quote!(#ty),
     };
@@ -105,7 +105,7 @@ pub fn expand(function: ItemFn) -> Tokens {
             })),
             quote! {
                 #(#attrs)* #vis async fn #name(#(#vars: #types),*) #output {
-                    #[link(wasm_import_module = "rnkit_native")]
+                    #[link(wasm_import_module = "rnkit_api")]
                     #[allow(unsafe_code)]
                     unsafe extern "C" {
                         #[link_name = #key]
@@ -123,7 +123,7 @@ pub fn expand(function: ItemFn) -> Tokens {
             })),
             quote! {
                 #(#attrs)* #vis fn #name(#(#vars: #types),*) #output {
-                    #[link(wasm_import_module = "rnkit_native")]
+                    #[link(wasm_import_module = "rnkit_api")]
                     #[allow(unsafe_code)]
                     unsafe extern "C" {
                         #[link_name = #key]
@@ -139,7 +139,7 @@ pub fn expand(function: ItemFn) -> Tokens {
     // The kit chooses between the two, so that the app needs no cfg of its
     // own and its compiler has none to wonder about.
     quote! {
-        #kit::__native_item! {
+        #kit::__api_item! {
             app {
                 #function
                 // In every build, so that a value that cannot cross is found
@@ -149,7 +149,7 @@ pub fn expand(function: ItemFn) -> Tokens {
                     #(crosses::<#owned>();)*
                     crosses::<#result>();
                 };
-                #kit::__native_register! { #key, #run }
+                #kit::__api_register! { #key, #run }
             }
             screen {
                 #stub

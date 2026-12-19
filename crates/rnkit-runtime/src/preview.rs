@@ -119,9 +119,9 @@ impl Preview {
                     Ok(())
                 }
                 Err(_) if s.stopped() => Err(rnkit_live::Refused::Stopped),
-                Err(e) if e.starts_with(rnkit_platform::native::CHANGED) => {
-                    let places = &e[rnkit_platform::native::CHANGED.len()..];
-                    Err(rnkit_live::Refused::Native(places.to_owned()))
+                Err(e) if e.starts_with(rnkit_platform::api::CHANGED) => {
+                    let places = &e[rnkit_platform::api::CHANGED.len()..];
+                    Err(rnkit_live::Refused::Api(places.to_owned()))
                 }
                 Err(e) => {
                     eprintln!("This host cannot run the update ({e})");

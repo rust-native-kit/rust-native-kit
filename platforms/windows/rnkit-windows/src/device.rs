@@ -357,6 +357,7 @@ fn run(request: Request, reply: &Once) -> Result<()> {
         | Request::Haptic { .. }
         | Request::StatusBar { .. }
         | Request::Wait(_)
+        | Request::Hush(_)
         | Request::TakePhoto
         | Request::Allow(_) => answer(reply, Response::Unsupported),
     }

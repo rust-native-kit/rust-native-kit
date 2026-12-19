@@ -459,7 +459,7 @@ impl Unreloadable {
     pub fn hint(&self) -> Option<String> {
         match self {
             Self::App { kept_out } if !kept_out.is_empty() => Some(format!(
-                "{} {} not part of the screens that reload. Use {} only inside a function marked #[native].",
+                "{} {} not part of the screens that reload. Use {} only inside a function marked #[api].",
                 Self::listed(kept_out),
                 if kept_out.len() == 1 { "is" } else { "are" },
                 if kept_out.len() == 1 { "it" } else { "them" },
@@ -489,7 +489,7 @@ impl Unreloadable {
                 format!(
                     "{start}\nKeep {names} out of them. In Cargo.toml, move it below\n    \
                      [target.'cfg(not(target_arch = \"wasm32\"))'.dependencies]\n\
-                     and use it only inside functions marked #[native]. {end}"
+                     and use it only inside functions marked #[api]. {end}"
                 )
             }
             Self::App { .. } => match self.hint() {
@@ -497,7 +497,7 @@ impl Unreloadable {
                 None => format!(
                     "{start}\nThe app compiles, but not as such screens: the errors above say \
                      where. Code that reaches the platform goes into a function marked \
-                     #[native]. {end}"
+                     #[api]. {end}"
                 ),
             },
         }
@@ -831,9 +831,9 @@ impl Embedded {
     }
 }
 
-/// The names of `rnkit_platform::native`, which this tool does not link.
-const NATIVE_MODULE: &str = "rnkit_native";
-const NATIVE_TAKE: &str = "$take";
+/// The names of `rnkit_platform::api`, which this tool does not link.
+const API_MODULE: &str = "rnkit_api";
+const API_TAKE: &str = "$take";
 
 /// What the wrapper adds for a kit that knows its format.
 const FORMAT: &str = "
@@ -848,10 +848,10 @@ pub struct Update {
     pub image: Vec<u8>,
     /// The format that these screens speak with the app.
     pub bridge: u16,
-    /// The native functions of the app that these screens call, as
+    /// The `#[api]` functions of the app that these screens call, as
     /// `src/file.rs:name`. The app that takes the update must have each one
     /// exactly as it is in this source.
-    pub natives: Vec<String>,
+    pub apis: Vec<String>,
 }
 
 /// Ask the screens which format they speak. They run nothing else here, so
@@ -864,7 +864,7 @@ fn format_of(module: &rnkit_vm_engine::Module) -> Option<u16> {
     let hosts = module
         .imports()
         .map(|(from, name)| {
-            if name == NATIVE_TAKE {
+            if name == API_TAKE {
                 Host::new(from, name, &[I32], None, |_, _| Err(Trap::Import))
             } else {
                 Host::new(from, name, &[I32, I32, I64], Some(I32), |_, _| {
@@ -896,9 +896,9 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
     } else {
         4
     };
-    let natives = module
+    let apis = module
         .imports()
-        .filter(|(from, name)| *from == NATIVE_MODULE && *name != NATIVE_TAKE)
+        .filter(|(from, name)| *from == API_MODULE && *name != API_TAKE)
         .map(|(_, key)| {
             let place = key.rsplit_once('#').map_or(key, |(place, _)| place);
             place
@@ -910,7 +910,7 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
     Ok(Update {
         image: module.image().map_err(anyhow::Error::msg)?,
         bridge,
-        natives,
+        apis,
     })
 }
 
@@ -957,7 +957,7 @@ mod tests {
         assert_eq!(
             cause.hint().as_deref(),
             Some(
-                "`tokio` is not part of the screens that reload. Use it only inside a function marked #[native]."
+                "`tokio` is not part of the screens that reload. Use it only inside a function marked #[api]."
             )
         );
         assert_eq!(Unreloadable::App { kept_out: vec![] }.hint(), None);
@@ -969,9 +969,7 @@ mod tests {
             direct.to_string(),
             "`tokio` cannot be compiled for hot reload"
         );
-        assert!(
-            direct.advice().contains("Keep `tokio` out") && direct.advice().contains("#[native]")
-        );
+        assert!(direct.advice().contains("Keep `tokio` out") && direct.advice().contains("#[api]"));
         let inner = Unreloadable::Package {
             failed: "mio".into(),
             through: vec!["tokio".into(), "reqwest".into()],
