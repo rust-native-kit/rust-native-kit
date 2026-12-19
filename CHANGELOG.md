@@ -24,6 +24,13 @@ release.
   `list(...).refresh(refreshing, load)`: pull the content down to load it
   again, on iOS and Android.
 
+### Changed
+
+- A new app with an Android host can use the network: `rnkit init` and
+  `rnkit target add android` write `internet = true` under
+  `[package.metadata.rnkit.permissions]`. Take the line out of an app that
+  never goes online.
+
 ### Documentation
 
 - [Make a part of your own](docs/guide/parts.md), with a complete package

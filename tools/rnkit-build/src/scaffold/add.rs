@@ -162,6 +162,23 @@ pub fn add_targets(manifest: &Path, targets: &[Target]) -> Result<Vec<Target>> {
             .context("expected Android settings")?;
         settings.insert("shrink", toml_edit::value(true));
     }
+    // A new Android host can use the network, like a new app.
+    if added.contains(&Target::Android) && !app.config().permissions.contains_key("internet") {
+        let rnkit = doc["package"]["metadata"]["rnkit"]
+            .as_table_like_mut()
+            .context("expected RNKit metadata")?;
+        if !rnkit.contains_key("permissions") {
+            rnkit.insert(
+                "permissions",
+                toml_edit::Item::Table(toml_edit::Table::new()),
+            );
+        }
+        rnkit
+            .get_mut("permissions")
+            .and_then(Item::as_table_like_mut)
+            .context("expected a table of permissions")?
+            .insert("internet", toml_edit::value(true));
+    }
     if added.contains(&Target::Ios) {
         add_platform_dependency(&mut doc, root)?;
     }

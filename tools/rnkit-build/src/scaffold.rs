@@ -376,6 +376,9 @@ impl Init<'_> {
             );
         }
         if self.targets.contains(&Target::Android) {
+            // Android refuses the network to an app that does not ask for
+            // it, and almost every app shows a picture or calls a server.
+            optimization.push_str("\n[package.metadata.rnkit.permissions]\ninternet = true\n");
             optimization.push_str("\n[package.metadata.rnkit.android]\nshrink = true\n");
         }
         let targets = serde_json::to_string(self.targets)?;

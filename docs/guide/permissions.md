@@ -38,6 +38,8 @@ notifications = true
 
 The code behind `device::take_photo`, `device::locate` and `device::authenticate` is in an Apple app only when `camera`, `location` or `biometrics` is named.
 
+Android refuses the network to an app without `internet`. `rnkit init` and `rnkit target add android` write `internet = true` for that reason. Take the line out of an app that never goes online.
+
 ## Anything else
 
 Use the platform's own name for an entry that is not in the table. The kit passes it on without knowing it, so an entry that Apple or Google adds later works right away.

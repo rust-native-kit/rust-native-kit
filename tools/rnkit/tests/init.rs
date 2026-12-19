@@ -596,3 +596,48 @@ fn init_guide_and_cli_agree_on_a_buildable_target_and_keep_the_selection() {
     assert!(!guide.contains("rnkit devices --target android"));
     assert!(!guide.contains("Playwright"));
 }
+
+#[test]
+fn an_app_with_an_android_host_can_use_the_network_and_keeps_what_it_chose() {
+    // A new app with Android, and one that gets Android later.
+    for targets in ["android", "web"] {
+        let dir = tempdir().unwrap();
+        let root = dir.path();
+        rnkit(
+            root,
+            &["init", ".", "--name", "book", "--targets", targets],
+            true,
+        );
+        let file = root.join("Cargo.toml");
+        if targets == "web" {
+            // No other platform needs to ask for the network.
+            assert!(!fs::read_to_string(&file).unwrap().contains("internet"));
+            rnkit(root, &["target", "add", "android"], true);
+        }
+        let text = fs::read_to_string(&file).unwrap();
+        assert_eq!(text.matches("internet = true").count(), 1, "{text}");
+        let cfg: serde_json::Value = serde_json::from_str(&rnkit(root, &["config"], true)).unwrap();
+        assert_eq!(cfg["permissions"]["internet"], true, "{cfg}");
+    }
+    // An app that said no stays without it.
+    let dir = tempdir().unwrap();
+    let root = dir.path();
+    rnkit(
+        root,
+        &["init", ".", "--name", "book", "--targets", "web"],
+        true,
+    );
+    let file = root.join("Cargo.toml");
+    let text = fs::read_to_string(&file).unwrap();
+    fs::write(
+        &file,
+        text.replace(
+            "[package.metadata.rnkit.app]",
+            "[package.metadata.rnkit.permissions]\ninternet = false\n\n[package.metadata.rnkit.app]",
+        ),
+    )
+    .unwrap();
+    rnkit(root, &["target", "add", "android"], true);
+    let text = fs::read_to_string(&file).unwrap();
+    assert!(text.contains("internet = false") && !text.contains("internet = true"));
+}
