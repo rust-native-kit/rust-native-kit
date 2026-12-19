@@ -367,11 +367,17 @@ impl Init<'_> {
             .collect::<Vec<_>>();
         let members = serde_json::to_string(&members)?;
         let profiles = profile_settings(self.targets);
-        let optimization = if self.targets.contains(&Target::Android) {
-            "\n[package.metadata.rnkit.android]\nshrink = true\n"
-        } else {
-            ""
-        };
+        let mut optimization = String::new();
+        // Without a size a Mac window is only as large as its content asks
+        // for, which a page that fills the window does not say.
+        if self.targets.contains(&Target::Macos) || self.targets.contains(&Target::Windows) {
+            optimization.push_str(
+                "\n[package.metadata.rnkit.window]\nsize = [960, 640]\nmin_size = [360, 480]\n",
+            );
+        }
+        if self.targets.contains(&Target::Android) {
+            optimization.push_str("\n[package.metadata.rnkit.android]\nshrink = true\n");
+        }
         let targets = serde_json::to_string(self.targets)?;
         let manifest = format!(
             r#"[package]

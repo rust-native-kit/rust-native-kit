@@ -75,6 +75,7 @@ points or DIPs, excluding the native frame and title bar. The OS can enforce
 its own limits. Use `environment().size()` to observe the actual dimensions.
 A fixed window also disables interactive maximization on Windows.
 
+A new app starts with `size = [960, 640]` and `min_size = [360, 480]`.
 With no explicit size, AppKit measures the root once before showing it,
 growing the initial 400 × 280 content area within the visible display.
 Later changes leave the user's window size alone. WinUI starts at its native
