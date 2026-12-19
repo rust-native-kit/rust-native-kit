@@ -11,6 +11,7 @@ pub(super) fn control(kind: &Kind) -> &'static str {
         Kind::Stack(Axis::Vertical) => "col",
         Kind::Level(LevelSpec::Switch) => "switch",
         Kind::Level(LevelSpec::Progress { .. }) => "progress",
+        Kind::Level(LevelSpec::Busy { .. }) => "spinner",
         Kind::Level(LevelSpec::Slider { .. }) => "slider",
         Kind::Level(LevelSpec::Checkbox) => "checkbox",
         Kind::Level(LevelSpec::Radio) => "radio",

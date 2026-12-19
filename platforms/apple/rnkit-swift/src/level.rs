@@ -41,13 +41,18 @@ impl Binding {
             LevelSpec::Select { .. } => 5,
             LevelSpec::Date => 6,
             LevelSpec::Time => 7,
+            LevelSpec::Busy { .. } => 8,
         };
         let token = if spec.interactive() {
             LISTENERS.with(|r| r.insert(listener))
         } else {
             0
         };
-        let (min, max) = spec.bounds();
+        let (min, max) = match spec {
+            // The upper bound carries which of the two sizes to make.
+            LevelSpec::Busy { large } => (0, u16::from(large)),
+            _ => spec.bounds(),
+        };
         let mut owner = std::ptr::null_mut();
         // SAFETY: Swift initializes the output slot synchronously and returns a +1 view.
         let view = unsafe { rnkit_level_create(kind, min, max, token, report, &mut owner) };

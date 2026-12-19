@@ -96,3 +96,36 @@ fn static_progress_never_adds_a_binding_or_accepts_input() {
     assert_eq!(ui.live_counts().bindings, 0);
     assert!(!ui.adjust(bar.id, 24));
 }
+
+#[test]
+fn a_spinner_is_the_activity_indicator_of_the_platform_and_takes_no_input() {
+    let ports = Connections::default();
+    let (id, tree) = ports.open(col! {
+        spinner(),
+        spinner().large().tint(Color::rgb(255, 106, 31)).label("Loading messages"),
+    });
+    let rings: Vec<_> = tree
+        .iter()
+        .filter_map(|op| match op {
+            Command::Create(view, _, Kind::Level(LevelSpec::Busy { large }), layout) => Some((
+                *view,
+                *large,
+                layout.min_width,
+                layout.min_height,
+                op.opcode(),
+            )),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(rings.len(), 2);
+    assert_eq!((rings[0].1, rings[0].2, rings[0].3), (false, 24, 24));
+    assert_eq!((rings[1].1, rings[1].2, rings[1].3), (true, 40, 40));
+    assert_eq!(rings[0].4, 34);
+    assert!(!LevelSpec::Busy { large: false }.interactive());
+    // Nothing a person does to it reaches the app.
+    assert!(ports.adjust(id, rings[0].0, 1).is_none());
+    assert!(
+        tree.iter()
+            .any(|op| matches!(op, Command::Paint(view, _) if *view == rings[1].0))
+    );
+}

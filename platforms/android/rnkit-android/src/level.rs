@@ -37,6 +37,7 @@ pub(super) enum Level {
     Toggle(Global<Switch>, Rc<Cell<bool>>, Rc<Track>),
     Slider(Global<SeekBar>, Global<GradientDrawable>),
     Bar(Global<ProgressBar>, Global<GradientDrawable>),
+    Busy(Global<ProgressBar>),
     Mark(Global<CompoundButton>, Rc<Cell<bool>>),
     Select(Global<Spinner>, Rc<Cell<u16>>),
     /// Android has no small date or time control. A system button shows the
@@ -269,6 +270,16 @@ impl Level {
                 view.set_on_seek_bar_change_listener(callback);
                 Self::Slider(view.global(), done)
             }
+            LevelSpec::Busy { large } => {
+                let style = if large {
+                    R_attr::progressBarStyleLarge
+                } else {
+                    R_attr::progressBarStyle
+                };
+                let view = ProgressBar::new_context_attribute_set_int(env, context, Null, style);
+                view.set_indeterminate(true);
+                Self::Busy(view.global())
+            }
             LevelSpec::Progress { max } => {
                 let view = ProgressBar::new_context_attribute_set_int(
                     env,
@@ -292,6 +303,7 @@ impl Level {
             Self::Toggle(v, ..) => v.get(env).upcast(),
             Self::Slider(v, _) => v.get(env).upcast(),
             Self::Bar(v, _) => v.get(env).upcast(),
+            Self::Busy(v) => v.get(env).upcast(),
             Self::Mark(v, _) => v.get(env).upcast(),
             Self::Select(v, _) => v.get(env).upcast(),
             Self::Picker(v, ..) => v.get(env).upcast(),
@@ -304,6 +316,9 @@ impl Level {
                 track.show(env, v.get(env).is_checked());
             }
             Self::Slider(_, done) | Self::Bar(_, done) => done.get(env).set_color(color),
+            Self::Busy(v) => v
+                .get(env)
+                .set_indeterminate_tint_list(ColorStateList::value_of(env, color)),
             Self::Mark(v, _) => {
                 let on = PrimitiveArray::from_slice(env, &[R_attr::state_checked]);
                 let off = PrimitiveArray::from_slice(env, &[-R_attr::state_checked]);
@@ -328,6 +343,7 @@ impl Level {
             }
             Self::Slider(v, _) => v.get(env).set_progress(value.into()),
             Self::Bar(v, _) => v.get(env).set_progress(value.into()),
+            Self::Busy(_) => {}
             Self::Mark(v, writing) => {
                 writing.set(true);
                 v.get(env).set_checked(value != 0);

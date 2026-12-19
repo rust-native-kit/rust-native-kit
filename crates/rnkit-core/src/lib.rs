@@ -249,6 +249,10 @@ pub enum LevelSpec {
     Date,
     /// Minutes since midnight.
     Time,
+    /// An activity indicator. It has no value and turns while it is shown.
+    Busy {
+        large: bool,
+    },
 }
 /// Separates the label of a select from its items, and the items.
 pub const ITEM_SEPARATOR: char = '\u{1f}';
@@ -268,6 +272,7 @@ impl LevelSpec {
             Self::Time => (0, 1439),
             Self::Slider { min, max } => (min, max),
             Self::Progress { max } => (0, max),
+            Self::Busy { .. } => (0, 0),
         }
     }
     pub fn clamp(self, value: u16) -> u16 {
@@ -275,7 +280,7 @@ impl LevelSpec {
         value.clamp(min, max)
     }
     pub fn interactive(self) -> bool {
-        !matches!(self, Self::Progress { .. })
+        !matches!(self, Self::Progress { .. } | Self::Busy { .. })
     }
 }
 

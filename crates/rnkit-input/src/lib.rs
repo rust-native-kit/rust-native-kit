@@ -2,7 +2,9 @@
 mod choice;
 mod level;
 pub use choice::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};
-pub use level::{IntoLevel, Progress, Slider, Switch, ValueControl, progress, slider, switch};
+pub use level::{
+    IntoLevel, Progress, Slider, Spinner, Switch, ValueControl, progress, slider, spinner, switch,
+};
 pub use rnkit_platform::Edit;
 use rnkit_reactive::{State, Tracker};
 use rnkit_view::IntoColor;

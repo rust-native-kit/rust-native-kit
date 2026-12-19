@@ -85,6 +85,7 @@ fn editor() -> impl View {
 }
 ```
 
+- `spinner()` is the activity indicator of the platform: `UIActivityIndicatorView`, a spinning `NSProgressIndicator`, an indeterminate `ProgressBar` on Android, a WinUI `ProgressRing` and a ring of CSS in the browser. It turns for as long as it is on the screen, so show it with `when` while something loads. `.large()` is the larger of the two sizes, `.tint(color)` its color and `.label("Loading messages")` what a screen reader says. AppKit draws its ring in the color of the system only.
 - The strings passed to `switch`, `slider` and `progress` supply accessible labels. Supply visible captions separately. Numeric values are integer ticks. A bound change handler takes over writing the state. Leaving it unchanged rejects the edit and restores the control. Use `initial` on unbound interactive controls.
 - `text_area` uses the same editing model as `text_field`. Its default scrollable viewport is 240 × 112. AppKit uses an NSTextView inside NSScrollView, UIKit uses UITextView, Android uses EditText, WinUI uses TextBox and the web uses textarea. Text sent from WinUI to Rust uses LF.
 - Launch the counter with `--grid`, `--gallery`, `--levels` or `--notes` on desktop. Use a single dash on iOS, the screen name on Android and a URL fragment in the browser. Virtual grids require the Rust control path on Android and Windows.

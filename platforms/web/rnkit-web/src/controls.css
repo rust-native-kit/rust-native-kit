@@ -16,6 +16,10 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, currentCol
 .rnkit-progress::-webkit-progress-bar { background: none; }
 .rnkit-progress::-webkit-progress-value { border-radius: 2px; background: var(--rnkit-tint, #636366); }
 .rnkit-progress::-moz-progress-bar { border-radius: 2px; background: var(--rnkit-tint, #636366); }
+/* The ring turns inside the box, so the box keeps the size that the layout gave it. */
+.rnkit-spinner::before { content: ""; display: block; box-sizing: border-box; inline-size: 100%; block-size: 100%; border: 2.5px solid rgb(142 142 147 / 30%); border-block-start-color: var(--rnkit-tint, #8e8e93); border-radius: 50%; animation: rnkit-spin .8s linear infinite; }
+@keyframes rnkit-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .rnkit-spinner::before { animation-duration: 2.4s; } }
 .rnkit-picker { border-radius: inherit; }
 .rnkit-picker:enabled { cursor: pointer; }
 .rnkit-picker:focus-visible { outline: 2px solid var(--rnkit-tint, #636366); outline-offset: 1px; }

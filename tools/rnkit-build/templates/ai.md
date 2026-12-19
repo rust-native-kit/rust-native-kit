@@ -104,7 +104,7 @@ pub fn save(done: State<bool>) -> impl View {
 
 ## Input
 
-`text_field().placeholder("Email").value(email)` binds a `State<String>`. `text_area()` has several lines. `switch("Sound").value(on)`, `slider("Volume").range(0..=100).value(volume)` and `checkbox("Agree").value(agreed)` take the state in `.value`. `select("City", ["Seoul", "Busan"], index)`, `date_picker("Day", day)` and `time_picker("Time", time)` take it as the last argument. They are the controls of the platform. Do not build your own.
+`text_field().placeholder("Email").value(email)` binds a `State<String>`. `text_area()` has several lines. `switch("Sound").value(on)`, `slider("Volume").range(0..=100).value(volume)` and `checkbox("Agree").value(agreed)` take the state in `.value`. `select("City", ["Seoul", "Busan"], index)`, `date_picker("Day", day)` and `time_picker("Time", time)` take it as the last argument. `spinner()` turns while something loads: show it with `when(move || loading.get(), || spinner())`. They are the controls of the platform. Do not build your own.
 
 ## Moving between screens
 

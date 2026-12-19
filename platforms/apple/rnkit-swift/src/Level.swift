@@ -153,6 +153,13 @@ private final class LevelOwner: NSObject {
             slider.isContinuous = true
             view = slider
         case 3...7: view = makeChoice(kind)
+        case 8:
+            let ring = NSProgressIndicator(frame: .zero)
+            ring.style = .spinning
+            ring.isIndeterminate = true
+            ring.controlSize = high == 0 ? .small : .regular
+            ring.startAnimation(nil)
+            view = ring
         default:
             let bar = Bar(frame: .zero)
             bar.style = .bar
@@ -178,6 +185,12 @@ private final class LevelOwner: NSObject {
         case 3...7:
             view = makeChoice(kind)
             control = view
+        case 8:
+            let ring = UIActivityIndicatorView(style: high == 0 ? .medium : .large)
+            ring.hidesWhenStopped = false
+            ring.startAnimating()
+            view = ring
+            control = ring
         default:
             let bar = UIProgressView(progressViewStyle: .default)
             bar.trackTintColor = Look.off
@@ -187,7 +200,8 @@ private final class LevelOwner: NSObject {
         #endif
         super.init()
         // The other controls keep the colors of the system until the app sets one.
-        if !(control is Choice) { tint(Look.on) }
+        // An activity indicator also stays as the system draws it.
+        if !(control is Choice) && kind != 8 { tint(Look.on) }
         #if os(macOS)
         if let control = control as? NSControl {
             control.target = self
@@ -212,6 +226,7 @@ private final class LevelOwner: NSObject {
         (control as? UISwitch)?.onTintColor = color
         (control as? UISlider)?.minimumTrackTintColor = color
         (control as? UIProgressView)?.progressTintColor = color
+        (control as? UIActivityIndicatorView)?.color = color
         #endif
     }
 
@@ -249,7 +264,7 @@ private final class LevelOwner: NSObject {
         #if os(macOS)
         (control as? Toggle)?.state = n == 0 ? .off : .on
         (control as? NSSlider)?.doubleValue = Double(n)
-        (control as? NSProgressIndicator)?.doubleValue = Double(n)
+        (control as? Bar)?.doubleValue = Double(n)
         #else
         (control as? UISwitch)?.isOn = n != 0
         (control as? UISlider)?.value = Float(n)

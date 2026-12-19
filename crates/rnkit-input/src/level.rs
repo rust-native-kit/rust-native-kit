@@ -141,6 +141,59 @@ pub fn progress(label: impl IntoText) -> Progress {
     .min_width(160)
     .height(4)
 }
+#[must_use]
+pub struct Spinner {
+    attributes: Attributes,
+    label: Prop<String>,
+    large: bool,
+}
+/// The activity indicator of the platform. It turns for as long as it is on
+/// the screen, so show it with `when` while something loads.
+#[cfg_attr(debug_assertions, track_caller)]
+pub fn spinner() -> Spinner {
+    Spinner {
+        attributes: Attributes::at_caller(),
+        label: Prop::Fixed(String::new()),
+        large: false,
+    }
+    .size(24)
+}
+impl Spinner {
+    /// The larger of the two sizes that the platforms have.
+    pub fn large(mut self) -> Self {
+        self.large = true;
+        self.size(40)
+    }
+    /// Without a color the platform chooses one.
+    pub fn tint(mut self, color: impl IntoColor) -> Self {
+        self.attributes.foreground = Some(color.into_color());
+        self
+    }
+    /// What a screen reader says, such as "Loading messages".
+    pub fn label(mut self, label: impl IntoText) -> Self {
+        self.label = label.into_text();
+        self
+    }
+}
+impl SizeExt for Spinner {
+    fn attributes(&mut self) -> &mut Attributes {
+        &mut self.attributes
+    }
+}
+impl View for Spinner {
+    fn into_node(self) -> Node {
+        Node::Level {
+            spec: LevelSpec::Busy { large: self.large },
+            config: Box::new(Level {
+                value: Prop::Fixed(0),
+                label: self.label,
+                enabled: Prop::Fixed(true),
+                change: None,
+            }),
+            attributes: self.attributes,
+        }
+    }
+}
 pub trait IntoLevel {
     fn into_level(self) -> Prop<u16>;
 }

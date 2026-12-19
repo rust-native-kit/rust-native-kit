@@ -83,6 +83,7 @@ impl Command {
                 crate::LevelSpec::Select { .. } => 31,
                 crate::LevelSpec::Date => 32,
                 crate::LevelSpec::Time => 33,
+                crate::LevelSpec::Busy { .. } => 34,
             },
             Self::Level(..) => 19,
             Self::Create(_, _, Kind::Presentation(_), _) => 21,

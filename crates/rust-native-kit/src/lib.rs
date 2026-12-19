@@ -122,9 +122,9 @@ pub fn image_cache() -> ImageCache {
     cache()
 }
 pub use rnkit_input::{
-    Checkbox, Edit, IntoLevel, Picker, Progress, Slider, Switch, TextField, TextFieldHandle,
-    checkbox, date_picker, progress, radio, select, slider, switch, text_area, text_field,
-    time_picker,
+    Checkbox, Edit, IntoLevel, Picker, Progress, Slider, Spinner, Switch, TextField,
+    TextFieldHandle, checkbox, date_picker, progress, radio, select, slider, spinner, switch,
+    text_area, text_field, time_picker,
 };
 pub use rnkit_layout::{
     Alignment, AndroidScroll, Axis, Insets, IosScroll, Layout, MacScroll, OverScrollMode, Point,
@@ -313,11 +313,11 @@ pub mod prelude {
         Action, Alignment, Button, ButtonColors, ButtonStyle, Color, Follow, Grid, GridHandle,
         List, ListError, ListHandle, Model, Native, Navigation, NavigationError, Navigator,
         OverScrollMode, Overlay, Point, PointerEvent, PointerKind, PointerPhase, PressState,
-        Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SizeExt, Slider, Stack,
-        State, SurfaceExt, Switch, Text, TextField, TextFieldHandle, Updater, View, button, col,
-        component, grid, list, modal, model, model_by, navigation, on_appear, on_dispose, progress,
-        row, scoped_model_by, screen, scroll_view, sheet, slider, spacer, stack, state, switch,
-        text, text_area, text_field, updater, view,
+        Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SizeExt, Slider, Spinner,
+        Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle, Updater, View, button,
+        col, component, grid, list, modal, model, model_by, navigation, on_appear, on_dispose,
+        progress, row, scoped_model_by, screen, scroll_view, sheet, slider, spacer, spinner, stack,
+        state, switch, text, text_area, text_field, updater, view,
     };
     pub use crate::{
         Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer, Transition,

@@ -181,6 +181,7 @@ fn read_value(spec: rnkit_core::LevelSpec, element: &Element) -> Option<u16> {
         }
         LevelSpec::Date => field.value_as_number() / DAY - rnkit_core::FIRST_DAY as f64,
         LevelSpec::Time => field.value_as_number() / 60_000.,
+        LevelSpec::Busy { .. } => return None,
         LevelSpec::Slider { .. } | LevelSpec::Progress { .. } => {
             show_position(&field);
             field.value_as_number()
@@ -488,6 +489,8 @@ impl Dom {
             Kind::Level(LevelSpec::Progress { .. }) => {
                 ("progress", "display:block;margin:0;border:0")
             }
+            // A browser has no element that turns, so a ring of CSS does.
+            Kind::Level(LevelSpec::Busy { .. }) => ("div", "display:block;margin:0"),
             Kind::Level(LevelSpec::Checkbox | LevelSpec::Radio) => (
                 "label",
                 "display:inline-flex;align-items:center;gap:8px;font-size:1.0625rem",
@@ -681,6 +684,11 @@ impl Dom {
                 LevelSpec::Progress { max } => {
                     element.set_attribute("class", "rnkit-progress")?;
                     element.set_attribute("max", &max.to_string())?;
+                }
+                LevelSpec::Busy { .. } => {
+                    element.set_attribute("class", "rnkit-spinner")?;
+                    element.set_attribute("role", "progressbar")?;
+                    element.set_attribute("aria-busy", "true")?;
                 }
                 LevelSpec::Checkbox | LevelSpec::Radio => {
                     let radio = spec == LevelSpec::Radio;
@@ -1421,6 +1429,7 @@ impl Renderer for Dom {
             rnkit_core::LevelSpec::Progress { .. } => {
                 el.set_attribute("value", &n.to_string()).unwrap()
             }
+            rnkit_core::LevelSpec::Busy { .. } => {}
             rnkit_core::LevelSpec::Checkbox | rnkit_core::LevelSpec::Radio => {
                 value_field(el).set_checked(n != 0)
             }

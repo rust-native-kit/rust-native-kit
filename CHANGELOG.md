@@ -5,6 +5,17 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## Unreleased
+
+### Added
+
+- `spinner()`, the activity indicator of each platform.
+
+### Fixed
+
+- A new desktop app opens in a window of 960 by 640. On a Mac it opened at 400
+  by 286, with the button of its first screen outside.
+
 ## 0.1.3 - 2026-12-19
 
 ### Changed

@@ -15,8 +15,8 @@ use rnkit_windows_sdk::{
             Button, CheckBox, ComboBox, Control, ControlTemplate, DatePicker, Grid, Orientation,
             Panel,
             Primitives::{ButtonBase, ToggleButton},
-            ProgressBar, RadioButton, ScrollBarVisibility, ScrollMode, ScrollViewer, Slider,
-            StackPanel, TextBlock, TextBox, TimePicker, ToggleSwitch,
+            ProgressBar, ProgressRing, RadioButton, ScrollBarVisibility, ScrollMode, ScrollViewer,
+            Slider, StackPanel, TextBlock, TextBox, TimePicker, ToggleSwitch,
         },
         CornerRadius, DependencyObject, DependencyProperty, DependencyPropertyChangedCallback,
         FocusState, FrameworkElement, HorizontalAlignment,
@@ -234,6 +234,7 @@ enum ValueView {
     Toggle(ToggleSwitch),
     Slider(Slider),
     Progress(ProgressBar),
+    Busy(ProgressRing),
     Mark(ToggleButton),
     Select(ComboBox),
     Date(DatePicker),
@@ -415,6 +416,16 @@ impl Level {
                 let element = view.cast()?;
                 (ValueView::Progress(view), element, None)
             }
+            LevelSpec::Busy { .. } => {
+                // The bindings that this adapter turns on have no constructor
+                // for the ring, so the markup reader of WinUI makes it.
+                let view: ProgressRing = XamlReader::Load(&HSTRING::from(
+                    r#"<ProgressRing xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" IsIndeterminate="True" IsActive="True"/>"#,
+                ))?
+                .cast()?;
+                let element = view.cast()?;
+                (ValueView::Busy(view), element, None)
+            }
         };
         element.SetResources(&match spec {
             LevelSpec::Switch | LevelSpec::Slider { .. } | LevelSpec::Progress { .. } => {
@@ -437,6 +448,7 @@ impl Level {
             ValueView::Toggle(v) => v.SetIsOn(n != 0),
             ValueView::Slider(v) => v.SetValue2(n.into()),
             ValueView::Progress(v) => v.SetValue2(n.into()),
+            ValueView::Busy(_) => Ok(()),
             ValueView::Mark(v) => v.SetIsChecked(Some(n != 0)),
             ValueView::Select(v) => v.SetSelectedIndex(n.into()),
             ValueView::Date(v) => v.SetDate(ticks(n)),
@@ -451,9 +463,15 @@ impl Level {
         &self,
         tint: u32,
     ) -> Result<rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary> {
-        match self.view {
+        match &self.view {
             ValueView::Toggle(_) | ValueView::Slider(_) | ValueView::Progress(_) => {
                 level_resources(tint)
+            }
+            ValueView::Busy(ring) => {
+                let [_, red, green, blue] = tint.to_be_bytes();
+                ring.cast::<Control>()?
+                    .SetForeground(&brush(Color(red, green, blue))?)?;
+                rnkit_windows_sdk::Microsoft::UI::Xaml::ResourceDictionary::new()
             }
             _ => choice_resources(Some(tint)),
         }
