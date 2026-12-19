@@ -25,6 +25,9 @@ release.
 
 ### Fixed
 
+- Hot reload takes an app that uses `task`, `sleep`, `resource`,
+  `async_action`, `latest` or `compute`. Such an app did not build for it,
+  and every save built the native app again.
 - Hot reload takes a screen that reads very much data as it opens. A list of
   100,000 rows went over the limit of the interpreter: the terminal said
   "Updated" and the app stayed on the old screen. The limit is thirty times

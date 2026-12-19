@@ -32,6 +32,35 @@ fn publish(slot: &'static LocalKey<Slot>, bytes: Vec<u8>) -> u64 {
     word
 }
 
+/// Run the tasks that this turn started or woke, and draw what they
+/// changed. The guest runs only while the host calls it, so nothing may be
+/// left for later without a call that comes back.
+fn settle(
+    ui: &Connections,
+    key: u64,
+    commands: Option<Vec<rnkit_renderer::commands::Command>>,
+) -> Option<Vec<rnkit_renderer::commands::Command>> {
+    let mut commands = commands;
+    let mut rounds = 0;
+    while rnkit_dispatch::ready() && rounds < 64 {
+        rounds += 1;
+        rnkit_dispatch::drain();
+        if let Some(more) = ui.flush(key) {
+            commands.get_or_insert_default().extend(more);
+        }
+    }
+    if rnkit_dispatch::ready() {
+        // A task that wakes itself again and again. Let the host draw, and
+        // ask it to call back at once.
+        rnkit_platform::device::request(rnkit_platform::device::Request::Wait(0), |_| {});
+    }
+    // A request of a task must leave even when no control changed.
+    if commands.is_none() && rnkit_platform::device::guest::pending() {
+        commands = Some(Vec::new());
+    }
+    commands
+}
+
 /// Requests leave with the commands of the turn that made them.
 fn with_requests(mut commands: Vec<rnkit_renderer::commands::Command>) -> Vec<u8> {
     for call in rnkit_platform::device::guest::take() {
@@ -59,30 +88,31 @@ pub fn input() -> u64 {
         return publish(&BATCH, rnkit_live::answer_host(&call));
     }
     APP.with_borrow(|(ui, key)| {
+        let taken = Input::dispatch_with(
+            &INPUT.take(),
+            ui,
+            *key,
+            |metrics| {
+                if let Some(report) = REPORT.with_borrow(Clone::clone) {
+                    report(metrics);
+                }
+            },
+            |body| {
+                #[cfg(feature = "guest-live")]
+                {
+                    rnkit_live::apply_guest(body)
+                }
+                #[cfg(not(feature = "guest-live"))]
+                {
+                    let _ = body;
+                    false
+                }
+            },
+        );
         publish(
             &BATCH,
-            Input::dispatch_with(
-                &INPUT.take(),
-                ui,
-                *key,
-                |metrics| {
-                    if let Some(report) = REPORT.with_borrow(Clone::clone) {
-                        report(metrics);
-                    }
-                },
-                |body| {
-                    #[cfg(feature = "guest-live")]
-                    {
-                        rnkit_live::apply_guest(body)
-                    }
-                    #[cfg(not(feature = "guest-live"))]
-                    {
-                        let _ = body;
-                        false
-                    }
-                },
-            )
-            .map_or_else(|| rnkit_vm_bridge::DECLINED.to_vec(), with_requests),
+            settle(ui, *key, taken)
+                .map_or_else(|| rnkit_vm_bridge::DECLINED.to_vec(), with_requests),
         )
     })
 }
@@ -160,6 +190,7 @@ pub fn run_event(id: u64, app: fn() -> Node, capture: fn(Output)) -> u64 {
         } else {
             ui.press(*key, id).unwrap_or_default()
         };
+        let commands = settle(ui, *key, Some(commands)).unwrap_or_default();
         publish(&BATCH, with_requests(commands))
     })
 }

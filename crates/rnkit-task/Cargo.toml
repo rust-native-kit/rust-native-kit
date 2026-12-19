@@ -21,7 +21,10 @@ rnkit-dispatch.workspace=true
 [target.'cfg(not(all(target_arch="wasm32",target_os="unknown")))'.dependencies]
 tokio = {version="1", features=["rt-multi-thread","time","sync","io-util","fs","net"]}
 
-[target.'cfg(all(target_arch="wasm32",target_os="unknown"))'.dependencies]
+[target.'cfg(rnkit_vm_guest)'.dependencies]
+rnkit-platform.workspace=true
+
+[target.'cfg(all(target_arch="wasm32",target_os="unknown",not(rnkit_vm_guest)))'.dependencies]
 wasm-bindgen.workspace=true
 js-sys="0.3"
 web-sys={version="0.3",features=["Window","MessageEvent","Worker","Navigator"]}

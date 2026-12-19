@@ -82,6 +82,8 @@ pub fn perform(request: Request, reply: Reply) {
     let none = String::new;
     missing(&request);
     let (op, a, b, number) = match request {
+        // The kit keeps the time itself and never asks a platform to wait.
+        Request::Wait(_) => return reply(Response::Unsupported),
         Request::Copy(text) => (0, text, none(), 0),
         Request::Paste => (1, none(), none(), 0),
         Request::Open(url) => (2, url, none(), 0),

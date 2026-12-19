@@ -212,6 +212,12 @@ impl Drop for Finish<'_> {
     }
 }
 
+/// Whether a signal waits for [`drain`]. A host that has no way to be called
+/// later, such as a development guest, asks before it gives the turn back.
+pub fn ready() -> bool {
+    UI.with(|ui| !ui.inbox.pending.lock().unwrap().ready.is_empty())
+}
+
 /// One native event handles at most 32 initially ready signals. A future
 /// waking itself always yields to the operating system before polling again.
 pub fn drain() {

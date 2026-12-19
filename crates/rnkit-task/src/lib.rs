@@ -17,14 +17,18 @@ use std::{
 mod native;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use native::{compute, install_runtime, sleep, worker_cancelled};
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
 mod browser;
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
 pub use browser::{compute, process, sleep, worker_cancelled};
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", rnkit_vm_guest))]
+mod guest;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", rnkit_vm_guest))]
+pub use guest::{compute, sleep, worker_cancelled};
 
 /// Pure work with an explicit name for a browser worker export.
 pub struct Worker<I, O> {
-    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
     name: &'static str,
     run: fn(I) -> O,
 }
@@ -38,7 +42,7 @@ impl<I, O> Worker<I, O> {
     #[doc(hidden)]
     pub const fn named(_name: &'static str, run: fn(I) -> O) -> Self {
         Self {
-            #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+            #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
             name: _name,
             run,
         }

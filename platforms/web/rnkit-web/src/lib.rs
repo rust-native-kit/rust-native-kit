@@ -111,6 +111,8 @@ impl MountPoint {
         image::capture_base(&document);
         base_style(&document)?;
         rnkit_platform::device::install(device::perform);
+        // A browser has no thread to sleep on. Its own timer keeps the time.
+        rnkit_platform::device::clock::install(device::after);
         Ok(Self { document, root })
     }
     pub fn connect(self, events: EventSink) -> Dom {

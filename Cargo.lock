@@ -3244,6 +3244,7 @@ name = "rnkit-platform"
 version = "0.1.3"
 dependencies = [
  "rnkit-core",
+ "rnkit-dispatch",
  "rnkit-gesture",
  "serde",
 ]
@@ -3342,6 +3343,7 @@ dependencies = [
  "postcard",
  "rnkit-dispatch",
  "rnkit-lifecycle",
+ "rnkit-platform",
  "rnkit-reactive",
  "serde",
  "tokio",

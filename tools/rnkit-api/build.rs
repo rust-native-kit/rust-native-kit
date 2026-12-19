@@ -163,6 +163,11 @@ impl File<'_> {
         }
         let mut conditions = exp.cfg.clone();
         conditions.extend(cfg(self.src, attrs));
+        // What a development guest runs in place of threads and timers has
+        // the same names. An app is written against the two others.
+        if self.lib == "rnkit-task" && self.path.ends_with("/guest.rs") {
+            return;
+        }
         if self.lib == "rnkit-task" {
             if self.path.ends_with("/browser.rs") {
                 conditions.push(

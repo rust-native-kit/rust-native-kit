@@ -42,6 +42,8 @@ rnkit-runtime.workspace = true
 rnkit-navigation.workspace = true
 rnkit-renderer.workspace = true
 rnkit-layout.workspace = true
+rnkit-task.workspace = true
+rnkit-dispatch.workspace = true
 
 [dev-dependencies]
 rnkit-inspect.workspace = true
@@ -50,10 +52,6 @@ rnkit-test.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 rnkit-macos.workspace = true
-
-# The local VM has no browser or async host imports.
-[target.'cfg(not(rnkit_vm_guest))'.dependencies]
-rnkit-task.workspace = true
 
 [target.'cfg(rnkit_vm_guest)'.dependencies]
 rnkit-vm-bridge.workspace = true

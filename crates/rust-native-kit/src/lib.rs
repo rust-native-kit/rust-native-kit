@@ -154,7 +154,6 @@ pub use rnkit_style::{Color, ColorToken, FontWeight, Paint, Rgba, TextAlign, Tex
 pub use rnkit_style::{GradientDirection, LinearGradient};
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use rnkit_task::install_runtime;
-#[cfg(not(rnkit_vm_guest))]
 pub use rnkit_task::{
     AsyncAction, AsyncState, ComputeError, Latest, Resource, Task, TaskOutput, TaskStatus, Worker,
     async_action, compute, latest, resource, sleep, task, worker_cancelled,
@@ -229,7 +228,6 @@ macro_rules! __rnkit_live_body {
     };
 }
 
-#[cfg(not(rnkit_vm_guest))]
 pub use rnkit_macros::worker;
 #[cfg(rnkit_vm_guest)]
 #[doc(hidden)]
@@ -306,7 +304,6 @@ pub use status_bar::StatusBar;
 pub mod prelude {
     pub use crate::PointerKind::{Mouse, Pen, Touch};
     pub use crate::device;
-    #[cfg(not(rnkit_vm_guest))]
     pub use crate::worker;
     pub use crate::{
         AccessibilityExt, Align, BrowserAddress, BrowserHistory, BrowserHistoryExt, DecorationExt,
@@ -331,7 +328,6 @@ pub mod prelude {
         Region, SafeArea, Theme, Token, WidthClass, WindowFold, WindowSize, environment, keyed,
         when,
     };
-    #[cfg(not(rnkit_vm_guest))]
     pub use crate::{AsyncAction, AsyncState, Resource, async_action, resource};
     pub use crate::{
         BarIcon, Haptic, StatusBar, TabItem, TabScaffold, press_feedback, tab_scaffold,
@@ -339,7 +335,6 @@ pub mod prelude {
     #[cfg(feature = "canvas")]
     pub use crate::{Canvas, Drawing, canvas};
     pub use crate::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};
-    #[cfg(not(rnkit_vm_guest))]
     pub use crate::{
         ComputeError, Latest, Task, TaskStatus, compute, latest, sleep, task, worker_cancelled,
     };

@@ -433,6 +433,8 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             crate::typography::DARK.set(Some(dark));
             answer(&reply, Response::Done);
         }
+        // The kit keeps the time itself and never asks a platform to wait.
+        Request::Wait(_) => answer(&reply, Response::Unsupported),
         Request::StatusBar { light, hidden } => {
             let Some(window) = activity.and_then(|activity| activity.get_window()) else {
                 return answer(&reply, Response::Unsupported);

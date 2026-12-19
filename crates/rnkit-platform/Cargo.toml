@@ -17,6 +17,7 @@ workspace = true
 serde = { version = "1", features = ["derive", "rc"], optional = true }
 rnkit-gesture.workspace = true
 rnkit-core.workspace = true
+rnkit-dispatch.workspace = true
 
 [features]
 vm-wire = ["serde", "rnkit-core/vm-wire", "rnkit-gesture/vm-wire"]

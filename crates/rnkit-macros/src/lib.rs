@@ -297,7 +297,7 @@ pub fn worker(args: TokenStream, item: TokenStream) -> TokenStream {
             #function
             #kit::Worker::named(#id,#name)
         };
-        #[cfg(all(target_arch="wasm32",target_os="unknown"))]
+        #[cfg(all(target_arch="wasm32",target_os="unknown",not(rnkit_vm_guest)))]
         #[doc(hidden)]
         #[#kit::__private::wasm_bindgen::prelude::wasm_bindgen(wasm_bindgen=#kit::__private::wasm_bindgen)]
         pub fn #export(input: ::std::vec::Vec<u8>) -> ::std::result::Result<::std::vec::Vec<u8>,#kit::__private::wasm_bindgen::JsValue>{

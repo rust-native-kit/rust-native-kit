@@ -66,6 +66,10 @@ fn listen(target: &Element, name: &str, run: impl FnOnce(Event) + 'static) {
 fn later(ms: i32, run: impl FnOnce() + 'static) {
     set_timeout(Closure::once_into_js(run).unchecked_ref(), ms);
 }
+/// The clock of the kit in a browser.
+pub(crate) fn after(ms: u32, done: Box<dyn FnOnce()>) {
+    later(i32::try_from(ms).unwrap_or(i32::MAX), done);
+}
 
 /// Open the calendar or the clock of a field, where the browser allows it.
 pub(super) fn show_picker(field: &JsValue) {
@@ -206,9 +210,11 @@ pub(super) fn perform(request: Request, reply: Reply) {
             }
             reply(Response::Done);
         }
-        Request::Authenticate(_) | Request::Haptic { .. } | Request::StatusBar { .. } => {
-            reply(Response::Unsupported)
-        }
+        // The kit keeps the time itself and never asks a platform to wait.
+        Request::Authenticate(_)
+        | Request::Haptic { .. }
+        | Request::StatusBar { .. }
+        | Request::Wait(_) => reply(Response::Unsupported),
     }
 }
 

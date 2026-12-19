@@ -101,6 +101,9 @@ pub enum Request {
     Haptic {
         selection: bool,
     },
+    /// Answer after this many milliseconds. A development guest has no
+    /// clock of its own, so its host keeps the time of a `sleep`.
+    Wait(u32),
     /// The bar at the top of a phone. Its letters are light, dark or, with
     /// no choice, what the appearance of the window asks for.
     StatusBar {
@@ -151,9 +154,86 @@ pub fn request(request: Request, reply: impl FnOnce(Response) + 'static) {
     #[cfg(rnkit_vm_guest)]
     guest::send(request, Box::new(reply));
     #[cfg(not(rnkit_vm_guest))]
-    match PERFORM.get() {
-        Some(perform) => perform(request, Box::new(reply)),
-        None => reply(Response::Unsupported),
+    match request {
+        // No platform is asked: the kit keeps the time itself.
+        Request::Wait(ms) => clock::after(ms, Box::new(move || reply(Response::Done))),
+        request => match PERFORM.get() {
+            Some(perform) => perform(request, Box::new(reply)),
+            None => reply(Response::Unsupported),
+        },
+    }
+}
+
+/// A call on the UI thread after some time, for the `sleep` of a guest.
+#[cfg(not(rnkit_vm_guest))]
+pub mod clock {
+    use std::cell::Cell;
+    type Later = fn(u32, Box<dyn FnOnce()>);
+    thread_local! {
+        static LATER: Cell<Option<Later>> = const { Cell::new(None) };
+    }
+    /// A platform without threads, the browser, brings its own timer.
+    pub fn install(later: Later) {
+        LATER.set(Some(later));
+    }
+    pub(super) fn after(ms: u32, done: Box<dyn FnOnce()>) {
+        if let Some(later) = LATER.get() {
+            return later(ms, done);
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        threads::after(ms, done);
+        #[cfg(target_arch = "wasm32")]
+        done();
+    }
+
+    /// A thread sleeps, and the UI thread runs what was waiting for it.
+    #[cfg(not(target_arch = "wasm32"))]
+    mod threads {
+        use rnkit_dispatch::Subscription;
+        use std::{
+            cell::{Cell, RefCell},
+            collections::HashMap,
+            sync::{Arc, Mutex},
+            time::Duration,
+        };
+        struct Timers {
+            next: Cell<u64>,
+            waiting: RefCell<HashMap<u64, Box<dyn FnOnce()>>>,
+            due: Arc<Mutex<Vec<u64>>>,
+            signal: Subscription,
+        }
+        thread_local! {
+            static TIMERS: Timers = {
+                let due = Arc::<Mutex<Vec<u64>>>::default();
+                let ended = due.clone();
+                Timers {
+                    next: Cell::new(0),
+                    waiting: RefCell::default(),
+                    due,
+                    signal: Subscription::new(move || {
+                        let ended = std::mem::take(&mut *ended.lock().unwrap());
+                        for id in ended {
+                            let done = TIMERS.with(|t| t.waiting.borrow_mut().remove(&id));
+                            if let Some(done) = done {
+                                done()
+                            }
+                        }
+                    }),
+                }
+            };
+        }
+        pub(super) fn after(ms: u32, done: Box<dyn FnOnce()>) {
+            TIMERS.with(|timers| {
+                let id = timers.next.replace(timers.next.get() + 1);
+                timers.waiting.borrow_mut().insert(id, done);
+                let (due, waker) = (timers.due.clone(), timers.signal.waker());
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(ms.into()));
+                    due.lock().unwrap().push(id);
+                    waker.wake();
+                });
+            });
+        }
     }
 }
 
@@ -194,6 +274,10 @@ pub mod guest {
     }
     pub fn take() -> Vec<Call> {
         OUTBOX.take()
+    }
+    /// Whether a request waits to leave with the next commands.
+    pub fn pending() -> bool {
+        OUTBOX.with_borrow(|all| !all.is_empty())
     }
     pub fn complete(token: u64, response: Response) {
         let reply = WAITING.with_borrow_mut(|all| all.remove(&token));
@@ -255,6 +339,20 @@ mod tests {
             assert_eq!(Date::from_days(days).days(), days);
         }
         assert_eq!(Date::from_days(11_016), Date::new(2000, 2, 29));
+    }
+    #[test]
+    fn the_kit_keeps_the_time_of_a_wait_without_a_platform() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let started = std::time::Instant::now();
+        request(Request::Wait(30), move |answer| tx.send(answer).unwrap());
+        // The answer comes on this thread, in a later turn of it.
+        assert!(rx.try_recv().is_err());
+        while rx.try_recv().is_err() {
+            assert!(started.elapsed().as_secs() < 5, "the wait never ended");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            rnkit_dispatch::drain();
+        }
+        assert!(started.elapsed().as_millis() >= 30);
     }
     #[test]
     fn a_platform_without_an_adapter_answers_at_once() {
