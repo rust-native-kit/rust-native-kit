@@ -5,10 +5,14 @@ use rnkit_renderer::Renderer;
 use rnkit_runtime::preview::{self, Session};
 use rnkit_vm_bridge::{Input, controls::Controls};
 use rnkit_vm_engine::{
-    Limits, Module,
+    Host, Limits, Module, Trap,
+    ValType::{I32, I64},
     screen::{Error, Screen},
 };
-use std::{cell::Cell, rc::Rc};
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
 
 self_cell::self_cell! {
     struct Guest {
@@ -73,6 +77,77 @@ fn limits() -> Limits {
     Limits {
         fuel: 300_000_000,
         ..Limits::default()
+    }
+}
+
+/// `src/api.rs:load_user` of the key `app/src/api.rs:load_user#0123456789abcdef`.
+fn place(key: &str) -> &str {
+    let known = key.rsplit_once('#').map_or(key, |(place, _)| place);
+    known.split_once('/').map_or(known, |(_, file)| file)
+}
+
+/// The functions that the app keeps as machine code, for each one that the
+/// guest asks for. The guest was compiled from the same functions, and asks
+/// for each by a mark of what it says. So a guest that is newer than the app
+/// finds one missing here, before any of its code has run.
+fn natives(module: &Module) -> Result<Vec<Host>, String> {
+    use rnkit_platform::native::{CHANGED, MODULE, TAKE, resolve};
+    // The answer of the last call waits here until the guest has made room.
+    let waiting = Rc::new(RefCell::new(Vec::<u8>::new()));
+    let mut missing = Vec::new();
+    let mut hosts = Vec::new();
+    for (from, name) in module.imports() {
+        if from != MODULE {
+            return Err(format!("the app has nothing called {from}::{name}"));
+        }
+        let waiting = waiting.clone();
+        if name == TAKE {
+            hosts.push(Host::new(
+                MODULE,
+                TAKE,
+                &[I32],
+                None,
+                move |args, memory| {
+                    let answer = waiting.take();
+                    memory
+                        .get_mut(args[0] as u32 as usize..)
+                        .and_then(|room| room.get_mut(..answer.len()))
+                        .ok_or(Trap::Bounds)?
+                        .copy_from_slice(&answer);
+                    Ok(0)
+                },
+            ));
+            continue;
+        }
+        let Some(mut run) = resolve(name) else {
+            missing.push(place(name));
+            continue;
+        };
+        hosts.push(Host::new(
+            MODULE,
+            name,
+            &[I32, I32, I64],
+            Some(I32),
+            move |args, memory| {
+                let input = memory
+                    .get(args[0] as u32 as usize..)
+                    .and_then(|bytes| bytes.get(..args[1] as u32 as usize))
+                    .ok_or(Trap::Bounds)?;
+                Ok(match run(input, args[2]) {
+                    Some(answer) => {
+                        let len = answer.len() as u64;
+                        waiting.replace(answer);
+                        len
+                    }
+                    None => 0,
+                })
+            },
+        ));
+    }
+    if missing.is_empty() {
+        Ok(hosts)
+    } else {
+        Err(format!("{CHANGED}{}", missing.join(", ")))
     }
 }
 
@@ -143,6 +218,7 @@ impl Session for Preview {
     fn stage(&mut self, image: &[u8]) -> Result<(), String> {
         self.stopped = false;
         let module = Module::load(image)?;
+        let hosts = natives(&module)?;
         if self.active.is_none() {
             mark_start();
         }
@@ -155,7 +231,7 @@ impl Session for Preview {
             .unwrap_or_default();
         let refused = Cell::new(None);
         let candidate = Guest::try_new(module, |m| {
-            Screen::resume_with(
+            Screen::resume_linked(
                 m,
                 limits(),
                 &state,
@@ -168,6 +244,7 @@ impl Session for Preview {
                     }
                 },
                 print,
+                hosts,
             )
         })
         .map_err(|e| {

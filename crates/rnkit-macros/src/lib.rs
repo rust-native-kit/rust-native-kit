@@ -1,5 +1,6 @@
 //! Attribute macros keep user code behind the instance's lazy build boundary.
 mod model;
+mod native;
 use proc_macro::TokenStream;
 use proc_macro_crate::{FoundCrate, crate_name};
 use proc_macro2::TokenStream as Tokens;
@@ -304,6 +305,23 @@ pub fn worker(args: TokenStream, item: TokenStream) -> TokenStream {
             #kit::__private::process_worker(#name,input)
         }
     }.into()
+}
+
+/// Mark a function that reaches the platform: a socket, a file, a database
+/// or a class of the system.
+///
+/// In a finished app it is the function as written. While the screens run in
+/// the interpreter, for hot reload or after an update over the air, the
+/// function stays machine code in the app, and a screen calls it with
+/// arguments and a result that serde can write and read.
+#[proc_macro_attribute]
+pub fn native(args: TokenStream, item: TokenStream) -> TokenStream {
+    if !args.is_empty() {
+        return Error::new_spanned(Tokens::from(args), "expected #[native]")
+            .into_compile_error()
+            .into();
+    }
+    native::expand(parse_macro_input!(item as ItemFn)).into()
 }
 
 /// Mark a scenario for the external UI runner. The ordinary Rust test harness

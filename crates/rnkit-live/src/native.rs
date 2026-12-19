@@ -128,6 +128,7 @@ impl Incoming {
                     sequence: patch.sequence,
                     mounted: 0,
                     stopped: false,
+                    native: String::new(),
                     accepted: false,
                 };
                 status.accepted = owner.accept(patch);

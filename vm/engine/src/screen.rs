@@ -78,10 +78,23 @@ impl<'a> Screen<'a> {
         limits: Limits,
         state: &[u8],
         accept: impl FnOnce(&[u8]) -> bool,
+        print: impl FnMut(&[u8]),
+    ) -> Result<Self, Error> {
+        Self::resume_linked(module, limits, state, accept, print, Vec::new())
+    }
+
+    /// Like [`Self::resume_with`], for a guest that calls functions of its
+    /// host. `hosts` answers [`Module::imports`], one for each and in order.
+    pub fn resume_linked(
+        module: &'a Module,
+        limits: Limits,
+        state: &[u8],
+        accept: impl FnOnce(&[u8]) -> bool,
         mut print: impl FnMut(&[u8]),
+        hosts: Vec<crate::Host>,
     ) -> Result<Self, Error> {
         let run = module.unary("run_event")?;
-        let mut vm = module.instantiate(limits)?;
+        let mut vm = module.link(limits, hosts)?;
         #[cfg(target_os = "ios")]
         if module.0.exports.contains_key("__rnkit_system_tabs") {
             vm.call("__rnkit_system_tabs", &[])?;

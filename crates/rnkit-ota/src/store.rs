@@ -34,6 +34,7 @@ fn none(strikes: &u8) -> bool {
 
 /// A candidate may end this many launches without being confirmed. Closing
 /// the app early looks the same as a crash, so one of them proves nothing.
+#[cfg(any(feature = "host", test))]
 const TRIES: u8 = 2;
 
 impl State {
@@ -51,6 +52,7 @@ impl State {
         }
     }
     /// The last launch ended while `v` was still on trial.
+    #[cfg(any(feature = "host", test))]
     fn unfinished(&mut self, v: u64) {
         if self.confirmed == Some(v) {
             // Written by an earlier kit, which put every launch on trial.

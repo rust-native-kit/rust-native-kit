@@ -11,7 +11,11 @@ use std::rc::Rc;
 
 // New messages are append-only and negotiated before the initial render.
 // A host without system tab support never receives a Bars message.
-pub const VERSION: u16 = 4;
+//
+// 5: the source of an image carries the number of its answer, the window
+// says whether the app is in front and which language it speaks, a text has
+// a font, a scroll view can be pulled, and an answer can carry bytes.
+pub const VERSION: u16 = 5;
 #[derive(Serialize, Deserialize)]
 pub enum Op {
     Standard(Command),

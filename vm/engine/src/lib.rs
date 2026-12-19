@@ -270,4 +270,12 @@ impl Module {
     pub fn instantiate(&self, limits: Limits) -> Result<Instance<'_>, Trap> {
         self.link(limits, vec![])
     }
+    /// The functions that this program asks its host for, as module and
+    /// name, in the order that [`Self::link`] takes them.
+    pub fn imports(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0
+            .imports
+            .iter()
+            .map(|(module, name)| (module.as_str(), name.as_str()))
+    }
 }

@@ -323,6 +323,31 @@ overflow-checks = true
         )
     }
 
+    /// The sources of the app, below its folder, that the screens were last
+    /// compiled from. A source of the app that is not among them belongs to
+    /// the app as it was built alone.
+    fn sources(&self, root: &Path) -> Option<std::collections::BTreeSet<PathBuf>> {
+        if self.production {
+            return None;
+        }
+        let direct = Direct::new(&self.cache, self.key(&self.cache.join("wrapper")).ok()?).ok()?;
+        let root = root.canonicalize().ok()?;
+        let found: std::collections::BTreeSet<PathBuf> = direct
+            .sources()?
+            .into_iter()
+            .filter_map(|path| {
+                Some(
+                    path.canonicalize()
+                        .ok()?
+                        .strip_prefix(&root)
+                        .ok()?
+                        .to_owned(),
+                )
+            })
+            .collect();
+        (!found.is_empty()).then_some(found)
+    }
+
     /// Everything that selects the compiler's settings besides the sources.
     fn key(&self, wrapper: &Path) -> Result<String> {
         use std::hash::{DefaultHasher, Hash, Hasher};
@@ -461,6 +486,10 @@ impl Embedded {
     }
     pub fn next_property_stamp(&self, stamp: &str) -> String {
         format!("{stamp}-{}", self.generation + 1)
+    }
+    /// See [`Guest::sources`].
+    pub fn sources(&self, root: &Path) -> Option<std::collections::BTreeSet<PathBuf>> {
+        self.guest.sources(root)
     }
     pub fn build(&self, root: &Path, edited: bool) -> Result<Vec<u8>> {
         let started = std::time::Instant::now();

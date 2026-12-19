@@ -228,16 +228,80 @@ macro_rules! __rnkit_live_body {
     };
 }
 
-pub use rnkit_macros::worker;
+pub use rnkit_macros::{native, worker};
+
+/// What `#[native]` leaves of a function: the function itself in the app, or
+/// the call to it in a screen that runs in the interpreter.
+#[cfg(not(rnkit_vm_guest))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __native_item {
+    (app { $($app:tt)* } screen { $($screen:tt)* }) => { $($app)* };
+}
+#[cfg(rnkit_vm_guest)]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __native_item {
+    (app { $($app:tt)* } screen { $($screen:tt)* }) => { $($screen)* };
+}
+
+/// A build that carries the interpreter lists its native functions as the
+/// program loads, the way a linker runs the constructors of C++. Every other
+/// build has nothing to list.
+#[cfg(all(not(rnkit_vm_guest), any(feature = "ota", feature = "dev-vm")))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __native_register {
+    ($key:expr, $run:expr) => {
+        #[allow(unsafe_code, non_upper_case_globals)]
+        const _: () = {
+            static FUNCTION: $crate::__private::native::Function =
+                $crate::__private::native::Function::new($key, $run);
+            extern "C" fn __rnkit_native() {
+                $crate::__private::native::add(&FUNCTION)
+            }
+            #[used]
+            #[cfg_attr(
+                any(target_os = "linux", target_os = "android", target_family = "wasm"),
+                unsafe(link_section = ".init_array")
+            )]
+            #[cfg_attr(
+                any(target_os = "macos", target_os = "ios"),
+                unsafe(link_section = "__DATA,__mod_init_func")
+            )]
+            #[cfg_attr(windows, unsafe(link_section = ".CRT$XCU"))]
+            static LISTED: extern "C" fn() = __rnkit_native;
+        };
+    };
+}
+#[cfg(not(all(not(rnkit_vm_guest), any(feature = "ota", feature = "dev-vm"))))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __native_register {
+    ($key:expr, $run:expr) => {};
+}
+
 #[cfg(rnkit_vm_guest)]
 #[doc(hidden)]
 pub mod vm_app;
 #[doc(hidden)]
 pub mod __private {
+    /// What `#[native]` writes.
+    pub mod native {
+        #[cfg(rnkit_vm_guest)]
+        pub use rnkit_task::calls::guest::{later, now};
+        #[cfg(not(rnkit_vm_guest))]
+        pub use rnkit_task::calls::{Function, Run, add};
+        pub use rnkit_task::calls::{Owned, Wire, decode, encode};
+    }
+
     // Called from the generated, user-editable host on the UI thread.
     // The parameter lives in that crate so only the host depends on its value.
     #[inline]
     pub fn host_entry<V>(build: Option<&'static str>, app: fn() -> V) -> fn() -> V {
+        // The interpreter of this build finds the native functions of the app.
+        #[cfg(all(not(rnkit_vm_guest), any(feature = "ota", feature = "dev-vm")))]
+        rnkit_task::calls::serve();
         #[cfg(all(feature = "ota", not(target_family = "wasm")))]
         if build.is_none() && option_env!("RNKIT_OTA_CONFIG").is_some() {
             rnkit_runtime::preview::prepare_on_mount(|| {
@@ -304,7 +368,6 @@ pub use status_bar::StatusBar;
 pub mod prelude {
     pub use crate::PointerKind::{Mouse, Pen, Touch};
     pub use crate::device;
-    pub use crate::worker;
     pub use crate::{
         AccessibilityExt, Align, BrowserAddress, BrowserHistory, BrowserHistoryExt, DecorationExt,
         GradientDirection, LinearGradient, PaddingExt,
@@ -351,6 +414,7 @@ pub mod prelude {
         link_path, navigation_stack, on_open_url, open_window, route, tabs,
     };
     pub use crate::{ToastMotion, Toaster, toaster};
+    pub use crate::{native, worker};
 
     /// `with_native`, for the view types of the platform being built for.
     #[cfg(target_os = "android")]

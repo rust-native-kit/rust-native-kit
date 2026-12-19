@@ -206,6 +206,26 @@ impl Direct {
         Ok(())
     }
 
+    /// The sources that the library of the app was last compiled from, as
+    /// the compiler wrote them down beside its output.
+    pub fn sources(&self) -> Option<Vec<PathBuf>> {
+        let app = self.call("app")?;
+        let list = Path::new(value(&app.args, "--out-dir")?).join(format!(
+            "{}{}.d",
+            value(&app.args, "--crate-name")?,
+            codegen(&app.args, "extra-filename")?
+        ));
+        // After the rule itself, each source stands alone as `path:`.
+        Some(
+            fs::read_to_string(list)
+                .ok()?
+                .lines()
+                .filter_map(|line| line.strip_suffix(':'))
+                .map(|path| app.folder.join(path.replace("\\ ", " ")))
+                .collect(),
+        )
+    }
+
     fn inputs(&self, root: &Path) -> Option<Last> {
         let mut found = Inputs::new();
         inputs(&root.join("src"), &mut found).ok()?;

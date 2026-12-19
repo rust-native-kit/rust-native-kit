@@ -17,16 +17,20 @@ workspace = true
 rnkit-lifecycle.workspace=true
 rnkit-reactive.workspace=true
 rnkit-dispatch.workspace=true
+rnkit-platform.workspace=true
+serde="1"
+# What a native function takes and gives travels in MessagePack with the
+# names of the fields, so that every serde attribute keeps its meaning.
+rmp-serde="1.3"
 
 [target.'cfg(not(all(target_arch="wasm32",target_os="unknown")))'.dependencies]
 tokio = {version="1", features=["rt-multi-thread","time","sync","io-util","fs","net"]}
-
-[target.'cfg(rnkit_vm_guest)'.dependencies]
-rnkit-platform.workspace=true
 
 [target.'cfg(all(target_arch="wasm32",target_os="unknown",not(rnkit_vm_guest)))'.dependencies]
 wasm-bindgen.workspace=true
 js-sys="0.3"
 web-sys={version="0.3",features=["Window","MessageEvent","Worker","Navigator"]}
 postcard={version="1",default-features=false,features=["alloc"]}
-serde="1"
+
+[dev-dependencies]
+serde={version="1",features=["derive"]}

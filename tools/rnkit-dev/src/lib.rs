@@ -24,6 +24,7 @@ mod keys;
 mod live;
 mod logs;
 mod mobile;
+mod native;
 mod session;
 mod terminal;
 pub use terminal::{can_ask, confirm, shown as shown_path};
@@ -136,6 +137,7 @@ impl Launch {
         let mut active: Option<String> = None;
         let mut edits = 0;
         let mut rebuild = true;
+        let mut natives = native::Parts::default();
         if self.dev {
             if cfg!(debug_assertions) {
                 problem!(
@@ -154,6 +156,8 @@ impl Launch {
                 let result = (|| -> Result<()> {
                     let mut app = Project::read(&manifest)?;
                     host.configure(&mut app)?;
+                    // Before the compiler starts, like the coordinates below.
+                    let parts = self.dev.then(|| native::Parts::read(root));
                     let mut stamp = live::stamp();
                     let mut prepared = None;
                     // Capture coordinates before either compiler starts.
@@ -208,6 +212,9 @@ impl Launch {
                         terminal::hold();
                     }
                     host.launch(self, artifact, &stamp, active.as_deref())?;
+                    if let Some(parts) = parts {
+                        natives = parts;
+                    }
                     embedded = None;
                     let mut candidate = candidate;
                     let mut stopped = false;
@@ -298,6 +305,24 @@ impl Launch {
                     watch::EventReason::Rebuild
                 }
             };
+            // The screens reload in place. A save that changes the app itself,
+            // such as a native function, needs the app built again.
+            let event = match event {
+                watch::EventReason::Sources(saved) if embedded.is_some() => {
+                    let reloadable = embedded.as_ref().and_then(|driver| driver.sources(root));
+                    match natives.changed(root, &saved, reloadable.as_ref()) {
+                        Some(file) => {
+                            note!(
+                                "Native code changed ({}). Building the app again.",
+                                file.display()
+                            );
+                            watch::EventReason::Rebuild
+                        }
+                        None => watch::EventReason::Sources(saved),
+                    }
+                }
+                other => other,
+            };
             rebuild = match event {
                 watch::EventReason::Idle => false,
                 watch::EventReason::Stop => return Ok(()),
@@ -382,6 +407,9 @@ impl Launch {
                                     problem!("{e}. Keeping the last working screen.");
                                     rebuild = false;
                                     continue;
+                                }
+                                Err(e) if e.is::<live::NativeChanged>() => {
+                                    note!("{e}. Building the app again.")
                                 }
                                 Err(e) => {
                                     problem!("VM unavailable ({e:#}). Rebuilding native host.")

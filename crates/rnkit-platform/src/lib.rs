@@ -2,6 +2,7 @@
 pub mod bars;
 pub mod browser;
 pub mod device;
+pub mod native;
 #[cfg(debug_assertions)]
 pub mod screen;
 use rnkit_core::ViewId;

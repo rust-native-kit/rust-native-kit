@@ -134,6 +134,8 @@ pub enum Response {
     Denied,
     /// This platform or device cannot do it.
     Unsupported,
+    /// What a function of the app gave back, in its own encoding.
+    Bytes(Vec<u8>),
 }
 
 /// The largest file that an answer carries.

@@ -64,6 +64,53 @@ pub fn analyze(file: &str, source: &str) -> syn::Result<Source> {
     })
 }
 
+/// A mark of everything in a file that is compiled into the app itself and
+/// is no screen: its `#[native]` functions and what stands beside them, which
+/// they may call. None for a file without a native function, and for one
+/// that does not parse.
+///
+/// Screens and components are left out. They run in the interpreter during
+/// hot reload, so a change to one never asks for a new build of the app.
+pub fn native_part(source: &str) -> Option<u64> {
+    fn named(attrs: &[syn::Attribute], names: &[&str]) -> bool {
+        attrs.iter().any(|attr| {
+            attr.path()
+                .segments
+                .last()
+                .is_some_and(|last| names.iter().any(|name| last.ident == name))
+        })
+    }
+    fn walk(items: &[syn::Item], found: &mut bool, text: &mut String) {
+        for item in items {
+            match item {
+                syn::Item::Fn(function) if named(&function.attrs, &["screen", "component"]) => {}
+                syn::Item::Mod(module) if module.content.is_some() => {
+                    if let Some((_, inner)) = &module.content {
+                        walk(inner, found, text)
+                    }
+                }
+                other => {
+                    if let syn::Item::Fn(function) = other
+                        && named(&function.attrs, &["native"])
+                    {
+                        *found = true;
+                    }
+                    text.push_str(&other.to_token_stream().to_string());
+                    text.push('\n');
+                }
+            }
+        }
+    }
+    let tree = syn::parse_file(source).ok()?;
+    let (mut found, mut text) = (false, String::new());
+    walk(&tree.items, &mut found, &mut text);
+    found.then(|| {
+        text.bytes().fold(0xcbf29ce484222325u64, |h, b| {
+            (h ^ b as u64).wrapping_mul(0x100000001b3)
+        })
+    })
+}
+
 /// Rewrite a single annotated body. The macro caller selects the actual
 /// Cargo alias for the facade. No Rust source strings are evaluated at runtime.
 pub fn instrument(body: &mut Block, kit: &TokenStream) {
@@ -262,6 +309,35 @@ impl VisitMut for Rewrite<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_native_part_of_a_file_changes_with_its_functions_and_not_with_its_screens() {
+        let file = |screen: &str, helper: &str, body: &str| {
+            format!(
+                "use rust_native::prelude::*;\n\
+                 #[screen]\npub fn home() -> impl View {{ text(\"{screen}\") }}\n\
+                 fn helper() -> u32 {{ {helper} }}\n\
+                 mod inner {{ #[rust_native::native]\npub async fn load(id: u64) -> u32 {{ {body} }} }}\n"
+            )
+        };
+        let first = native_part(&file("one", "1", "super::helper()"));
+        assert!(first.is_some());
+        // A screen changes, and so does the layout of the source.
+        assert_eq!(native_part(&file("two", "1", "super::helper()")), first);
+        assert_eq!(
+            native_part(&file("one", "1", "super::helper()").replace("u32 {", "u32   {\n")),
+            first
+        );
+        // What the function says, or what it may call, changes.
+        assert_ne!(native_part(&file("one", "1", "super::helper() + 1")), first);
+        assert_ne!(native_part(&file("one", "2", "super::helper()")), first);
+        // No native function, or no Rust at all.
+        assert_eq!(
+            native_part("#[screen]\nfn home() -> impl View { text(\"a\") }\nfn helper() {}"),
+            None
+        );
+        assert_eq!(native_part("fn broken( {"), None);
+    }
     fn read(code: &str) -> Source {
         analyze("src/page.rs", code).unwrap()
     }

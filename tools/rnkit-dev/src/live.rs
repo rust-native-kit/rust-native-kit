@@ -169,11 +169,24 @@ impl Edit {
             Ok(receipt.mounted)
         } else if receipt.stopped {
             Err(Stopped.into())
+        } else if !receipt.native.is_empty() {
+            Err(NativeChanged(receipt.native).into())
         } else {
             Err(anyhow::anyhow!("host rejected the development update"))
         })
     }
 }
+
+/// The new screens call native functions that the running app does not have:
+/// one was added or changed since the app was built.
+#[derive(Debug)]
+pub(super) struct NativeChanged(pub String);
+impl std::fmt::Display for NativeChanged {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Native code changed ({})", self.0)
+    }
+}
+impl std::error::Error for NativeChanged {}
 
 /// The new code panicked while it started. Its message is in the app output.
 #[derive(Debug)]

@@ -107,6 +107,10 @@ pub struct Receipt {
     /// The new code itself failed while it started. The previous screen stays.
     #[serde(default)]
     pub stopped: bool,
+    /// The native functions that the new code asks for and this build of the
+    /// app does not have. The app has to be built again.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub native: String,
 }
 impl Receipt {
     pub const FILE: &'static str = "rnkit-live-status.json";

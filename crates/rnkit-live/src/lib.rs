@@ -119,10 +119,13 @@ impl Registry {
 
 type Stage = Box<dyn Fn(&[u8]) -> bool>;
 /// Why a mounted window refused a module.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
     /// This host cannot run it. The native app has to be built again.
     Unsupported,
+    /// The module calls native functions that this build of the app does not
+    /// have, at these places. The native app has to be built again.
+    Native(String),
     /// The application code stopped while it started.
     Stopped,
 }
@@ -152,6 +155,7 @@ impl Client {
             sequence: edit.sequence,
             mounted: 0,
             stopped: false,
+            native: String::new(),
             accepted: false,
         };
         if self.build.borrow().as_ref() != Some(&receipt.build)
@@ -182,6 +186,10 @@ impl Client {
                 receipt.mounted = 1;
             }
             receipt.stopped = result == Err(Refused::Stopped);
+            if let Err(Refused::Native(places)) = result {
+                // The whole receipt stays small.
+                receipt.native = places.chars().take(240).collect();
+            }
         }
         receipt
     }
