@@ -3,7 +3,7 @@
 All notable changes to Rust Native Kit are listed here. Every package of the
 kit shares one version and is released together.
 
-## Unreleased
+## 0.1.1 - 2026-12-19
 
 ### Fixed
 
@@ -14,6 +14,8 @@ kit shares one version and is released together.
 - Hot reload and over-the-air updates: an input that no view takes, such as a
   late event of a covered screen, is no longer reported as
   `Input failed: invalid command batch`. An update is not given up for it.
+- `rnkit api` and the assistant tools know `asset!`. The packaged index of
+  0.1.0 was made before it.
 
 ## 0.1.0 - 2026-12-18
 
