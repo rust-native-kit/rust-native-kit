@@ -198,6 +198,23 @@ impl Plan {
                         "web extensions need a closing </head> in the host"
                     );
                 }
+                // A browser learns from a style sheet where each face of a
+                // font of the app is.
+                let sheet = site.join("rnkit-fonts.css");
+                if images.fonts.any() {
+                    save(&sheet, images.fonts.css().as_bytes())?;
+                    html = html.replacen(
+                        "</head>",
+                        "  <link rel=\"stylesheet\" href=\"./rnkit-fonts.css\">\n</head>",
+                        1,
+                    );
+                    ensure!(
+                        html.contains("./rnkit-fonts.css"),
+                        "fonts need a closing </head> in the host"
+                    );
+                } else if sheet.is_file() {
+                    std::fs::remove_file(sheet)?;
+                }
                 save(&site.join("index.html"), html.as_bytes())?;
             }
             Target::Android => {
@@ -258,6 +275,7 @@ impl Plan {
                 if images.any() {
                     props.push_str(r#"<ItemGroup>
   <Content Include="$(RnkitGenerated)/assets/rnkit-images/*" Link="rnkit-images/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  <Content Include="$(RnkitGenerated)/assets/rnkit-fonts/*" Link="rnkit-fonts/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
 </ItemGroup>"#);
                 }
                 props.push_str("</Project>\n");

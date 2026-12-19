@@ -72,6 +72,33 @@ pub unsafe fn typography(view: *mut std::ffi::c_void, word: u64) {
     unsafe { rnkit_label_type(view, word) }
 }
 
+/// Give a label a family, a line height and the space between its letters.
+/// Call it again after the text, style or color of the label changed.
+///
+/// # Safety
+/// The pointer must borrow a live NSTextField on macOS or UILabel on iOS
+/// for the current main-thread call.
+#[cfg(feature = "typography")]
+pub unsafe fn font(
+    view: *mut std::ffi::c_void,
+    family: Option<&str>,
+    line_height: u16,
+    letter_spacing: i16,
+) {
+    unsafe extern "C" {
+        fn rnkit_label_font(
+            view: *mut std::ffi::c_void,
+            family: *const std::ffi::c_char,
+            line_height: u16,
+            letter_spacing: i16,
+        );
+    }
+    let name = family.and_then(|family| std::ffi::CString::new(family).ok());
+    let pointer = name.as_ref().map_or(std::ptr::null(), |name| name.as_ptr());
+    // SAFETY: The caller holds the label, and the name lives until the call returns.
+    unsafe { rnkit_label_font(view, pointer, line_height, letter_spacing) }
+}
+
 #[cfg(feature = "area")]
 pub mod area;
 #[cfg(feature = "canvas")]

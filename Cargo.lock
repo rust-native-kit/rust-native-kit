@@ -2719,6 +2719,7 @@ dependencies = [
  "rnkit-android-image",
  "rnkit-android-libraries",
  "rnkit-android-sdk",
+ "rnkit-asset",
  "rnkit-canvas",
  "rnkit-image",
  "rnkit-jni",
@@ -3474,6 +3475,7 @@ dependencies = [
 name = "rnkit-windows"
 version = "0.1.3"
 dependencies = [
+ "rnkit-asset",
  "rnkit-canvas",
  "rnkit-image",
  "rnkit-layout",

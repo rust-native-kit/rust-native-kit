@@ -10,11 +10,15 @@ use std::{
     path::{Path, PathBuf},
 };
 
-/// Output name to the package directory and the path inside it.
+/// What a build copies into the app besides code: images and fonts. Each
+/// output name leads to the package directory and the path inside it.
 #[derive(Debug, Clone, Default)]
-pub(crate) struct Images(BTreeMap<String, (PathBuf, PathBuf)>);
+pub(crate) struct Images {
+    files: BTreeMap<String, (PathBuf, PathBuf)>,
+    pub(crate) fonts: crate::fonts::Fonts,
+}
 
-fn open(root: &Path, source: &Path) -> Result<File> {
+pub(crate) fn open(root: &Path, source: &Path, limit: u64) -> Result<File> {
     let mut path = root.to_path_buf();
     let mut parts = source.iter().peekable();
     while let Some(part) = parts.next() {
@@ -26,8 +30,8 @@ fn open(root: &Path, source: &Path) -> Result<File> {
             path.display()
         );
         if parts.peek().is_none() {
-            ensure!(meta.is_file(), "expected an image file");
-            ensure!(meta.len() <= IMAGE_LIMIT, "image exceeds 16 MiB");
+            ensure!(meta.is_file(), "expected a file");
+            ensure!(meta.len() <= limit, "file exceeds {} MiB", limit >> 20);
         }
     }
     Ok(File::open(path)?)
@@ -100,7 +104,7 @@ impl Images {
         let name = output.rsplit('/').next().unwrap();
         let source = PathBuf::from(path);
         let mut header = [0; 12];
-        open(root, &source)
+        open(root, &source, IMAGE_LIMIT)
             .and_then(|mut file| Ok(file.read_exact(&mut header)?))
             .with_context(|| format!("cannot read image {}", root.join(path).display()))?;
         ensure!(
@@ -108,7 +112,7 @@ impl Images {
             "image type does not match its name {path}"
         );
         ensure!(
-            self.0
+            self.files
                 .insert(name.to_owned(), (root.to_owned(), source))
                 .is_none(),
             "duplicate destination for image {logical}"
@@ -116,77 +120,98 @@ impl Images {
         Ok(())
     }
 
+    /// Whether the app gets a folder of its own files next to the code.
     pub(crate) fn any(&self) -> bool {
-        !self.0.is_empty()
+        !self.files.is_empty() || self.fonts.any()
     }
 
-    // Check all existing names before touching anything. The directory is
-    // reserved for the build. Avoid changing timestamps for identical bytes.
+    /// Copy the images and the fonts below `base`, each into its folder.
     pub(crate) fn stage(&self, base: &Path) -> Result<()> {
-        let dir = base.join(FOLDER);
-        ensure!(
-            !base.is_symlink() && !dir.is_symlink(),
-            "refusing image output symlink {}",
-            dir.display()
-        );
-        let mut stale = Vec::new();
-        if dir.try_exists()? {
-            for item in fs::read_dir(&dir)? {
-                let item = item?;
-                let name = item.file_name();
-                let name = name.to_str().context("invalid image output name")?;
-                ensure!(
-                    item.file_type()?.is_file() && generated(name),
-                    "unexpected file in generated image directory {}",
-                    item.path().display()
-                );
-                if !self.0.contains_key(name) {
-                    stale.push(item.path());
-                }
-            }
-        } else if self.any() {
-            fs::create_dir_all(&dir)?;
-        } else {
-            return Ok(());
-        }
-        // Keep peak memory independent of the total size of the bundle.
-        for (name, (root, path)) in &self.0 {
-            let mut bytes = Vec::new();
-            open(root, path)?
-                .take(IMAGE_LIMIT + 1)
-                .read_to_end(&mut bytes)?;
-            ensure!(
-                bytes.len() as u64 <= IMAGE_LIMIT && valid_type(name, &bytes),
-                "invalid image {}",
-                path.display()
-            );
-            let output = dir.join(name);
-            if output.try_exists()?
-                && let meta = output.metadata()?
-                && distributable(&meta)
-                && meta.len() == bytes.len() as u64
-                && fs::read(&output)? == bytes
-            {
-                continue;
-            }
-            let mut file = tempfile::NamedTempFile::new_in(&dir)?;
-            file.write_all(&bytes)?;
-            #[cfg(unix)]
-            {
-                use std::os::unix::fs::PermissionsExt;
-                file.as_file()
-                    .set_permissions(fs::Permissions::from_mode(0o644))?;
-            }
-            file.persist(output)?;
-        }
-        for file in stale {
-            fs::remove_file(file)?;
-        }
-        if !self.any() {
-            fs::remove_dir(dir)?;
-        }
-        Ok(())
+        stage(
+            base,
+            FOLDER,
+            &self.files,
+            IMAGE_LIMIT,
+            valid_type,
+            generated,
+        )?;
+        self.fonts.stage(base)
     }
+}
+
+// Check all existing names before touching anything. The directory is
+// reserved for the build. Avoid changing timestamps for identical bytes.
+pub(crate) fn stage(
+    base: &Path,
+    folder: &str,
+    files: &BTreeMap<String, (PathBuf, PathBuf)>,
+    limit: u64,
+    valid: fn(&str, &[u8]) -> bool,
+    generated: fn(&str) -> bool,
+) -> Result<()> {
+    let dir = base.join(folder);
+    ensure!(
+        !base.is_symlink() && !dir.is_symlink(),
+        "refusing output symlink {}",
+        dir.display()
+    );
+    let mut stale = Vec::new();
+    if dir.try_exists()? {
+        for item in fs::read_dir(&dir)? {
+            let item = item?;
+            let name = item.file_name();
+            let name = name.to_str().context("invalid output name")?;
+            ensure!(
+                item.file_type()?.is_file() && generated(name),
+                "unexpected file in generated directory {}",
+                item.path().display()
+            );
+            if !files.contains_key(name) {
+                stale.push(item.path());
+            }
+        }
+    } else if !files.is_empty() {
+        fs::create_dir_all(&dir)?;
+    } else {
+        return Ok(());
+    }
+    // Keep peak memory independent of the total size of the bundle.
+    for (name, (root, path)) in files {
+        let mut bytes = Vec::new();
+        open(root, path, limit)?
+            .take(limit + 1)
+            .read_to_end(&mut bytes)?;
+        ensure!(
+            bytes.len() as u64 <= limit && valid(name, &bytes),
+            "invalid file {}",
+            path.display()
+        );
+        let output = dir.join(name);
+        if output.try_exists()?
+            && let meta = output.metadata()?
+            && distributable(&meta)
+            && meta.len() == bytes.len() as u64
+            && fs::read(&output)? == bytes
+        {
+            continue;
+        }
+        let mut file = tempfile::NamedTempFile::new_in(&dir)?;
+        file.write_all(&bytes)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            file.as_file()
+                .set_permissions(fs::Permissions::from_mode(0o644))?;
+        }
+        file.persist(output)?;
+    }
+    for file in stale {
+        fs::remove_file(file)?;
+    }
+    if files.is_empty() {
+        fs::remove_dir(dir)?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]

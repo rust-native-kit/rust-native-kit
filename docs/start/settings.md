@@ -1,6 +1,6 @@
 # App settings
 
-Name, icon, URL schemes, images and window size, in the application's Cargo.toml.
+Name, icon, URL schemes, images, fonts and window size, in the application's Cargo.toml.
 
 The [counter manifest](../../examples/counter/Cargo.toml) owns shared display settings. The host build invokes [rnkit](../../tools/rnkit) automatically. [rnkit-build](../../tools/rnkit-build) reads the application manifest on the build machine. Neither tool belongs to the runtime dependency graph.
 
@@ -13,6 +13,7 @@ display_name = "RNKit Counter"
 schemes = ["rnkit-counter"]
 # icon = "assets/app.png"
 # images = ["assets/covers/Autumn.png"]
+# fonts = ["assets/fonts/Pretendard-Regular.otf"]
 
 [package.metadata.rnkit.ios]
 supports_tablet = true

@@ -81,6 +81,49 @@ pub fn image_path(source: &str) -> Option<String> {
     Some(format!("{FOLDER}/{hash:016x}.{ext}"))
 }
 
+pub const FONT_FOLDER: &str = "rnkit-fonts";
+pub const FONT_LIMIT: u64 = 32 << 20;
+
+fn family_key(family: &str) -> u64 {
+    // A family is the same in any case, as the platforms find it.
+    family
+        .trim()
+        .bytes()
+        .map(|b| b.to_ascii_lowercase())
+        .fold(0xcbf29ce484222325u64, |v, b| {
+            (v ^ u64::from(b)).wrapping_mul(0x100000001b3)
+        })
+}
+
+/// The name of a font file inside an app. It tells the family, the weight
+/// from 1 to 1000 and whether the face is italic, so that a host finds a
+/// face by listing the folder.
+pub fn font_file(family: &str, weight: u16, italic: bool, extension: &str) -> String {
+    let slant = if italic { "i" } else { "" };
+    format!("{:016x}-{weight:04}{slant}.{extension}", family_key(family))
+}
+
+/// Of the files in the font folder, the upright one of this family whose
+/// weight is nearest to the one asked for.
+pub fn pick_font<'a>(
+    files: impl IntoIterator<Item = &'a str>,
+    family: &str,
+    weight: u16,
+) -> Option<&'a str> {
+    let prefix = format!("{:016x}-", family_key(family));
+    files
+        .into_iter()
+        .filter_map(|file| {
+            let rest = file.strip_prefix(&prefix)?;
+            let (face, _) = rest.split_once('.')?;
+            let has: u16 = face.parse().ok()?;
+            Some((has.abs_diff(weight), has, file))
+        })
+        // Between two that are as near, the heavier one, as CSS chooses.
+        .min_by_key(|&(distance, has, _)| (distance, u16::MAX - has))
+        .map(|(_, _, file)| file)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,6 +170,29 @@ mod tests {
         ] {
             assert!(image_path(bad).is_none(), "{bad}");
         }
+    }
+
+    #[test]
+    fn a_host_finds_the_nearest_face_of_a_family_by_the_names_of_the_files() {
+        let regular = font_file("Pretendard", 400, false, "ttf");
+        let bold = font_file("pretendard ", 700, false, "otf");
+        let slanted = font_file("Pretendard", 400, true, "ttf");
+        let other = font_file("Inter", 400, false, "ttf");
+        assert_eq!(regular.len(), "0000000000000000-0400.ttf".len());
+        assert!(slanted.ends_with("-0400i.ttf") && regular[..17] == bold[..17]);
+        let files = [
+            regular.as_str(),
+            bold.as_str(),
+            slanted.as_str(),
+            other.as_str(),
+        ];
+        assert_eq!(pick_font(files, "PRETENDARD", 400), Some(regular.as_str()));
+        assert_eq!(pick_font(files, "Pretendard", 600), Some(bold.as_str()));
+        assert_eq!(pick_font(files, "Pretendard", 550), Some(bold.as_str()));
+        assert_eq!(pick_font(files, "Pretendard", 100), Some(regular.as_str()));
+        assert_eq!(pick_font(files, "Inter", 900), Some(other.as_str()));
+        assert_eq!(pick_font(files, "Missing", 400), None);
+        assert_eq!(pick_font(["notes.txt", "0-0400.ttf"], "Inter", 400), None);
     }
 
     #[test]

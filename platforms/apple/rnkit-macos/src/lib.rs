@@ -350,6 +350,9 @@ pub struct AppKit {
     events: EventSink,
     pointers: HashMap<ViewId, rnkit_swift::pointer::Binding>,
     motions: HashMap<ViewId, rnkit_swift::motion::Surface>,
+    /// Labels with a face of their own. It is given again after the text,
+    /// style or color of such a label changes.
+    fonts: HashMap<ViewId, rnkit_renderer::Font>,
     timers: HashMap<ViewId, rnkit_swift::pointer::Timer>,
     pages: HashMap<ViewId, rnkit_swift::page::Binding>,
     swap: Option<(ViewId, rnkit_swift::page::Swap)>,
@@ -427,6 +430,7 @@ impl AppKit {
             pages: HashMap::new(),
             swap: None,
             motions: HashMap::new(),
+            fonts: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
             #[cfg(debug_assertions)]
@@ -462,6 +466,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             pages: HashMap::new(),
             swap: None,
             motions: HashMap::new(),
+            fonts: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
             #[cfg(debug_assertions)]
@@ -476,6 +481,26 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
 }
 
 impl AppKit {
+    /// Give a label its own face again. Its line height and letter space are
+    /// in an attributed string, which a new text, style or color replaces.
+    fn refont(&self, id: ViewId) {
+        let (Some(font), Some(Control::Label(label))) =
+            (self.fonts.get(&id), self.controls.get(&id))
+        else {
+            return;
+        };
+        let view = std::ptr::from_ref(&**label).cast_mut().cast();
+        // SAFETY: A label of the correct class is retained by the renderer.
+        unsafe {
+            rnkit_swift::font(
+                view,
+                font.family.as_deref(),
+                font.line_height,
+                font.letter_spacing,
+            )
+        }
+    }
+
     fn insert(
         &mut self,
         animated: bool,
@@ -768,6 +793,12 @@ impl Renderer for AppKit {
             let view = std::ptr::from_ref(&**label).cast_mut().cast();
             // SAFETY: A label of the correct class is retained by the renderer.
             unsafe { rnkit_swift::typography(view, style.wire()) }
+            self.refont(id);
+            return;
+        }
+        if let Some(font) = hook.get::<rnkit_renderer::Font>() {
+            self.fonts.insert(id, font.clone());
+            self.refont(id);
             return;
         }
         if let Some(&command) = hook.get::<rnkit_renderer::FieldCommand>() {
@@ -937,7 +968,10 @@ impl Renderer for AppKit {
                 Control::Level { binding, .. } => binding.tint(argb),
                 Control::Area { binding, .. } => binding.ink(argb),
                 Control::Field(field) => field.view.setTextColor(Some(&color)),
-                Control::Label(label) => label.setTextColor(Some(&color)),
+                Control::Label(label) => {
+                    label.setTextColor(Some(&color));
+                    self.refont(id);
+                }
                 #[cfg(feature = "canvas")]
                 Control::Canvas { .. } => unreachable!("foreground on a canvas"),
                 Control::Stack(_)
@@ -959,7 +993,10 @@ impl Renderer for AppKit {
         let string = NSString::from_str(value);
         match &self.controls[&id] {
             Control::Field(field) => field.write(value, &string),
-            Control::Label(text) => text.setStringValue(&string),
+            Control::Label(text) => {
+                text.setStringValue(&string);
+                self.refont(id);
+            }
             Control::Presentation { binding, .. } => binding.title(value),
             Control::Area { .. } => unreachable!(),
             Control::Level { binding, .. } => binding.label(value),
@@ -1003,6 +1040,7 @@ impl Renderer for AppKit {
     }
 
     fn remove(&mut self, id: ViewId) {
+        self.fonts.remove(&id);
         self.motions.remove(&id);
         self.pages.remove(&id);
         self.timers.remove(&id);

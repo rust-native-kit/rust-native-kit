@@ -460,6 +460,13 @@ impl HostBuild<'_> {
         }
     }
 
+    /// Name the families, which is what code asks for.
+    fn fonts(&self, images: &Images) {
+        if images.fonts.any() {
+            step(&format!("Fonts: {}", images.fonts.summary()));
+        }
+    }
+
     fn stage(&self, plan: &Plan, images: &Images) -> Result<()> {
         if let Some(track) = self.track {
             track(plan)?;
@@ -577,6 +584,7 @@ impl HostBuild<'_> {
         }
         let graph = self.graph()?;
         let images = graph.images(&self.project.images)?;
+        self.fonts(&images);
         images.stage(&self.generated.join("assets"))?;
         let (library, _) = self.compile(&graph, None, Some("dll"))?;
         let kit = graph.stage_sdk(self.target, &self.generated)?;
@@ -640,6 +648,7 @@ impl HostBuild<'_> {
         self.project.emit(Target::Web, &site)?;
         let images = graph.images(&self.project.images)?;
         images.stage(&site)?;
+        self.fonts(&images);
         if graph.candidates()
             || self.diagnostics
             || (self.options.release && graph.may_link_tools())
@@ -683,6 +692,12 @@ impl HostBuild<'_> {
     fn macos(&self) -> Result<(PathBuf, &'static str)> {
         let graph = self.graph()?;
         let images = graph.images(&self.project.images)?;
+        self.fonts(&images);
+        crate::emit::apple_fonts(
+            &self.generated,
+            Target::Macos,
+            &images.fonts.paths().collect::<Vec<_>>(),
+        )?;
         let (binary, _) = self.compile(&graph, None, None)?;
         let bundle = self.out.join("App.app");
         let contents = bundle.join("Contents");
@@ -736,6 +751,12 @@ impl HostBuild<'_> {
         debug_assert_eq!(triple, self.triple);
         let graph = self.graph()?;
         let images = graph.images(&self.project.images)?;
+        self.fonts(&images);
+        crate::emit::apple_fonts(
+            &self.generated,
+            Target::Ios,
+            &images.fonts.paths().collect::<Vec<_>>(),
+        )?;
         let (library, _) = self.compile(&graph, None, Some("a"))?;
         let products = self.out.join("products");
         step("Building the iOS app with Xcode");
@@ -822,6 +843,7 @@ impl HostBuild<'_> {
         let plan = common.context("no Android ABI configured")?;
         let sdk = sdk.context("missing Android SDK")?;
         let images = sdk.images(&self.project.images)?;
+        self.fonts(&images);
         images.stage(&self.generated.join("assets"))?;
         self.stage(&plan, &images)?;
         let kit = sdk.stage_sdk(self.target, &self.generated)?;

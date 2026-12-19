@@ -180,6 +180,9 @@ pub fn send(
                     ],
                 )?;
             }
+            // The views that Kotlin makes keep the font of the system. An app
+            // from `rnkit init` makes its views in Rust.
+            Command::Font(..) => {}
             Command::Typography(_, style) => {
                 env.call_method(
                     target,

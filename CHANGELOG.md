@@ -10,6 +10,10 @@ release.
 ### Added
 
 - `spinner()`, the activity indicator of each platform.
+- Fonts of the app. List `.ttf` and `.otf` files as `fonts = [...]` in
+  Cargo.toml and name the family: `text("Hello").font("Pretendard")`. The
+  weight of the text picks the file. A package can bring fonts too.
+- `.line_height(points)` and `.letter_spacing(points)` on a text.
 
 ### Fixed
 

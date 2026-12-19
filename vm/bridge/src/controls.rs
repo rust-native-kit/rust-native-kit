@@ -412,6 +412,7 @@ impl Controls {
                     }
                     C::Show(_) => r.show_presentation(id()),
                     C::Typography(_, v) => r.configure(id(), 0, &Hook::new(v)),
+                    C::Font(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Decoration(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Content(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Accessibility(_, v) => r.configure(id(), 0, &Hook::from_shared(v)),

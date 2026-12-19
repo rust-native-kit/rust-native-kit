@@ -3,12 +3,13 @@ use rnkit_view::{
     Action, Alignment, Attributes, DecorationExt, Face, IntoEnabled, IntoFace, IntoLength,
     IntoText, Layer, Node, PaddingExt, PressParts, PressState, Prop, SizeExt, SurfaceExt, View,
 };
-use rnkit_view::{FontWeight, Hook, IntoColor, NativeHook, TextAlign, TextStyle};
+use rnkit_view::{Font, FontWeight, Hook, IntoColor, NativeHook, TextAlign, TextStyle};
 
 #[must_use]
 pub struct Text {
     value: Prop<String>,
     style: Option<Prop<TextStyle>>,
+    font: Option<Font>,
     attributes: Attributes,
 }
 impl Text {
@@ -17,8 +18,27 @@ impl Text {
         Self {
             value: content.into_text(),
             style: None,
+            font: None,
             attributes: Attributes::at_caller(),
         }
+    }
+    /// The family of a font that the app or one of its packages brings, as
+    /// listed under `fonts` in Cargo.toml, or of one that the system has.
+    /// Size and weight stay with `font_size` and `font_weight`.
+    pub fn font(mut self, family: impl Into<String>) -> Self {
+        self.font.get_or_insert_default().family = Some(family.into());
+        self
+    }
+    /// Points from one baseline to the next. Without it the font decides.
+    pub fn line_height(mut self, points: u16) -> Self {
+        self.font.get_or_insert_default().line_height = points;
+        self
+    }
+    /// Points added between two letters. A negative number moves them closer.
+    pub fn letter_spacing(mut self, points: f32) -> Self {
+        let hundredths = (points * 100.0).round().clamp(-32_000.0, 32_000.0);
+        self.font.get_or_insert_default().letter_spacing = hundredths as i16;
+        self
     }
     /// Mark this text as a document heading without changing its typography.
     /// The level is one through six, with one representing the page title.
@@ -115,6 +135,7 @@ impl SizeExt for Text {
 }
 impl View for Text {
     fn into_node(mut self) -> Node {
+        let styled = self.style.is_some();
         if let Some(style) = self.style {
             let hook = match style {
                 Prop::Fixed(value) => NativeHook::Once(Hook::new(value)),
@@ -122,6 +143,12 @@ impl View for Text {
             };
             // Explicit platform hooks may refine the common style afterwards.
             self.attributes.native.insert(0, hook);
+        }
+        if let Some(font) = self.font {
+            // After the style, which the hosts read the size from.
+            self.attributes
+                .native
+                .insert(usize::from(styled), NativeHook::Once(Hook::new(font)));
         }
         Node::Text {
             value: self.value,
@@ -247,6 +274,7 @@ impl View for Button {
                 let text = Text {
                     value: title,
                     style: None,
+                    font: None,
                     attributes: Attributes::default(),
                 };
                 return PressParts {

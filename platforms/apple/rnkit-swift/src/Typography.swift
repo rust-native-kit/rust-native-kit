@@ -75,6 +75,82 @@ public func labelWithHeight() -> UnsafeMutableRawPointer {
     return Unmanaged.passRetained(label).toOpaque()
 }
 
+/// The size and weight that the app asked for, before the system scales
+/// them. A font of the app is made from these again.
+private final class Asked: NSObject {
+    let size: CGFloat
+    let weight: Int
+    init(_ size: CGFloat, _ weight: Int) {
+        self.size = size
+        self.weight = weight
+    }
+}
+private nonisolated(unsafe) var askedKey: UInt8 = 0
+
+/// Give a label a family of the app or the system, a line height and the
+/// space between its letters. Call it again after the text, the style or the
+/// color of the label changed: a line height and letter space live in an
+/// attributed string, which those replace.
+@MainActor @_cdecl("rnkit_label_font")
+public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CChar>?,
+                      _ lineHeight: UInt16, _ spacing: Int16) {
+    let view = Unmanaged<Label>.fromOpaque(raw).takeUnretainedValue()
+    let asked = objc_getAssociatedObject(view, &askedKey) as? Asked
+    let size = asked?.size ?? 17
+    let numeric = asked?.weight ?? 400
+    #if os(macOS)
+    var font = NSFont.systemFont(ofSize: size, weight: weight(numeric))
+    if let family {
+        let name = String(cString: family)
+        let traits: [NSFontDescriptor.TraitKey: Any] = [.weight: weight(numeric).rawValue]
+        let wanted = NSFontDescriptor(fontAttributes: [.family: name, .traits: traits])
+        // Without the family AppKit answers with another font. Keep the system one then.
+        if let made = NSFont(descriptor: wanted, size: size),
+           made.familyName?.caseInsensitiveCompare(name) == .orderedSame {
+            font = made
+        }
+    }
+    view.font = font
+    let scale: CGFloat = 1
+    #else
+    var plain = UIFont.systemFont(ofSize: size, weight: weight(numeric))
+    if let family {
+        let name = String(cString: family)
+        let traits: [UIFontDescriptor.TraitKey: Any] = [.weight: weight(numeric).rawValue]
+        let wanted = UIFontDescriptor(fontAttributes: [.family: name, .traits: traits])
+        let made = UIFont(descriptor: wanted, size: size)
+        if made.familyName.caseInsensitiveCompare(name) == .orderedSame { plain = made }
+    }
+    let metrics = UIFontMetrics(forTextStyle: .body)
+    let font = metrics.scaledFont(for: plain, compatibleWith: view.traitCollection)
+    view.font = font
+    let scale = metrics.scaledValue(for: 1, compatibleWith: view.traitCollection)
+    #endif
+    guard lineHeight > 0 || spacing != 0 else {
+        view.invalidateIntrinsicContentSize()
+        return
+    }
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.lineBreakMode = view.lineBreakMode
+    if lineHeight > 0 {
+        paragraph.minimumLineHeight = CGFloat(lineHeight) * scale
+        paragraph.maximumLineHeight = CGFloat(lineHeight) * scale
+    }
+    var attributes: [NSAttributedString.Key: Any] = [
+        .font: font, .paragraphStyle: paragraph, .kern: CGFloat(spacing) / 100 * scale,
+    ]
+    #if os(macOS)
+    paragraph.alignment = view.alignment
+    if let color = view.textColor { attributes[.foregroundColor] = color }
+    view.attributedStringValue = NSAttributedString(string: view.stringValue, attributes: attributes)
+    #else
+    paragraph.alignment = view.textAlignment
+    if let color = view.textColor { attributes[.foregroundColor] = color }
+    view.attributedText = NSAttributedString(string: view.text ?? "", attributes: attributes)
+    #endif
+    view.invalidateIntrinsicContentSize()
+}
+
 // Only labels opt into this. The platform shapes the complete string,
 // measures it under native constraints and owns the accessibility value.
 @MainActor @_cdecl("rnkit_label_type")
@@ -82,6 +158,8 @@ public func labelType(_ raw: UnsafeMutableRawPointer, _ word: UInt64) {
     let view = Unmanaged<Label>.fromOpaque(raw).takeUnretainedValue()
     let size = CGFloat(word & 0xffff)
     let face = weight(Int((word >> 16) & 0xffff))
+    objc_setAssociatedObject(view, &askedKey, Asked(size, Int((word >> 16) & 0xffff)),
+                             .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     let lines = Int((word >> 32) & 0xffff)
     let logical = (word >> 48) & 3
     let truncate = word & (1 << 50) != 0

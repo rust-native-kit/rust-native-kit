@@ -34,7 +34,7 @@ pub use rnkit_core::{FieldCommand, Hook, ITEM_SEPARATOR, LevelSpec};
 use rnkit_layout::Axis;
 pub use rnkit_layout::{Alignment, BoundSize, Insets, LIVE_SIZING, Point, Position};
 use rnkit_lifecycle::Dismiss;
-pub use rnkit_style::{FontWeight, TextAlign, TextStyle};
+pub use rnkit_style::{Font, FontWeight, TextAlign, TextStyle};
 pub use scroll::{ScrollEvents, ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
 pub use web::{WebOptions, WebProperty};
 

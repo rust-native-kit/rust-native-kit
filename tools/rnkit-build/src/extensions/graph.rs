@@ -269,6 +269,31 @@ impl Graph {
                 .context("missing package directory")?;
             images.package(&package.name, dir, &paths)?;
         }
+        for package in self
+            .packages
+            .iter()
+            .filter(|p| visited.contains(p.id.as_str()))
+        {
+            let list = &package.metadata["rnkit"]["fonts"];
+            if list.is_null() {
+                continue;
+            }
+            let paths: Vec<String> = serde_json::from_value(list.clone()).with_context(|| {
+                format!(
+                    "{} [package.metadata.rnkit] fonts must be a list of paths",
+                    package.manifest_path.display()
+                )
+            })?;
+            let dir = package
+                .manifest_path
+                .parent()
+                .context("missing package directory")?;
+            for path in &paths {
+                images
+                    .fonts
+                    .add(dir, path, &format!("package {}", package.name))?;
+            }
+        }
         Ok(images)
     }
     pub(crate) fn candidates(&self) -> bool {

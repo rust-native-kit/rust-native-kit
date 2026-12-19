@@ -7,16 +7,68 @@ use rnkit_android_sdk::{
         graphics::Typeface,
         os::Build_VERSION,
         text::TextUtils_TruncateAt,
+        util::TypedValue,
         view::{ContextThemeWrapper, Gravity},
         widget::TextView,
     },
 };
-use rnkit_renderer::{Position, TextAlign, TextStyle};
-use std::cell::Cell;
+use rnkit_renderer::{Font, Position, TextAlign, TextStyle};
+use std::cell::{Cell, OnceCell};
 
 thread_local! {
     /// What the app asked for, instead of the theme of the system.
     pub(super) static DARK: Cell<Option<bool>> = const { Cell::new(None) };
+    /// The names of the font files in the assets of the app.
+    static FONTS: OnceCell<Vec<String>> = const { OnceCell::new() };
+}
+
+/// The face of a label and the space in it. A font of the app is in the
+/// assets, under a name that tells its family and weight.
+pub(super) fn font(env: Env<'_>, text: &TextView, font: &Font) {
+    let weight = text.get_typeface().map_or(400, |face| face.get_weight());
+    let Some(context) = text.get_context() else {
+        return;
+    };
+    let assets = context.get_assets();
+    let base = font.family.as_deref().and_then(|family| {
+        let file = FONTS.with(|files| {
+            let files = files.get_or_init(|| {
+                let Some(Ok(Some(names))) =
+                    assets.map(|assets| assets.list(rnkit_asset::FONT_FOLDER))
+                else {
+                    return Vec::new();
+                };
+                (0..names.len())
+                    .filter_map(|i| names.get(i).map(|name| name.to_string()))
+                    .collect()
+            });
+            let weight = u16::try_from(weight).unwrap_or(400);
+            rnkit_asset::pick_font(files.iter().map(String::as_str), family, weight)
+                .map(|file| format!("{}/{file}", rnkit_asset::FONT_FOLDER))
+        });
+        match (file, assets) {
+            (Some(path), Some(assets)) => Typeface::create_from_asset(env, assets, &*path),
+            // A family of the system, such as "serif".
+            _ => Typeface::create_string_int(env, family, Typeface::NORMAL),
+        }
+    });
+    let base = base.or_else(|| Typeface::default(env));
+    text.set_typeface_typeface(Typeface::create_typeface_int_boolean(
+        env, base, weight, false,
+    ));
+    // Pixels for one point of text, with the text size that the person chose.
+    let metrics = context
+        .get_resources()
+        .and_then(|r| r.get_display_metrics());
+    let scale = metrics.map_or(1.0, |metrics| {
+        TypedValue::apply_dimension(env, TypedValue::COMPLEX_UNIT_SP, 1.0, metrics)
+    });
+    if font.line_height > 0 {
+        text.set_line_height((f32::from(font.line_height) * scale).round() as i32);
+    }
+    // Android counts the space in parts of the font size.
+    let size = (text.get_text_size() / scale).max(1.0);
+    text.set_letter_spacing(f32::from(font.letter_spacing) / 100.0 / size);
 }
 
 /// System controls take their colors from a theme. Use the light or dark one
@@ -63,8 +115,9 @@ pub(super) fn apply(env: Env<'_>, text: &TextView, style: TextStyle) {
     text.set_text_size_float(f32::from(style.size.max(1)));
     let weight = style.weight as i32;
     if Build_VERSION::sdk_int(env) >= 28 {
-        let font =
-            Typeface::create_typeface_int_boolean(env, Typeface::default(env), weight, false);
+        // Keep the family that the label has, and change its weight.
+        let family = text.get_typeface().or_else(|| Typeface::default(env));
+        let font = Typeface::create_typeface_int_boolean(env, family, weight, false);
         text.set_typeface_typeface(font);
     } else {
         text.set_typeface_typeface_int(

@@ -43,6 +43,7 @@ rnkit-platform.workspace = true
 rnkit-view.workspace = true
 rnkit-list.workspace = true
 rnkit-image.workspace = true
+rnkit-asset.workspace = true
 rnkit-canvas = { workspace = true, optional = true }
 rnkit-android-image.workspace = true
 rnkit-jni.workspace = true

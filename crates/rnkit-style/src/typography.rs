@@ -41,6 +41,33 @@ pub struct TextStyle {
     pub truncate: bool,
 }
 
+/// The face of a text and the space in it, apart from its size and weight.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub struct Font {
+    /// The family of a font that the app or a package brings, or of one
+    /// that the system has. Without one the text is in the system font.
+    pub family: Option<String>,
+    /// Points from one baseline to the next. Zero leaves it to the font.
+    pub line_height: u16,
+    /// Hundredths of a point between two letters.
+    pub letter_spacing: i16,
+}
+
+impl Font {
+    /// Family, line height and letter spacing in the order that a host
+    /// reads them: `family`, a unit separator and two numbers.
+    #[doc(hidden)]
+    pub fn wire(&self) -> String {
+        format!(
+            "{}\u{1f}{}\u{1f}{}",
+            self.family.as_deref().unwrap_or_default(),
+            self.line_height,
+            self.letter_spacing
+        )
+    }
+}
+
 impl Default for TextStyle {
     fn default() -> Self {
         Self::new()

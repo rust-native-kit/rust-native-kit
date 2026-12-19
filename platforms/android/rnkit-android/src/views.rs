@@ -661,6 +661,12 @@ impl Inner {
                 };
                 crate::typography::apply(env, text.get(env), style);
             }
+            Command::Font(id, font) => {
+                // Only a label has a face of its own.
+                if let Native::Text(text) = &self.controls[&id].native {
+                    crate::typography::font(env, text.get(env), &font);
+                }
+            }
             Command::Field(id, action) => {
                 let Native::Field(field) = &self.controls[&id].native else {
                     unreachable!()

@@ -144,6 +144,7 @@ export default defineConfig({
           { text: 'Text input', link: '/guide/text-input' },
           { text: 'Lists', link: '/guide/lists' },
           { text: 'Images', link: '/guide/images' },
+          { text: 'Fonts', link: '/guide/fonts' },
           { text: 'Navigation', link: '/guide/navigation' },
           { text: 'Dialogs and sheets', link: '/guide/dialogs' },
           { text: 'Themes and window size', link: '/guide/themes' }

@@ -9,7 +9,7 @@ gradle.beforeProject { host ->
         host.extensions.getByName('androidComponents').finalizeDsl { dsl ->
             dsl.sourceSets.main.java.srcDir(new File(dir, 'src'))
             def pictures = new File(dir.parentFile, 'assets')
-            if (new File(pictures, 'rnkit-images').isDirectory()) dsl.sourceSets.main.assets.srcDir(pictures)
+            if (new File(pictures, 'rnkit-images').isDirectory() || new File(pictures, 'rnkit-fonts').isDirectory()) dsl.sourceSets.main.assets.srcDir(pictures)
             dsl.sourceSets.main.kotlin.srcDir(new File(dir, 'src'))
             def release = dsl.buildTypes.getByName('release')
             if (host.hasProperty('rnkitAbis')) {

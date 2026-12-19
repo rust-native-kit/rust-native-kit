@@ -27,6 +27,8 @@ pub enum Command {
     Level(u64, u16),
     Scroll(u64, ScrollTarget),
     Remove(u64),
+    /// The face of a text and the space in it.
+    Font(u64, crate::Font),
 }
 
 impl Command {
@@ -38,6 +40,9 @@ impl Command {
         }
         if let Some(&style) = hook.get::<crate::TextStyle>() {
             return Self::Typography(id, style);
+        }
+        if let Some(font) = hook.get::<crate::Font>() {
+            return Self::Font(id, font.clone());
         }
         if let Some(&layers) = hook.get::<crate::Decoration>() {
             return Self::Decoration(id, layers);
@@ -90,6 +95,7 @@ impl Command {
             Self::Show(_) => 22,
             Self::Field(..) => 24,
             Self::Typography(..) => 25,
+            Self::Font(..) => 35,
             Self::Decoration(..) => 26,
             Self::Content(..) => 27,
             Self::Accessibility(..) => 28,
@@ -120,6 +126,7 @@ impl Command {
             | Self::Show(id)
             | Self::Field(id, _)
             | Self::Typography(id, _)
+            | Self::Font(id, _)
             | Self::Decoration(id, _)
             | Self::Content(id, _)
             | Self::Accessibility(id, _)
@@ -231,6 +238,12 @@ pub fn encode(commands: &[Command]) -> Vec<u8> {
             }
             Command::Text(_, value) => {
                 let len = u32::try_from(value.len()).expect("text exceeds transport size");
+                out.extend_from_slice(&len.to_le_bytes());
+                out.extend_from_slice(value.as_bytes());
+            }
+            Command::Font(_, font) => {
+                let value = font.wire();
+                let len = u32::try_from(value.len()).expect("font exceeds transport size");
                 out.extend_from_slice(&len.to_le_bytes());
                 out.extend_from_slice(value.as_bytes());
             }

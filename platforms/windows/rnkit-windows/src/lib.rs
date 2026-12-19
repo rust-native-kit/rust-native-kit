@@ -20,6 +20,8 @@ mod environment;
 #[cfg(windows)]
 mod event;
 #[cfg(windows)]
+mod fonts;
+#[cfg(windows)]
 mod host;
 #[cfg(windows)]
 mod image;

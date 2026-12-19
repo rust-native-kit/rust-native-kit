@@ -871,6 +871,30 @@ impl Views {
                         TextTrimming::Clip
                     })?;
                 }
+                Command::Font(id, font) => {
+                    use rnkit_windows_sdk::Microsoft::UI::Xaml::{
+                        LineStackingStrategy, Media::FontFamily,
+                    };
+                    // Only a label has a face of its own.
+                    if let Native::Text(text, _) = &self.control(*id).native {
+                        match &font.family {
+                            Some(family) => {
+                                let weight = text.FontWeight()?.Weight;
+                                let source = HSTRING::from(crate::fonts::source(family, weight));
+                                text.SetFontFamily(&FontFamily::CreateInstanceWithName(&source)?)?;
+                            }
+                            None => text.ClearValue(&TextBlock::FontFamilyProperty()?)?,
+                        }
+                        if font.line_height > 0 {
+                            text.SetLineStackingStrategy(LineStackingStrategy::BlockLineHeight)?;
+                        }
+                        text.SetLineHeight(f64::from(font.line_height))?;
+                        // WinUI counts the space in thousandths of the font size.
+                        let size = text.FontSize()?.max(1.0);
+                        let space = f64::from(font.letter_spacing) / 100.0 / size * 1000.0;
+                        text.SetCharacterSpacing(space.round() as i32)?;
+                    }
+                }
                 Command::Field(id, command) => {
                     use rnkit_renderer::FieldCommand;
                     let Native::Field {

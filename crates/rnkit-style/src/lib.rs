@@ -3,7 +3,7 @@
 mod decoration;
 mod typography;
 pub use decoration::{Decoration, GradientDirection, LinearGradient};
-pub use typography::{FontWeight, TextAlign, TextStyle};
+pub use typography::{Font, FontWeight, TextAlign, TextStyle};
 
 /// Opaque sRGB. The native protocol reserves zero for the system default.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

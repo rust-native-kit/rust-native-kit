@@ -16,6 +16,7 @@ pub use diagnostics::{CheckErrors, DevelopmentDependency};
 mod emit;
 mod extensions;
 pub use extensions::{Extension, Plan};
+mod fonts;
 mod icons;
 mod images;
 mod locks;
@@ -188,6 +189,9 @@ pub struct App {
     /// App-relative image files to include as resources on all selected hosts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<String>,
+    /// App-relative .ttf and .otf files. Code names a font by its family.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fonts: Vec<String>,
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub usage: std::collections::BTreeMap<String, String>,
 }
@@ -407,7 +411,10 @@ impl Project {
                 .as_ref()
                 .map(|p| icons::load(&root.join(p)))
                 .transpose()?;
-            let images = images::Images::read(&root, &config.app.images)?;
+            let mut images = images::Images::read(&root, &config.app.images)?;
+            for path in &config.app.fonts {
+                images.fonts.add(&root, path, "app.fonts")?;
+            }
             Ok(Self {
                 root,
                 config,

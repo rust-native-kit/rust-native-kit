@@ -1094,6 +1094,32 @@ impl Renderer for Dom {
             }
             return;
         }
+        if let Some(font) = hook.get::<rnkit_renderer::Font>() {
+            // The inner line box of a label inherits all three.
+            let element = &self.controls[&id].element;
+            let style = element.unchecked_ref::<HtmlElement>().style();
+            let family = font.family.as_ref().map(|family| {
+                let name: String = family
+                    .chars()
+                    .filter(|c| !matches!(c, '"' | '\\'))
+                    .collect();
+                format!("\"{name}\", system-ui, sans-serif")
+            });
+            let height = (font.line_height > 0).then(|| format!("{}px", font.line_height));
+            let spacing = (font.letter_spacing != 0)
+                .then(|| format!("{}px", f32::from(font.letter_spacing) / 100.0));
+            for (name, value) in [
+                ("font-family", family),
+                ("line-height", height),
+                ("letter-spacing", spacing),
+            ] {
+                match value {
+                    Some(value) => style.set_property(name, &value).expect("font style"),
+                    None => drop(style.remove_property(name)),
+                }
+            }
+            return;
+        }
         if let Some(command) = hook.get::<rnkit_renderer::FieldCommand>() {
             use rnkit_renderer::FieldCommand;
             let element = &self.controls[&id].element;

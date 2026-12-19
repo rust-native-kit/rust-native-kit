@@ -9,7 +9,7 @@ pub use rnkit_layout::{
     ContentLayout, Layout, Point, Position, ScrollSpec, ScrollTarget, WindowSource,
 };
 pub use rnkit_style::{Color, Decoration, GradientDirection, LinearGradient, Paint};
-pub use rnkit_style::{FontWeight, TextAlign, TextStyle};
+pub use rnkit_style::{Font, FontWeight, TextAlign, TextStyle};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]

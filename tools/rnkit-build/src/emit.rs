@@ -54,6 +54,35 @@ fn plist(project: &Project, target: Target) -> Result<String> {
     ));
     Ok(permissions::document(&body))
 }
+/// Tell an Apple app where its own fonts are, after `emit` wrote the entries
+/// of the app. iOS takes each file, and a Mac app the folder in its resources.
+pub(super) fn apple_fonts(generated: &Path, target: Target, fonts: &[String]) -> Result<()> {
+    if fonts.is_empty() {
+        return Ok(());
+    }
+    let entry = if target == Target::Ios {
+        let files: String = fonts
+            .iter()
+            .map(|file| format!("<string>{}</string>", escape(file)))
+            .collect();
+        format!("<key>UIAppFonts</key><array>{files}</array>")
+    } else {
+        format!(
+            "<key>ATSApplicationFontsPath</key><string>{}</string>",
+            rnkit_asset::FONT_FOLDER
+        )
+    };
+    let path = generated.join("Info.plist");
+    let text = fs::read_to_string(&path)?;
+    ensure!(
+        !text.contains("<key>UIAppFonts</key>")
+            && !text.contains("<key>ATSApplicationFontsPath</key>"),
+        "the fonts of the app come from `fonts` in Cargo.toml, not from the plist table"
+    );
+    let end = text.rfind("</dict>").context("unexpected Info.plist")?;
+    fs::write(path, format!("{}{entry}{}", &text[..end], &text[end..]))?;
+    Ok(())
+}
 /// Xcode and codesign read this. An app without capabilities has an empty one.
 fn entitlements(table: &crate::Table) -> String {
     permissions::document(&permissions::entries(
