@@ -131,7 +131,12 @@ fn versions(root: &Path, nested: bool) -> Result<Value> {
     );
     let status = match versions.len() {
         0 => "unknown",
-        1 if versions.contains(env!("CARGO_PKG_VERSION")) => "matching",
+        1 if versions
+            .iter()
+            .all(|v| crate::same_line(v, env!("CARGO_PKG_VERSION"))) =>
+        {
+            "matching"
+        }
         1 => "mismatch",
         _ => "multiple",
     };

@@ -38,8 +38,15 @@ fn newest() -> Result<Option<String>> {
     Ok(published(&String::from_utf8_lossy(&result.stdout)).map(str::to_owned))
 }
 
-/// Change only exact versions of the kit's own crates.
+/// The packages that every release publishes with the number of the kit. An
+/// app names these with an exact version.
+const ALWAYS: [&str; 3] = ["rust-native-kit", "rnkit-test", "rnkit-platform"];
+
+/// Change only exact versions of the kit's own crates. Another package of the
+/// kit is published only in a release in which it changed, so it may have no
+/// version with this number: it follows `rust-native-kit` instead.
 fn pin(manifest: &str, next: &str) -> (String, usize) {
+    let line_of = rnkit_build::release_line(next).unwrap_or_else(|| next.to_owned());
     let mut changed = 0;
     let mut text = manifest
         .lines()
@@ -50,9 +57,17 @@ fn pin(manifest: &str, next: &str) -> (String, usize) {
                 return line.to_owned();
             };
             match after.split_once('"') {
-                Some((version, rest)) if parse(version).is_some() && version != next => {
+                Some((version, rest)) if parse(version).is_some() => {
+                    let wanted = if ALWAYS.contains(&name) {
+                        format!("={next}")
+                    } else {
+                        line_of.clone()
+                    };
+                    if wanted == format!("={version}") {
+                        return line.to_owned();
+                    }
                     changed += 1;
-                    format!("{before}\"={next}\"{rest}")
+                    format!("{before}\"{wanted}\"{rest}")
                 }
                 _ => line.to_owned(),
             }
@@ -150,6 +165,15 @@ mod tests {
         assert!(after.contains("serde = \"=1.0.0\""));
         assert!(after.ends_with("../kit\" }\n"));
         assert_eq!(pin(&after, "0.2.0").1, 0);
+    }
+    #[test]
+    fn a_package_that_is_not_in_every_release_follows_the_kit() {
+        let before = "rust-native-kit = \"=0.1.2\"\nrnkit-platform = \"=0.1.2\"\nrnkit-canvas = \"=0.1.2\"\nrnkit-list = \"0.1\"\n";
+        let (after, changed) = pin(before, "0.1.5");
+        assert_eq!(changed, 3);
+        assert!(after.contains("rust-native-kit = \"=0.1.5\"\nrnkit-platform = \"=0.1.5\""));
+        assert!(after.contains("rnkit-canvas = \"0.1\"\nrnkit-list = \"0.1\"\n"));
+        assert_eq!(pin(&after, "0.1.5").1, 0);
     }
     #[test]
     fn reads_the_search_result_and_orders_versions() {

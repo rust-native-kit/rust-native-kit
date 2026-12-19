@@ -27,6 +27,26 @@ mod scaffold;
 mod web;
 pub use scaffold::{Init, Starter, add_targets};
 
+/// The first numbers of a version, which decide whether two releases of the
+/// kit work together: `0.1` of `0.1.7` and `1` of `1.4.2`. Cargo reads
+/// versions the same way.
+pub fn release_line(version: &str) -> Option<String> {
+    let mut parts = version.split('.');
+    let major: u64 = parts.next()?.parse().ok()?;
+    let minor: u64 = parts.next()?.parse().ok()?;
+    parts.next()?;
+    Some(if major == 0 {
+        format!("0.{minor}")
+    } else {
+        major.to_string()
+    })
+}
+
+/// Whether the CLI of one release and an app on another release fit.
+pub fn same_line(one: &str, other: &str) -> bool {
+    release_line(one).is_some_and(|line| release_line(other) == Some(line))
+}
+
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 use std::{

@@ -1,7 +1,23 @@
 # Changelog
 
-All notable changes to Rust Native Kit are listed here. Every package of the
-kit shares one version and is released together.
+All notable changes to Rust Native Kit are listed here. The version of the kit
+is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
+packages that changed, so the other packages keep the version of their last
+release.
+
+## 0.1.3 - 2026-12-19
+
+### Changed
+
+- A release no longer publishes all 55 packages. Each package names the others
+  by a range (`0.1.3` and later of `0.1`) and not by one exact version, and
+  `rust-native-kit` names the version of every package that it was tested
+  with as the lowest one that fits. An app still names only `rust-native-kit`.
+- `rnkit` works with an app whose kit starts with the same numbers, `0.1` now
+  and the first number alone from `1.0` on. Before, both had to be the same
+  release.
+- `rnkit upgrade` writes an exact version only for the packages that every
+  release publishes.
 
 ## 0.1.2 - 2026-12-19
 

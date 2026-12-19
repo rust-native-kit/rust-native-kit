@@ -1,10 +1,51 @@
-# Rehearse a release locally
+# Release the kit and rehearse it locally
 
-The preview has two ways to try a fresh application. Use a portable SDK to
-develop with local path dependencies, or use the normalized packages to test a
-future registry installation. These are local operations. The workspace keeps
-registry publishing disabled. Licensing, release identities, public distribution
-and signing are separate decisions.
+This page describes how a release finds the packages that changed, and two
+ways to try a fresh application before it: a portable SDK with local path
+dependencies, and the normalized packages of a registry installation. Only
+`scripts/kit.py publish` without the rehearsal settings sends anything to the
+registry.
+
+## Release only what changed
+
+Every package in a checkout carries the version of the kit, but a package is
+published with that number only in a release in which it changed. The others
+stay on the registry at the version of their last release, and
+`[workspace.dependencies]` names that version as the lowest one that fits.
+`rust-native-kit`, `rnkit`, `rnkit-test`, `rnkit-platform`, `rnkit-build`,
+`rnkit-dev` and `rnkit-api` are published in every release: an app or the CLI
+names them with the version of the kit.
+
+```sh
+python3 scripts/kit.py status      # what this release would publish
+python3 scripts/kit.py prepare     # next version, lowest versions, lock files
+# test, rehearse as below, commit
+python3 scripts/kit.py publish     # the packages that changed, in order
+```
+
+`status` and `prepare` pack the checkout the way Cargo publishes it and compare
+each package with its newest version on the registry. A package counts as
+changed when a file differs, apart from its own version and the lowest versions
+it names for the other packages of the kit.
+
+Within one line of versions (`0.1.x`, later `1.x`) the CLI and an app of
+different releases must work together. A change to what they exchange, such as
+the bytecode of hot reload or the inspection protocol, starts the next line. A
+test in `tools/rnkit-dev` fails until the line changes with it.
+
+To try a release before anything is sent, run a copy of the registry and
+publish into it. Cargo reads the copy through a `CARGO_HOME` of its own, as
+`scripts/registry_copy.py` describes.
+
+```sh
+python3 scripts/registry_copy.py "$scratch/registry" 4873 &
+export KIT_INDEX=http://127.0.0.1:4873/index/
+export KIT_DOWNLOAD='http://127.0.0.1:4873/dl/{name}/{version}'
+export KIT_PUBLISH_DIR="$scratch/registry" KIT_CARGO_HOME="$scratch/cargo-home"
+python3 scripts/kit.py publish
+# then, with CARGO_HOME="$scratch/cargo-home": cargo install rnkit --locked,
+# upgrade an app made with the release before, and build it
+```
 
 ## Build from the packaged crates
 
@@ -26,7 +67,7 @@ python3 scripts/release.py verify "$preview/archives" "$verified" --release
 ```
 
 * `pack` checks the package set, crate versions, direct path dependencies and
-  exact internal version pins. It runs Cargo packaging with a private patch
+  that each names the others from a version of the same line. It runs Cargo packaging with a private patch
   table and a locked dependency graph. Examples and the browser test crate
   are excluded. The script accepts local changes. Review the actual inputs
   before preparing a public release. See `archives/packages.json` for hashes,

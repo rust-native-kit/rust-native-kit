@@ -88,6 +88,25 @@ rnkit-canvas.workspace = true
 rnkit-swift-sdk.workspace = true
 rnkit-android-libraries.workspace = true
 rnkit-live-syntax.workspace = true
+# The rest of the kit, which other packages bring in. Named here, an upgrade
+# of this package also raises each of them to the version it was tested with.
+rnkit-android-image.workspace = true
+rnkit-android-sdk.workspace = true
+rnkit-apple.workspace = true
+rnkit-apple-sdk.workspace = true
+rnkit-asset.workspace = true
+rnkit-dispatch.workspace = true
+rnkit-inspect.workspace = true
+rnkit-inspect-protocol.workspace = true
+rnkit-jni.workspace = true
+rnkit-list-bridge.workspace = true
+rnkit-live-protocol.workspace = true
+rnkit-scheduler.workspace = true
+rnkit-swift-bindgen.workspace = true
+rnkit-test.workspace = true
+rnkit-thread-bound.workspace = true
+rnkit-vm-engine.workspace = true
+rnkit-windows-sdk.workspace = true
 
 [features]
 ota = ["dep:rnkit-ota","rnkit-android/ota"]

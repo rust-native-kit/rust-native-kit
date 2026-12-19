@@ -28,6 +28,19 @@ def check(condition, message):
         raise ValueError(message)
 
 
+def number(version):
+    """The three numbers of a version, to tell which of two is later."""
+    parts = version.split("-")[0].split(".")
+    check(len(parts) == 3 and all(p.isdigit() for p in parts), f"Invalid version {version}")
+    return tuple(int(p) for p in parts)
+
+
+def line(version):
+    """The first numbers of a version: releases that share them work together."""
+    major, minor, _ = number(version)
+    return f"0.{minor}" if major == 0 else str(major)
+
+
 def fingerprint(path):
     with path.open("rb") as data:
         return hashlib.file_digest(data, "sha256").hexdigest()
@@ -109,7 +122,13 @@ def members():
                 continue
             target = dep["name"]
             check(target in packages, f"Undistributed dependency of {name}: {target}")
-            check(dep["req"] == "=" + version, f"{name} must pin {target} to {version}")
+            # A package is published only in a release in which it changed.
+            # Another one names the version of its last release as the lowest
+            # that fits, and takes any later one of the same line.
+            floor = dep["req"].removeprefix("^")
+            check(dep["req"].startswith("^") and line(floor) == line(version)
+                  and number(floor) <= number(version),
+                  f"{name} must take {target} from a version of {line(version)}, not {dep['req']}")
             expected = Path(packages[target]["manifest_path"]).parent
             check(Path(dep["path"]).samefile(expected), f"{name} has another copy of {target}")
     return version, packages, private

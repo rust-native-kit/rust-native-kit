@@ -97,14 +97,17 @@ impl Source {
             Kit::Checkout(root)
         } else {
             // This command translates the guest and the app's kit runs it.
+            // Releases whose versions start with the same numbers exchange
+            // the same formats, so the two need not be the same release.
             let ours = env!("CARGO_PKG_VERSION");
             let text = fs::read_to_string(&lock).unwrap_or_default();
             let theirs = locked_version(&text, "rust-native-kit").unwrap_or(ours);
             ensure!(
-                theirs == ours,
-                "this app uses rust-native-kit {theirs} and rnkit is {ours}. Use the same version of both"
+                rnkit_build::same_line(theirs, ours),
+                "this app uses rust-native-kit {theirs} and rnkit is {ours}. They work together when both start with the same numbers. Run rnkit upgrade in the app"
             );
-            Kit::Registry(ours.to_owned())
+            // The guest is the app, so it takes the kit that the app locked.
+            Kit::Registry(theirs.to_owned())
         };
         Ok(Self {
             kit,
@@ -561,5 +564,31 @@ mod tests {
         assert_eq!(locked_version(lock, "missing"), None);
         let kit = Kit::Registry("0.1.0".into());
         assert_eq!(kit.dependency("vm/bridge").unwrap(), "\"=0.1.0\"");
+    }
+
+    #[test]
+    fn releases_fit_when_their_versions_start_with_the_same_numbers() {
+        use rnkit_build::{release_line, same_line};
+        assert_eq!(release_line("0.1.7").as_deref(), Some("0.1"));
+        assert_eq!(release_line("1.4.2").as_deref(), Some("1"));
+        assert_eq!(release_line("12.0.0-beta.1").as_deref(), Some("12"));
+        assert_eq!(release_line("1.4"), None);
+        assert!(same_line("0.1.2", "0.1.9") && same_line("2.0.0", "2.9.4"));
+        assert!(!same_line("0.1.9", "0.2.0") && !same_line("1.9.0", "2.0.0"));
+        assert!(!same_line("0.1.9", "1.1.9") && !same_line("", "0.1.0"));
+    }
+
+    // A CLI and an app of different releases work together while their
+    // versions start with the same numbers. That holds only as long as what
+    // the two exchange stays as it is. To change one of these, start the
+    // next line of versions (0.2.0 after 0.1) and change the line here.
+    #[test]
+    fn what_the_cli_and_an_app_exchange_is_fixed_within_a_line_of_versions() {
+        let line = rnkit_build::release_line(env!("CARGO_PKG_VERSION"));
+        assert_eq!(line.as_deref(), Some("0.1"));
+        assert_eq!(rnkit_vm_engine::BYTECODE_VERSION, 3);
+        assert_eq!(rnkit_live_protocol::VERSION, 1);
+        assert_eq!(rnkit_live_protocol::tunnel::HELLO, b"RNK-live-1");
+        assert_eq!(rnkit_inspect_protocol::VERSION, 2);
     }
 }
