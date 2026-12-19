@@ -97,6 +97,18 @@ object RnkitImages : ComponentCallbacks2 {
             .cache(Cache(context.applicationContext.cacheDir.resolve("rnkit-images"), 64L shl 20))
             .callTimeout(20, TimeUnit.SECONDS)
             .followSslRedirects(false)
+            // An app without the INTERNET permission gets a SecurityException
+            // from the lookup of the host. OkHttp passes on only an
+            // IOException: anything else would end the app.
+            .addInterceptor { chain ->
+                try {
+                    chain.proceed(chain.request())
+                } catch (e: SecurityException) {
+                    android.util.Log.e("RNKit", "An image from the network needs the internet permission. " +
+                        "Add `internet = true` under [package.metadata.rnkit.permissions] in Cargo.toml.")
+                    throw IOException(e)
+                }
+            }
             .build().also { client = it }
         val request = try { Request.Builder().url(url).build() } catch (_: IllegalArgumentException) {
             finish(job, null, 0, "", 0)

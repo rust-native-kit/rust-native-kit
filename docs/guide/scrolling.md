@@ -73,9 +73,10 @@ fn news() -> impl View {
 | Platform | What the person gets |
 | --- | --- |
 | iOS | the refresh control of the system |
-| Android, macOS, Windows, Web | nothing yet: `load` never runs. Offer a button there. |
+| Android | the swipe-to-refresh layout of AndroidX around the scroll view |
+| macOS, Windows, Web | nothing: these have no such gesture, and `load` never runs. Offer a button there. |
 
-Only `scroll_view` has it. A `list` has no pull yet.
+Only a vertical `scroll_view` has it. A `list` has no pull yet.
 
 ## Scroll adapter changes
 

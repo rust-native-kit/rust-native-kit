@@ -110,6 +110,8 @@ enum Native {
         frame: Global<FrameLayout>,
         horizontal: bool,
         pending: PendingScroll,
+        /// The layout around a scroll view that the person can pull.
+        refresh: Option<crate::refresh::Refresh>,
     },
     Presentation {
         dialog: Global<rnkit_android_sdk::android::app::Dialog>,
@@ -198,6 +200,11 @@ struct Control {
 impl Native {
     fn view<'env>(&'env self, env: Env<'env>) -> &'env View {
         match self {
+            // The parent holds the layout around the scroll view.
+            Native::Scroll {
+                refresh: Some(refresh),
+                ..
+            } => refresh.view(env),
             Native::Presentation { frame, .. }
             | Native::Action(frame)
             | Native::Scroll { frame, .. }
@@ -568,6 +575,7 @@ impl Inner {
                     frame,
                     horizontal,
                     pending,
+                    ..
                 } = &self.controls[&id].native
                 else {
                     unreachable!()
@@ -667,9 +675,15 @@ impl Inner {
                     crate::typography::font(env, text.get(env), &font);
                 }
             }
-            // Android has no pull to load again of its own. The widget that
-            // apps use for it is a library around the scroll view.
-            Command::Refreshing(..) => {}
+            Command::Refreshing(id, on) => {
+                if let Native::Scroll {
+                    refresh: Some(refresh),
+                    ..
+                } = &self.controls[&id].native
+                {
+                    refresh.show(env, on);
+                }
+            }
             Command::Field(id, action) => {
                 let Native::Field(field) = &self.controls[&id].native else {
                     unreachable!()
@@ -835,11 +849,24 @@ impl Inner {
                     )
                 });
                 frame.add_on_layout_change_listener(layout);
+                let refresh = if spec.android.refresh && !horizontal {
+                    let notify = self.scrolled.clone();
+                    let pulled = owner.install(|| {
+                        rnkit_android_sdk::java::lang::Runnable::from_fn_local(env, move |this| {
+                            // No position is this far: the person pulled.
+                            notify(this.env(), id, rnkit_layout::PULLED, rnkit_layout::PULLED)
+                        })
+                    });
+                    crate::refresh::Refresh::around(env, frame.upcast(), pulled)
+                } else {
+                    None
+                };
                 listeners = Some(owner);
                 Native::Scroll {
                     frame: frame.global(),
                     horizontal,
                     pending,
+                    refresh,
                 }
             }
             Kind::Overlay => {

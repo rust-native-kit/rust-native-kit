@@ -280,12 +280,17 @@ pub enum OverScrollMode {
 pub struct AndroidScroll {
     pub overscroll: Option<OverScrollMode>,
     pub nested: bool,
+    /// The person can pull the content down to load it again. Android puts
+    /// a layout around such a scroll view when it makes it.
+    #[doc(hidden)]
+    pub refresh: bool,
 }
 impl Default for AndroidScroll {
     fn default() -> Self {
         Self {
             overscroll: None,
             nested: true,
+            refresh: false,
         }
     }
 }

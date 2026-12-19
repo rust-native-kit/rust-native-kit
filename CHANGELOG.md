@@ -21,7 +21,7 @@ release.
 - `image(url).on_load(|ok| ...)` tells when a picture has arrived or could
   not be loaded, for a spinner or a text in its place.
 - `scroll_view(...).refresh(refreshing, load)`: pull the content down to
-  load it again. iOS only for now.
+  load it again, on iOS and Android.
 
 ### Documentation
 
@@ -30,6 +30,9 @@ release.
 
 ### Fixed
 
+- An Android app without the internet permission no longer ends when it
+  shows an image from the network. The image fails to load, and the log
+  names the line for Cargo.toml.
 - Hot reload takes an app that uses `task`, `sleep`, `resource`,
   `async_action`, `latest` or `compute`. Such an app did not build for it,
   and every save built the native app again.

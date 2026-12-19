@@ -234,14 +234,16 @@ impl ScrollView {
     /// )
     /// ```
     ///
-    /// iOS shows its refresh control. The other platforms have no such
-    /// gesture yet and never call `load`.
+    /// iOS shows its refresh control and Android the swipe-to-refresh
+    /// layout of AndroidX. A desktop and a browser have no such gesture and
+    /// never call `load`.
     pub fn refresh(
         mut self,
         refreshing: impl Fn() -> bool + 'static,
         load: impl Fn() + 'static,
     ) -> Self {
         self.events.pulled = Some(Box::new(load));
+        self.spec.android.refresh = true;
         self.attributes
             .native
             .push(super::NativeHook::bound(refreshing, |on| {
