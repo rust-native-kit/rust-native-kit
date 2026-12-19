@@ -80,7 +80,7 @@ fn limits() -> Limits {
 fn reason(error: &Error) -> String {
     match error {
         Error::Guest(rnkit_vm_engine::Trap::Fuel) => {
-            "it did more work in one go than hot reload allows. Look for a loop without end, or for work on very much data at once".into()
+            "it did more work in one go than the interpreter allows. Look for a loop without end, or for work on very much data at once".into()
         }
         other => format!("{other:?}"),
     }
@@ -101,10 +101,13 @@ impl Preview {
             print(&screen.output());
             let batch = &result.map_err(|e| {
                 self.halted = true;
-                format!(
-                    "the app stopped: {}. Save a fix, or press r to reload it",
-                    reason(&e)
-                )
+                // A dev session waits for the next save. A shipped update
+                // has nobody to save a fix: the host shows the packaged app.
+                #[cfg(feature = "dev")]
+                let next = "Save a fix, or press r to reload it";
+                #[cfg(not(feature = "dev"))]
+                let next = "The packaged app takes its place";
+                format!("the app stopped: {}. {next}", reason(&e))
             })?;
             // Nothing in the app took the input. That is no failure: a
             // packaged update must not be given up for a late event.

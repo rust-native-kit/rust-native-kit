@@ -121,7 +121,9 @@ impl Startup for Session {
         // Both command hosts apply their command batch after mount returns.
         // Wait for the next turn of the platform UI loop before timing health.
         self.later(clock, 32, move |owner| {
-            if owner.failed.get() || !owner.launch.borrow().is_patch() {
+            // Only a new update waits to be confirmed. The packaged app and
+            // an update that was confirmed earlier look for the next one now.
+            if owner.failed.get() || !owner.launch.borrow().on_trial() {
                 owner.check();
                 return Ok(());
             }

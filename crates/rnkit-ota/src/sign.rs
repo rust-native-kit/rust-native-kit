@@ -53,8 +53,15 @@ impl Package {
             "incorrect signing key"
         );
         ensure!(
-            now()? < self.expires && self.expires <= cert.grant.expires,
-            "invalid metadata lifetime"
+            now()? < self.expires,
+            "the update has to expire later than now (--expires {})",
+            self.expires
+        );
+        ensure!(
+            self.expires <= cert.grant.expires,
+            "the update expires after its certificate ({} > {}). Use an earlier --expires, or authorize the signer for longer",
+            self.expires,
+            cert.grant.expires
         );
         ensure!(
             self.rollout_percent <= 100

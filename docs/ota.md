@@ -23,7 +23,9 @@ Follow the rules of each store. Both Apple and Google limit what an app may chan
 1. You build and sign the update on your machine with `rnkit ota pack`.
 2. You put the files on your own HTTPS server. RNKit runs no service.
 3. After a start, the app asks your server for a newer version, checks its signature and stores it.
-4. The next launch uses it. If it closes or crashes in its first ten seconds, the app rejects the update and goes back to the last one that worked, or to the version from the store.
+4. The next launch uses it. A new update is on trial until it has run for ten seconds. If the app fails in that time, it goes back to the last update that worked, or to the version from the store.
+
+After the trial the update stays. Closing the app early does not take it away.
 
 A rollout percentage lets you send an update to a part of your users first.
 
@@ -58,12 +60,15 @@ site assets. Omitting the OTA tables keeps automatic checks off.
 
 The native host opens its private store offline. After mounting the root it
 schedules a UI callback after 32 ms. This approximates first presentation
-and cannot verify display of a physical frame. A patch must remain healthy
-for at least ten seconds after that callback on every launch. An exit
-before confirmation rejects the patch at the next launch, including a
-quick normal close. A VM input failure immediately mounts the packaged
-root and retires the failed version. The next launch can use the previous
-confirmed patch. Rollback does not undo application database changes.
+and cannot verify display of a physical frame. A new patch must remain
+healthy for ten seconds after that callback. That confirms it, and a
+confirmed patch is not on trial again. An exit before confirmation looks
+the same as a crash, including a quick normal close, so the next launch
+tries the patch once more. A second exit before confirmation rejects it.
+A VM input failure immediately mounts the packaged root and retires the
+failed version, even after confirmation. The next launch can use the
+previous confirmed patch. Rollback does not undo application database
+changes.
 
 After native startup or successful confirmation, a worker checks the feed
 once. The installation keeps a random bucket from 0 to 99. A rollout of 20
@@ -126,9 +131,10 @@ wire up the same behavior as follows.
    previously confirmed image or the bundled app.
 4. Call `Launch::first_frame_presented()` after the first visible frame.
    On the same UI thread call `Launch::confirm()` after ten healthy
-   seconds. Confirmation is required on every patch launch. If the process
-   exits before confirmation, the next launch rejects the interrupted
-   version. Test backgrounding and short user sessions before deployment.
+   seconds. Only a new patch needs it: `Launch::on_trial()` tells, and
+   `confirm()` does nothing for a patch confirmed on an earlier launch.
+   If the process exits before confirmation, the next launch tries the
+   patch once more. The second such exit rejects it.
 5. If an embedded event fails, use `Launch::reject_failed()` to persist
    the failure even if the update was already confirmed. Apply the
    fallback renderer commands before accepting further input.

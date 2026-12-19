@@ -22,19 +22,51 @@ struct State {
     pending: Option<u64>,
     confirmed: Option<u64>,
     previous: Option<u64>,
+    /// The candidate that is running and has not been confirmed yet.
     attempting: Option<u64>,
+    /// Launches of the candidate that ended before it was confirmed.
+    #[serde(default, skip_serializing_if = "none")]
+    strikes: u8,
 }
+fn none(strikes: &u8) -> bool {
+    *strikes == 0
+}
+
+/// A candidate may end this many launches without being confirmed. Closing
+/// the app early looks the same as a crash, so one of them proves nothing.
+const TRIES: u8 = 2;
 
 impl State {
     fn reject(&mut self, v: u64) {
         if self.pending == Some(v) {
             self.pending = None;
+            self.strikes = 0;
         }
         if self.confirmed == Some(v) {
             self.confirmed = self.previous.take();
         }
         if self.attempting == Some(v) {
             self.attempting = None;
+            self.strikes = 0;
+        }
+    }
+    /// The last launch ended while `v` was still on trial.
+    fn unfinished(&mut self, v: u64) {
+        if self.confirmed == Some(v) {
+            // Written by an earlier kit, which put every launch on trial.
+            self.strikes = 0;
+            return;
+        }
+        self.strikes += 1;
+        if self.strikes >= TRIES {
+            eprintln!("Update {v} did not finish starting {TRIES} times. Leaving it out.");
+            self.strikes = 0;
+        } else if self.pending.is_none() {
+            eprintln!("Update {v} did not finish starting. Trying it once more.");
+            self.pending = Some(v);
+        } else {
+            // A newer candidate arrived in the meantime.
+            self.strikes = 0;
         }
     }
 }
@@ -150,6 +182,7 @@ impl Store {
         state.highest = v;
         state.key_epoch = index.release.epoch;
         state.pending = Some(v);
+        state.strikes = 0;
         self.commit(&state)?;
         Ok(v)
     }
@@ -230,9 +263,9 @@ impl Store {
         let owner = std::sync::Arc::new(lock(&self.dir, "launch.lock")?);
         let _guard = lock(&self.dir, "update.lock")?;
         let mut state = self.state()?;
-        let initial = state.clone();
-        if let Some(v) = state.attempting {
-            state.reject(v);
+        let mut saved = state.clone();
+        if let Some(v) = state.attempting.take() {
+            state.unfinished(v);
         }
         let native = self.host.code_version;
         state.highest = state.highest.max(native);
@@ -254,13 +287,18 @@ impl Store {
                     continue;
                 }
             };
-            // Set the durable marker before the first instruction, including
-            // for previously healthy code which might now crash at startup.
-            state.attempting = Some(v);
-            if state.pending == Some(v) {
+            // Only a candidate is on trial. Set its durable marker before
+            // the first instruction. An update that was confirmed once runs
+            // without one, so closing the app early cannot take it away.
+            let trial = state.pending == Some(v);
+            if trial {
+                state.attempting = Some(v);
                 state.pending = None;
             }
-            self.commit(&state)?;
+            if state != saved {
+                self.commit(&state)?;
+                saved = state.clone();
+            }
             let health = Health::default();
             if let Err(e) = prepare(&image, health.clone()) {
                 eprintln!("Update {v} failed to start: {e}");
@@ -271,17 +309,19 @@ impl Store {
                 code_version: v,
                 store: self.clone(),
                 health: Some(health),
+                trial,
                 frame: None,
                 _owner: owner,
             });
         }
-        if state != initial {
+        if state != saved {
             self.commit(&state)?;
         }
         Ok(Launch {
             code_version: native,
             store: self.clone(),
             health: None,
+            trial: false,
             frame: None,
             _owner: owner,
         })
@@ -295,6 +335,7 @@ pub struct Launch {
     code_version: u64,
     store: Store,
     health: Option<Health>,
+    trial: bool,
     frame: Option<Instant>,
     _owner: std::sync::Arc<File>,
 }
@@ -304,6 +345,11 @@ impl Launch {
     }
     pub fn is_patch(&self) -> bool {
         self.health.is_some()
+    }
+    /// A new update that still has to be confirmed. One that was confirmed
+    /// on an earlier launch is not on trial again.
+    pub fn on_trial(&self) -> bool {
+        self.trial
     }
     /// A guest can trap after the grace period. Retire it permanently even
     /// then, without losing any newer update staged in the meantime.
@@ -331,6 +377,9 @@ impl Launch {
         let Some(health) = &self.health else {
             return Ok(());
         };
+        if !self.trial {
+            return Ok(());
+        }
         ensure!(health.get() == Some(true), "patch is not healthy");
         ensure!(
             self.frame
@@ -347,7 +396,10 @@ impl Launch {
             state.previous = state.confirmed.replace(v);
         }
         state.attempting = None;
-        self.store.commit(&state)
+        state.strikes = 0;
+        self.store.commit(&state)?;
+        self.trial = false;
+        Ok(())
     }
 }
 
@@ -379,8 +431,13 @@ mod tests {
         assert_eq!(app.code_version(), 12);
         assert!(s.start(|_, _| Ok(())).is_err());
         drop(app);
+        // Ending one launch early proves nothing. The second time does.
+        let app = s.start(|_, _| Ok(())).unwrap();
+        assert_eq!(app.code_version(), 12);
+        drop(app);
         let app = s.start(|_, _| Ok(())).unwrap();
         assert_eq!(app.code_version(), 11);
+        assert!(!tmp.path().join("12.rnkitpatch").exists());
         drop(app);
         assert!(s.stage(&meta, &bytes).is_err());
         let (meta, bytes) = crate::tests::bundle(13);
@@ -431,9 +488,65 @@ mod tests {
             (Some(11), Some(13), 13)
         );
         assert!(!tmp.path().join("12.rnkitpatch").exists());
-        let candidate = store.start(|_, _| Ok(())).unwrap();
-        assert_eq!(candidate.code_version(), 13);
-        drop(candidate);
+        for _ in 0..TRIES {
+            let candidate = store.start(|_, _| Ok(())).unwrap();
+            assert_eq!(candidate.code_version(), 13);
+            assert!(candidate.on_trial());
+        }
+        assert_eq!(store.start(|_, _| Ok(())).unwrap().code_version(), 11);
+    }
+
+    #[test]
+    fn a_confirmed_update_stays_when_the_app_closes_early() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::open(tmp.path(), crate::tests::host()).unwrap();
+        drop(confirmed(&store, 11));
+        let written = fs::read(tmp.path().join("state.json")).unwrap();
+        for _ in 0..5 {
+            let mut app = store
+                .start(|_, status| {
+                    assert_eq!(store.state()?.attempting, None);
+                    status.set(Some(true));
+                    Ok(())
+                })
+                .unwrap();
+            assert_eq!((app.code_version(), app.on_trial()), (11, false));
+            // Nothing is left to confirm, and nothing is written.
+            app.confirm().unwrap();
+        }
+        assert_eq!(fs::read(tmp.path().join("state.json")).unwrap(), written);
+        // A state file from a kit that put every launch on trial.
+        let mut state = store.state().unwrap();
+        state.attempting = Some(11);
+        store.commit(&state).unwrap();
+        assert_eq!(store.start(|_, _| Ok(())).unwrap().code_version(), 11);
+        assert_eq!(store.state().unwrap().attempting, None);
+    }
+
+    #[test]
+    fn an_early_close_does_not_count_against_the_next_update() {
+        let tmp = tempfile::tempdir().unwrap();
+        let store = Store::open(tmp.path(), crate::tests::host()).unwrap();
+        let (meta, image) = crate::tests::bundle(11);
+        store.stage(&meta, &image).unwrap();
+        drop(store.start(|_, _| Ok(())).unwrap());
+        // The second launch stays open long enough.
+        let mut app = store
+            .start(|_, status| {
+                status.set(Some(true));
+                Ok(())
+            })
+            .unwrap();
+        assert!(app.on_trial());
+        app.frame = Some(Instant::now() - Duration::from_secs(11));
+        app.confirm().unwrap();
+        assert!(!app.on_trial());
+        drop(app);
+        assert_eq!(store.state().unwrap().strikes, 0);
+        let (meta, image) = crate::tests::bundle(12);
+        store.stage(&meta, &image).unwrap();
+        drop(store.start(|_, _| Ok(())).unwrap());
+        assert_eq!(store.start(|_, _| Ok(())).unwrap().code_version(), 12);
         assert_eq!(store.start(|_, _| Ok(())).unwrap().code_version(), 11);
     }
 

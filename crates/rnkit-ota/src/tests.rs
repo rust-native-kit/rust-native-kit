@@ -193,6 +193,8 @@ fn a_crashing_event_discards_guest_and_mounts_the_native_root() {
     assert!(ui.press(id), "deliver the recovery batch to command hosts");
     assert_eq!(ui.renderer().labels(), ["Bundled"]);
     assert!(launch.confirm().is_err());
+    // The host reports a failed event at once, as `Startup::failed` does.
+    launch.reject_failed().unwrap();
     drop(launch);
     assert!(!store.activate().unwrap().is_patch());
 }

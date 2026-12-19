@@ -49,7 +49,8 @@ pub(super) fn deliver(env: Env<'_>, key: u64, commands: Vec<Command>) {
 /// `previous` names continues below the new root with its state, as after a
 /// rotation, and `screen` is not called. Returns zero if no such window exists.
 pub fn open<V: View>(root: &FrameLayout, previous: u64, screen: impl FnOnce() -> V) -> u64 {
-    #[cfg(debug_assertions)]
+    // A released app needs this as much as a debug one: the message of a
+    // panic and the reason an update was left out are found nowhere else.
     rnkit_jni::output::redirect();
     // Dynamic proxy callbacks may have only the boot loader. Register
     // the host before building any user code, including on first launch.

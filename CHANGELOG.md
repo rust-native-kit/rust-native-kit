@@ -26,6 +26,10 @@ release.
 
 ### Changed
 
+- A released Android app writes what it prints to the system log under
+  the tag `rnkit`, as a debug build does. Before, the message of a panic
+  and the reason an update was left out were lost.
+
 - A new app with an Android host can use the network: `rnkit init` and
   `rnkit target add android` write `internet = true` under
   `[package.metadata.rnkit.permissions]`. Take the line out of an app that
@@ -37,6 +41,12 @@ release.
   as an example: `examples/rating`.
 
 ### Fixed
+
+- An update over the air is no longer lost when the app is closed early.
+  Before, closing the app within ten seconds of any launch threw the
+  update away for good, even one that had been in use for weeks. Now
+  only a new update is on trial, it gets a second launch before it is
+  rejected, and an update that was confirmed once stays.
 
 - An Android app without the internet permission no longer ends when it
   shows an image from the network. The image fails to load, and the log
