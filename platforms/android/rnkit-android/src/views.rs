@@ -667,6 +667,9 @@ impl Inner {
                     crate::typography::font(env, text.get(env), &font);
                 }
             }
+            // Android has no pull to load again of its own. The widget that
+            // apps use for it is a library around the scroll view.
+            Command::Refreshing(..) => {}
             Command::Field(id, action) => {
                 let Native::Field(field) = &self.controls[&id].native else {
                     unreachable!()

@@ -47,6 +47,36 @@ fn notes() -> impl View {
 
 A button inside a scroll view shows its press at once on iOS and Android, and lets go when the finger starts to scroll. On iOS, `delays_content_touches(true)` brings back the short wait of UIKit, and `can_cancel_content_touches(false)` prevents the scroll view from cancelling a control already tracking a touch. A fast flick can start and end within one control. The native pan recognizer resolves before delivering the touch-up to prevent an unintended button action.
 
+## Pull to load again
+
+`.refresh(refreshing, load)` lets the person pull the content down. `load` runs when they do, and the platform shows its own sign of work for as long as `refreshing` is true.
+
+```rust
+#[screen]
+fn news() -> impl View {
+    let loading = state(|| false);
+    let items = state(Vec::<String>::new);
+    scroll_view(col! { text(move || items.get().join("\n")) })
+        .refresh(
+            move || loading.get(),
+            move || {
+                loading.set(true);
+                task(async move {
+                    items.set(fetch().await);
+                    loading.set(false);
+                });
+            },
+        )
+}
+```
+
+| Platform | What the person gets |
+| --- | --- |
+| iOS | the refresh control of the system |
+| Android, macOS, Windows, Web | nothing yet: `load` never runs. Offer a button there. |
+
+Only `scroll_view` has it. A `list` has no pull yet.
+
 ## Scroll adapter changes
 
 Rebuild native hosts with the matching Rust library. Custom renderers implement `Renderer::scroll_to` and handle `Kind::Scroll`. The Android and Windows command transports use create opcode 12. Its unused gap field holds horizontal, indicators, observe, Android nested scrolling and Windows chaining in bits 0–4. Bits 5–6 encode Android overscroll as default, always, if content scrolls or never. Opcode 13 carries a little-endian i64 offset with -1 selecting the end. Send observed movement through `Connections::scrolled` and call `save_scroll` before reconnecting a replaceable host, including unobserved panes. Restore offsets after attaching all children. Low-level control authors using `Attributes::foreground` directly now supply `Some(Prop::Fixed(color))` or a dynamic property.

@@ -168,3 +168,66 @@ fn native_flags_and_reconnect_keep_the_actual_position_of_unobserved_views() {
     assert_eq!(request[0], 13);
     assert_eq!(&request[9..], &(-1_i64).to_le_bytes());
 }
+
+#[screen]
+fn feed(loads: Rc<Cell<u32>>) -> impl View {
+    let loading = state(|| false);
+    col! {
+        scroll_view(text("News")).refresh(
+            move || loading.get(),
+            move || {
+                loads.set(loads.get() + 1);
+                loading.set(true);
+            },
+        ),
+        button("Done").on_press(move || loading.set(false)),
+    }
+}
+
+#[test]
+fn a_pull_loads_again_and_the_view_shows_work_until_the_app_says_done() {
+    use rust_native::PULLED;
+    let loads = Rc::new(Cell::new(0));
+    let ports = Connections::default();
+    let (key, tree) = ports.open(feed(loads.clone()));
+    let shows = |commands: &[Command]| -> Vec<(u64, bool)> {
+        commands
+            .iter()
+            .filter_map(|op| match op {
+                Command::Refreshing(id, on) => Some((*id, *on)),
+                _ => None,
+            })
+            .collect()
+    };
+    let pane = tree
+        .iter()
+        .find_map(|op| match op {
+            Command::Create(id, _, Kind::Scroll(spec), _) => {
+                // A view that can be pulled tells the app about it.
+                assert!(spec.observe);
+                Some(*id)
+            }
+            _ => None,
+        })
+        .unwrap();
+    let done = tree
+        .iter()
+        .find_map(|op| match op {
+            Command::Create(id, _, Kind::Button, _) => Some(*id),
+            _ => None,
+        })
+        .unwrap();
+    // The view can be pulled from the start and shows no work yet.
+    assert_eq!(shows(&tree), [(pane, false)]);
+    // A position does not load anything.
+    ports.scrolled(key, pane, 0, 40);
+    assert_eq!(loads.get(), 0);
+    let pulled = ports.scrolled(key, pane, PULLED, PULLED).unwrap();
+    assert_eq!(loads.get(), 1);
+    assert_eq!(shows(&pulled), [(pane, true)]);
+    let ended = ports.press(key, done).unwrap();
+    assert_eq!(shows(&ended), [(pane, false)]);
+    // Opcode 36 carries one byte.
+    let bytes = encode(&[Command::Refreshing(pane, true)]);
+    assert_eq!(bytes.last(), Some(&1));
+}

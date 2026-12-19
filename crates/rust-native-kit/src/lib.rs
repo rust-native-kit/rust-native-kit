@@ -135,6 +135,7 @@ pub use rnkit_layout::{
     WindowMetrics, WindowOptions, WindowReport, WindowSize, WindowSource,
 };
 pub use rnkit_layout::{LIVE_SIZING, Position as Align};
+pub use rnkit_layout::{PULLED, Refreshing};
 pub use rnkit_lifecycle::{Updater, effect, on_appear, on_dispose, updater};
 pub use rnkit_macros::{component, model, screen};
 pub use rnkit_navigation::{

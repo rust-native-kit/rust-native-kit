@@ -871,6 +871,8 @@ impl Views {
                         TextTrimming::Clip
                     })?;
                 }
+                // A pull to load again is a gesture of phones.
+                Command::Refreshing(..) => {}
                 Command::Font(id, font) => {
                     use rnkit_windows_sdk::Microsoft::UI::Xaml::{
                         LineStackingStrategy, Media::FontFamily,

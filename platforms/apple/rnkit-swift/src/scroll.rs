@@ -17,6 +17,7 @@ unsafe extern "C" {
     ) -> *mut c_void;
     fn rnkit_scroll_attach(view: *mut c_void, child: *mut c_void);
     fn rnkit_scroll_to(view: *mut c_void, target: i64);
+    fn rnkit_scroll_refreshing(view: *mut c_void, on: bool);
 }
 
 extern "C" fn report(token: u64, offset: f64, max: f64) {
@@ -62,6 +63,12 @@ impl Binding {
     pub fn jump(&self, target: i64) {
         // SAFETY: Creation requires the view to outlive the binding.
         unsafe { rnkit_scroll_to(self.view, target) }
+    }
+    /// Let the person pull the content down, and show work or end it. Only
+    /// iOS has such a control. A pull arrives as a position without end.
+    pub fn refreshing(&self, on: bool) {
+        // SAFETY: Creation requires the view to outlive the binding.
+        unsafe { rnkit_scroll_refreshing(self.view, on) }
     }
 }
 

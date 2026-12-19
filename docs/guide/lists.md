@@ -36,6 +36,30 @@ The viewport defaults to 300 × 192 logical units. Set its initial dimensions wi
 | Remove a record or empty the list | `remove(key)` returns the item, `clear()` discards all |
 | Navigate | `scroll_to_start()`, `scroll_to_key(key)`, `scroll_to_end()` |
 
+## Sections
+
+A list takes rows of several kinds, each with its own height. Put the heads of the sections into the same data as the rows, and render each kind in its own way.
+
+```rust
+enum Line {
+    Head(u64, &'static str),
+    Item(u64, &'static str),
+}
+
+fn menu(lines: Vec<Line>) -> impl View {
+    list(lines)
+        .key(|line| match line {
+            Line::Head(key, _) | Line::Item(key, _) => *key,
+        })
+        .render(|line| match line {
+            Line::Head(_, name) => row! { text(*name).bold().font_size(13) }.padding(6).into_node(),
+            Line::Item(_, name) => row! { text(*name) }.padding(12).into_node(),
+        })
+}
+```
+
+Keys are unique in the whole list, heads included. `.into_node()` gives the two kinds of rows one type. A head scrolls away with its rows: it does not stay at the top of the list.
+
 For authors of custom list adapters, `Change::Append.follow` now carries
 `Follow`. Handle `Never`, `WhenAtEnd` and `Always` in the same update that
 applies the rows. For `WhenAtEnd`, use the viewport position before the

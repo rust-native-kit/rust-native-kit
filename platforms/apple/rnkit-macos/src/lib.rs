@@ -801,6 +801,10 @@ impl Renderer for AppKit {
             self.refont(id);
             return;
         }
+        // A Mac has no pull to load again.
+        if hook.get::<rnkit_layout::Refreshing>().is_some() {
+            return;
+        }
         if let Some(&command) = hook.get::<rnkit_renderer::FieldCommand>() {
             if command == rnkit_renderer::FieldCommand::EnableSubmit {
                 if let Some(Control::Field(field)) = self.controls.get_mut(&id) {

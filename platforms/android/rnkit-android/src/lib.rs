@@ -183,6 +183,9 @@ pub fn send(
             // The views that Kotlin makes keep the font of the system. An app
             // from `rnkit init` makes its views in Rust.
             Command::Font(..) => {}
+            // Android has no pull to load again of its own. The widget that
+            // apps use for it is a library around the scroll view.
+            Command::Refreshing(..) => {}
             Command::Typography(_, style) => {
                 env.call_method(
                     target,

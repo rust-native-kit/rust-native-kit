@@ -1094,6 +1094,10 @@ impl Renderer for Dom {
             }
             return;
         }
+        // A browser pulls to load its own page again, not a part of it.
+        if hook.get::<rnkit_layout::Refreshing>().is_some() {
+            return;
+        }
         if let Some(font) = hook.get::<rnkit_renderer::Font>() {
             // The inner line box of a label inherits all three.
             let element = &self.controls[&id].element;

@@ -89,4 +89,4 @@ Within one batch, content changes run first. Actions across fields then run in c
 
 ## The keyboard on a phone
 
-The screen ends above the keyboard. On iOS the content follows the keyboard layout guide, and on Android the window takes the keyboard as an inset, so a field at the bottom of a `col!` moves up with it. Put a long form inside a `scroll` so the person can reach every field while the keyboard is open. No wrapper view is needed.
+The screen ends above the keyboard. On iOS the content follows the keyboard layout guide, and on Android the window takes the keyboard as an inset, so a field at the bottom of a `col!` moves up with it. Put a long form inside a `scroll_view` so the person can reach every field while the keyboard is open. No wrapper view is needed.

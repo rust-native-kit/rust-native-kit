@@ -1,6 +1,7 @@
 use super::{Attributes, Node, SizeExt, View};
 use rnkit_layout::{
-    AndroidScroll, Axis, IosScroll, MacScroll, ScrollSpec, ScrollTarget, WindowsScroll,
+    AndroidScroll, Axis, IosScroll, MacScroll, PULLED, Refreshing, ScrollSpec, ScrollTarget,
+    WindowsScroll,
 };
 use rnkit_reactive::{State, state};
 use std::cell::OnceCell;
@@ -30,14 +31,22 @@ pub struct ScrollEvents {
     change: Option<Box<dyn Fn(ScrollMetrics)>>,
     start: Option<Box<dyn Fn()>>,
     end: Option<Box<dyn Fn()>>,
+    pulled: Option<Box<dyn Fn()>>,
     previous: Option<ScrollMetrics>,
 }
 impl ScrollEvents {
     pub fn observed(&self) -> bool {
-        self.change.is_some() || self.start.is_some() || self.end.is_some()
+        self.change.is_some() || self.start.is_some() || self.end.is_some() || self.pulled.is_some()
     }
 
     pub fn receive(&mut self, offset: u32, max_offset: u32) {
+        // Not a position: the person pulled the content down.
+        if (offset, max_offset) == (PULLED, PULLED) {
+            if let Some(pulled) = &self.pulled {
+                pulled();
+            }
+            return;
+        }
         let current = ScrollMetrics {
             offset: offset.min(max_offset),
             max_offset,
@@ -204,6 +213,40 @@ impl ScrollView {
     }
     pub fn on_reach_end(mut self, f: impl Fn() + 'static) -> Self {
         self.events.end = Some(Box::new(f));
+        self
+    }
+    /// Let the person pull the content down to load it again. `load` runs
+    /// when they do. The platform shows its own sign of work for as long as
+    /// `refreshing` is true, so set that state when the load starts and
+    /// clear it when the load ends.
+    ///
+    /// ```ignore
+    /// let loading = state(|| false);
+    /// scroll_view(content).refresh(
+    ///     move || loading.get(),
+    ///     move || {
+    ///         loading.set(true);
+    ///         task(async move {
+    ///             fetch().await;
+    ///             loading.set(false);
+    ///         });
+    ///     },
+    /// )
+    /// ```
+    ///
+    /// iOS shows its refresh control. The other platforms have no such
+    /// gesture yet and never call `load`.
+    pub fn refresh(
+        mut self,
+        refreshing: impl Fn() -> bool + 'static,
+        load: impl Fn() + 'static,
+    ) -> Self {
+        self.events.pulled = Some(Box::new(load));
+        self.attributes
+            .native
+            .push(super::NativeHook::bound(refreshing, |on| {
+                rnkit_core::Hook::new(Refreshing(*on))
+            }));
         self
     }
 }

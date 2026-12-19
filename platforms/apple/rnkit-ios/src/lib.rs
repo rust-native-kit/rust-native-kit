@@ -1009,6 +1009,12 @@ impl Renderer for UIKit {
             self.refont(id);
             return;
         }
+        if let Some(&rnkit_layout::Refreshing(on)) = hook.get::<rnkit_layout::Refreshing>() {
+            if let Some(Control::Scroll { binding, .. }) = self.controls.get(&id) {
+                binding.refreshing(on);
+            }
+            return;
+        }
         if let Some(&command) = hook.get::<rnkit_renderer::FieldCommand>() {
             if command == rnkit_renderer::FieldCommand::EnableSubmit {
                 if let Some(Control::Field(field)) = self.controls.get_mut(&id) {

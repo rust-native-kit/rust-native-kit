@@ -118,6 +118,19 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
         let position = (horizontal ? contentOffset.x : contentOffset.y) - origin
         report?(token, position, maximum)
     }
+    /// The person can pull the content down to load it again. The control
+    /// of the system shows work for as long as the app says so.
+    func refreshing(_ on: Bool) {
+        if refreshControl == nil {
+            let control = UIRefreshControl()
+            control.addTarget(self, action: #selector(pulled), for: .valueChanged)
+            refreshControl = control
+        }
+        guard let control = refreshControl, control.isRefreshing != on else { return }
+        if on { control.beginRefreshing() } else { control.endRefreshing() }
+    }
+    // No position is infinite: this says that the person pulled.
+    @objc private func pulled() { report?(token, .infinity, .infinity) }
     func jump(_ target: Int64) {
         superview?.layoutIfNeeded()
         layoutIfNeeded()
@@ -151,6 +164,13 @@ public func makeViewport(_ horizontal: Bool, _ indicators: Bool, _ bounce: Bool,
 public func attachViewport(_ raw: UnsafeMutableRawPointer, _ child: UnsafeMutableRawPointer) {
     let view = Unmanaged<Viewport>.fromOpaque(raw).takeUnretainedValue()
     view.attach(Unmanaged<ScrollChild>.fromOpaque(child).takeUnretainedValue())
+}
+
+@_cdecl("rnkit_scroll_refreshing")
+public func refreshViewport(_ raw: UnsafeMutableRawPointer, _ on: Bool) {
+    #if os(iOS)
+    Unmanaged<Viewport>.fromOpaque(raw).takeUnretainedValue().refreshing(on)
+    #endif
 }
 
 @_cdecl("rnkit_scroll_to")

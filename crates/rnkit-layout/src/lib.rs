@@ -240,6 +240,16 @@ pub struct ScrollSpec {
     pub windows: WindowsScroll,
 }
 
+/// Whether a scroll view shows that its content is being loaded again, at
+/// the place where the person pulled it down. A view takes this value only
+/// when it lets the person pull.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Refreshing(pub bool);
+
+/// A platform says with this offset and this maximum that the person pulled
+/// the content down to load it again. No content is this long.
+pub const PULLED: u32 = u32::MAX;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
 pub enum ScrollTarget {

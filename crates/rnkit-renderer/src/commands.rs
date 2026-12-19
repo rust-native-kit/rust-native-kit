@@ -29,6 +29,8 @@ pub enum Command {
     Remove(u64),
     /// The face of a text and the space in it.
     Font(u64, crate::Font),
+    /// A scroll view that the person can pull shows work, or no longer.
+    Refreshing(u64, bool),
 }
 
 impl Command {
@@ -43,6 +45,9 @@ impl Command {
         }
         if let Some(font) = hook.get::<crate::Font>() {
             return Self::Font(id, font.clone());
+        }
+        if let Some(&rnkit_layout::Refreshing(on)) = hook.get::<rnkit_layout::Refreshing>() {
+            return Self::Refreshing(id, on);
         }
         if let Some(&layers) = hook.get::<crate::Decoration>() {
             return Self::Decoration(id, layers);
@@ -96,6 +101,7 @@ impl Command {
             Self::Field(..) => 24,
             Self::Typography(..) => 25,
             Self::Font(..) => 35,
+            Self::Refreshing(..) => 36,
             Self::Decoration(..) => 26,
             Self::Content(..) => 27,
             Self::Accessibility(..) => 28,
@@ -127,6 +133,7 @@ impl Command {
             | Self::Field(id, _)
             | Self::Typography(id, _)
             | Self::Font(id, _)
+            | Self::Refreshing(id, _)
             | Self::Decoration(id, _)
             | Self::Content(id, _)
             | Self::Accessibility(id, _)
@@ -276,7 +283,7 @@ pub fn encode(commands: &[Command]) -> Vec<u8> {
             Command::Typography(_, style) => out.extend_from_slice(&style.wire().to_le_bytes()),
             Command::Field(_, command) => out.push(*command as u8),
             Command::Level(_, n) => out.extend_from_slice(&n.to_le_bytes()),
-            Command::Enabled(_, flag) => out.push(u8::from(*flag)),
+            Command::Enabled(_, flag) | Command::Refreshing(_, flag) => out.push(u8::from(*flag)),
             Command::Remove(_) | Command::Show(_) | Command::Configure(..) => {}
         }
     }

@@ -66,8 +66,11 @@ impl Controls {
     pub fn input(&mut self, event: Event) -> Option<Input> {
         if let Event::Scroll(id, _offset, _max) = &event {
             let key = *self.guest.get(id)?;
+            // A pull to load again is no position.
             #[cfg(debug_assertions)]
-            self.offsets.insert(key, (*_offset).min(*_max));
+            if *_offset != rnkit_layout::PULLED {
+                self.offsets.insert(key, (*_offset).min(*_max));
+            }
             // Keep ordinary scroll events inside the native host.
             if matches!(self.nodes.get(&key), Some((_,Kind::Scroll(spec))) if !spec.observe) {
                 return None;
@@ -430,6 +433,9 @@ impl Controls {
                     C::Show(_) => r.show_presentation(id()),
                     C::Typography(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Font(_, v) => r.configure(id(), 0, &Hook::new(v)),
+                    C::Refreshing(_, on) => {
+                        r.configure(id(), 0, &Hook::new(rnkit_layout::Refreshing(on)))
+                    }
                     C::Decoration(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Content(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Accessibility(_, v) => r.configure(id(), 0, &Hook::from_shared(v)),
