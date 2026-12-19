@@ -66,6 +66,26 @@ struct Preview {
     /// The last staged guest trapped before its first screen.
     stopped: bool,
 }
+/// How much a screen may do in one go. The limit of the interpreter stops a
+/// loop without end, so that it cannot hold the app. Its own default fits a
+/// screen, but not one that reads a hundred thousand rows as it opens.
+fn limits() -> Limits {
+    Limits {
+        fuel: 300_000_000,
+        ..Limits::default()
+    }
+}
+
+/// Say what happened in words that a person can act on.
+fn reason(error: &Error) -> String {
+    match error {
+        Error::Guest(rnkit_vm_engine::Trap::Fuel) => {
+            "it did more work in one go than hot reload allows. Look for a loop without end, or for work on very much data at once".into()
+        }
+        other => format!("{other:?}"),
+    }
+}
+
 impl Preview {
     fn input(&mut self, r: &mut dyn Renderer, input: Input) -> Result<bool, String> {
         let guest = self.active.as_mut().ok_or("no VM screen")?;
@@ -81,7 +101,10 @@ impl Preview {
             print(&screen.output());
             let batch = &result.map_err(|e| {
                 self.halted = true;
-                format!("the app stopped: {e:?}. Save a fix, or press r to reload it")
+                format!(
+                    "the app stopped: {}. Save a fix, or press r to reload it",
+                    reason(&e)
+                )
             })?;
             // Nothing in the app took the input. That is no failure: a
             // packaged update must not be given up for a late event.
@@ -131,7 +154,7 @@ impl Session for Preview {
         let candidate = Guest::try_new(module, |m| {
             Screen::resume_with(
                 m,
-                Limits::default(),
+                limits(),
                 &state,
                 |bytes| match rnkit_vm_bridge::decode(bytes) {
                     Ok(_) => self.views.accepts(bytes),
@@ -148,7 +171,7 @@ impl Session for Preview {
             self.stopped = matches!(e, Error::Guest(_));
             let problem = match refused.take() {
                 Some(reason) => reason,
-                None => format!("startup failed: {e:?}"),
+                None => format!("startup failed: {}", reason(&e)),
             };
             // A browser has no error output. Its console reaches the terminal.
             if cfg!(all(target_arch = "wasm32", target_os = "unknown")) {

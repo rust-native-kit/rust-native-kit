@@ -13,6 +13,11 @@ release.
 
 ### Fixed
 
+- Hot reload takes a screen that reads very much data as it opens. A list of
+  100,000 rows went over the limit of the interpreter: the terminal said
+  "Updated" and the app stayed on the old screen. The limit is thirty times
+  higher, a loop without end still stops within about a second, and the
+  message says what to look for.
 - A new desktop app opens in a window of 960 by 640. On a Mac it opened at 400
   by 286, with the button of its first screen outside.
 
