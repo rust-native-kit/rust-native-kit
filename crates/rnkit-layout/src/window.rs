@@ -51,6 +51,88 @@ pub struct Appearance {
     pub high_contrast: bool,
 }
 
+/// The first language of the person, as a BCP 47 tag such as `ko-KR` or
+/// `zh-Hant-TW`. It is English until a host reports another.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub struct Locale {
+    bytes: [u8; 23],
+    len: u8,
+}
+impl Default for Locale {
+    fn default() -> Self {
+        let mut bytes = [0; 23];
+        bytes[..2].copy_from_slice(b"en");
+        Self { bytes, len: 2 }
+    }
+}
+impl Locale {
+    /// Takes what a system gives: `ko-KR`, `ko_KR` and `ko_KR.UTF-8` are the
+    /// same. A name that is not a language, such as `C`, is English. What
+    /// follows the language, script, region and variants is left out, such
+    /// as the numbering system in `ar-EG-u-nu-latn`.
+    pub fn new(name: &str) -> Self {
+        let name = name.split(['.', '@']).next().unwrap_or_default();
+        let mut locale = Self {
+            bytes: [0; 23],
+            len: 0,
+        };
+        for (i, part) in name.split(['-', '_']).enumerate() {
+            let fits = usize::from(locale.len) + part.len() + usize::from(i > 0) <= 23;
+            let word = !part.is_empty() && part.bytes().all(|c| c.is_ascii_alphanumeric());
+            let language =
+                matches!(part.len(), 2 | 3) && part.bytes().all(|c| c.is_ascii_alphabetic());
+            if !fits || !word || (i == 0 && !language) || (i > 0 && part.len() == 1) {
+                break;
+            }
+            if i > 0 {
+                locale.bytes[usize::from(locale.len)] = b'-';
+                locale.len += 1;
+            }
+            let start = usize::from(locale.len);
+            for (at, c) in part.bytes().enumerate() {
+                locale.bytes[start + at] = match (i, part.len()) {
+                    (0, _) => c.to_ascii_lowercase(),
+                    // A region is in capitals and a script starts with one.
+                    (_, 2) => c.to_ascii_uppercase(),
+                    (_, 4) if at == 0 => c.to_ascii_uppercase(),
+                    _ => c.to_ascii_lowercase(),
+                };
+            }
+            locale.len += part.len() as u8;
+        }
+        if locale.len == 0 {
+            return Self::default();
+        }
+        locale
+    }
+    /// The whole tag, such as `ko-KR`.
+    pub fn tag(&self) -> &str {
+        std::str::from_utf8(&self.bytes[..usize::from(self.len)]).unwrap_or("en")
+    }
+    /// The language alone, such as `ko`.
+    pub fn language(&self) -> &str {
+        self.tag().split('-').next().unwrap_or("en")
+    }
+    /// The country or area, such as `KR`, if the person chose one.
+    pub fn region(&self) -> Option<&str> {
+        self.tag().split('-').skip(1).find(|part| {
+            (part.len() == 2 && part.bytes().all(|c| c.is_ascii_uppercase()))
+                || (part.len() == 3 && part.bytes().all(|c| c.is_ascii_digit()))
+        })
+    }
+}
+impl std::fmt::Debug for Locale {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Locale({})", self.tag())
+    }
+}
+impl std::fmt::Display for Locale {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.tag())
+    }
+}
+
 /// Logical units are points on Apple platforms, dp on Android, effective
 /// pixels on WinUI and CSS pixels in a browser.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,6 +145,10 @@ pub struct WindowMetrics {
     pub text_scale: f32,
     pub right_to_left: bool,
     pub reduce_motion: bool,
+    /// The app is in front and the person can use it. It is false while
+    /// another app covers it, the screen is locked or the page is hidden.
+    pub active: bool,
+    pub locale: Locale,
 }
 impl Default for WindowMetrics {
     fn default() -> Self {
@@ -74,6 +160,8 @@ impl Default for WindowMetrics {
             text_scale: 1.,
             right_to_left: false,
             reduce_motion: false,
+            active: true,
+            locale: Locale::default(),
         }
     }
 }

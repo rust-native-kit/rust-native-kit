@@ -13,7 +13,7 @@ private struct Sample: Equatable {
     let size: CGSize
     let top: CGFloat, left: CGFloat, bottom: CGFloat, right: CGFloat
     let scale: CGFloat, text: CGFloat
-    let dark: Bool, contrast: Bool, rtl: Bool, reduce: Bool
+    let dark: Bool, contrast: Bool, rtl: Bool, reduce: Bool, active: Bool
 
     func publish(_ token: UInt64, _ send: WindowReportC) {
         var flags: UInt8 = 0
@@ -21,6 +21,7 @@ private struct Sample: Equatable {
         if contrast { flags |= 2 }
         if rtl { flags |= 4 }
         if reduce { flags |= 8 }
+        if active { flags |= 16 }
         send(token, Float(size.width), Float(size.height), Float(top), Float(left),
              Float(bottom), Float(right), Float(scale), Float(text), flags)
     }
@@ -33,6 +34,11 @@ private final class MetricProbe: NSObject {
     private var action: ((Sample) -> Void)?
     private var appearance: NSKeyValueObservation?
     private var posts = false
+    // An app comes to the front a moment after it starts. Until the system
+    // says so, or a second passes, it counts as in front.
+    private var settled = false
+
+    @objc private func moved() { settled = true; refresh() }
 
     func install(_ root: NSView, action: @escaping (Sample) -> Void) {
         self.root = root
@@ -48,6 +54,12 @@ private final class MetricProbe: NSObject {
         appearance = root.observe(\.effectiveAppearance, options: [.new]) { [weak self] _,_ in self?.refresh() }
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(refresh),
             name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
+        // The app is in front, or another app is.
+        for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
+            center.addObserver(self, selector: #selector(moved), name: name, object: nil)
+        }
+        settled = NSApp?.isActive ?? false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.moved() }
         refresh()
     }
 
@@ -63,7 +75,8 @@ private final class MetricProbe: NSObject {
             dark: root.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua,
             contrast: workspace.accessibilityDisplayShouldIncreaseContrast,
             rtl: root.userInterfaceLayoutDirection == .rightToLeft,
-            reduce: workspace.accessibilityDisplayShouldReduceMotion)
+            reduce: workspace.accessibilityDisplayShouldReduceMotion,
+            active: !settled || (NSApp?.isActive ?? true))
         if sample != last { last = sample; action(sample) }
     }
 
@@ -83,9 +96,19 @@ private final class MetricProbe: NSObject {
 private final class MetricProbe: UIView {
     private var last: Sample?
     private var action: ((Sample) -> Void)?
+    // While the app leaves the front, the system still calls it active.
+    private var active = true
+
+    @objc private func front() { active = true; refresh() }
+    @objc private func away() { active = false; refresh() }
 
     func install(_ root: UIView, action: @escaping (Sample) -> Void) {
         self.action = action
+        active = UIApplication.shared.applicationState != .background
+        NotificationCenter.default.addObserver(self, selector: #selector(front),
+            name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(away),
+            name: UIApplication.willResignActiveNotification, object: nil)
         frame = root.bounds
         autoresizingMask = [.flexibleWidth, .flexibleHeight]
         isUserInteractionEnabled = false
@@ -121,7 +144,7 @@ private final class MetricProbe: UIView {
             dark: traits.userInterfaceStyle == .dark,
             contrast: traits.accessibilityContrast == .high || UIAccessibility.isDarkerSystemColorsEnabled,
             rtl: root.effectiveUserInterfaceLayoutDirection == .rightToLeft,
-            reduce: UIAccessibility.isReduceMotionEnabled)
+            reduce: UIAccessibility.isReduceMotionEnabled, active: active)
         if sample != last { last = sample; action(sample) }
     }
     func invalidate() {
@@ -138,6 +161,13 @@ public func watchWindow(_ raw: UnsafeMutableRawPointer, _ token: UInt64, _ send:
     let monitor = MetricProbe()
     monitor.install(view) { value in value.publish(token, send) }
     return Unmanaged.passRetained(monitor).toOpaque()
+}
+/// The first language of the person, such as `ko-KR`, as UTF-8.
+@_cdecl("rnkit_locale")
+public func locale(_ out: UnsafeMutablePointer<UInt8>, _ capacity: Int) -> Int {
+    let name = Array((Locale.preferredLanguages.first ?? Locale.current.identifier).utf8.prefix(capacity))
+    for (at, byte) in name.enumerated() { out[at] = byte }
+    return name.count
 }
 @_cdecl("rnkit_window_unwatch")
 public func unwatchWindow(_ raw: UnsafeMutableRawPointer) {

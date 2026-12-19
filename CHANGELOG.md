@@ -14,6 +14,8 @@ release.
   Cargo.toml and name the family: `text("Hello").font("Pretendard")`. The
   weight of the text picks the file. A package can bring fonts too.
 - `.line_height(points)` and `.letter_spacing(points)` on a text.
+- `environment().active()` tells whether the app is in front, and
+  `environment().locale()` the first language of the person.
 
 ### Fixed
 

@@ -42,7 +42,7 @@ rnkit-asset.workspace = true
 rnkit-canvas = { workspace = true, optional = true }
 rnkit-list-bridge.workspace = true
 windows-core.workspace = true
-windows = { workspace=true, features=["UI_ViewManagement", "ApplicationModel_DataTransfer", "Devices_Geolocation", "Security_Credentials_UI", "System"] }
+windows = { workspace=true, features=["UI_ViewManagement", "ApplicationModel_DataTransfer", "Devices_Geolocation", "Security_Credentials_UI", "System", "System_UserProfile"] }
 windows-numerics.workspace = true
 windows-time.workspace = true
 rnkit-windows-sdk = { workspace = true, features = [

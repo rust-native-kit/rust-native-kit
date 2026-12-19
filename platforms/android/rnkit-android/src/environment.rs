@@ -4,9 +4,13 @@ use rnkit_android_sdk::{
     Env, Global, ListenerScope, Reference,
     android::{
         animation::{ValueAnimator, ValueAnimator_DurationScaleChangeListener as Duration},
-        app::{UiModeManager, UiModeManager_ContrastChangeListener as Contrast},
+        app::{
+            Activity, Application_ActivityLifecycleCallbacks as Lifecycle,
+            Application_ActivityLifecycleCallbacks_Impl as Lifecycle_Impl, UiModeManager,
+            UiModeManager_ContrastChangeListener as Contrast,
+        },
         content::{ComponentCallbacks, ComponentCallbacks_Impl, Context, res::Configuration},
-        os::Build_VERSION,
+        os::{Build_VERSION, Bundle},
         view::{
             View, View_OnLayoutChangeListener as Layout, WindowInsets_Type as Insets,
             accessibility::{
@@ -19,15 +23,19 @@ use rnkit_android_sdk::{
     attach,
 };
 use rnkit_layout::{
-    Appearance, ColorScheme, SafeArea, WindowMetrics, WindowReport, WindowSize, WindowSource,
+    Appearance, ColorScheme, Locale, SafeArea, WindowMetrics, WindowReport, WindowSize,
+    WindowSource,
 };
-use std::rc::Rc;
+use std::{cell::Cell, rc::Rc};
 
 struct Sample {
     root: Global<FrameLayout>,
     sdk: i32,
     mode: Option<Global<UiModeManager>>,
     accessibility: Option<Global<AccessibilityManager>>,
+    /// The activity of this window, and whether it is the one in front.
+    activity: Option<Global<Activity>>,
+    active: Cell<bool>,
     send: WindowReport,
 }
 impl Sample {
@@ -104,8 +112,56 @@ impl Sample {
             },
             right_to_left: root.get_layout_direction() == View::LAYOUT_DIRECTION_RTL,
             reduce_motion: self.sdk >= 26 && !ValueAnimator::are_animators_enabled(env),
+            active: self.active.get(),
+            // The languages of the person in their order, with commas.
+            locale: Locale::new(
+                config
+                    .get_locales()
+                    .to_language_tags()
+                    .to_string()
+                    .split(',')
+                    .next()
+                    .unwrap_or_default(),
+            ),
         });
     }
+}
+
+/// The activity comes to the front and leaves it. Another activity of the
+/// same app, such as a picker, covers this one too.
+struct Front(Rc<Sample>);
+impl Front {
+    fn set(&self, this: &Lifecycle, activity: &Activity, active: bool) {
+        let sample = &self.0;
+        let env = this.env();
+        if sample
+            .activity
+            .as_ref()
+            .is_some_and(|own| own.get(env).equals(activity))
+            && sample.active.replace(active) != active
+        {
+            sample.publish(env);
+        }
+    }
+}
+impl Lifecycle_Impl for Front {
+    fn on_activity_created<'a>(&self, _: &'a Lifecycle, _: &'a Activity, _: Option<&'a Bundle>) {}
+    fn on_activity_destroyed<'a>(&self, _: &'a Lifecycle, _: &'a Activity) {}
+    fn on_activity_paused<'a>(&self, this: &'a Lifecycle, activity: &'a Activity) {
+        self.set(this, activity, false);
+    }
+    fn on_activity_resumed<'a>(&self, this: &'a Lifecycle, activity: &'a Activity) {
+        self.set(this, activity, true);
+    }
+    fn on_activity_save_instance_state<'a>(
+        &self,
+        _: &'a Lifecycle,
+        _: &'a Activity,
+        _: &'a Bundle,
+    ) {
+    }
+    fn on_activity_started<'a>(&self, _: &'a Lifecycle, _: &'a Activity) {}
+    fn on_activity_stopped<'a>(&self, _: &'a Lifecycle, _: &'a Activity) {}
 }
 
 struct Changes(Rc<Sample>);
@@ -120,6 +176,7 @@ struct Watch {
     sample: Rc<Sample>,
     layout: Global<Layout>,
     changes: Global<ComponentCallbacks>,
+    front: Option<Global<Lifecycle>>,
     timing: Option<Global<Duration>>,
     contrast: Option<Global<Contrast>>,
     text: Option<Global<TextContrast>>,
@@ -143,17 +200,25 @@ impl Watch {
         } else {
             None
         };
+        let activity = root
+            .get(env)
+            .get_context()
+            .and_then(|context| context.as_any().cast::<Activity>())
+            .map(Reference::global);
         let sample = Rc::new(Sample {
             root,
             sdk,
             mode,
             accessibility,
+            activity,
+            // A window is made while its activity comes to the front.
+            active: Cell::new(true),
             send,
         });
         let view = sample.root.get(env);
         let context = view.get_context().expect("activity context");
         let callbacks = ListenerScope::default();
-        let (layout, changes, timing, contrast, text) = callbacks.install(|| {
+        let (layout, changes, front, timing, contrast, text) = callbacks.install(|| {
             let follow = sample.clone();
             let layout = Layout::from_fn_local(env, move |this, _, _, _, _, _, _, _, _, _| {
                 follow.publish(this.env())
@@ -161,6 +226,14 @@ impl Watch {
             view.add_on_layout_change_listener(layout);
             let changes = ComponentCallbacks::implement_local(env, Changes(sample.clone()));
             context.register_component_callbacks(changes);
+            let front = sample.activity.as_ref().and_then(|activity| {
+                let front = Lifecycle::implement_local(env, Front(sample.clone()));
+                activity
+                    .get(env)
+                    .get_application()?
+                    .register_activity_lifecycle_callbacks(front);
+                Some(front.global())
+            });
             let timing = if sdk >= 33 {
                 let follow = sample.clone();
                 let timing =
@@ -188,13 +261,21 @@ impl Watch {
                     .add_high_contrast_text_state_change_listener(executor, listener);
                 Some(listener.global())
             });
-            (layout.global(), changes.global(), timing, contrast, text)
+            (
+                layout.global(),
+                changes.global(),
+                front,
+                timing,
+                contrast,
+                text,
+            )
         });
         sample.publish(env);
         Self {
             sample,
             layout,
             changes,
+            front,
             timing,
             contrast,
             text,
@@ -210,6 +291,11 @@ impl Drop for Watch {
             root.remove_on_layout_change_listener(self.layout.get(env));
             if let Some(ctx) = root.get_context() {
                 ctx.unregister_component_callbacks(self.changes.get(env));
+            }
+            if let (Some(activity), Some(front)) = (&self.sample.activity, &self.front)
+                && let Some(application) = activity.get(env).get_application()
+            {
+                application.unregister_activity_lifecycle_callbacks(front.get(env));
             }
             if let Some(timing) = &self.timing {
                 let _ =

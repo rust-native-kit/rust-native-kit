@@ -1,5 +1,7 @@
 //! Main-thread subscription to the native window, independent of its visible screen.
-use rnkit_layout::{Appearance, ColorScheme, SafeArea, WindowMetrics, WindowReport, WindowSize};
+use rnkit_layout::{
+    Appearance, ColorScheme, Locale, SafeArea, WindowMetrics, WindowReport, WindowSize,
+};
 use rnkit_platform::Registry;
 use std::ffi::c_void;
 
@@ -8,6 +10,14 @@ thread_local! {static WATCHERS:Registry<WindowReport>=Registry::default();}
 unsafe extern "C" {
     fn rnkit_window_watch(root: *mut c_void, token: u64, report: Report) -> *mut c_void;
     fn rnkit_window_unwatch(raw: *mut c_void);
+    fn rnkit_locale(out: *mut u8, capacity: usize) -> usize;
+}
+/// The first of the languages that the person chose, in their order.
+fn locale() -> Locale {
+    let mut name = [0u8; 64];
+    // SAFETY: Swift writes at most the given count of bytes and returns it.
+    let len = unsafe { rnkit_locale(name.as_mut_ptr(), name.len()) }.min(name.len());
+    Locale::new(std::str::from_utf8(&name[..len]).unwrap_or_default())
 }
 extern "C" fn report(
     token: u64,
@@ -42,6 +52,8 @@ extern "C" fn report(
             },
             right_to_left: flags & 4 != 0,
             reduce_motion: flags & 8 != 0,
+            active: flags & 16 != 0,
+            locale: locale(),
         });
     }
 }

@@ -366,6 +366,6 @@ impl WindowsScroll {
 
 mod window;
 pub use window::{
-    Appearance, ColorScheme, FoldPosture, FoldReport, SafeArea, WidthClass, WindowFold,
+    Appearance, ColorScheme, FoldPosture, FoldReport, Locale, SafeArea, WidthClass, WindowFold,
     WindowMetrics, WindowReport, WindowSize, WindowSource,
 };

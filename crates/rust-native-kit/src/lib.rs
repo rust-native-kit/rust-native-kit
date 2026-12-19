@@ -131,7 +131,7 @@ pub use rnkit_layout::{
     WindowsScroll,
 };
 pub use rnkit_layout::{
-    Appearance, ColorScheme, FoldPosture, FoldReport, SafeArea, WidthClass, WindowFold,
+    Appearance, ColorScheme, FoldPosture, FoldReport, Locale, SafeArea, WidthClass, WindowFold,
     WindowMetrics, WindowOptions, WindowReport, WindowSize, WindowSource,
 };
 pub use rnkit_layout::{LIVE_SIZING, Position as Align};
@@ -324,8 +324,9 @@ pub mod prelude {
         ViewHandle, animatable, animate, timer,
     };
     pub use crate::{
-        Appearance, Axis, ColorScheme, ColorToken, Conditional, Environment, FoldPosture, Region,
-        SafeArea, Theme, Token, WidthClass, WindowFold, WindowSize, environment, keyed, when,
+        Appearance, Axis, ColorScheme, ColorToken, Conditional, Environment, FoldPosture, Locale,
+        Region, SafeArea, Theme, Token, WidthClass, WindowFold, WindowSize, environment, keyed,
+        when,
     };
     #[cfg(not(rnkit_vm_guest))]
     pub use crate::{AsyncAction, AsyncState, Resource, async_action, resource};

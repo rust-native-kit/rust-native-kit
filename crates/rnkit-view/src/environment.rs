@@ -1,7 +1,7 @@
 //! One lazy source per window, also shared by embedded native list rows.
 use crate::{IntoColor, IntoRadius, Prop};
 use rnkit_layout::{
-    Appearance, ColorScheme, SafeArea, WidthClass, WindowFold, WindowMetrics, WindowSize,
+    Appearance, ColorScheme, Locale, SafeArea, WidthClass, WindowFold, WindowMetrics, WindowSize,
     WindowSource,
 };
 use rnkit_reactive::{Model, ModelScope, State, model, state};
@@ -25,6 +25,8 @@ pub struct Environment {
     appearance: State<Appearance>,
     rtl: State<bool>,
     reduce_motion: State<bool>,
+    active: State<bool>,
+    locale: State<Locale>,
 }
 
 impl Model for Environment {
@@ -40,6 +42,8 @@ impl Model for Environment {
             appearance: state(Appearance::default),
             rtl: state(|| false),
             reduce_motion: state(|| false),
+            active: state(|| true),
+            locale: state(Locale::default),
         };
         if let Some(context) = ModelScope::provided::<WindowContext>() {
             #[cfg(feature = "embedded")]
@@ -116,6 +120,17 @@ impl Environment {
     pub fn reduce_motion(self) -> bool {
         self.reduce_motion.get()
     }
+    /// Whether the app is in front, where the person can use it. It turns
+    /// false when another app covers it, the screen locks, the window loses
+    /// its place in front or the page of a browser is hidden.
+    pub fn active(self) -> bool {
+        self.active.get()
+    }
+    /// The first language of the person. `locale().language()` is `ko` and
+    /// `locale().tag()` is `ko-KR`.
+    pub fn locale(self) -> Locale {
+        self.locale.get()
+    }
 
     fn apply(self, old: WindowMetrics, new: WindowMetrics) {
         if old.size.width != new.size.width {
@@ -144,6 +159,12 @@ impl Environment {
         }
         if old.right_to_left != new.right_to_left {
             self.rtl.set(new.right_to_left);
+        }
+        if old.active != new.active {
+            self.active.set(new.active);
+        }
+        if old.locale != new.locale {
+            self.locale.set(new.locale);
         }
     }
 }

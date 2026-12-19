@@ -2,7 +2,7 @@
 //! system thread. Marshal those updates to the panel's own DispatcherQueue.
 use crate::Local;
 use rnkit_layout::{
-    Appearance, ColorScheme, WindowMetrics, WindowReport, WindowSize, WindowSource,
+    Appearance, ColorScheme, Locale, WindowMetrics, WindowReport, WindowSize, WindowSource,
 };
 use rnkit_windows_sdk::Microsoft::UI::{
     Dispatching::DispatcherQueueHandler,
@@ -18,9 +18,136 @@ use std::{
 };
 use windows::{
     Foundation::TypedEventHandler,
+    System::UserProfile::GlobalizationPreferences,
     UI::ViewManagement::{AccessibilitySettings, UISettings},
 };
 use windows_core::EventRevoker;
+
+/// Whether a window of this app is the one in front. The host owns its
+/// windows, so ask the system which window is in front and whose it is.
+mod front {
+    use super::Monitor;
+    use std::{
+        cell::{Cell, RefCell},
+        ffi::c_void,
+        rc::{Rc, Weak},
+    };
+
+    type Changed = unsafe extern "system" fn(*mut c_void, u32, *mut c_void, i32, i32, u32, u32);
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn SetWinEventHook(
+            first: u32,
+            last: u32,
+            module: *mut c_void,
+            changed: Changed,
+            process: u32,
+            thread: u32,
+            flags: u32,
+        ) -> *mut c_void;
+        fn UnhookWinEvent(hook: *mut c_void) -> i32;
+        fn GetForegroundWindow() -> *mut c_void;
+        fn GetWindowThreadProcessId(window: *mut c_void, process: *mut u32) -> u32;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentProcessId() -> u32;
+    }
+    /// EVENT_SYSTEM_FOREGROUND: a window asked for the front. The system
+    /// tells this also about a window that it then keeps behind.
+    const FOREGROUND: u32 = 3;
+
+    thread_local! {
+        // An app starts while it comes to the front. It is in front until
+        // the system names a window of another app.
+        static ACTIVE: Cell<bool> = const { Cell::new(true) };
+        static WATCHING: RefCell<Vec<Weak<Monitor>>> = const { RefCell::new(Vec::new()) };
+        static AGAIN: Cell<Option<crate::pointer::Timer>> = const { Cell::new(None) };
+    }
+    pub(super) fn active() -> bool {
+        ACTIVE.get()
+    }
+
+    /// Ask the system which window is in front, and tell the screens if
+    /// that changed. `settled` is false right after a change, while there
+    /// can be no window in front for a moment.
+    fn look(settled: bool) {
+        let mut process = 0;
+        // SAFETY: These take no memory of ours but the place of the number.
+        let ours = unsafe {
+            let window = GetForegroundWindow();
+            if window.is_null() && !settled {
+                return;
+            }
+            !window.is_null() && {
+                GetWindowThreadProcessId(window, &mut process);
+                process == GetCurrentProcessId()
+            }
+        };
+        if ACTIVE.replace(ours) != ours {
+            let all = WATCHING.with_borrow(|all| all.clone());
+            for monitor in all.iter().filter_map(Weak::upgrade) {
+                monitor.refresh();
+            }
+        }
+    }
+
+    // The system calls this on the thread that asked, between its messages.
+    // It can come before the front has changed, so look once more after it.
+    unsafe extern "system" fn changed(
+        _: *mut c_void,
+        _: u32,
+        _: *mut c_void,
+        _: i32,
+        _: i32,
+        _: u32,
+        _: u32,
+    ) {
+        look(false);
+        AGAIN.set(crate::pointer::Timer::once(300, || look(true)).ok());
+    }
+
+    pub(super) struct Hook(*mut c_void);
+    impl Hook {
+        pub(super) fn new(monitor: &Rc<Monitor>) -> Self {
+            WATCHING.with_borrow_mut(|all| {
+                all.retain(|old| old.strong_count() > 0);
+                all.push(Rc::downgrade(monitor));
+            });
+            // SAFETY: The function lives as long as the program. Without a
+            // module the system calls it in this process, on this thread.
+            Self(unsafe {
+                SetWinEventHook(
+                    FOREGROUND,
+                    FOREGROUND,
+                    std::ptr::null_mut(),
+                    changed,
+                    0,
+                    0,
+                    0,
+                )
+            })
+        }
+    }
+    impl Drop for Hook {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                // SAFETY: This hook was set on this thread and is removed once.
+                unsafe { UnhookWinEvent(self.0) };
+            }
+        }
+    }
+}
+
+/// The first of the languages that the person chose, in their order.
+fn locale() -> Locale {
+    GlobalizationPreferences::Languages()
+        .and_then(|all| all.GetAt(0))
+        .map_or_else(
+            |_| Locale::default(),
+            |name| Locale::new(&name.to_string_lossy()),
+        )
+}
 
 struct Monitor {
     panel: Panel,
@@ -76,6 +203,8 @@ impl Monitor {
             },
             right_to_left: panel.FlowDirection().ok() == Some(FlowDirection::RightToLeft),
             reduce_motion,
+            active: front::active(),
+            locale: locale(),
             ..Default::default()
         });
     }
@@ -108,6 +237,7 @@ impl Monitor {
 struct Watch {
     events: Vec<EventRevoker>,
     remove: Vec<Box<dyn FnOnce()>>,
+    _front: front::Hook,
     _monitor: Rc<Monitor>,
 }
 impl Drop for Watch {
@@ -176,10 +306,12 @@ impl Watch {
         );
         watch!(m.ui, TextScaleFactorChanged, RemoveTextScaleFactorChanged);
         watch!(m.access, HighContrastChanged, RemoveHighContrastChanged);
+        let front = front::Hook::new(&m);
         m.refresh();
         Self {
             events,
             remove,
+            _front: front,
             _monitor: m,
         }
     }

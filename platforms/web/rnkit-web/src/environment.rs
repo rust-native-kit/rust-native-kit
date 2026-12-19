@@ -1,6 +1,8 @@
 //! Observe the host window, independent of the content size of the rendered controls.
 use super::*;
-use rnkit_layout::{Appearance, ColorScheme, SafeArea, WindowMetrics, WindowReport, WindowSize};
+use rnkit_layout::{
+    Appearance, ColorScheme, Locale, SafeArea, WindowMetrics, WindowReport, WindowSize,
+};
 use web_sys::{MediaQueryList, MutationObserver, MutationObserverInit, Window};
 
 struct Queries {
@@ -78,6 +80,15 @@ impl Sample {
             },
             reduce_motion: matches(&q.motion),
             right_to_left: read(&style(&self.root), "direction") == "rtl",
+            // A page in a tab behind another, or in a minimized window.
+            active: self.window.document().is_none_or(|document| {
+                document.visibility_state() == web_sys::VisibilityState::Visible
+            }),
+            locale: self
+                .window
+                .navigator()
+                .language()
+                .map_or_else(Locale::default, |name| Locale::new(&name)),
         });
     }
 }
@@ -116,6 +127,12 @@ impl Watch {
         let _ = sample
             .window
             .add_event_listener_with_callback("resize", listener);
+        let _ = sample
+            .window
+            .add_event_listener_with_callback("languagechange", listener);
+        if let Some(document) = sample.window.document() {
+            let _ = document.add_event_listener_with_callback("visibilitychange", listener);
+        }
         for query in sample.queries.list() {
             let _ = query.add_event_listener_with_callback("change", listener);
         }
@@ -151,9 +168,11 @@ impl Drop for Watch {
         for query in self.sample.queries.list() {
             let _ = query.remove_event_listener_with_callback("change", listener);
         }
-        let _ = self
-            .sample
-            .window
-            .remove_event_listener_with_callback("resize", listener);
+        let window = &self.sample.window;
+        let _ = window.remove_event_listener_with_callback("resize", listener);
+        let _ = window.remove_event_listener_with_callback("languagechange", listener);
+        if let Some(document) = window.document() {
+            let _ = document.remove_event_listener_with_callback("visibilitychange", listener);
+        }
     }
 }

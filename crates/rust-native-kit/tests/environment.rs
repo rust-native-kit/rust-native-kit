@@ -394,3 +394,73 @@ fn replacing_activity_discards_the_previous_hinge_and_ignores_late_reports() {
     assert!(windows.flush(key).unwrap().is_empty());
     windows.close(key);
 }
+
+#[screen]
+fn status() -> impl View {
+    let e = environment();
+    col! {
+        text(move || if e.active() { "in front" } else { "behind" }),
+        text(move || format!("{} of {}", e.locale().language(), e.locale())),
+    }
+}
+
+#[test]
+fn a_screen_follows_whether_the_app_is_in_front_and_the_language() {
+    let mock = Mock::default();
+    let mut ui = ui();
+    ui.mount_in(status(), Some(mock.source(metrics(430., false))));
+    assert_eq!(ui.renderer().labels(), ["in front", "en of en"]);
+    ui.take_stats();
+    mock.send(
+        0,
+        WindowMetrics {
+            active: false,
+            ..metrics(430., false)
+        },
+    );
+    ui.flush();
+    assert_eq!(ui.renderer().labels(), ["behind", "en of en"]);
+    // Only the text that reads the changed value is calculated again.
+    assert_eq!(ui.take_stats().calculations, 1);
+    mock.send(
+        0,
+        WindowMetrics {
+            locale: Locale::new("ko_KR.UTF-8"),
+            ..metrics(430., false)
+        },
+    );
+    ui.flush();
+    assert_eq!(ui.renderer().labels(), ["in front", "ko of ko-KR"]);
+}
+
+#[test]
+fn a_locale_takes_the_names_that_systems_give() {
+    for (name, tag, language, region) in [
+        ("ko-KR", "ko-KR", "ko", Some("KR")),
+        ("ko_KR", "ko-KR", "ko", Some("KR")),
+        ("en_US.UTF-8", "en-US", "en", Some("US")),
+        ("zh-hant-tw", "zh-Hant-TW", "zh", Some("TW")),
+        ("es-419", "es-419", "es", Some("419")),
+        ("sr_RS@latin", "sr-RS", "sr", Some("RS")),
+        ("FR", "fr", "fr", None),
+        ("fil-PH", "fil-PH", "fil", Some("PH")),
+        ("C", "en", "en", None),
+        ("", "en", "en", None),
+        ("한국어", "en", "en", None),
+        ("ar-EG-u-nu-latn", "ar-EG", "ar", Some("EG")),
+        (
+            "de-DE-1996-and-a-very-long-variant",
+            "de-DE-1996-and",
+            "de",
+            Some("DE"),
+        ),
+    ] {
+        let locale = Locale::new(name);
+        assert_eq!(
+            (locale.tag(), locale.language(), locale.region()),
+            (tag, language, region),
+            "{name}"
+        );
+    }
+    assert_eq!(Locale::default().to_string(), "en");
+}
