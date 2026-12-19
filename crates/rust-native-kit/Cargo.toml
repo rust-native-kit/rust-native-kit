@@ -74,6 +74,21 @@ rnkit-windows.workspace = true
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 rnkit-ota = { workspace=true, optional=true, features=["automatic"] }
 
+# Cargo writes into the lock file of an app only what the features named in
+# the app reach. `rnkit` turns more of them on from the command line: hot
+# reload, updates, the canvas and what Cargo.toml asks for. Cargo would then
+# choose these crates on every build from its cached index, and fail after
+# `rnkit upgrade` when that cache is older than the release. A dependency for
+# a target that never exists puts them in every lock file, where an upgrade
+# moves them with the kit. It builds nothing.
+[target.'cfg(any())'.dependencies]
+rnkit-vm-embedded = { workspace = true, features = ["dev"] }
+rnkit-ota = { workspace = true, features = ["automatic"] }
+rnkit-canvas.workspace = true
+rnkit-swift-sdk.workspace = true
+rnkit-android-libraries.workspace = true
+rnkit-live-syntax.workspace = true
+
 [features]
 ota = ["dep:rnkit-ota","rnkit-android/ota"]
 guest-live = ["dep:rnkit-live", "rnkit-macros/live", "rnkit-runtime/live"]

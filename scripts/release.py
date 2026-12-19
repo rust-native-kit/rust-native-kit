@@ -221,6 +221,12 @@ def verify(archives, working, targets, optimized):
             check(actual.samefile(working / paths[name]), f"{name} came from {actual}")
     check({LIB, "rnkit-android", "rnkit-ios", "rnkit-macos", "rnkit-web", "rnkit-windows"} <= selected,
           "The generated app does not reach all five adapters")
+    # `rnkit` turns on features that the app does not name. What they reach
+    # must be in the lock file too: Cargo otherwise picks those packages again
+    # on every build from its cached index, and an upgrade breaks the build.
+    apart = {CLI, "rnkit-api", "rnkit-build", "rnkit-codegen", "rnkit-dev", "rnkit-ui-test", "rnkit-web-sdk"}
+    unlocked = sorted(set(paths) - selected - apart)
+    check(not unlocked, f"The lock file of a new app lacks {', '.join(unlocked)}")
     print(f"The app resolved {len(selected)} SDK packages using only the unpacked sources.", flush=True)
     subprocess.run([exe, "test", "--locked"], cwd=app, check=True)
     for target in targets:

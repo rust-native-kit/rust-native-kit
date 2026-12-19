@@ -3,6 +3,19 @@
 All notable changes to Rust Native Kit are listed here. Every package of the
 kit shares one version and is released together.
 
+## 0.1.2 - 2026-12-19
+
+### Fixed
+
+- `rnkit dev` after `rnkit upgrade`: an app that had used hot reload could not
+  build it again after moving to a new release, because Cargo chose the hot
+  reload packages from an index it had cached before that release. The lock
+  file of an app now holds every package of the kit that `rnkit` can turn on,
+  so an upgrade moves them together. This also covers the canvas, updates over
+  the air, the Swift SDK and the Android libraries.
+  The lock file of a new app lists about 50 more packages for it. A build
+  compiles the same ones as before.
+
 ## 0.1.1 - 2026-12-19
 
 ### Fixed
