@@ -23,6 +23,11 @@ release.
 - `scroll_view(...).refresh(refreshing, load)`: pull the content down to
   load it again. iOS only for now.
 
+### Documentation
+
+- [Make a part of your own](docs/guide/parts.md), with a complete package
+  as an example: `examples/rating`.
+
 ### Fixed
 
 - Hot reload takes an app that uses `task`, `sleep`, `resource`,

@@ -147,7 +147,8 @@ export default defineConfig({
           { text: 'Fonts', link: '/guide/fonts' },
           { text: 'Navigation', link: '/guide/navigation' },
           { text: 'Dialogs and sheets', link: '/guide/dialogs' },
-          { text: 'Themes and window size', link: '/guide/themes' }
+          { text: 'Themes and window size', link: '/guide/themes' },
+          { text: 'Make a part of your own', link: '/guide/parts' }
         ]
       },
       {

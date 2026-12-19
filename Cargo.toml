@@ -18,6 +18,7 @@ members = [
     "examples/counter",
     "examples/counter/hosts/native",
     "examples/counter/hosts/web",
+    "examples/rating",
     "tools/*",
 ]
 

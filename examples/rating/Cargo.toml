@@ -1,0 +1,20 @@
+[package]
+name = "rnkit-example-rating"
+description = "An example of a part that a package brings to an app: a row of stars"
+version = "0.0.0"
+edition.workspace = true
+publish = false
+license.workspace = true
+
+# An app that depends on this package bundles these by itself.
+[package.metadata.rnkit]
+images = ["assets/star.png", "assets/star-outline.png"]
+
+[lints]
+workspace = true
+
+[dependencies]
+rust-native-kit.workspace = true
+
+[dev-dependencies]
+rnkit-test.workspace = true

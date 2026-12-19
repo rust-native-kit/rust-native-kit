@@ -3013,6 +3013,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rnkit-example-rating"
+version = "0.0.0"
+dependencies = [
+ "rnkit-test",
+ "rust-native-kit",
+]
+
+[[package]]
 name = "rnkit-gesture"
 version = "0.1.3"
 dependencies = [
