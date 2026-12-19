@@ -119,6 +119,17 @@ pub fn perform(request: Request, reply: Reply) {
         Request::Authenticate(reason) => (19, reason, none(), 0),
         Request::Appearance { dark } => (21, none(), none(), dark.into()),
         Request::Haptic { selection } => (20, none(), none(), selection.into()),
+        // 0 follows the window, 1 is light letters and 2 dark. 4 hides the bar.
+        Request::StatusBar { light, hidden } => (
+            22,
+            none(),
+            none(),
+            match light {
+                None => 0,
+                Some(true) => 1,
+                Some(false) => 2,
+            } + 4 * i64::from(hidden),
+        ),
     };
     let token = NEXT.replace(NEXT.get() + 1);
     WAITING.with_borrow_mut(|all| all.insert(token, reply));

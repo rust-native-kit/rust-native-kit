@@ -88,6 +88,7 @@ private final class Device: NSObject {
         #endif
         #if os(iOS)
         case 20: pressFeedback(n == 1); send(token, .done)
+        case 22: send(token, statusBar(Int(n)) ? .done : .unsupported)
         #endif
         #if os(macOS)
         case 21: NSApp.appearance = NSAppearance(named: n == 1 ? .darkAqua : .aqua); send(token, .done)
@@ -356,7 +357,48 @@ private final class MenuTarget: NSObject {
     }
 }
 #else
+// What the status bar shows. The controller at the root of the window
+// answers the system with these.
+private var barStyle = UIStatusBarStyle.default
+private var barHidden = false
+
 extension Device {
+    /// The host owns the controller at the root, and only that controller
+    /// can tell the system how the bar looks. Give the object a class made
+    /// here, below its own, that answers with the values above. Key-value
+    /// observing changes the class of an object the same way.
+    private func statusBar(_ code: Int) -> Bool {
+        guard let root = window?.rootViewController, let base = object_getClass(root) else { return false }
+        barStyle = code & 3 == 1 ? .lightContent : code & 3 == 2 ? .darkContent : .default
+        barHidden = code & 4 != 0
+        let mark = "RNKitStatusBar_"
+        let name = NSStringFromClass(base)
+        if !name.hasPrefix(mark) {
+            guard !name.hasPrefix("NSKVONotifying_") else { return false }
+            var made: AnyClass? = objc_lookUpClass(mark + name)
+            if made == nil, let pair = objc_allocateClassPair(base, mark + name, 0) {
+                let style: @convention(block) (AnyObject) -> Int = { _ in barStyle.rawValue }
+                let hidden: @convention(block) (AnyObject) -> Bool = { _ in barHidden }
+                // A child of the root would decide instead of it.
+                let nobody: @convention(block) (AnyObject) -> AnyObject? = { _ in nil }
+                for (selector, block) in [
+                    (#selector(getter: UIViewController.preferredStatusBarStyle), style as Any),
+                    (#selector(getter: UIViewController.prefersStatusBarHidden), hidden as Any),
+                    (#selector(getter: UIViewController.childForStatusBarStyle), nobody as Any),
+                    (#selector(getter: UIViewController.childForStatusBarHidden), nobody as Any),
+                ] {
+                    guard let method = class_getInstanceMethod(UIViewController.self, selector) else { return false }
+                    class_addMethod(pair, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
+                }
+                objc_registerClassPair(pair)
+                made = pair
+            }
+            guard let made else { return false }
+            object_setClass(root, made)
+        }
+        UIView.animate(withDuration: 0.2) { root.setNeedsStatusBarAppearanceUpdate() }
+        return true
+    }
     private var window: UIWindow? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let windows = (scenes.first { $0.activationState == .foregroundActive } ?? scenes.first)?.windows

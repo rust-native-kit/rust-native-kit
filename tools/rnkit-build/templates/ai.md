@@ -77,6 +77,7 @@ Finish a `with` before you write the same state.
 - Nothing is drawn unless you set it. `.background(color)`, `.foreground(color)`, `.border(1, color)`, `.radius(12)`, `.elevation(4)`, `.gradient(...)`, `.clip()`.
 - `Color::rgb(40, 84, 220)`, `Color::WHITE`. A color that follows light and dark: `Token::new(light, dark)`.
 - `environment()` in a screen gives `width()`, `compact()`, `dark()`, `safe_area()`, `active()` (the app is in front) and `locale()` (`.language()` is `ko`, `.tag()` is `ko-KR`). Read them inside a property closure or an `effect`.
+- `StatusBar::new().light().apply()` gives the bar at the top of a phone light letters, `.dark()` dark ones, `.hidden()` hides it and `StatusBar::new().apply()` follows the appearance again.
 - Text: `.font_size(17)`, `.bold()`, `.lines(0)`, `.line_height(24)`, `.letter_spacing(0.5)`. `.font("Pretendard")` names a family: list its `.ttf` or `.otf` files under `fonts` in `[package.metadata.rnkit.app]` in Cargo.toml, or name a font of the system. A text has no padding, background or corners of its own. Put it in a stack: `col! { text("New") }.padding(8).background(color).radius(8)`.
 - Keep colors and sizes of the app in one file, such as `src/theme.rs`.
 

@@ -101,6 +101,12 @@ pub enum Request {
     Haptic {
         selection: bool,
     },
+    /// The bar at the top of a phone. Its letters are light, dark or, with
+    /// no choice, what the appearance of the window asks for.
+    StatusBar {
+        light: Option<bool>,
+        hidden: bool,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]

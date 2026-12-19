@@ -29,3 +29,34 @@ fn a_text_names_its_family_line_height_and_letter_space() {
     let face = order.iter().position(|&code| code == 35).unwrap();
     assert!(style < face);
 }
+
+#[test]
+fn a_status_bar_asks_the_device_for_its_letters() {
+    use rnkit_platform::device::{Request, Response, install};
+    use std::cell::RefCell;
+    thread_local! { static ASKED: RefCell<Vec<Request>> = const { RefCell::new(Vec::new()) }; }
+    install(|request, reply| {
+        ASKED.with_borrow_mut(|all| all.push(request));
+        reply(Response::Done);
+    });
+    StatusBar::new().light().apply();
+    StatusBar::new().dark().hidden().apply();
+    StatusBar::new().apply();
+    assert_eq!(
+        ASKED.take(),
+        [
+            Request::StatusBar {
+                light: Some(true),
+                hidden: false
+            },
+            Request::StatusBar {
+                light: Some(false),
+                hidden: true
+            },
+            Request::StatusBar {
+                light: None,
+                hidden: false
+            },
+        ]
+    );
+}

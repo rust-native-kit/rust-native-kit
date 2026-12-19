@@ -16,6 +16,8 @@ release.
 - `.line_height(points)` and `.letter_spacing(points)` on a text.
 - `environment().active()` tells whether the app is in front, and
   `environment().locale()` the first language of the person.
+- `StatusBar`: light or dark letters in the bar at the top of a phone, or
+  no bar.
 
 ### Fixed
 

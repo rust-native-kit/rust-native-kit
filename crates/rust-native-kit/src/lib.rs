@@ -297,8 +297,10 @@ pub use rnkit_view::Attributes;
 pub use toast::{ToastMotion, Toaster, toaster};
 mod bars;
 mod haptic;
+mod status_bar;
 pub use bars::{BarIcon, TabItem, TabScaffold, press_feedback, tab_scaffold};
 pub use haptic::Haptic;
+pub use status_bar::StatusBar;
 
 pub mod prelude {
     pub use crate::PointerKind::{Mouse, Pen, Touch};
@@ -330,7 +332,9 @@ pub mod prelude {
     };
     #[cfg(not(rnkit_vm_guest))]
     pub use crate::{AsyncAction, AsyncState, Resource, async_action, resource};
-    pub use crate::{BarIcon, Haptic, TabItem, TabScaffold, press_feedback, tab_scaffold};
+    pub use crate::{
+        BarIcon, Haptic, StatusBar, TabItem, TabScaffold, press_feedback, tab_scaffold,
+    };
     #[cfg(feature = "canvas")]
     pub use crate::{Canvas, Drawing, canvas};
     pub use crate::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};

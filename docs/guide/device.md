@@ -33,8 +33,31 @@ fn note() -> impl View {
 | `locate` | yes | yes | yes | yes | yes |
 | `authenticate` | yes | yes | yes | yes | no |
 | `Haptic` | yes | yes | no | no | no |
+| `StatusBar` | yes | yes | no | no | no |
 
 `Answer::Unsupported` means that the device or platform does not have the feature. `Answer::Denied` means that the person refused.
+
+## Status bar
+
+The bar of the system at the top of a phone shows the clock, the signal and the battery. Its letters follow the light or dark appearance. Choose them when the screen behind the bar has another color, or hide the bar for a picture or a video on the whole screen.
+
+```rust
+#[screen]
+fn photo() -> impl View {
+    on_appear(|| StatusBar::new().light().apply());
+    on_dispose(|| StatusBar::new().apply());
+    image("assets/night.jpg")
+}
+```
+
+| Call | The bar |
+| --- | --- |
+| `StatusBar::new().apply()` | follows the appearance |
+| `StatusBar::new().light().apply()` | light letters, for a dark screen |
+| `StatusBar::new().dark().apply()` | dark letters, for a light screen |
+| `StatusBar::new().hidden().apply()` | hidden |
+
+The bar keeps what was applied last on every screen. On Android a swipe from the top edge shows a hidden bar for a moment. A desktop and a browser have no such bar and ignore the call.
 
 ## Toasts of your own
 

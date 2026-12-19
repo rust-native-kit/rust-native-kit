@@ -206,7 +206,9 @@ pub(super) fn perform(request: Request, reply: Reply) {
             }
             reply(Response::Done);
         }
-        Request::Authenticate(_) | Request::Haptic { .. } => reply(Response::Unsupported),
+        Request::Authenticate(_) | Request::Haptic { .. } | Request::StatusBar { .. } => {
+            reply(Response::Unsupported)
+        }
     }
 }
 

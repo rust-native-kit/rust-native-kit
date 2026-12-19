@@ -11,12 +11,13 @@ use rnkit_android_sdk::{
         content::{
             ClipData, ClipboardManager, Context, DialogInterface, DialogInterface_OnCancelListener,
             DialogInterface_OnClickListener, Intent, SharedPreferences, pm::PackageManager,
+            res::Configuration,
         },
         graphics::{Bitmap, Bitmap_CompressFormat},
         location::{Location, LocationManager},
         net::Uri,
         os::Build_VERSION,
-        view::{Gravity, HapticFeedbackConstants, View},
+        view::{Gravity, HapticFeedbackConstants, View, WindowInsets_Type, WindowInsetsController},
         widget::{
             FrameLayout, PopupMenu, PopupMenu_OnDismissListener, PopupMenu_OnMenuItemClickListener,
             Toast,
@@ -430,6 +431,57 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
         ),
         Request::Appearance { dark } => {
             crate::typography::DARK.set(Some(dark));
+            answer(&reply, Response::Done);
+        }
+        Request::StatusBar { light, hidden } => {
+            let Some(window) = activity.and_then(|activity| activity.get_window()) else {
+                return answer(&reply, Response::Unsupported);
+            };
+            // Without a choice the letters follow the appearance: dark
+            // letters on a light screen. The app can have chosen one itself.
+            let dark_letters = !light.unwrap_or_else(|| {
+                crate::typography::DARK.get().unwrap_or_else(|| {
+                    context
+                        .get_resources()
+                        .and_then(|resources| resources.get_configuration())
+                        .is_some_and(|config| {
+                            config.ui_mode() & Configuration::UI_MODE_NIGHT_MASK
+                                == Configuration::UI_MODE_NIGHT_YES
+                        })
+                })
+            });
+            if Build_VERSION::sdk_int(env) >= 30 {
+                let Some(bars) = window.get_insets_controller() else {
+                    return answer(&reply, Response::Unsupported);
+                };
+                let letters = WindowInsetsController::APPEARANCE_LIGHT_STATUS_BARS;
+                bars.set_system_bars_appearance(if dark_letters { letters } else { 0 }, letters);
+                let bar = WindowInsets_Type::status_bars(env);
+                if hidden {
+                    // A swipe from the edge shows the bar for a moment.
+                    bars.set_system_bars_behavior(
+                        WindowInsetsController::BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE,
+                    );
+                    bars.hide(bar);
+                } else {
+                    bars.show(bar);
+                }
+            } else {
+                let view = window.get_decor_view();
+                #[allow(deprecated)] // The way before WindowInsetsController.
+                {
+                    let both =
+                        View::SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View::SYSTEM_UI_FLAG_FULLSCREEN;
+                    let mut flags = view.get_system_ui_visibility() & !both;
+                    if dark_letters {
+                        flags |= View::SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+                    }
+                    if hidden {
+                        flags |= View::SYSTEM_UI_FLAG_FULLSCREEN;
+                    }
+                    view.set_system_ui_visibility(flags);
+                }
+            }
             answer(&reply, Response::Done);
         }
         Request::Haptic { selection } => {
