@@ -12,6 +12,8 @@ Updates are off until you turn them on. They are experimental, so try a full upd
 | Handlers and the rest of your Rust code | Permissions, entitlements and the native project |
 | Navigation between screens | Native code and packages, and a new kit version |
 
+A [native function](/guide/native-functions) belongs to the store build. An update can call the ones that the app has, and an app refuses an update that needs one it does not have or one that changed.
+
 Updates work on iOS, Android, macOS and Windows. A website needs none: publish it again.
 
 The app from the store runs as machine code. An updated app runs the new screens in an interpreter, which is slower for heavy computation. Put the same fix in your next store build.

@@ -58,7 +58,9 @@ Raise the `1` when the meaning of the value changes. Running tasks, the focus of
 
 The code of your screens runs inside the open app after a save. It can use the views of the kit, state, navigation, `device`, and `task`, `sleep`, `resource` and `async_action`. During a dev session `compute` and a `#[worker]` run at once on the UI thread; the finished app gives that work to another thread.
 
-Code that needs the platform itself does not build for this: a view that you made from the classes of a platform, or a library that opens sockets or files. `rnkit dev` then prints what did not build, says `Using native dev`, and builds the native app again after each save. The app works the same, only slower to change.
+A library that opens sockets or files, or a database, does not run there. Put the code that uses it into a function marked [`#[native]`](/guide/native-functions). The function stays in the app as it was built, and your screens call it and still reload. A change to such a function builds the app again, and `rnkit dev` says so.
+
+A view that you made from the classes of a platform does not build for this yet. `rnkit dev` then says `Hot reload is off` with the reason, and builds the native app again after each save. The app works the same, only slower to change.
 
 ## Keys
 

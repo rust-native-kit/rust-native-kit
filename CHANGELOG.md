@@ -9,6 +9,19 @@ release.
 
 ### Added
 
+- `#[native]` marks a function that reaches the platform: a socket, a
+  file, a database, or a library that uses them. An app with such code
+  could not hot reload at all. Now its screens reload in place and call
+  the function, which stays machine code in the app. Plain and `async`
+  functions work, with arguments and a result that serde can write and
+  read. In a finished app the mark does nothing. A change to a native
+  function, to code beside it, or to a module that is kept out of the
+  screens builds the app again, and `rnkit dev` says so. See the new guide
+  "Native functions".
+- An update over the air can call the native functions of the app in the
+  store. `rnkit ota pack` lists them, and an app refuses an update that
+  asks for one it does not have or one that changed.
+
 - `spinner()`, the activity indicator of each platform.
 - Fonts of the app. List `.ttf` and `.otf` files as `fonts = [...]` in
   Cargo.toml and name the family: `text("Hello").font("Pretendard")`. The
@@ -26,6 +39,14 @@ release.
 
 ### Changed
 
+- The format between the screens and the app is 5. It had changed since
+  0.1.3 without a new number. An app built with 0.1.3 or older refuses an
+  update that was made with this kit, and needs a new store build first.
+- `rnkit dev` says why an app does not hot reload and what to do: it names
+  the package that cannot be compiled for the screens and the table of
+  Cargo.toml to move it to. Before, it said `Using native dev (the app does
+  not compile)` for every cause.
+
 - A released Android app writes what it prints to the system log under
   the tag `rnkit`, as a debug build does. Before, the message of a panic
   and the reason an update was left out were lost.
@@ -41,6 +62,10 @@ release.
   as an example: `examples/rating`.
 
 ### Fixed
+
+- `rnkit ota pack` signs an update with the format of the kit that the app
+  locked, and not with the one of the installed tool. The two can be
+  different releases, and every app would have refused such an update.
 
 - An update over the air is no longer lost when the app is closed early.
   Before, closing the app within ten seconds of any launch threw the

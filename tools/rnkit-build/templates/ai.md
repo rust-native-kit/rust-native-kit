@@ -165,6 +165,20 @@ The key of a row is a `u64` that stays with the item.
 
 Call `task(async move { ... })` in an event. It ends with its screen. `latest()` keeps only the newest request. Never block the UI thread. Move heavy work to a `#[worker]` function and `compute`.
 
+## Sockets, files, databases
+
+Screens reload inside an interpreter, which has none of these. Put such code into a function marked `#[native]`, in a file of its own such as `src/api.rs`. It may be `async`. Its arguments and result need serde's `Serialize` and `Deserialize`.
+
+```rust
+#[native]
+pub async fn load_profile(id: u64) -> Result<Profile, String> {
+    let reply = reqwest::get(format!("https://api.example.org/profiles/{id}")).await.map_err(|e| e.to_string())?;
+    reply.json().await.map_err(|e| e.to_string())
+}
+```
+
+A package that `rnkit dev` names as not compiling for hot reload goes below `[target.'cfg(not(target_arch = "wasm32"))'.dependencies]` in Cargo.toml, and is named only inside native functions.
+
 ## Tests
 
 ```rust

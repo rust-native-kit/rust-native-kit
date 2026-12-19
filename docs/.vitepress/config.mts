@@ -159,6 +159,7 @@ export default defineConfig({
           { text: 'Animation', link: '/guide/animation' },
           { text: 'Drawing', link: '/guide/drawing' },
           { text: 'Background work', link: '/guide/background' },
+          { text: 'Native functions', link: '/guide/native-functions' },
           { text: 'Accessibility', link: '/guide/accessibility' }
         ]
       },
