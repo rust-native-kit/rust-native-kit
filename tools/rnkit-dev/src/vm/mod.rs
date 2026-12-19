@@ -141,6 +141,8 @@ struct Guest {
     first: std::cell::Cell<bool>,
     /// The file that Cargo last reported for the app's library.
     library: std::cell::RefCell<Option<String>>,
+    /// The name of the app's own package.
+    package: std::cell::RefCell<String>,
 }
 
 impl Guest {
@@ -159,10 +161,12 @@ impl Guest {
             output: false,
             first: std::cell::Cell::new(true),
             library: std::cell::RefCell::default(),
+            package: std::cell::RefCell::default(),
         })
     }
 
     fn configure(&self, root: &Path, source: &Source, features: &[String]) -> Result<()> {
+        self.package.replace(source.package.clone());
         // The wrapper is a separate workspace. Never edit the application's
         // source, host, manifest or lockfile to add our cdylib entry point.
         let config = format!(
@@ -269,7 +273,9 @@ overflow-checks = true
         if edited && let Some(direct) = &direct {
             match direct.build(root, self.library.borrow().as_deref())? {
                 Outcome::Built(path) => return read(&path),
-                Outcome::Failed => anyhow::bail!("the app does not compile"),
+                Outcome::Failed(missing) => {
+                    return Err(Unreloadable::app(root, missing).into());
+                }
                 Outcome::Unsure => {}
             }
         }
@@ -329,7 +335,7 @@ overflow-checks = true
         if let Some(direct) = &direct {
             direct.watch(&mut cmd, root)?;
         }
-        let library = compile(&mut cmd, label, root)?;
+        let library = compile(&mut cmd, label, root, &self.package.borrow())?;
         *self.library.borrow_mut() = library;
         if let Some(direct) = &direct {
             direct.built(root, before);
@@ -406,9 +412,227 @@ fn read(wasm: &Path) -> Result<Vec<u8>> {
 
 const GUEST: &str = "rnkit_vm_guest";
 
+/// Why the screens of an app could not be compiled for the interpreter.
+#[derive(Debug)]
+pub(super) enum Unreloadable {
+    /// A package cannot be built for it, such as one with sockets or a C
+    /// library. `through` names the packages of the app's own Cargo.toml
+    /// that bring it in, when it is not one of them itself.
+    Package {
+        failed: String,
+        through: Vec<String>,
+    },
+    /// The compiler has printed what is wrong in the app itself. `kept_out`
+    /// names the packages that it missed because the app's Cargo.toml keeps
+    /// them out of the screens.
+    App { kept_out: Vec<String> },
+}
+impl std::fmt::Display for Unreloadable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Package { failed, through } if through.is_empty() => {
+                write!(f, "`{failed}` cannot be compiled for hot reload")
+            }
+            Self::Package { failed, through } => write!(
+                f,
+                "`{failed}`, which {} brings in, cannot be compiled for hot reload",
+                Self::listed(through)
+            ),
+            Self::App { .. } => f.write_str("the app does not compile"),
+        }
+    }
+}
+impl std::error::Error for Unreloadable {}
+impl Unreloadable {
+    /// `missing` are the crates that the compiler did not find. Those that
+    /// the app's Cargo.toml names for some targets only are kept out of the
+    /// screens on purpose.
+    fn app(root: &Path, mut missing: Vec<String>) -> Self {
+        let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
+        missing.sort();
+        missing.dedup();
+        missing.retain(|name| for_some_targets(&manifest, name));
+        Self::App { kept_out: missing }
+    }
+    /// What a screen did, when the cause is known: it used a package that
+    /// the screens do not have.
+    pub fn hint(&self) -> Option<String> {
+        match self {
+            Self::App { kept_out } if !kept_out.is_empty() => Some(format!(
+                "{} {} not part of the screens that reload. Use {} only inside a function marked #[native].",
+                Self::listed(kept_out),
+                if kept_out.len() == 1 { "is" } else { "are" },
+                if kept_out.len() == 1 { "it" } else { "them" },
+            )),
+            _ => None,
+        }
+    }
+    fn listed(names: &[String]) -> String {
+        names
+            .iter()
+            .map(|name| format!("`{name}`"))
+            .collect::<Vec<_>>()
+            .join(" and ")
+    }
+    /// What to do about it.
+    pub fn advice(&self) -> String {
+        let start = "The screens that reload run in an interpreter. It has no sockets, no files \
+                     and no C libraries.";
+        let end = "Until then every save builds the whole app.";
+        match self {
+            Self::Package { failed, through } => {
+                let names = if through.is_empty() {
+                    Self::listed(std::slice::from_ref(failed))
+                } else {
+                    Self::listed(through)
+                };
+                format!(
+                    "{start}\nKeep {names} out of them. In Cargo.toml, move it below\n    \
+                     [target.'cfg(not(target_arch = \"wasm32\"))'.dependencies]\n\
+                     and use it only inside functions marked #[native]. {end}"
+                )
+            }
+            Self::App { .. } => match self.hint() {
+                Some(hint) => format!("{start}\n{hint} {end}"),
+                None => format!(
+                    "{start}\nThe app compiles, but not as such screens: the errors above say \
+                     where. Code that reaches the platform goes into a function marked \
+                     #[native]. {end}"
+                ),
+            },
+        }
+    }
+}
+
+/// The crate that the compiler looked for and did not find, from a line of
+/// its messages.
+fn missing_crate(line: &str) -> Option<String> {
+    let rest = line
+        .split_once("unlinked crate `")
+        .or_else(|| line.split_once("undeclared crate or module `"))?
+        .1;
+    Some(rest.split('`').next()?.to_owned())
+}
+
+/// Whether the manifest names the crate in a table for some targets only,
+/// such as `[target.'cfg(not(target_arch = "wasm32"))'.dependencies]`.
+fn for_some_targets(manifest: &str, name: &str) -> bool {
+    let same = |key: &str| {
+        // `tokio = ..`, `"tokio" = ..` and `tokio.workspace = true`
+        let key = key
+            .trim()
+            .split('.')
+            .next()
+            .unwrap_or_default()
+            .trim_matches('"');
+        key.replace('-', "_") == name.replace('-', "_")
+    };
+    let mut inside = false;
+    manifest.lines().any(|line| {
+        let line = line.trim();
+        if line.starts_with('[') {
+            inside = line.starts_with("[target.") && line.contains("dependencies");
+            // `[target.'cfg(..)'.dependencies.tokio]`
+            return inside
+                && line
+                    .rsplit_once("dependencies.")
+                    .is_some_and(|(_, key)| same(key.trim_end_matches(']')));
+        }
+        inside && line.split_once('=').is_some_and(|(key, _)| same(key))
+    })
+}
+
+/// The packages in the app's own Cargo.toml that bring `failed` into the
+/// screens. Empty when `failed` is one of them, and when Cargo does not say.
+fn brought_by(manifest: &Path, failed: &str) -> Vec<String> {
+    let find = || -> Option<Vec<String>> {
+        let output = Command::new("cargo")
+            .args([
+                "metadata",
+                "--format-version=1",
+                "--filter-platform",
+                TARGET,
+            ])
+            .arg("--manifest-path")
+            .arg(manifest)
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        let meta: Value = serde_json::from_slice(&output.stdout).ok()?;
+        let packages = meta["packages"].as_array()?;
+        let name = |id: &str| {
+            packages
+                .iter()
+                .find(|package| package["id"] == id)
+                .and_then(|package| package["name"].as_str())
+        };
+        let app = packages
+            .iter()
+            .find(|p| p["manifest_path"].as_str().map(Path::new) == Some(manifest))?["id"]
+            .as_str()?;
+        let nodes = meta["resolve"]["nodes"].as_array()?;
+        let uses = |id: &str| -> Vec<&str> {
+            nodes
+                .iter()
+                .find(|node| node["id"] == id)
+                .and_then(|node| node["dependencies"].as_array())
+                .map(|all| all.iter().filter_map(Value::as_str).collect())
+                .unwrap_or_default()
+        };
+        let mut through = Vec::new();
+        for direct in uses(app) {
+            if name(direct) == Some(failed) {
+                return Some(Vec::new());
+            }
+            let (mut seen, mut next) = (std::collections::BTreeSet::new(), vec![direct]);
+            while let Some(id) = next.pop() {
+                if !seen.insert(id) {
+                    continue;
+                }
+                if name(id) == Some(failed) {
+                    through.extend(name(direct).map(str::to_owned));
+                    break;
+                }
+                next.extend(uses(id));
+            }
+        }
+        Some(through)
+    };
+    find().unwrap_or_default()
+}
+
+/// The package that Cargo could not compile, from a line of its messages.
+fn failed_package(line: &str) -> Option<String> {
+    // Cargo colors its messages for a terminal.
+    let mut plain = String::new();
+    let mut letters = line.chars();
+    while let Some(letter) = letters.next() {
+        if letter == '\u{1b}' {
+            for code in letters.by_ref() {
+                if code.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            plain.push(letter)
+        }
+    }
+    let rest = plain
+        .strip_prefix("error: could not compile `")
+        .or_else(|| plain.strip_prefix("error: failed to run custom build command for `"))?;
+    let name = rest.split('`').next()?;
+    // `libsqlite3-sys v0.30.1`
+    Some(name.split(' ').next()?.to_owned())
+}
+
 /// Run Cargo and print its messages. A label shows the crates as they finish.
-/// Returns the library file of the package in `root`.
-fn compile(cmd: &mut Command, label: Option<&str>, root: &Path) -> Result<Option<String>> {
+/// Returns the library file of the package in `root`, whose name is `package`.
+fn compile(
+    cmd: &mut Command,
+    label: Option<&str>,
+    root: &Path,
+    package: &str,
+) -> Result<Option<String>> {
     use std::io::{BufRead, BufReader, IsTerminal};
     if std::io::stderr().is_terminal() && std::env::var_os("CARGO_TERM_COLOR").is_none() {
         cmd.env("CARGO_TERM_COLOR", "always");
@@ -422,9 +646,14 @@ fn compile(cmd: &mut Command, label: Option<&str>, root: &Path) -> Result<Option
         .context("cannot run cargo")?;
     let errors = child.stderr.take().context("missing cargo messages")?;
     let messages = std::thread::spawn(move || {
+        let (mut failed, mut missing) = (Vec::new(), Vec::new());
         for line in BufReader::new(errors).split(b'\n').map_while(Result::ok) {
-            crate::terminal::tool(&String::from_utf8_lossy(&line));
+            let line = String::from_utf8_lossy(&line);
+            failed.extend(failed_package(&line));
+            missing.extend(missing_crate(&line));
+            crate::terminal::tool(&line);
         }
+        (failed, missing)
     });
     let mut progress = label.map(crate::terminal::Progress::new);
     let mut done = 0;
@@ -456,8 +685,23 @@ fn compile(cmd: &mut Command, label: Option<&str>, root: &Path) -> Result<Option
         }
     }
     let status = child.wait()?;
-    let _ = messages.join();
-    ensure!(status.success(), "the app does not compile");
+    let (failed, missing) = messages.join().unwrap_or_default();
+    if !status.success() {
+        // Cargo names every package that it gave up. The first one that is
+        // not the app is the cause, and the app only follows from it.
+        let wrapper = GUEST.replace('_', "-");
+        return Err(match failed
+            .into_iter()
+            .find(|name| name != package && *name != GUEST && *name != wrapper)
+        {
+            Some(failed) => Unreloadable::Package {
+                through: brought_by(&root.join("Cargo.toml"), &failed),
+                failed,
+            },
+            None => Unreloadable::app(root, missing),
+        }
+        .into());
+    }
     Ok(library)
 }
 
@@ -673,6 +917,71 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cargo_names_the_package_that_cannot_be_reloaded() {
+        assert_eq!(
+            failed_package("error: could not compile `tokio` (lib) due to 1 previous error")
+                .as_deref(),
+            Some("tokio")
+        );
+        assert_eq!(
+            failed_package(
+                "\u{1b}[1m\u{1b}[31merror\u{1b}[0m: failed to run custom build command for `libsqlite3-sys v0.30.1`"
+            )
+            .as_deref(),
+            Some("libsqlite3-sys")
+        );
+        assert_eq!(
+            failed_package("error[E0432]: unresolved import `tokio`"),
+            None
+        );
+        assert_eq!(failed_package("warning: unused variable: `x`"), None);
+        assert_eq!(
+            missing_crate("error[E0433]: failed to resolve: use of unresolved module or unlinked crate `tokio`")
+                .as_deref(),
+            Some("tokio")
+        );
+        assert_eq!(
+            missing_crate("error[E0425]: cannot find value `tokio` in this scope"),
+            None
+        );
+        let manifest = "[dependencies]\nserde = \"1\"\n\n\
+            [target.'cfg(not(target_arch = \"wasm32\"))'.dependencies]\ntokio = { version = \"1\" }\naerang-core.workspace = true\n\n\
+            [dev-dependencies]\nwat = \"1\"\n";
+        assert!(for_some_targets(manifest, "tokio") && for_some_targets(manifest, "aerang_core"));
+        assert!(!for_some_targets(manifest, "serde") && !for_some_targets(manifest, "wat"));
+        let cause = Unreloadable::App {
+            kept_out: vec!["tokio".into()],
+        };
+        assert_eq!(
+            cause.hint().as_deref(),
+            Some(
+                "`tokio` is not part of the screens that reload. Use it only inside a function marked #[native]."
+            )
+        );
+        assert_eq!(Unreloadable::App { kept_out: vec![] }.hint(), None);
+        let direct = Unreloadable::Package {
+            failed: "tokio".into(),
+            through: vec![],
+        };
+        assert_eq!(
+            direct.to_string(),
+            "`tokio` cannot be compiled for hot reload"
+        );
+        assert!(
+            direct.advice().contains("Keep `tokio` out") && direct.advice().contains("#[native]")
+        );
+        let inner = Unreloadable::Package {
+            failed: "mio".into(),
+            through: vec!["tokio".into(), "reqwest".into()],
+        };
+        assert_eq!(
+            inner.to_string(),
+            "`mio`, which `tokio` and `reqwest` brings in, cannot be compiled for hot reload"
+        );
+        assert!(inner.advice().contains("Keep `tokio` and `reqwest` out"));
+    }
 
     #[test]
     fn registry_apps_pin_the_version_in_their_lockfile() {

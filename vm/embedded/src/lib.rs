@@ -63,6 +63,9 @@ struct Preview {
     views: Controls,
     active: Option<Guest>,
     staged: Option<Guest>,
+    /// The name under which the staged guest asked the app for things while
+    /// it drew its first screen.
+    arriving: u64,
     edits: Option<Vec<u8>>,
     health: Option<Rc<Cell<Option<bool>>>>,
     /// A guest that trapped takes no more input until the next update.
@@ -230,24 +233,28 @@ impl Session for Preview {
             })
             .unwrap_or_default();
         let refused = Cell::new(None);
-        let candidate = Guest::try_new(module, |m| {
-            Screen::resume_linked(
-                m,
-                limits(),
-                &state,
-                |bytes| match rnkit_vm_bridge::decode(bytes) {
-                    Ok(_) => self.views.accepts(bytes),
-                    // Such as a view that only a native build has.
-                    Err(reason) => {
-                        refused.set(Some(reason));
-                        false
-                    }
-                },
-                print,
-                hosts,
-            )
-        })
-        .map_err(|e| {
+        // A native function that the first screen calls answers this guest,
+        // also when the answer is ready before the guest is on the screen.
+        let (arriving, candidate) = rnkit_platform::device::host::starting(|| {
+            Guest::try_new(module, |m| {
+                Screen::resume_linked(
+                    m,
+                    limits(),
+                    &state,
+                    |bytes| match rnkit_vm_bridge::decode(bytes) {
+                        Ok(_) => self.views.accepts(bytes),
+                        // Such as a view that only a native build has.
+                        Err(reason) => {
+                            refused.set(Some(reason));
+                            false
+                        }
+                    },
+                    print,
+                    hosts,
+                )
+            })
+        });
+        let candidate = candidate.map_err(|e| {
             self.stopped = matches!(e, Error::Guest(_));
             let problem = match refused.take() {
                 Some(reason) => reason,
@@ -261,6 +268,7 @@ impl Session for Preview {
         })?;
         self.edits = None;
         self.staged = Some(candidate);
+        self.arriving = arriving;
         Ok(())
     }
     fn properties(&mut self, body: &[u8]) -> Result<(), String> {
@@ -280,7 +288,7 @@ impl Session for Preview {
             return self.views.apply(r, &edits, false);
         }
         let candidate = self.staged.take().ok_or("no staged guest")?;
-        rnkit_platform::device::host::replaced();
+        rnkit_platform::device::host::replaced_by(self.arriving);
         let installed = candidate.with_dependent(|_, screen| {
             self.views
                 .apply(r, screen.commands().map_err(|e| format!("{e:?}"))?, true)
@@ -339,6 +347,7 @@ pub fn register() {
             views: Controls::with_ids(ids),
             active: None,
             staged: None,
+            arriving: 0,
             edits: None,
             health: None,
             halted: false,
@@ -355,6 +364,7 @@ pub fn launch(image: &[u8], health: Rc<Cell<Option<bool>>>) -> Result<(), String
         views: Controls::default(),
         active: None,
         staged: None,
+        arriving: 0,
         edits: None,
         health: Some(health),
         halted: false,

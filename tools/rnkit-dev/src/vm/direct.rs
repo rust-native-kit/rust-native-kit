@@ -158,8 +158,9 @@ pub(super) struct Last {
 
 pub(super) enum Outcome {
     Built(PathBuf),
-    /// The compiler has printed what is wrong with the source.
-    Failed,
+    /// The compiler has printed what is wrong with the source. These are
+    /// the crates that it looked for and did not find.
+    Failed(Vec<String>),
     /// Let Cargo decide.
     Unsure,
 }
@@ -361,13 +362,15 @@ fn run(call: &Call) -> Result<Outcome> {
     if outdated || (!ok && messages.is_empty()) {
         return Ok(Outcome::Unsure);
     }
+    let mut missing = Vec::new();
     for text in messages {
+        missing.extend(text.lines().filter_map(super::missing_crate));
         crate::terminal::tool(&format!("{text}\n"));
     }
     Ok(if ok {
         Outcome::Built(PathBuf::new())
     } else {
-        Outcome::Failed
+        Outcome::Failed(missing)
     })
 }
 

@@ -295,8 +295,14 @@ pub mod host {
     use super::*;
     use std::task::Waker;
     thread_local! {
+        /// The guest that runs now.
         static GUEST: Cell<u64> = const { Cell::new(0) };
-        static READY: RefCell<Vec<(u64, Response)>> = const { RefCell::new(Vec::new()) };
+        /// The guest that draws its first screen right now, if one does. It
+        /// has not taken the place of the running one yet.
+        static STARTING: Cell<Option<u64>> = const { Cell::new(None) };
+        static LAST: Cell<u64> = const { Cell::new(0) };
+        /// Each answer with the guest that it is for.
+        static READY: RefCell<Vec<(u64, u64, Response)>> = const { RefCell::new(Vec::new()) };
         static WAKE: RefCell<Option<Waker>> = const { RefCell::new(None) };
     }
     pub fn on_answer(waker: Waker) {
@@ -304,19 +310,37 @@ pub mod host {
     }
     /// A new guest counts its requests from the start. Forget the old ones.
     pub fn replaced() {
-        GUEST.set(GUEST.get() + 1);
-        READY.take();
+        let guest = LAST.get() + 1;
+        LAST.set(guest);
+        replaced_by(guest);
+    }
+    /// Run the start of a new guest, and get its name for [`replaced_by`].
+    /// What it asks for while it draws its first screen is answered once it
+    /// has taken the place of the running guest, and never to another one.
+    pub fn starting<R>(start: impl FnOnce() -> R) -> (u64, R) {
+        let guest = LAST.get() + 1;
+        LAST.set(guest);
+        let before = STARTING.replace(Some(guest));
+        let result = start();
+        STARTING.set(before);
+        (guest, result)
+    }
+    /// The guest that [`starting`] named runs from now on.
+    pub fn replaced_by(guest: u64) {
+        GUEST.set(guest);
+        READY.with_borrow_mut(|all| all.retain(|(to, ..)| *to == guest));
     }
     pub fn perform(call: Call) {
         request(call.request, promise(call.token));
     }
-    /// The way of one answer to the guest that runs now. A guest that came
+    /// The way of one answer to the guest that asks now. A guest that came
     /// later counts from the start again and does not get it.
     pub fn promise(token: u64) -> impl FnOnce(Response) + 'static {
-        let guest = GUEST.get();
+        let guest = STARTING.get().unwrap_or(GUEST.get());
         move |response| {
-            if guest == GUEST.get() {
-                READY.with_borrow_mut(|all| all.push((token, response)));
+            // The guest runs, or it is still on its way to the screen.
+            if guest >= GUEST.get() {
+                READY.with_borrow_mut(|all| all.push((guest, token, response)));
                 WAKE.with_borrow(|wake| {
                     if let Some(wake) = wake {
                         wake.wake_by_ref();
@@ -325,8 +349,20 @@ pub mod host {
             }
         }
     }
+    /// The answers that have arrived for the guest that runs now.
     pub fn answers() -> Vec<(u64, Response)> {
-        READY.take()
+        let guest = GUEST.get();
+        READY
+            .with_borrow_mut(|all| {
+                let (ours, rest) = std::mem::take(all)
+                    .into_iter()
+                    .partition(|(to, ..)| *to == guest);
+                *all = rest;
+                ours
+            })
+            .into_iter()
+            .map(|(_, token, response)| (token, response))
+            .collect()
     }
 }
 
@@ -356,6 +392,29 @@ mod tests {
         }
         assert!(started.elapsed().as_millis() >= 30);
     }
+    #[test]
+    fn an_answer_reaches_only_the_guest_that_asked() {
+        // The running guest asks, and a new one starts before the answer.
+        host::replaced();
+        let old = host::promise(7);
+        let (next, early) = host::starting(|| host::promise(1));
+        old(Response::Done);
+        assert_eq!(host::answers(), vec![(7, Response::Done)]);
+        // The new guest asked while it drew its first screen, and the answer
+        // came before it was on the screen. It waits for the guest.
+        early(Response::Text("early".into()));
+        assert!(host::answers().is_empty());
+        let late = host::promise(8);
+        host::replaced_by(next);
+        late(Response::Done);
+        assert_eq!(host::answers(), vec![(1, Response::Text("early".into()))]);
+        // A guest that started and never ran leaves nothing for the next one.
+        let (_, lost) = host::starting(|| host::promise(1));
+        lost(Response::Done);
+        host::replaced();
+        assert!(host::answers().is_empty());
+    }
+
     #[test]
     fn a_platform_without_an_adapter_answers_at_once() {
         let (tx, rx) = std::sync::mpsc::channel();

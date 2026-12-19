@@ -160,6 +160,8 @@ impl Launch {
                     let parts = self.dev.then(|| native::Parts::read(root));
                     let mut stamp = live::stamp();
                     let mut prepared = None;
+                    // Why this build reloads no screens, to say once it runs.
+                    let mut unreloadable = None;
                     // Capture coordinates before either compiler starts.
                     let candidate = self
                         .dev
@@ -173,7 +175,16 @@ impl Launch {
                                 stamp = format!("vm-{stamp}");
                                 prepared = Some(app);
                             }
-                            Err(e) => problem!("Using native dev ({e:#})."),
+                            Err(e) => match e.downcast::<vm::Unreloadable>() {
+                                // The cause is known before the app is built.
+                                Ok(cause @ vm::Unreloadable::Package { .. }) => {
+                                    problem!("Hot reload is off: {cause}.\n{}", cause.advice())
+                                }
+                                // A plain mistake stops the build below too.
+                                // Only an app that builds has more to hear.
+                                Ok(cause) => unreloadable = Some(cause),
+                                Err(e) => problem!("Using native dev ({e:#})."),
+                            },
                         }
                     }
                     if events.stopping() {
@@ -214,6 +225,9 @@ impl Launch {
                     host.launch(self, artifact, &stamp, active.as_deref())?;
                     if let Some(parts) = parts {
                         natives = parts;
+                    }
+                    if let Some(cause) = unreloadable {
+                        problem!("Hot reload is off: {cause} for it.\n{}", cause.advice());
                     }
                     embedded = None;
                     let mut candidate = candidate;
@@ -314,7 +328,7 @@ impl Launch {
                         Some(file) => {
                             note!(
                                 "Native code changed ({}). Building the app again.",
-                                file.display()
+                                file.display().to_string().replace('\\', "/")
                             );
                             watch::EventReason::Rebuild
                         }
@@ -420,6 +434,12 @@ impl Launch {
                                 problem!(
                                     "VM update failed ({e:#}). Keeping the last working screen."
                                 );
+                                if let Some(hint) = e
+                                    .downcast_ref::<vm::Unreloadable>()
+                                    .and_then(vm::Unreloadable::hint)
+                                {
+                                    problem!("{hint}");
+                                }
                                 rebuild = false;
                                 continue;
                             }
