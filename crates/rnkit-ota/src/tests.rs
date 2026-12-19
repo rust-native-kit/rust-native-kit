@@ -29,6 +29,7 @@ fn signed(v: u64, bytes: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
         host_api: 2,
         rollout_percent: 50,
         expires,
+        bridge_version: rnkit_vm_bridge::VERSION,
     }
     .sign(cert, KEY, &bytes)
     .unwrap();

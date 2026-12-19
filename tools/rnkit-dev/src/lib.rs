@@ -29,7 +29,7 @@ mod session;
 mod terminal;
 pub use terminal::{can_ask, confirm, shown as shown_path};
 mod vm;
-pub use vm::{intercept as record_compiler, release_image};
+pub use vm::{Update, intercept as record_compiler, release_image};
 mod watch;
 mod web;
 use anyhow::{Context, Result, ensure};

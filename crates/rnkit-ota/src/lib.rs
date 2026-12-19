@@ -82,6 +82,10 @@ fn patch_path(version: u64, hash: &str) -> String {
 }
 impl Host {
     fn index(&self, body: &[u8], fresh: bool) -> Result<Index> {
+        self.index_as(rnkit_vm_bridge::VERSION, body, fresh)
+    }
+    /// `bridge` is the format that the installed app speaks with its screens.
+    fn index_as(&self, bridge: u16, body: &[u8], fresh: bool) -> Result<Index> {
         ensure!(body.len() <= MAX_INDEX, "oversized OTA index");
         let index: Index = serde_json::from_slice(body)?;
         let cert = &index.certificate;
@@ -113,7 +117,7 @@ impl Host {
             release.host_api > 0
                 && release.host_api <= self.host_api
                 && release.bytecode_version == BYTECODE_VERSION
-                && release.bridge_version == rnkit_vm_bridge::VERSION,
+                && release.bridge_version == bridge,
             "incompatible host or VM"
         );
         ensure!(
@@ -137,7 +141,12 @@ impl Host {
     }
     /// Verify independently of installation, for CI and local release checks.
     pub fn verify(&self, metadata: &[u8], image: &[u8]) -> Result<u64> {
-        let index = self.index(metadata, true)?;
+        self.verify_as(rnkit_vm_bridge::VERSION, metadata, image)
+    }
+    /// Like [`Self::verify`], for an app that was built with another release
+    /// of the kit than this code: `bridge` is the format that app speaks.
+    pub fn verify_as(&self, bridge: u16, metadata: &[u8], image: &[u8]) -> Result<u64> {
+        let index = self.index_as(bridge, metadata, true)?;
         index.authenticate(image)?;
         Ok(index.release.code_version)
     }

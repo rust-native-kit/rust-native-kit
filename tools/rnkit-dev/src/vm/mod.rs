@@ -23,6 +23,20 @@ enum Kit {
 }
 
 impl Kit {
+    /// Whether the screens can say which format they speak with the app.
+    /// The kits up to 0.1.3 cannot, and all of them speak format 4.
+    fn names_format(&self) -> bool {
+        match self {
+            Self::Checkout(_) => true,
+            Self::Registry(version) => {
+                let mut parts = version
+                    .split(['.', '-', '+'])
+                    .map(|n| n.parse::<u32>().unwrap_or(0));
+                let mut next = || parts.next().unwrap_or(0);
+                (next(), next(), next()) > (0, 1, 3)
+            }
+        }
+    }
     /// The value of a dependency in the wrapper's manifest.
     fn dependency(&self, folder: &str) -> Result<String> {
         Ok(match self {
@@ -202,6 +216,12 @@ overflow-checks = true
         };
         fs::write(self.dir.path().join("src/project.txt"), project)?;
         fs::write(self.dir.path().join("Cargo.toml"), config)?;
+        if source.kit.names_format() {
+            fs::write(
+                self.dir.path().join("src/lib.rs"),
+                format!("{}{FORMAT}", include_str!("guest.rs")),
+            )?;
+        }
         if source.lock.is_file() {
             fs::copy(&source.lock, self.dir.path().join("Cargo.lock"))?;
         }
@@ -567,8 +587,57 @@ impl Embedded {
     }
 }
 
+/// The names of `rnkit_platform::native`, which this tool does not link.
+const NATIVE_MODULE: &str = "rnkit_native";
+const NATIVE_TAKE: &str = "$take";
+
+/// What the wrapper adds for a kit that knows its format.
+const FORMAT: &str = "
+#[unsafe(no_mangle)]
+pub extern \"C\" fn __rnkit_bridge() -> u32 {
+    guest::BRIDGE as u32
+}
+";
+
+/// The screens of an app, ready to be signed as an update.
+pub struct Update {
+    pub image: Vec<u8>,
+    /// The format that these screens speak with the app.
+    pub bridge: u16,
+    /// The native functions of the app that these screens call, as
+    /// `src/file.rs:name`. The app that takes the update must have each one
+    /// exactly as it is in this source.
+    pub natives: Vec<String>,
+}
+
+/// Ask the screens which format they speak. They run nothing else here, so
+/// the functions of the app that they would call are left empty.
+fn format_of(module: &rnkit_vm_engine::Module) -> Option<u16> {
+    use rnkit_vm_engine::{
+        Host, Limits, Trap,
+        ValType::{I32, I64},
+    };
+    let hosts = module
+        .imports()
+        .map(|(from, name)| {
+            if name == NATIVE_TAKE {
+                Host::new(from, name, &[I32], None, |_, _| Err(Trap::Import))
+            } else {
+                Host::new(from, name, &[I32, I32, I64], Some(I32), |_, _| {
+                    Err(Trap::Import)
+                })
+            }
+        })
+        .collect();
+    let mut screens = module.link(Limits::default(), hosts).ok()?;
+    match screens.call("__rnkit_bridge", &[]).ok()?? {
+        rnkit_vm_engine::Value::I32(format) => u16::try_from(format).ok(),
+        _ => None,
+    }
+}
+
 /// Build a signed-update candidate without the development channel or macros.
-pub fn release_image(manifest: &Path, features: &[String]) -> Result<Vec<u8>> {
+pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
     let manifest = manifest.canonicalize()?;
     let root = manifest.parent().context("missing app directory")?;
     let source = Source::read(&manifest)?;
@@ -577,9 +646,28 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Vec<u8>> {
     guest.cache = root.join("target/rnkit/ota/build");
     guest.configure(root, &source, features)?;
     let wasm = guest.build(root, false)?;
-    rnkit_vm_engine::Module::compile(&wasm)
-        .and_then(|m| m.image())
-        .map_err(anyhow::Error::msg)
+    let module = rnkit_vm_engine::Module::compile(&wasm).map_err(anyhow::Error::msg)?;
+    let bridge = if source.kit.names_format() {
+        format_of(&module).context("the screens do not say which format they speak")?
+    } else {
+        4
+    };
+    let natives = module
+        .imports()
+        .filter(|(from, name)| *from == NATIVE_MODULE && *name != NATIVE_TAKE)
+        .map(|(_, key)| {
+            let place = key.rsplit_once('#').map_or(key, |(place, _)| place);
+            place
+                .split_once('/')
+                .map_or(place, |(_, file)| file)
+                .to_owned()
+        })
+        .collect();
+    Ok(Update {
+        image: module.image().map_err(anyhow::Error::msg)?,
+        bridge,
+        natives,
+    })
 }
 
 #[cfg(test)]

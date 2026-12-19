@@ -10,6 +10,10 @@ use std::{
     thread::LocalKey,
 };
 
+/// The format that these screens speak with the app. The generated wrapper
+/// hands it to the tool that signs an update.
+pub const BRIDGE: u16 = rnkit_vm_bridge::VERSION;
+
 type Slot = RefCell<Vec<u8>>;
 /// What the app printed since the host asked the last time.
 pub type Output = Arc<Mutex<Vec<u8>>>;

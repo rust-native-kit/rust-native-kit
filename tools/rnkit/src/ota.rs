@@ -185,16 +185,26 @@ impl Options {
                 );
                 let cert = serde_json::from_slice(&fs::read(certificate)?)?;
                 rnkit_build::Project::read(&manifest.canonicalize()?)?.check(identity.target)?;
-                let image = rnkit_dev::release_image(manifest, &features)?;
+                let update = rnkit_dev::release_image(manifest, &features)?;
+                let image = update.image;
                 let package = sign::Package {
                     code_version,
                     host_api: host.host_api,
                     target: host.target.clone(),
                     expires,
                     rollout_percent: rollout,
+                    bridge_version: update.bridge,
                 };
                 let (name, index) = package.sign(cert, seed(&signer_seed_file)?, &image)?;
-                host.verify(&index, &image)?;
+                host.verify_as(update.bridge, &index, &image)?;
+                if !update.natives.is_empty() {
+                    println!(
+                        "The update calls {} native function{} of the app: {}.\nAn app takes it only if it was built with each of them as it is now.",
+                        update.natives.len(),
+                        if update.natives.len() == 1 { "" } else { "s" },
+                        update.natives.join(", ")
+                    );
+                }
                 fs::create_dir_all(out.join("patches"))?;
                 create(&out.join(&name), &image)?;
                 create(&out.join("latest.json"), &index)?;

@@ -38,6 +38,10 @@ pub struct Package {
     pub host_api: u32,
     pub rollout_percent: u8,
     pub expires: u64,
+    /// The format that the screens of this update speak with the app. It
+    /// comes from the kit that the app was compiled with, which can be
+    /// another release than the tool that signs.
+    pub bridge_version: u16,
 }
 impl Package {
     /// Returns the immutable artifact path and the signed latest.json.
@@ -83,7 +87,7 @@ impl Package {
             rollout_percent: self.rollout_percent,
             expires: self.expires,
             bytecode_version: BYTECODE_VERSION,
-            bridge_version: rnkit_vm_bridge::VERSION,
+            bridge_version: self.bridge_version,
             size: image.len(),
             sha256,
             url: url.clone(),
