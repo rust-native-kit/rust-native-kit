@@ -361,8 +361,25 @@ impl Controls {
                     }
                     r.configure(id(), 0, &Hook::new(bar));
                 }
-                Op::Source(_, source) => {
-                    r.configure(id(), 0, &Hook::new(crate::ImageSource(source)))
+                Op::Source(_, source, asked) => {
+                    // The pool of this host tells its own number. Pass the
+                    // answer on under the number of the guest.
+                    let watch = if asked == 0 {
+                        0
+                    } else {
+                        use rnkit_platform::device::{Response, host::promise};
+                        let watch = rnkit_image::status::token();
+                        let answer = promise(asked);
+                        rnkit_image::status::wait(watch, move |loaded| {
+                            answer(if loaded {
+                                Response::Done
+                            } else {
+                                Response::Nothing
+                            })
+                        });
+                        watch
+                    };
+                    r.configure(id(), 0, &Hook::new(crate::ImageSource(source, watch)))
                 }
                 Op::Motion(_, value) => r.configure(id(), 0, &Hook::new(value)),
                 Op::Pointer(_, value) => r.configure(id(), 0, &Hook::new(value)),

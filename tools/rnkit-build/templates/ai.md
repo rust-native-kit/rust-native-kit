@@ -101,6 +101,7 @@ pub fn save(done: State<bool>) -> impl View {
 - `button` takes text, `icon(...)` or any view. There is no separate icon button. The content follows the `foreground` of the button.
 - A button without text needs `.label("Save")` for screen readers and for tests.
 - A button cannot hold another button, a field or a scroll view.
+- `image(url).on_load(move |ok| loaded.set(Some(ok)))` tells once whether the picture arrived (`true`) or failed (`false`). Keep a `State<Option<bool>>` and show a `spinner()` or a text beside the image meanwhile.
 - `image("assets/photo.jpg")` and `icon("assets/name.png")`. List each file under `images` in `[package.metadata.rnkit.app]` in Cargo.toml, or it stays empty. An icon uses only the shape of the file, so give it a transparent background.
 - In a library package use `image(asset!("assets/photo.jpg"))` and list the file under `images` in `[package.metadata.rnkit]` of that package. Apps that depend on it bundle the file by themselves.
 

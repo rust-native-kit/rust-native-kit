@@ -3026,6 +3026,9 @@ dependencies = [
  "js-sys",
  "rnkit-asset",
  "rnkit-core",
+ "rnkit-dispatch",
+ "rnkit-lifecycle",
+ "rnkit-platform",
  "rnkit-view",
  "serde",
 ]

@@ -86,3 +86,7 @@ fn search() -> impl View {
 `text_area()` provides the same handle. `select_all()` requests focus and selects the committed value, skipping active IME composition. `blur()` releases this field only when it owns focus. Keyboard visibility follows the host's policy. For initial focus, request it from `on_appear`. A handle cannot keep its control alive. Calls before mounting or after removal are discarded. `is_attached()` includes retained pages, but the runtime drops commands to a page that is hidden at dispatch.
 
 Within one batch, content changes run first. Actions across fields then run in call order, including multiple requests for the same field. Reconnecting a host restores content without replaying those actions. For a custom control, use `rust_native::command_handle::<ActionType>()`, attach the receiver to the control's attributes, and implement the action in the native renderer. The byte transport supports the built-in field commands. Custom Rust payloads require a Rust-owned host. Run `cargo test --locked -p rust-native-kit --test commands` for lifetime and delivery checks.
+
+## The keyboard on a phone
+
+The screen ends above the keyboard. On iOS the content follows the keyboard layout guide, and on Android the window takes the keyboard as an inset, so a field at the bottom of a `col!` moves up with it. Put a long form inside a `scroll` so the person can reach every field while the keyboard is open. No wrapper view is needed.

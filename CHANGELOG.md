@@ -18,6 +18,8 @@ release.
   `environment().locale()` the first language of the person.
 - `StatusBar`: light or dark letters in the bar at the top of a phone, or
   no bar.
+- `image(url).on_load(|ok| ...)` tells when a picture has arrived or could
+  not be loaded, for a spinner or a text in its place.
 
 ### Fixed
 

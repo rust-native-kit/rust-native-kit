@@ -102,7 +102,7 @@ impl Binding {
         self.frame.width = width;
         self.frame.height = height;
         if !self.source.is_empty() {
-            self.load(&Source(self.source.clone()), true);
+            self.load(&Source(self.source.clone(), 0), true);
         }
     }
     pub fn set(&mut self, source: &Source) {

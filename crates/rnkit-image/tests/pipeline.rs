@@ -8,6 +8,7 @@ fn key(name: &str) -> Request {
         width: 80,
         height: 60,
         fit: ImageFit::Cover,
+        watch: 0,
     }
 }
 
@@ -30,7 +31,7 @@ fn frame_reserves_space_and_density_is_part_of_the_cache_key() {
         (attributes.layout.min_width, attributes.layout.min_height),
         (40, 30)
     );
-    let source = Source("https://example.test/a".into());
+    let source = Source("https://example.test/a".into(), 0);
     let a = frame.request(&source, 2.).unwrap();
     assert_eq!((a.width, a.height), (80, 60));
     assert_ne!(a, key("a"));
@@ -46,7 +47,7 @@ fn frame_reserves_space_and_density_is_part_of_the_cache_key() {
         "https://",
         "https://host/a\0",
     ] {
-        assert!(frame.request(&Source(bad.into()), 1.).is_none());
+        assert!(frame.request(&Source(bad.into(), 0), 1.).is_none());
     }
 }
 
@@ -291,7 +292,7 @@ fn bundled_images_share_decodes_without_a_network_cache_header() {
         alt: String::new(),
     };
     let request = frame
-        .request(&Source("assets/표지/아침 하늘.png".into()), 2.)
+        .request(&Source("assets/표지/아침 하늘.png".into(), 0), 2.)
         .unwrap();
     assert!(request.url.starts_with("rnkit-images/"));
     assert_eq!((request.width, request.height), (128, 96));
@@ -300,7 +301,7 @@ fn bundled_images_share_decodes_without_a_network_cache_header() {
         "rnkit-images/a.png",
         "file:///private/a.png",
     ] {
-        assert!(frame.request(&Source(path.into()), 1.).is_none());
+        assert!(frame.request(&Source(path.into(), 0), 1.).is_none());
     }
     let pool = Pool::new(128);
     let job = Cell::new(0);
@@ -366,4 +367,118 @@ fn resize_preview_is_local_to_the_same_immutable_asset_and_crop() {
     }
     pool.cache().clear();
     assert!(pool.resize_preview(&asset).is_none());
+}
+
+#[test]
+fn a_view_that_waits_hears_once_whether_its_picture_arrived() {
+    use rnkit_image::status;
+    use std::cell::RefCell;
+    let pool = Pool::<u8>::default();
+    let heard = Rc::new(RefCell::new(Vec::new()));
+    let wait = |name: &'static str| {
+        let token = status::token();
+        let heard = heard.clone();
+        status::wait(token, move |loaded| heard.borrow_mut().push((name, loaded)));
+        token
+    };
+    let asked = |name: &str, watch| Request { watch, ..key(name) };
+    let said = || {
+        let mut all = heard.take();
+        all.sort();
+        all
+    };
+    let job = Rc::new(Cell::new(0));
+    let start = |job: &Rc<Cell<u64>>| {
+        let job = job.clone();
+        move |id: u64, _: &Request| job.set(id)
+    };
+
+    // Two views of one picture share its load, and both hear of it.
+    let first = pool.load(asked("a", wait("first")), start(&job), |_| {}, |_| {});
+    let second = pool.load(
+        asked("a", wait("second")),
+        |_, _| panic!("one load for one picture"),
+        |_| {},
+        |_| {},
+    );
+    assert!(said().is_empty());
+    pool.finish(job.get(), Some(7), 100, 60_000);
+    assert_eq!(said(), [("first", true), ("second", true)]);
+
+    // A picture that is here already answers at once.
+    let cached = pool.load(
+        asked("a", wait("cached")),
+        |_, _| panic!("no load for a picture that is here"),
+        |_| {},
+        |_| {},
+    );
+    assert_eq!(said(), [("cached", true)]);
+
+    // A load that fails.
+    let failed = pool.load(asked("b", wait("failed")), start(&job), |_| {}, |_| {});
+    pool.finish(job.get(), None, 0, 0);
+    assert_eq!(said(), [("failed", false)]);
+
+    // A view that went away hears nothing, and neither does one that asked
+    // for nothing.
+    let gone = pool.load(asked("c", wait("gone")), start(&job), |_| {}, |_| {});
+    let quiet = pool.load(asked("c", 0), |_, _| panic!("shared"), |_| {}, |_| {});
+    drop(gone);
+    pool.finish(job.get(), Some(1), 100, 60_000);
+    assert!(said().is_empty());
+
+    // A source that no platform can load has failed before any load.
+    let frame = Frame {
+        width: 40,
+        height: 30,
+        fit: ImageFit::Cover,
+        alt: String::new(),
+        tint: false,
+    };
+    let unusable = Source("ftp://example.test/a".into(), wait("unusable"));
+    assert!(frame.request(&unusable, 1.).is_none());
+    assert_eq!(said(), [("unusable", false)]);
+    drop((first, second, cached, failed, quiet));
+}
+
+#[test]
+fn an_image_tells_its_handler_in_a_later_turn() {
+    use rnkit_view::NativeHook;
+    use std::cell::RefCell;
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let node = {
+        let told = told.clone();
+        image("https://example.test/later")
+            .on_load(move |loaded| told.borrow_mut().push(loaded))
+            .into_node()
+    };
+    let Node::Native {
+        create, attributes, ..
+    } = node
+    else {
+        panic!()
+    };
+    let NativeHook::Bound(source) = &attributes.native[0] else {
+        panic!("an image that waits keeps its watch in the hook")
+    };
+    let hook = source();
+    let source = hook.get::<Source>().unwrap();
+    assert_ne!(source.1, 0);
+    // The same value gives the same hook: one number for one source.
+    assert_eq!(attributes.native.len(), 1);
+    let pool = Pool::<u8>::default();
+    let request = create.get::<Frame>().unwrap().request(source, 1.).unwrap();
+    let job = Rc::new(Cell::new(0));
+    let started = job.clone();
+    let lease = pool.load(request, move |id, _| started.set(id), |_| {}, |_| {});
+    pool.finish(job.get(), Some(3), 100, 60_000);
+    // The platform can answer while the screen is drawn.
+    assert!(told.borrow().is_empty());
+    rnkit_dispatch::drain();
+    assert_eq!(*told.borrow(), [true]);
+    drop(lease);
+    // An image that is gone takes its place in the table with it.
+    drop(attributes);
+    rnkit_dispatch::drain();
+    assert_eq!(*told.borrow(), [true]);
 }

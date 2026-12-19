@@ -141,7 +141,7 @@ impl Binding {
             rnkit_image_resize(self.view, width, height);
         }
         self.lease.take();
-        self.load(&Source(self.source.clone()), true);
+        self.load(&Source(self.source.clone(), 0), true);
     }
     pub fn set(&mut self, source: &Source) {
         self.clear();

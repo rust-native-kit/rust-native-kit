@@ -79,6 +79,27 @@ fn thumbnail(url: String) -> impl View {
 
 An image reserves a 48 × 48 frame by default. Use `.size(40)` for a square. `Cover` centers and crops the content, while `Contain` shows the whole image. Use `image(move || url.get())` with a reactive string to update the existing control. Unavailable images leave the frame empty. Supply an accessible label for meaningful content.
 
+## While a picture loads, and when it fails
+
+`.on_load` tells when the picture has arrived (`true`) or could not be loaded (`false`): no network, no such file, or a file that is not a picture. Show what you like in the meantime.
+
+```rust
+use rust_native::prelude::*;
+
+#[component]
+fn avatar(url: String) -> impl View {
+    // None while the picture is on its way.
+    let loaded = state(|| None::<bool>);
+    stack! {
+        image(url).size(64).alt("Profile picture").on_load(move |ok| loaded.set(Some(ok))),
+        when(move || loaded.get().is_none(), || spinner()),
+        when(move || loaded.get() == Some(false), || text("No picture")),
+    }
+}
+```
+
+The handler is told once for each source, also for a picture that was loaded before and for one from the bundle. With a reactive source set your own state back when you change the source.
+
 - Supply an absolute HTTPS URL for a public static image. The component also accepts HTTP on `127.0.0.1` and `localhost` for development if host policy permits. The browser supports blob URLs and requires CORS access for cross-origin fetches. This API has no custom request headers. Use versioned URLs for changing content.
 - The [Rust pool](../../crates/rnkit-image/src/pool.rs) shares pending downloads and decodes by URL, target pixel size and fit on each UI thread. Removing the last binding requests cancellation. Late results cannot update a recycled cell. Native lists may retain a binding for a prefetched or recently visible row.
 - The default decoded cache holds up to 32 MiB and 256 entries per UI thread. HTTP entries use explicit `max-age` with a five-minute cap and exclude `private`, `no-cache` and `no-store`. Active controls, temporary decoder buffers and the HTTP cache consume additional memory. Apple and Android configure 64 MiB HTTP disk caches. Windows and browsers use the system HTTP cache. Reuse across launches depends on the server headers and host policy.

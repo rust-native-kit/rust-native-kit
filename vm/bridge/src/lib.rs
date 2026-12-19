@@ -19,7 +19,9 @@ pub enum Op {
     Pointer(u64, PointerTarget),
     Timer(u64, GestureTimer),
     Image(u64, u64, rnkit_image::Frame, Layout),
-    Source(u64, String),
+    /// The view, what to show, and the number that the guest waits on to
+    /// hear that the picture arrived. Zero when it does not wait.
+    Source(u64, String, u64),
     Page {
         id: u64,
         tab_index: usize,
@@ -52,7 +54,7 @@ impl Op {
             | Self::Pointer(id, _)
             | Self::Timer(id, _)
             | Self::Motion(id, _)
-            | Self::Source(id, _)
+            | Self::Source(id, _, _)
             | Self::Page { id, .. } => *id,
         }
     }
@@ -87,7 +89,7 @@ impl Op {
                 } else if let Some(t) = h.get::<GestureTimer>() {
                     Ok(Self::Timer(id, *t))
                 } else if let Some(source) = h.get::<rnkit_image::Source>() {
-                    Ok(Self::Source(id, source.0.clone()))
+                    Ok(Self::Source(id, source.0.clone(), source.1))
                 } else if let Some(p) = h.get::<PageState>() {
                     Ok(Self::Page {
                         id,

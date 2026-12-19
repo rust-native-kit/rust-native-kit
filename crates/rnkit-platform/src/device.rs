@@ -179,6 +179,19 @@ pub mod guest {
         WAITING.with_borrow_mut(|all| all.insert(token, reply));
         OUTBOX.with_borrow_mut(|all| all.push(Call { token, request }));
     }
+    /// Wait for an answer that the host gives by itself, without a request
+    /// that travels to it: something else carries the number, such as the
+    /// source of an image that tells when its picture arrived.
+    pub fn expect(reply: Reply) -> u64 {
+        let token = NEXT.replace(NEXT.get() + 1);
+        WAITING.with_borrow_mut(|all| all.insert(token, reply));
+        token
+    }
+    /// Nobody waits for this answer any more.
+    pub fn forget(token: u64) {
+        let reply = WAITING.with_borrow_mut(|all| all.remove(&token));
+        drop(reply);
+    }
     pub fn take() -> Vec<Call> {
         OUTBOX.take()
     }
@@ -209,17 +222,22 @@ pub mod host {
         READY.take();
     }
     pub fn perform(call: Call) {
+        request(call.request, promise(call.token));
+    }
+    /// The way of one answer to the guest that runs now. A guest that came
+    /// later counts from the start again and does not get it.
+    pub fn promise(token: u64) -> impl FnOnce(Response) + 'static {
         let guest = GUEST.get();
-        request(call.request, move |response| {
+        move |response| {
             if guest == GUEST.get() {
-                READY.with_borrow_mut(|all| all.push((call.token, response)));
+                READY.with_borrow_mut(|all| all.push((token, response)));
                 WAKE.with_borrow(|wake| {
                     if let Some(wake) = wake {
                         wake.wake_by_ref();
                     }
                 });
             }
-        });
+        }
     }
     pub fn answers() -> Vec<(u64, Response)> {
         READY.take()

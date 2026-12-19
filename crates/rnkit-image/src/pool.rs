@@ -25,6 +25,8 @@ type Deliver<T> = Box<dyn FnOnce(Option<&T>)>;
 struct Target<T> {
     live: Rc<Cell<bool>>,
     deliver: Deliver<T>,
+    /// Who waits to hear that this picture arrived. Zero is nobody.
+    watch: u64,
 }
 struct Flight<T> {
     key: Rc<Request>,
@@ -146,10 +148,13 @@ impl<T> Default for Pool<T> {
 pub struct Lease {
     live: Rc<Cell<bool>>,
     release: Option<Box<dyn FnOnce()>>,
+    watch: u64,
 }
 impl Drop for Lease {
     fn drop(&mut self) {
         self.live.set(false);
+        // A view that shows another picture now hears nothing of this one.
+        crate::status::forget(self.watch);
         if let Some(release) = self.release.take() {
             release()
         }
@@ -211,6 +216,7 @@ impl<T: 'static> Pool<T> {
         state.next = state.next.checked_add(1).expect("image id overflow");
         let id = state.next;
         let live = Rc::new(Cell::new(true));
+        let watch = key.watch;
         let mut expired = None;
         if let Some(entry) = state.cached.get_mut(&key) {
             if entry.expires > now() {
@@ -218,9 +224,11 @@ impl<T: 'static> Pool<T> {
                 let value = entry.value.clone();
                 drop(state);
                 deliver(Some(&value));
+                crate::status::settle(watch, true);
                 return Lease {
                     live,
                     release: None,
+                    watch,
                 };
             }
             let old = state.cached.remove(&key).unwrap();
@@ -249,6 +257,7 @@ impl<T: 'static> Pool<T> {
             Target {
                 live: live.clone(),
                 deliver: Box::new(deliver),
+                watch,
             },
         );
         drop(state);
@@ -259,6 +268,7 @@ impl<T: 'static> Pool<T> {
         let weak = Rc::downgrade(&self.0);
         Lease {
             live,
+            watch,
             release: Some(Box::new(move || {
                 let Some(inner) = weak.upgrade() else { return };
                 let mut s = inner.borrow_mut();
@@ -321,7 +331,8 @@ impl<T: 'static> Pool<T> {
         drop(evicted);
         for target in flight.targets.into_values() {
             if target.live.get() {
-                (target.deliver)(value.as_deref())
+                (target.deliver)(value.as_deref());
+                crate::status::settle(target.watch, value.is_some());
             }
         }
     }

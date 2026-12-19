@@ -17,6 +17,9 @@ workspace = true
 serde = { version = "1", features = ["derive", "rc"], optional = true }
 rnkit-asset.workspace = true
 rnkit-core.workspace = true
+rnkit-dispatch.workspace = true
+rnkit-lifecycle.workspace = true
+rnkit-platform.workspace = true
 rnkit-view.workspace = true
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))'.dependencies]
