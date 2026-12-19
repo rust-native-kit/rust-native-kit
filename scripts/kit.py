@@ -323,12 +323,20 @@ def rehearse_publish(name, version, work):
 
 
 def cargo_publish(name):
+    late = 0
     while True:
         result = subprocess.run(["cargo", "publish", "-p", name, "--no-verify"],
                                 cwd=ROOT, capture_output=True, text=True)
         output = result.stdout + result.stderr
         if result.returncode == 0 or "already exists" in output:
             return
+        # The index can answer for a short while without a version that was
+        # published a moment ago, although Cargo already saw it once.
+        if "failed to select a version for the requirement" in output and late < 20:
+            late += 1
+            print(f"  the index does not list a package of this release yet, trying again ({late})", flush=True)
+            time.sleep(30)
+            continue
         wait = re.search(r"try again after (.+? GMT)", output)
         if "429" in output or wait:
             seconds = 600
