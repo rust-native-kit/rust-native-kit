@@ -757,7 +757,7 @@ impl Embedded {
     }
     pub fn build(&self, root: &Path, edited: bool) -> Result<Vec<u8>> {
         let started = std::time::Instant::now();
-        let wasm = self.guest.build(root, edited)?;
+        let wasm = with_clock(self.guest.build(root, edited)?);
         let built = started.elapsed();
         let image = rnkit_vm_engine::Module::compile(&wasm)
             .and_then(|module| module.image())
@@ -835,13 +835,61 @@ impl Embedded {
 const API_MODULE: &str = "rnkit_api";
 const API_TAKE: &str = "$take";
 
-/// What the wrapper adds for a kit that knows its format.
+/// What the wrapper adds for a kit that knows its format: the format, and a
+/// clock. The standard library has no clock on this target, so the two
+/// functions here ask the app for the time, and [`with_clock`] sends the
+/// `now` of the library to them.
 const FORMAT: &str = "
 #[unsafe(no_mangle)]
 pub extern \"C\" fn __rnkit_bridge() -> u32 {
     guest::BRIDGE as u32
 }
+
+mod clock {
+    use std::time::{Duration, Instant, SystemTime};
+    #[link(wasm_import_module = \"rnkit_clock\")]
+    unsafe extern \"C\" {
+        /// Nanoseconds since 1970, and since the app started.
+        safe fn system() -> u64;
+        safe fn steady() -> u64;
+    }
+    #[unsafe(no_mangle)]
+    pub fn __rnkit_system_now() -> SystemTime {
+        SystemTime::UNIX_EPOCH + Duration::from_nanos(system())
+    }
+    #[unsafe(no_mangle)]
+    pub fn __rnkit_instant_now() -> Instant {
+        // On this target an instant is a duration and nothing else. The
+        // compiler refuses this line if that ever changes.
+        unsafe { std::mem::transmute::<Duration, Instant>(Duration::from_nanos(steady())) }
+    }
+    // The library reads its clock inside these two as well.
+    #[unsafe(no_mangle)]
+    pub fn __rnkit_instant_elapsed(since: &Instant) -> Duration {
+        __rnkit_instant_now().duration_since(*since)
+    }
+    #[unsafe(no_mangle)]
+    pub fn __rnkit_system_elapsed(since: &SystemTime) -> Result<Duration, std::time::SystemTimeError> {
+        __rnkit_system_now().duration_since(*since)
+    }
+}
 ";
+
+/// `SystemTime::now()` and `Instant::now()` of the standard library stop a
+/// program on this target. Send them to the clock of the wrapper, which asks
+/// the app. A module without that clock, from an older kit, stays as it is.
+fn with_clock(wasm: Vec<u8>) -> Vec<u8> {
+    let sent = rnkit_vm_engine::redirect(
+        &wasm,
+        &[
+            ("4time10SystemTime3now17h", "__rnkit_system_now"),
+            ("4time7Instant3now17h", "__rnkit_instant_now"),
+            ("3std4time10SystemTime7elapsed17h", "__rnkit_system_elapsed"),
+            ("3std4time7Instant7elapsed17h", "__rnkit_instant_elapsed"),
+        ],
+    );
+    sent.unwrap_or(wasm)
+}
 
 /// The screens of an app, ready to be signed as an update.
 pub struct Update {
@@ -864,7 +912,9 @@ fn format_of(module: &rnkit_vm_engine::Module) -> Option<u16> {
     let hosts = module
         .imports()
         .map(|(from, name)| {
-            if name == API_TAKE {
+            if from == "rnkit_clock" {
+                Host::new(from, name, &[], Some(I64), |_, _| Err(Trap::Import))
+            } else if name == API_TAKE {
                 Host::new(from, name, &[I32], None, |_, _| Err(Trap::Import))
             } else {
                 Host::new(from, name, &[I32, I32, I64], Some(I32), |_, _| {
@@ -889,7 +939,7 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
     guest.production = true;
     guest.cache = root.join("target/rnkit/ota/build");
     guest.configure(root, &source, features)?;
-    let wasm = guest.build(root, false)?;
+    let wasm = with_clock(guest.build(root, false)?);
     let module = rnkit_vm_engine::Module::compile(&wasm).map_err(anyhow::Error::msg)?;
     let bridge = if source.kit.names_format() {
         format_of(&module).context("the screens do not say which format they speak")?

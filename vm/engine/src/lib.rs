@@ -5,7 +5,11 @@ mod compile;
 mod image;
 #[cfg(feature = "compiler")]
 mod optimize;
+#[cfg(feature = "compiler")]
+mod redirect;
 pub use image::BYTECODE_VERSION;
+#[cfg(feature = "compiler")]
+pub use redirect::redirect;
 use serde::{Deserialize, Serialize};
 mod batch;
 mod bytes;

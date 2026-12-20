@@ -18,6 +18,10 @@ release.
   function, to code beside it, or to a module that is kept out of the
   screens builds the app again, and `rnkit dev` says so. See the new guide
   "Network, files and databases".
+- `SystemTime::now()`, `Instant::now()` and `elapsed()` work in a screen
+  during hot reload and after an update over the air. They stopped the
+  screens before, because the interpreter has no clock: the app now lends
+  its own.
 - `Callback<T>` lets an `#[api]` function tell a screen when something
   happens, from any thread and as often as it likes: a message from a
   server, a step of a download. A screen makes one with `callback(|value|

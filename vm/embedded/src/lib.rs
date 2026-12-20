@@ -83,6 +83,39 @@ fn limits() -> Limits {
     }
 }
 
+/// The screens have no clock of their own, so `SystemTime::now()` and
+/// `Instant::now()` in them ask the app: for nanoseconds since 1970, and for
+/// nanoseconds since the first such question.
+fn clock(from: &str, name: &str) -> Option<Host> {
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    fn now() -> u64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| since.as_nanos() as u64)
+    }
+    // A browser keeps the time in milliseconds.
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    fn now() -> u64 {
+        (web_sys::js_sys::Date::now() * 1_000_000.0) as u64
+    }
+    thread_local! {
+        static FIRST: Cell<Option<u64>> = const { Cell::new(None) };
+    }
+    let steady = || {
+        let now = now();
+        let first = FIRST.get().unwrap_or(now);
+        FIRST.set(Some(first));
+        now.saturating_sub(first)
+    };
+    match (from, name) {
+        ("rnkit_clock", "system") => Some(Host::new(from, name, &[], Some(I64), |_, _| Ok(now()))),
+        ("rnkit_clock", "steady") => Some(Host::new(from, name, &[], Some(I64), move |_, _| {
+            Ok(steady())
+        })),
+        _ => None,
+    }
+}
+
 /// `src/api.rs:load_user` of the key `app/src/api.rs:load_user#0123456789abcdef`.
 fn place(key: &str) -> &str {
     let known = key.rsplit_once('#').map_or(key, |(place, _)| place);
@@ -100,6 +133,10 @@ fn apis(module: &Module) -> Result<Vec<Host>, String> {
     let mut missing = Vec::new();
     let mut hosts = Vec::new();
     for (from, name) in module.imports() {
+        if let Some(clock) = clock(from, name) {
+            hosts.push(clock);
+            continue;
+        }
         if from != MODULE {
             return Err(format!("the app has nothing called {from}::{name}"));
         }
