@@ -148,3 +148,28 @@ owner and Rust type all match. A rejected screen leaves the current session
 alone. Keep platform objects and event handlers out of the session so the new
 control can attach its own. Removing the control or restarting the app ends
 the session. This mechanism does not persist data across an OTA restart.
+
+## Detach a surface on macOS and iOS
+
+Use `macos::native_with_cleanup` or `ios::native_with_cleanup` when the view
+owns a drawing surface or an observation. Return a pair containing the view
+and a closure that releases the attachment. The renderer calls it once on
+the UI thread while it still holds the view. A full screen replacement runs
+cleanup before mounting the new view, even if the OS keeps the old one alive.
+An update to a bound property keeps the attachment.
+
+For example, an editor can own the document, zoom, history and GPU device.
+Each call to `attach` returns a surface that belongs to just one view.
+
+```rust,ignore
+macos::native_with_cleanup(move |mtm| {
+    let editor = input.session(&document_id, Editor::new);
+    let view = make_view(mtm);
+    let surface = editor.attach(&view);
+    (view, move || editor.detach(surface))
+})
+```
+
+Draw the current document as soon as the surface is ready and redraw it
+when the drawable size changes. Stop frame callbacks in the cleanup action.
+Keep the platform view, its surface and its callbacks out of the session.

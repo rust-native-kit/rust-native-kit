@@ -42,9 +42,27 @@ fn main() {
     if let Some(path) = std::env::var_os("RNKIT_PICTURE") {
         std::fs::write(path, &image.bytes).unwrap();
     }
+    // Hold both OS objects past their unmount. Releasing a surface must not
+    // wait for AppKit's last reference to disappear.
+    let retained = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let detached = std::rc::Rc::new(std::cell::Cell::new(0));
+    for mount in 0..2 {
+        let views = retained.clone();
+        let count = detached.clone();
+        host.mount(rnkit_macos::native_with_cleanup(move |mtm| {
+            assert_eq!(count.get(), mount);
+            let view = objc2_app_kit::NSView::new(mtm);
+            views.borrow_mut().push(view.clone());
+            let count = count.clone();
+            (view, move || count.set(count.get() + 1))
+        }));
+        assert_eq!(detached.get(), mount);
+    }
     drop(seen);
     host.close();
     drop(host);
+    assert_eq!(retained.borrow().len(), 2);
+    assert_eq!(detached.get(), 2);
     assert!(screen::find(window).is_none());
     println!("the tools see the window");
 }

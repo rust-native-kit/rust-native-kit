@@ -9,6 +9,10 @@ release.
 
 ### Added
 
+- On macOS and iOS, `native_with_cleanup` runs a cleanup action for each
+  mounted platform view. A GPU editor can detach the old surface before
+  hot reload connects its document to a new one.
+
 - `#[native_view]` registers a platform control with the app so its screen
   can hot reload. `NativeProp` supplies reactive values and `NativeEvent`
   returns UI events. OTA builds list the required factories and the host

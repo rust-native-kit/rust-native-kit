@@ -20,6 +20,35 @@ use rnkit_platform::EventSink;
 /// Each framework is a module behind a feature of `rnkit-apple-sdk`.
 pub use rnkit_apple_sdk as sdk;
 
+/// The renderer owns a mount. The OS can keep the view alive longer, for
+/// example during a transition. Release the attachment while the renderer
+/// still retains the view, even when the whole window is dropped at once.
+pub struct MountedView<V: Message> {
+    pub view: Retained<V>,
+    cleanup: Option<Box<dyn FnOnce()>>,
+}
+
+impl<V: Message> MountedView<V> {
+    pub fn new(view: Retained<V>, cleanup: impl FnOnce() + 'static) -> Self {
+        Self {
+            view,
+            cleanup: Some(Box::new(cleanup)),
+        }
+    }
+
+    pub fn detach(&mut self) {
+        if let Some(cleanup) = self.cleanup.take() {
+            cleanup();
+        }
+    }
+}
+
+impl<V: Message> Drop for MountedView<V> {
+    fn drop(&mut self) {
+        self.detach();
+    }
+}
+
 pub struct Action {
     sink: EventSink,
     view: ViewId,

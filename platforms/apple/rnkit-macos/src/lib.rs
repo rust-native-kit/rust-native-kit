@@ -31,7 +31,7 @@ use std::{collections::HashMap, rc::Rc};
 use target::WindowDelegate;
 
 /// What [`native`] puts in a hook.
-struct Create(Box<dyn Fn(MainThreadMarker) -> Retained<NSView>>);
+struct Create(Box<dyn Fn(MainThreadMarker) -> rnkit_apple::MountedView<NSView>>);
 /// What [`NativeExt::with_native`] puts in a hook.
 struct Configure(Box<dyn Fn(&NSView)>);
 
@@ -44,9 +44,25 @@ pub fn native<T>(create: impl Fn(MainThreadMarker) -> Retained<T> + 'static) -> 
 where
     T: AsRef<NSView> + Message,
 {
+    native_with_cleanup(move |mtm| (create(mtm), || {}))
+}
+
+/// Like [`native`], with a cleanup action for each mounted view.
+///
+/// Return the view and a closure that detaches its surface or stops its
+/// observer. The renderer runs the closure once on the UI thread while it
+/// still retains the view. A replacement mounts only after cleanup. A
+/// property update leaves the mount in place.
+pub fn native_with_cleanup<T, F>(
+    create: impl Fn(MainThreadMarker) -> (Retained<T>, F) + 'static,
+) -> Native
+where
+    T: AsRef<NSView> + Message,
+    F: FnOnce() + 'static,
+{
     Native::new(Hook::new(Create(Box::new(move |mtm| {
-        let view = create(mtm);
-        (*view).as_ref().retain()
+        let (view, cleanup) = create(mtm);
+        rnkit_apple::MountedView::new((*view).as_ref().retain(), cleanup)
     }))))
 }
 
@@ -164,7 +180,7 @@ enum Control {
         _mount: rnkit_list::Mount,
         view: Retained<NSView>,
     },
-    Native(Retained<NSView>),
+    Native(rnkit_apple::MountedView<NSView>),
 }
 
 impl Control {
@@ -181,7 +197,7 @@ impl Control {
             #[cfg(feature = "canvas")]
             Self::Canvas { view, .. } => view,
             Self::Image { view, .. } | Self::List { view, .. } => view,
-            Self::Native(view) => view,
+            Self::Native(mount) => &mount.view,
         }
     }
 
@@ -1055,7 +1071,10 @@ impl Renderer for AppKit {
         self.groups.remove(id);
         #[cfg(debug_assertions)]
         self.tools.removed(id);
-        let control = self.controls.remove(&id).expect("missing native view");
+        let mut control = self.controls.remove(&id).expect("missing native view");
+        if let Control::Native(mount) = &mut control {
+            mount.detach();
+        }
         control.view().removeFromSuperview();
     }
 }

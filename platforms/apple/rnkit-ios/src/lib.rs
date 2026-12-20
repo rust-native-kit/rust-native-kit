@@ -60,7 +60,7 @@ pub fn press_feedback(selection: bool) {
 }
 
 /// What [`native`] puts in a hook.
-struct Create(Box<dyn Fn(MainThreadMarker) -> Retained<UIView>>);
+struct Create(Box<dyn Fn(MainThreadMarker) -> rnkit_apple::MountedView<UIView>>);
 /// What [`NativeExt::with_native`] puts in a hook.
 struct Configure(Box<dyn Fn(&UIView)>);
 
@@ -73,9 +73,25 @@ pub fn native<T>(create: impl Fn(MainThreadMarker) -> Retained<T> + 'static) -> 
 where
     T: AsRef<UIView> + Message,
 {
+    native_with_cleanup(move |mtm| (create(mtm), || {}))
+}
+
+/// Like [`native`], with a cleanup action for each mounted view.
+///
+/// Return the view and a closure that detaches its surface or stops its
+/// observer. The renderer runs the closure once on the UI thread while it
+/// still retains the view. A replacement mounts only after cleanup. A
+/// property update leaves the mount in place.
+pub fn native_with_cleanup<T, F>(
+    create: impl Fn(MainThreadMarker) -> (Retained<T>, F) + 'static,
+) -> Native
+where
+    T: AsRef<UIView> + Message,
+    F: FnOnce() + 'static,
+{
     Native::new(Hook::new(Create(Box::new(move |mtm| {
-        let view = create(mtm);
-        (*view).as_ref().retain()
+        let (view, cleanup) = create(mtm);
+        rnkit_apple::MountedView::new((*view).as_ref().retain(), cleanup)
     }))))
 }
 
@@ -192,7 +208,7 @@ enum Control {
         _mount: rnkit_list::Mount,
         view: Retained<UIView>,
     },
-    Native(Retained<UIView>),
+    Native(rnkit_apple::MountedView<UIView>),
 }
 
 fn default_label(label: &UILabel) {
@@ -304,7 +320,7 @@ impl Control {
             #[cfg(feature = "canvas")]
             Self::Canvas { view, .. } => view,
             Self::Image { view, .. } | Self::List { view, .. } => view,
-            Self::Native(v) => v,
+            Self::Native(mount) => &mount.view,
         }
     }
     fn new(
@@ -1297,7 +1313,10 @@ impl Renderer for UIKit {
         self.groups.remove(id);
         #[cfg(debug_assertions)]
         self.tools.removed(id);
-        let control = self.controls.remove(&id).expect("missing UIKit view");
+        let mut control = self.controls.remove(&id).expect("missing UIKit view");
+        if let Control::Native(mount) = &mut control {
+            mount.detach();
+        }
         if let Some(row) = &mut self.row {
             row.release(id, control);
             return;
