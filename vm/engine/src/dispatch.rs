@@ -46,6 +46,8 @@ fn group(h: Handler) -> Target {
 }
 
 pub(super) struct Data<'a> {
+    #[cfg(feature = "hybrid")]
+    pub native_blocks: &'a mut u64,
     pub program: &'a Program,
     pub memory: &'a mut [u8],
     pub globals: &'a mut [u64],
@@ -656,6 +658,20 @@ pub(super) struct Linked {
     pub entries: Vec<recursion::Entry>,
 }
 
+// Each generated block ends just before a call or return. The usual
+// dispatcher handles that boundary and charges it separately. A short
+// budget leaves the first instruction for the single-step evaluator.
+#[cfg(feature = "hybrid")]
+handler! {native(code: &[Step], r: &mut Regs, data: &mut Data<'_>, pc: usize, left: u32) -> Stop {
+    let block = &data.program.native.blocks[code[pc].n as usize];
+    if left < block.len as u32 {
+        return Stop::at(pc, left);
+    }
+    (block.run)(r.first_chunk_mut().unwrap());
+    *data.native_blocks += 1;
+    Stop::at(pc + block.len, left - block.len as u32)
+}}
+
 pub(super) fn link(m: &Program) -> Linked {
     let fallback = Step {
         run: Kind::slow.handler(),
@@ -871,6 +887,14 @@ pub(super) fn link(m: &Program) -> Linked {
             covered = pc + len;
         }
     }
+    #[cfg(feature = "hybrid")]
+    for (i, block) in m.native.blocks.iter().enumerate() {
+        steps[block.pc] = Step {
+            run: group(native),
+            n: i as u32,
+            ..fallback
+        };
+    }
     let entries = (0..m.functions.len())
         .map(|i| recursion::entry(m, i as u32))
         .collect();
@@ -933,6 +957,8 @@ mod tests {
     #[test]
     fn all_scalar_handlers_match_the_evaluator_or_defer_the_same_fault() {
         let mut data = Data {
+            #[cfg(feature = "hybrid")]
+            native_blocks: &mut 0,
             program: &Program::default(),
             memory: &mut [],
             globals: &mut [],
@@ -1007,6 +1033,8 @@ mod tests {
             let mut regs = [0; WINDOW];
             regs[4] = 7;
             let mut data = Data {
+                #[cfg(feature = "hybrid")]
+                native_blocks: &mut 0,
                 program: &Program::default(),
                 memory: &mut [],
                 globals: &mut [],

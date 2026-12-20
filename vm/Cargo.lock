@@ -654,6 +654,7 @@ dependencies = [
  "rnkit-runtime",
  "rnkit-vm-bridge",
  "rnkit-vm-engine",
+ "rnkit-vm-hybrid",
  "rnkit-vm-reader",
  "serde",
  "serde_json",
@@ -695,6 +696,16 @@ dependencies = [
  "postcard",
  "serde",
  "wasmparser 0.245.1",
+]
+
+[[package]]
+name = "rnkit-vm-hybrid"
+version = "0.1.0"
+dependencies = [
+ "rnkit-renderer",
+ "rnkit-vm-bridge",
+ "rnkit-vm-engine",
+ "wat",
 ]
 
 [[package]]

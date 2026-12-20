@@ -164,6 +164,46 @@ The script requires Python 3, a current stable Rust toolchain with Clippy and ru
 4. Compare all bytes of 27 command batches, including disabled buttons, an invalid view ID and both page boundaries. A wrong result fails the check.
 5. With `--appkit`, mount the full VM screen, navigate to page three, rebuild the native controls, continue to page twelve and return to page one. The [fixture adapter](src/bin/host/controls.rs) validates a complete batch before applying it. It supports plain stacks, text, buttons and changes to titles and enabled flags. Other commands are rejected. A separate check mounts the hosted model twice.
 
+## Reusing precompiled integer functions
+
+The opt-in `hybrid` experiment runs parts of a guest using Rust code compiled
+into the local test host. It leaves the SDK defaults, `rnkit dev` and signed
+updates unchanged. Structural edits still require a complete guest build.
+This experiment measures the execution of that guest after loading it.
+
+From the kit root, run the replacement tests and a small arithmetic benchmark.
+
+```sh
+cargo test --locked --manifest-path vm/Cargo.toml -p rnkit-vm-hybrid
+cargo run --locked --manifest-path vm/Cargo.toml --release -p rnkit-vm-hybrid --example measure
+```
+
+On a Mac with the CLI built and a graphical session, run
+`python3 vm/check-dev.py --hybrid`. The check captures edits from an ordinary
+preview. It then builds a separate AppKit replay host using the initial
+Reader Wasm as the baseline and runs the stored generations in that host.
+Only the trusted build script takes `RNKIT_HYBRID_WASM`. Each later image
+contains ordinary VM instructions and data. Native bindings are local to
+the module and disappear on serialization.
+
+The compiler selects straight-line integer functions with a single result
+and supported non-trapping operations. A match covers the complete register
+program, frame layout, bytecode version and signatures. Direct calls split
+the calculation into blocks of up to 32 instructions. The VM handles calls
+and returns and reads each target from the current image, so renumbering
+or redirecting a call cannot dispatch to a cached address. A changed body,
+unsupported operation or missing match keeps the function in the VM. A
+short instruction budget falls back to individual VM instructions.
+
+The release benchmark alternates two instances of the same engine with and
+without the precompiled table. Arithmetic timings summarize 31 batches of
+100,000 calls each. The Reader check compares command bytes for 1,024
+inputs per generation and the final snapshots. It reports median and p95
+for the last 1,000 individual inputs, plus the cost of matching a loaded
+module. Timings exclude Cargo, guest translation and native rendering.
+Matched function counts describe eligibility. Block counts record execution.
+Short blocks can cost more than interpreting the same operations.
+
 ## Optional reader timings
 
 Only explicit `--runs N` or `--require-faster` requests enable timing in the Python runner. Schema 2 reports functional checks. The timing reports use schema 1 and have a separate gate.

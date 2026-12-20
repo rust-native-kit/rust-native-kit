@@ -72,6 +72,8 @@ pub struct Instance<'a> {
     tables: tables::Tables<'a>,
     registers: Vec<u64>,
     frames: Vec<Frame>,
+    #[cfg(feature = "hybrid")]
+    native_blocks: u64,
     limits: Limits,
 }
 
@@ -150,6 +152,8 @@ impl Module {
             globals,
             registers: vec![],
             frames: vec![],
+            #[cfg(feature = "hybrid")]
+            native_blocks: 0,
             scratch: vec![],
         };
         if let Some(i) = self.0.start {
@@ -165,6 +169,12 @@ fn charge(fuel: &mut u64, cost: u64) -> Result<(), Trap> {
 }
 
 impl Instance<'_> {
+    /// Number of precompiled arithmetic blocks actually entered by this instance.
+    #[cfg(feature = "hybrid")]
+    pub fn native_blocks(&self) -> u64 {
+        self.native_blocks
+    }
+
     pub(super) fn program(&self) -> &Program {
         self.module
     }
@@ -338,6 +348,8 @@ impl Instance<'_> {
                 &self.linked.steps,
                 &mut self.registers[base..],
                 &mut dispatch::Data {
+                    #[cfg(feature = "hybrid")]
+                    native_blocks: &mut self.native_blocks,
                     program: m,
                     memory: &mut self.memories.bytes[0],
                     globals: &mut self.globals,

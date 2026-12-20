@@ -2,6 +2,8 @@
 //! or load a structurally checked local image. Instructions contain no pointers.
 #[cfg(feature = "compiler")]
 mod compile;
+#[cfg(feature = "hybrid")]
+pub mod hybrid;
 mod image;
 #[cfg(feature = "compiler")]
 mod optimize;
@@ -224,6 +226,9 @@ pub struct Module(Program);
 // must first validate Wasm or check the executable image.
 #[derive(Default, Debug, Serialize, Deserialize)]
 struct Program {
+    #[cfg(feature = "hybrid")]
+    #[serde(skip)]
+    native: hybrid::Plan,
     #[serde(skip)]
     linked: std::sync::OnceLock<dispatch::Linked>,
     code: Vec<Op>,

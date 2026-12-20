@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Opt-in, interactive Mac check. No fixture paths in the preview executable."""
+import argparse
+import os
 from pathlib import Path
 import queue
 import re
@@ -14,7 +16,7 @@ import time
 KIT = Path(__file__).resolve().parents[1]
 
 
-def verify(work, cli):
+def verify(work, cli, hybrid=False):
     app = work / "reader app"
     subprocess.run([cli, "init", app, "--name", "reader-preview", "--example", "reader", "--targets", "macos",
                     "--kit-path", KIT], check=True)
@@ -175,14 +177,25 @@ pub fn app() -> impl View {{
                 dev.wait()
     assert dev.returncode == 0
     assert not list((app / "target/rnkit/vm").glob("session-*"))
+    env = os.environ.copy()
+    if hybrid:
+        env["RNKIT_HYBRID_WASM"] = str(work / "initial.wasm")
     subprocess.run(["cargo", "run", "--manifest-path", KIT / "vm/Cargo.toml", "--locked",
-                    "--features", "appkit", "--example", "hot_reload", "--", work],
-                   cwd=KIT, check=True)
+                    "--features", "appkit,hybrid" if hybrid else "appkit",
+                    "--example", "hot_reload", "--", work], cwd=KIT, env=env, check=True)
+    if hybrid:
+        subprocess.run(["cargo", "run", "--manifest-path", KIT / "vm/Cargo.toml", "--locked",
+                        "--release", "-p", "rnkit-vm-hybrid", "--example", "measure", "--", work],
+                       cwd=KIT, env=env, check=True)
 
 
 if __name__ == "__main__":
     if sys.platform != "darwin":
         sys.exit("This check requires a Mac with a graphical session.")
-    cli = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else KIT / "target/debug/rnkit"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cli", type=Path, nargs="?", default=KIT / "target/debug/rnkit")
+    parser.add_argument("--hybrid", action="store_true",
+                        help="replay with the first generation's native functions and compare input timings")
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="rnkit-vm-check-") as directory:
-        verify(Path(directory), cli)
+        verify(Path(directory), args.cli.resolve(), args.hybrid)

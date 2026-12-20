@@ -55,7 +55,19 @@ fn main() {
 
     let folder = PathBuf::from(std::env::args_os().nth(1).expect("run vm/check-dev.py"));
     let load = |name: &str| {
-        Module::compile(&std::fs::read(folder.join(format!("{name}.wasm"))).unwrap()).unwrap()
+        let module =
+            Module::compile(&std::fs::read(folder.join(format!("{name}.wasm"))).unwrap()).unwrap();
+        #[cfg(feature = "hybrid")]
+        let module = {
+            let module = module.with_native(rnkit_vm_hybrid::READER);
+            let (matched, total) = module.native_coverage();
+            eprintln!("{name}: {matched}/{total} functions eligible for native execution");
+            if name == "initial" {
+                assert!(matched > 0, "set RNKIT_HYBRID_WASM to initial.wasm");
+            }
+            module
+        };
+        module
     };
     autoreleasepool(|_| {
         NSApplication::sharedApplication(MainThreadMarker::new().unwrap()).finishLaunching();

@@ -49,6 +49,10 @@ impl Guest {
                         return;
                     }
                 };
+                #[cfg(feature = "hybrid")]
+                if module.native_coverage().0 > 0 {
+                    eprintln!("Native blocks on first render: {}", screen.native_blocks());
+                }
                 let attachment = screen.attachment();
                 if tx.send(screen.commands().map(<[u8]>::to_vec)).is_err() {
                     return;

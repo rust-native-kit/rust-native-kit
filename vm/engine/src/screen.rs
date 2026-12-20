@@ -50,6 +50,11 @@ fn output(vm: &mut Instance<'_>) -> Vec<u8> {
 }
 
 impl<'a> Screen<'a> {
+    #[cfg(feature = "hybrid")]
+    pub fn native_blocks(&self) -> u64 {
+        self.vm.native_blocks()
+    }
+
     /// Start in isolation. The caller checks the initial command format
     /// before installing any native controls or side effects.
     pub fn open(
