@@ -15,22 +15,36 @@ fn mark(text: &str) -> u64 {
 /// Each rustc invocation compiles a single crate. Read its sources once, even
 /// when many API functions share a helper or a type defined in another file.
 #[cfg(feature = "api-checks")]
-fn package() -> Result<u64, &'static str> {
+fn package() -> Result<(u64, Tokens), &'static str> {
     use std::{path::PathBuf, sync::OnceLock};
     static MARK: OnceLock<Result<u64, String>> = OnceLock::new();
-    MARK.get_or_init(|| {
-        let dir = std::env::var_os("CARGO_MANIFEST_DIR").ok_or("missing package directory")?;
-        let root = PathBuf::from(dir);
-        if !root.join("src").exists() {
-            return Ok(0);
-        }
-        rnkit_live_syntax::api_sources(&root)
-            .map(|files| rnkit_live_syntax::package_mark(&files))
-            .map_err(|e| format!("cannot read the sources for #[api]: {e}"))
-    })
-    .as_ref()
-    .copied()
-    .map_err(String::as_str)
+    let mut dependencies = Tokens::new();
+    let mark = MARK
+        .get_or_init(|| {
+            let dir = std::env::var_os("CARGO_MANIFEST_DIR").ok_or("missing package directory")?;
+            let root = PathBuf::from(dir);
+            if !root.join("src").exists() {
+                return Ok(0);
+            }
+            let files = rnkit_live_syntax::api_sources(&root)
+                .map_err(|e| format!("cannot read the sources for #[api]: {e}"))?;
+            // Cargo cannot see files read by a procedural macro. Even a module
+            // compiled for only one target affects the keys on both sides. Ask
+            // rustc to track these inputs once per crate, without emitting data.
+            let paths = files
+                .keys()
+                .map(|file| root.join(file).to_string_lossy().into_owned());
+            dependencies = quote! {
+                const _: () = {
+                    #(let _ = ::core::include_bytes!(#paths).len();)*
+                };
+            };
+            Ok(rnkit_live_syntax::package_mark(&files))
+        })
+        .as_ref()
+        .copied()
+        .map_err(String::as_str)?;
+    Ok((mark, dependencies))
 }
 
 /// The file of the function below the package, with `/` on every system.
@@ -110,10 +124,12 @@ pub fn expand(function: ItemFn) -> Tokens {
     let words = name.to_string();
     let body = mark(&quote!(#function).to_string());
     #[cfg(feature = "api-checks")]
-    let body = match package() {
-        Ok(shared) => mark(&format!("{body:016x}/{shared:016x}")),
+    let (body, dependencies) = match package() {
+        Ok((shared, inputs)) => (mark(&format!("{body:016x}/{shared:016x}")), inputs),
         Err(error) => return refuse(name, error),
     };
+    #[cfg(not(feature = "api-checks"))]
+    let dependencies = Tokens::new();
     let key = format!(
         "{}/{}:{}#{:016x}",
         std::env::var("CARGO_PKG_NAME").unwrap_or_default(),
@@ -166,6 +182,7 @@ pub fn expand(function: ItemFn) -> Tokens {
     // The kit chooses between the two, so that the app needs no cfg of its
     // own and its compiler has none to wonder about.
     quote! {
+        #dependencies
         #kit::__api_item! {
             app {
                 #function

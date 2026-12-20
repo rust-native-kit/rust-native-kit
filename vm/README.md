@@ -27,6 +27,8 @@ Once the terminal reports `VM ready`, run `rnkit inspect --target macos windows`
 
 After building the CLI, run `python3 vm/check-dev.py` from the kit root. It creates a temporary project, saves edits, checks the host PID and error recovery, then exercises the exact generated modules with native AppKit button actions. The check opens a temporary preview window. An optional argument selects a different CLI binary.
 
+Run `python3 vm/check-api.py` to check API and state changes in a temporary macOS window. It presses a button, edits its handler, then changes a shared helper, a host-only module and an `#[api]` function. The first edit keeps the process and both counters. Automatic rebuilds only restore the explicitly named counter. Each new screen also reads both clocks.
+
 ## Run the checks
 
 Run `rustup target add wasm32-unknown-unknown` once. From the kit root, run the following.
