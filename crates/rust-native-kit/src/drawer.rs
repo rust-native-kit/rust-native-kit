@@ -39,6 +39,16 @@ pub enum DrawerMode {
     Overlay,
 }
 
+/// Route the system Back action to this button while its page is active.
+/// The same registration is used by the dismiss surface of a drawer.
+pub fn system_back(mut button: crate::Button) -> crate::Button {
+    button
+        .attributes()
+        .native
+        .push(NativeHook::Once(Hook::new(DrawerInput::Dismiss)));
+    button
+}
+
 /// A side menu with platform defaults and optional presentation overrides.
 #[must_use]
 pub struct Drawer {
@@ -216,16 +226,12 @@ fn build(config: Drawer) -> impl View {
         move || open.get(),
         move || {
             let dismiss = dismiss.clone();
-            let mut button = button(view().fill())
+            let button = button(view().fill())
                 .label(close.clone())
                 .fill()
                 .padding(0)
                 .on_press(move || dismiss(false));
-            button
-                .attributes()
-                .native
-                .push(NativeHook::Once(Hook::new(DrawerInput::Dismiss)));
-            button
+            system_back(button)
         },
     )
     .fill()

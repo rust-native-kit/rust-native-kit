@@ -1,22 +1,27 @@
 //! A visible title even when the Activity has a NoActionBar theme.
 //! Only applications opting into Material load the optional Android library.
 use rnkit_android_sdk::{
-    Env, ListenerScope, Null, Reference, Subclass,
+    Env, Global, ListenerScope, Null, Reference,
     android::{
         R_attr,
         app::Dialog,
         content::Context,
-        graphics::drawable::{ColorDrawable, GradientDrawable},
+        graphics::{
+            BlendMode, LinearGradient, RenderEffect, RenderNode, Shader_TileMode,
+            drawable::{ColorDrawable, GradientDrawable, GradientDrawable_Orientation},
+        },
         os::Build_VERSION,
         view::{
             Gravity, View, View_MeasureSpec as Measure, View_OnApplyWindowInsetsListener,
             View_OnLayoutChangeListener, Window, WindowInsets_Type as Insets,
         },
-        widget::{FrameLayout, LinearLayout, ScrollView, TextView},
+        widget::{FrameLayout, FrameLayout_LayoutParams, LinearLayout, ScrollView, TextView},
     },
-    extend,
+    extend_local,
 };
-use rnkit_renderer::{PresentationSpec, PresentationStyle, SheetHeight, SheetOptions};
+use rnkit_renderer::{
+    PresentationSpec, PresentationStyle, SheetGrabber, SheetHeight, SheetOptions,
+};
 
 pub(super) struct Content<'a> {
     pub dialog: &'a Dialog,
@@ -50,54 +55,237 @@ fn sheet<'a>(env: Env<'a>, context: &Context, can_close: bool, width: i32) -> Op
 
 // Measure against the dialog's current viewport, including after rotation or
 // a keyboard resize. Keep an oversized child reachable in the scroll view.
-#[derive(Clone, Copy)]
 struct Size {
+    taps: crate::outside::OutsideTap,
+    handle_padding: Option<i32>,
     options: SheetOptions,
     density: f32,
 }
 
-fn viewport<'a>(env: Env<'a>, theme: &Context, options: SheetOptions) -> &'a ScrollView {
-    use std::sync::OnceLock;
-    // The generated class holds no Activity. Only the instance owns its size.
-    static CLASS: OnceLock<Subclass<ScrollView, Size>> = OnceLock::new();
-    let class = CLASS.get_or_init(|| {
-        extend::<ScrollView, Size>(env, |class| {
-            class.on_measure(|size, this, width, height| {
-                let env = this.env();
-                if Measure::get_mode(env, height) == Measure::UNSPECIFIED {
-                    this.above().on_measure(width, height);
-                    return;
+// Only the outer container resolves percentages. The scrolling child is
+// always measured at that final size, including on a second layout pass.
+fn viewport<'a>(
+    env: Env<'a>,
+    theme: &Context,
+    options: SheetOptions,
+    handle_padding: Option<i32>,
+) -> &'a FrameLayout {
+    let class = extend_local::<FrameLayout, Size>(env, |class| {
+        class.dispatch_touch_event(|size, this, event| {
+            let Some(event) = event else { return false };
+            size.taps.dispatch(this.object().upcast(), event, || {
+                this.above().dispatch_touch_event(event)
+            })
+        });
+        class.on_measure(|size, this, width, height| {
+            let env = this.env();
+            if Measure::get_mode(env, height) == Measure::UNSPECIFIED {
+                this.above().on_measure(width, height);
+                return;
+            }
+            let available = Measure::get_size(env, height);
+            let units = |px: i32| (px as f32 / size.density).round() as u16;
+            let maximum = units(available);
+            let requested = size.options.height.unwrap_or(SheetHeight::Content);
+            let limit = size.options.max_height;
+            let content =
+                if requested == SheetHeight::Content || limit == Some(SheetHeight::Content) {
+                    this.above().on_measure(
+                        width,
+                        Measure::make_measure_spec(env, available, Measure::AT_MOST),
+                    );
+                    units(this.get_measured_height())
+                } else {
+                    maximum
+                };
+            let capped = limit.map_or(maximum, |value| value.resolve(maximum, content));
+            let target = requested.resolve(maximum, content).min(capped);
+            let pixels = ((f32::from(target) * size.density).round() as i32).min(available);
+            // Material reserves 48dp even if the keyboard leaves only one
+            // row. Keep the actual handle, and give the row its full height.
+            if let Some(padding) = size.handle_padding
+                && let Some(child) = this.get_child_at(0)
+                && let Some(scroll) = child.as_any().cast::<ScrollView>()
+                && let Some(body) = scroll.get_child_at(0)
+                && let Some(body) = body.as_any().cast::<LinearLayout>()
+                && let Some(grip) = body.get_child_at(0)
+                && let Some(params) = grip.get_layout_params()
+            {
+                let height = if target < 112 {
+                    (24. * size.density).round() as i32
+                } else {
+                    -2
+                };
+                params.set_height(height);
+                // Material centers the mark in the remaining content box
+                // after subtracting bottom padding. Restore the theme value
+                // as soon as the full handle fits again.
+                let bottom = if target < 112 { 0 } else { padding };
+                if grip.get_padding_bottom() != bottom {
+                    grip.set_padding(
+                        grip.get_padding_left(),
+                        grip.get_padding_top(),
+                        grip.get_padding_right(),
+                        bottom,
+                    );
                 }
-                let available = Measure::get_size(env, height);
-                let units = |px: i32| (px as f32 / size.density).round() as u16;
-                let maximum = units(available);
-                let requested = size.options.height.unwrap_or(SheetHeight::Content);
-                let limit = size.options.max_height;
-                let content =
-                    if requested == SheetHeight::Content || limit == Some(SheetHeight::Content) {
-                        this.above().on_measure(
-                            width,
-                            Measure::make_measure_spec(env, available, Measure::AT_MOST),
-                        );
-                        units(this.get_measured_height())
-                    } else {
-                        maximum
-                    };
-                let capped = limit.map_or(maximum, |value| value.resolve(maximum, content));
-                let target = requested.resolve(maximum, content).min(capped);
-                let pixels = ((f32::from(target) * size.density).round() as i32).min(available);
-                this.above().on_measure(
-                    width,
-                    Measure::make_measure_spec(env, pixels, Measure::EXACTLY),
-                );
-            });
-        })
+            }
+            this.above().on_measure(
+                width,
+                Measure::make_measure_spec(env, pixels, Measure::EXACTLY),
+            );
+        });
     });
     let density = theme
         .get_resources()
         .and_then(|r| r.get_display_metrics())
         .map_or(1., |m| m.density());
-    class.new_context(env, Size { options, density }, theme)
+    class.new_context(
+        env,
+        Size {
+            taps: crate::outside::OutsideTap::new(theme),
+            options,
+            density,
+            handle_padding,
+        },
+        theme,
+    )
+}
+
+// Record the list once. A second render node composites just the strip
+// behind the handle, so scrolling never reads pixels back to the CPU.
+struct BlurredTop {
+    content: Global<RenderNode>,
+    band: Global<RenderNode>,
+    height: i32,
+    background: i32,
+}
+
+fn softened<'a>(env: Env<'a>, theme: &Context, height: i32, background: i32) -> &'a FrameLayout {
+    let class = extend_local::<FrameLayout, BlurredTop>(env, |class| {
+        class.dispatch_draw(|edge, this, canvas| {
+            if !canvas.is_hardware_accelerated() {
+                this.above().dispatch_draw(canvas);
+                return;
+            }
+            let content = edge.content.get(this.env());
+            let band = edge.band.get(this.env());
+            let w = this.get_width();
+            let h = this.get_height();
+            if w <= 0 || h <= 0 {
+                return;
+            }
+            let _ = content.set_position_int_int_int_int(0, 0, w, h);
+            let _ = band.set_position_int_int_int_int(0, 0, w, edge.height.min(h));
+            this.above().dispatch_draw(content.begin_recording());
+            content.end_recording();
+            canvas.draw_render_node(content);
+            let strip = band.begin_recording();
+            strip.draw_color_int(edge.background);
+            strip.draw_render_node(content);
+            band.end_recording();
+            canvas.draw_render_node(band);
+        });
+    });
+    let band = RenderNode::new(env, "Sheet edge");
+    let clamp = Shader_TileMode::clamp(env);
+    let mask = LinearGradient::new_float_float_float_float_int_array_float_array_tile_mode(
+        env,
+        0.,
+        0.,
+        0.,
+        height as f32,
+        &[-16777216i32, 0xf0000000u32 as i32, 0][..],
+        &[0f32, 0.44, 1.][..],
+        clamp,
+    );
+    let r = height as f32 / 3.;
+    band.set_render_effect(RenderEffect::create_blend_mode_effect(
+        env,
+        RenderEffect::create_blur_effect_float_float_tile_mode(env, r, r, clamp),
+        RenderEffect::create_shader_effect(env, mask),
+        BlendMode::dst_in(env),
+    ));
+    class.new_context(
+        env,
+        BlurredTop {
+            content: RenderNode::new(env, "Sheet content").global(),
+            band: band.global(),
+            height,
+            background,
+        },
+        theme,
+    )
+}
+
+fn floating_handle(
+    env: Env<'_>,
+    theme: &Context,
+    frame: &FrameLayout,
+    scroll: &ScrollView,
+    background: i32,
+    tint: u32,
+    dp: &impl Fn(u16) -> i32,
+) {
+    let height = dp(30);
+    let sdk = Build_VERSION::sdk_int(env);
+    if sdk >= 31 {
+        let blur = softened(env, theme, height, background);
+        blur.add_view_view(scroll);
+        frame.add_view_view(blur);
+    } else {
+        frame.add_view_view(scroll);
+    }
+    let gradient = |color: u32, alphas: &[f32], stops: &[f32]| {
+        let paint = GradientDrawable::new(env);
+        let colors = alphas
+            .iter()
+            .map(|alpha| {
+                let opacity = (*alpha * (color >> 24) as f32).round() as u32;
+                ((opacity << 24) | (color & 0xffffff)) as i32
+            })
+            .collect::<Vec<_>>();
+        paint.set_orientation(GradientDrawable_Orientation::top_bottom(env));
+        if sdk >= 29 {
+            paint.set_colors_int_array_float_array(colors.as_slice(), stops);
+        } else {
+            paint.set_colors(colors.as_slice());
+        }
+        paint
+    };
+    let handle = FrameLayout::new_context(env, theme);
+    handle.set_background(gradient(
+        background as u32,
+        &[0.88, 0.68, 0.],
+        &[0., 0.46, 1.],
+    ));
+    let grip = View::new_context(env, theme);
+    let mark = gradient(tint, &[0.28, 0.16], &[0., 1.]);
+    mark.set_corner_radius(dp(2) as f32);
+    grip.set_background(mark);
+    let params = FrameLayout_LayoutParams::new_int_int_int(
+        env,
+        dp(38),
+        dp(4),
+        Gravity::TOP | Gravity::CENTER_HORIZONTAL,
+    );
+    params.set_margins(0, dp(12), 0, 0);
+    handle.add_view_view_int_layout_params(grip, -1, params);
+    frame.add_view_view_int_layout_params(
+        handle,
+        -1,
+        FrameLayout_LayoutParams::new_int_int(env, -1, height),
+    );
+}
+
+fn surface_color(theme: &Context, options: SheetOptions) -> i32 {
+    options.background.map(|c| c as i32).unwrap_or_else(|| {
+        let colors =
+            theme.obtain_styled_attributes_int_array(&[R_attr::colorBackgroundFloating][..]);
+        let background = colors.get_color(0, -1);
+        colors.recycle();
+        background
+    })
 }
 
 fn surface<'a>(
@@ -107,14 +295,7 @@ fn surface<'a>(
     dp: impl Fn(u16) -> i32,
 ) -> &'a GradientDrawable {
     let fill = GradientDrawable::new(env);
-    let color = options.background.map(|c| c as i32).unwrap_or_else(|| {
-        let colors =
-            theme.obtain_styled_attributes_int_array(&[R_attr::colorBackgroundFloating][..]);
-        let background = colors.get_color(0, -1);
-        colors.recycle();
-        background
-    });
-    fill.set_color(color);
+    fill.set_color(surface_color(theme, options));
     let r = dp(options.radius.unwrap_or(28)) as f32;
     fill.set_corner_radii(&[r, r, r, r, 0., 0., 0., 0.][..]);
     fill
@@ -185,17 +366,38 @@ pub(super) fn create<'a>(
     dialog.set_cancelable(spec.dismissible);
     dialog.set_canceled_on_touch_outside(spec.dismissible);
     let theme = dialog.get_context();
-    let body = LinearLayout::new_context(env, theme);
+    let sized = options.is_some_and(|o| o.height.is_some() || o.max_height.is_some());
+    let body = if sized {
+        LinearLayout::new_context(env, theme)
+    } else {
+        crate::outside::dialog(env, theme)
+    };
     body.set_orientation(LinearLayout::VERTICAL);
     body.set_gravity(Gravity::CENTER_HORIZONTAL);
     body.set_minimum_width(dp(288));
+    let grabber = options.and_then(|o| o.grabber);
+    let floating = match (options, grabber) {
+        (Some(o), Some(SheetGrabber::Floating { tint }))
+            if o.height.is_some() || o.max_height.is_some() =>
+        {
+            Some(tint)
+        }
+        _ => None,
+    };
+    let show_handle =
+        floating.is_none() && grabber.map_or(spec.dismissible, |g| g != SheetGrabber::Hidden);
+    #[cfg(not(feature = "material"))]
+    let handle_padding = None;
     #[cfg(feature = "material")]
-    if using_material && options.and_then(|o| o.grabber).unwrap_or(spec.dismissible) {
+    let handle_padding = if using_material && show_handle {
         use rnkit_android_libraries::com::google::android::material::bottomsheet::BottomSheetDragHandleView;
         let grip = BottomSheetDragHandleView::new_context(env, theme);
         body.add_view_view(grip);
-    }
-    if !using_material && options.and_then(|o| o.grabber) == Some(true) {
+        Some(grip.get_padding_bottom())
+    } else {
+        None
+    };
+    if !using_material && show_handle && grabber.is_some() {
         let grip = View::new_context(env, theme);
         let mark = GradientDrawable::new(env);
         mark.set_corner_radius(dp(2) as f32);
@@ -221,12 +423,26 @@ pub(super) fn create<'a>(
     body.add_view_view(heading);
     let frame = FrameLayout::new_context(env, theme);
     body.add_view_view(frame);
-    let outer: &View = if let Some(options) = options
-        && (options.height.is_some() || options.max_height.is_some())
-    {
-        let scroll = viewport(env, theme, options);
+    let outer: &View = if let Some(options) = options.filter(|_| sized) {
+        let panel = viewport(env, theme, options, handle_padding);
+        let scroll = ScrollView::new_context(env, theme);
         scroll.add_view_view(body);
-        scroll
+        if let Some(tint) = floating {
+            body.set_padding(0, dp(30), 0, 0);
+            scroll.set_vertical_scroll_bar_enabled(false);
+            floating_handle(
+                env,
+                theme,
+                panel,
+                scroll,
+                surface_color(theme, options),
+                tint,
+                &dp,
+            );
+        } else {
+            panel.add_view_view(scroll);
+        }
+        panel
     } else {
         body
     };

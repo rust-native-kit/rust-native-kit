@@ -75,7 +75,7 @@ internal static class Driver
             for (int index = 0; index < plan.steps.Length; index++)
             {
                 var step = plan.steps[index];
-                bool field = step.action is "value" or "fill" or "focused" or "submit";
+                bool field = step.action is "value" or "fill" or "focused" or "unfocused" or "submit";
                 var expected = field ? ControlType.Edit : step.action == "text" ? ControlType.Text : ControlType.Button;
                 bool snapshot = step.action == "snapshot";
                 Condition selector = snapshot && step.id == null ? Condition.TrueCondition :
@@ -156,9 +156,9 @@ internal static class Driver
                                     catch (Exception) { return Result("ACTION", index, count); }
                                     break;
                                 }
-                                else if (step.action is "focused" or "submit")
+                                else if (step.action is "focused" or "unfocused" or "submit")
                                 {
-                                    if (control.Current.HasKeyboardFocus)
+                                    if (control.Current.HasKeyboardFocus == (step.action != "unfocused"))
                                     {
                                         if (step.action == "submit")
                                         {

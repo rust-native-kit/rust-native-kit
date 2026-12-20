@@ -490,7 +490,7 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             let effect = if selection {
                 HapticFeedbackConstants::CLOCK_TICK
             } else {
-                HapticFeedbackConstants::VIRTUAL_KEY
+                HapticFeedbackConstants::KEYBOARD_TAP
             };
             // Android stays still when touch feedback is off in its settings.
             let played = activity

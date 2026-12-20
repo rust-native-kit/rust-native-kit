@@ -17,7 +17,9 @@ use std::rc::Rc;
 // a font, a scroll view can be pulled, and an answer can carry bytes.
 // 6: native drawers, configured sheets and typography on editable controls.
 // Older hosts cannot apply those commands, even on a later screen.
-pub const VERSION: u16 = 6;
+// 7: native bounds, fitted artwork, hit testing, surface styles, animation curves,
+// keyboard overlay and floating sheet handles.
+pub const VERSION: u16 = 7;
 #[derive(Serialize, Deserialize)]
 pub enum Op {
     Standard(Command),
@@ -50,6 +52,7 @@ pub enum Op {
     Native(u64, u64, rnkit_platform::api::ViewRequest, Layout),
     NativeValue(u64, Vec<u8>),
     Drawer(u64, rnkit_platform::DrawerInput),
+    KeyboardOverlay(u64, bool),
 }
 
 impl Op {
@@ -60,6 +63,7 @@ impl Op {
             Self::Bars(id, ..)
             | Self::Native(id, ..)
             | Self::Drawer(id, _)
+            | Self::KeyboardOverlay(id, _)
             | Self::NativeValue(id, ..)
             | Self::History(id, ..)
             | Self::PageSwitch(id, ..)
@@ -103,6 +107,8 @@ impl Op {
                     Ok(Self::Device(call.clone()))
                 } else if let Some(property) = h.get::<rnkit_core::WebProperty>() {
                     Ok(Self::Web(id, property.clone()))
+                } else if let Some(policy) = h.get::<rnkit_layout::KeyboardOverlay>() {
+                    Ok(Self::KeyboardOverlay(id, policy.0))
                 } else if let Some(input) = h.get::<rnkit_platform::DrawerInput>() {
                     Ok(Self::Drawer(id, *input))
                 } else if let Some(m) = h.get::<Motion>() {
@@ -299,6 +305,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn responsive_layout_and_decoration_round_trip_only_with_current_host() {
+        let layout = Layout {
+            max_width: Some(380),
+            max_height: Some(400),
+            aspect: Some((7, 5)),
+            fit: Some((350, 286)),
+            passive: true,
+            ..Default::default()
+        };
+        let style = rnkit_renderer::Decoration {
+            corners: Some([20, 0, 0, 9]),
+            continuous: true,
+            ..Default::default()
+        };
+        let batch = encode(vec![
+            Command::Create(1, 0, rnkit_renderer::Kind::Overlay, layout),
+            Command::Decoration(1, style),
+        ]);
+        let ops = decode(&batch).unwrap();
+        assert!(
+            matches!(&ops[..],[Op::Standard(Command::Create(_,_,_,l)),Op::Standard(Command::Decoration(_,d))] if *l==layout && *d==style)
+        );
+        let old = postcard::to_allocvec(&Batch {
+            version: 6,
+            commands: Ok(vec![]),
+        })
+        .unwrap();
+        assert!(decode(&old).is_err());
+    }
+
+    #[test]
     fn drawer_commands_round_trip_and_format_five_is_rejected() {
         use rnkit_platform::DrawerInput;
         let inputs = [
@@ -334,20 +371,46 @@ mod tests {
     }
 
     #[test]
+    fn keyboard_policy_reaches_the_guest_window_root() {
+        for overlay in [true, false] {
+            let change = Command::Configure(
+                1,
+                rnkit_core::Hook::new(rnkit_layout::KeyboardOverlay(overlay)),
+            );
+            let ops = decode(&encode(vec![change])).unwrap();
+            assert!(matches!(&ops[..], [Op::KeyboardOverlay(1, value)] if *value == overlay));
+        }
+    }
+
+    #[test]
     fn sheet_options_round_trip_and_plain_sheet_keeps_its_encoding() {
-        use rnkit_core::{PresentationSpec, PresentationStyle, SheetHeight, SheetOptions};
+        use rnkit_core::{
+            PresentationSpec, PresentationStyle, SheetGrabber, SheetHeight, SheetOptions,
+        };
         let mut spec = PresentationSpec {
             style: PresentationStyle::Sheet,
             dismissible: true,
         };
         assert_eq!(postcard::to_allocvec(&spec).unwrap(), [2, 1]);
+        for (grabber, byte) in [(SheetGrabber::Hidden, 0), (SheetGrabber::System, 1)] {
+            let options = SheetOptions {
+                grabber: Some(grabber),
+                ..Default::default()
+            };
+            let old = [0, 0, 0, 0, 1, byte];
+            assert_eq!(postcard::to_allocvec(&options).unwrap(), old);
+            assert_eq!(postcard::from_bytes::<SheetOptions>(&old).unwrap(), options);
+        }
         spec.style = PresentationStyle::ConfiguredSheet(SheetOptions {
             height: Some(SheetHeight::Content),
             max_height: Some(SheetHeight::Percent(72)),
             background: Some(0xfff6f5f2),
             radius: Some(26),
-            grabber: Some(false),
+            grabber: Some(SheetGrabber::Hidden),
         });
+        let mut floating = spec.sheet_options().unwrap();
+        floating.grabber = Some(SheetGrabber::Floating { tint: 0xff1c1b1a });
+        spec.style = PresentationStyle::ConfiguredSheet(floating);
         let create = Command::Create(1, 0, Kind::Presentation(spec), Layout::default());
         let ops = decode(&encode(vec![create.clone()])).unwrap();
         assert!(matches!(&ops[..], [Op::Standard(cmd)] if *cmd == create));

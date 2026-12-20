@@ -37,6 +37,27 @@ fn note() -> impl View {
 
 `Answer::Unsupported` means that the device or platform does not have the feature. `Answer::Denied` means that the person refused.
 
+## Touch feedback
+
+Call `Haptic::Light.play()` in the handler for a tap. This requests a light
+impact on iOS and `KEYBOARD_TAP` on Android. Use `Haptic::Selection.play()`
+when the selected value changes. Request feedback once per interaction.
+A drawer or a tab bar configured with `.haptics(true)` already requests its
+own feedback.
+
+```rust
+#[component]
+fn tab(title: &'static str, active: State<bool>) -> impl View {
+    button(title).on_press(move || {
+        Haptic::Light.play();
+        active.set(true);
+    })
+}
+```
+
+Hardware support and the device's touch feedback settings determine whether
+a person feels the tap. Check the strength on a physical phone.
+
 ## Status bar
 
 The bar of the system at the top of a phone shows the clock, the signal and the battery. Its letters follow the light or dark appearance. Choose them when the screen behind the bar has another color, or hide the bar for a picture or a video on the whole screen.

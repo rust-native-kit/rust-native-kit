@@ -243,6 +243,38 @@ pub trait SizeExt: View + Sized {
         self
     }
 
+    /// Cap this view within its parent. Combine with fill_width to center a reading column.
+    #[must_use]
+    fn max_width(mut self, value: u16) -> Self {
+        self.attributes().layout.max_width = Some(value);
+        self
+    }
+
+    /// Limit the measured height without reading the window size.
+    #[must_use]
+    fn max_height(mut self, value: u16) -> Self {
+        self.attributes().layout.max_height = Some(value);
+        self
+    }
+
+    /// Prefer this width to height ratio, subject to the parent's bounds.
+    #[must_use]
+    fn aspect_ratio(mut self, width: u16, height: u16) -> Self {
+        assert!(
+            width > 0 && height > 0,
+            "aspect ratio requires two positive lengths"
+        );
+        self.attributes().layout.aspect = Some((width, height));
+        self
+    }
+
+    /// Allow pointer events to pass through a decorative subtree.
+    #[must_use]
+    fn hit_test(mut self, enabled: bool) -> Self {
+        self.attributes().layout.passive = !enabled;
+        self
+    }
+
     /// Keep intrinsic container sizing even at a window or page boundary.
     /// Explicit widths, heights and fill modifiers still apply.
     #[must_use]
@@ -356,6 +388,9 @@ pub trait SurfaceExt: SizeExt {
     /// Corner radius of the explicit background in logical units.
     #[must_use]
     fn radius(mut self, value: impl IntoRadius) -> Self {
+        if let Some(layers) = self.attributes().layers.as_mut() {
+            layers.corners = None;
+        }
         self.attributes().radius = Some(value.into_radius());
         self
     }

@@ -12,19 +12,54 @@ const files = new Map([
     ["/pkg/app_bg.wasm", "application/wasm"],
 ]);
 
+async function openNotes(page) {
+    page.setDefaultTimeout(8000);
+    const errors = [];
+    page.on("pageerror", error => errors.push(String(error)));
+    await page.route("**/*", route => {
+        const path = new URL(route.request().url()).pathname;
+        const contentType = files.get(path);
+        return contentType ? route.fulfill({path: join(site, path), contentType}) : route.abort();
+    });
+    await page.goto("http://localhost/index.html");
+    return errors;
+}
+
+test(`Outside taps release only the old editor in ${engine}`, async () => {
+    const browser = await playwright[engine].launch();
+    try {
+        for (const hasTouch of [false, true]) {
+            const page = await browser.newPage({hasTouch, viewport: {width: 390, height: 780}});
+            const errors = await openNotes(page);
+            const title = page.locator("input");
+            const note = page.locator("textarea");
+            const click = item => hasTouch ? item.tap() : item.click();
+            const focused = item => item.evaluate(el => el === el.ownerDocument.activeElement);
+            await title.fill("한글");
+            await click(title);
+            assert.equal(await focused(title), true);
+            await click(note);
+            assert.equal(await focused(note), true);
+            await click(page.getByText("Draft", {exact: true}));
+            assert.equal(await focused(note), false);
+            assert.equal(await title.inputValue(), "한글");
+            await click(title);
+            await click(page.getByRole("button", {name: "Save"}));
+            await page.getByText("Saved · 한글", {exact: true}).waitFor();
+            assert.equal(await focused(title), false);
+            assert.deepEqual(errors, []);
+            await page.close();
+        }
+    } finally {
+        await browser.close();
+    }
+});
+
 test(`Return during composition and key repeat in ${engine}`, async () => {
     const browser = await playwright[engine].launch();
     try {
         const page = await browser.newPage();
-        page.setDefaultTimeout(8000);
-        const errors = [];
-        page.on("pageerror", error => errors.push(String(error)));
-        await page.route("**/*", route => {
-            const path = new URL(route.request().url()).pathname;
-            const contentType = files.get(path);
-            return contentType ? route.fulfill({path: join(site, path), contentType}) : route.abort();
-        });
-        await page.goto("http://localhost/index.html");
+        const errors = await openNotes(page);
         const field = page.locator("input");
         await field.fill("한");
         await page.getByText("Title · 1", {exact: true}).waitFor();

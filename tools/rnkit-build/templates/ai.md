@@ -21,7 +21,7 @@ Start at `__ENTRY__`. __INTRO__
 | `rnkit_logs` | `rnkit logs` | Prints of the app, panics and the result of the last reload |
 | `rnkit_notes` | `rnkit notes` | What a person marked on the screen in DevTools. Do these first |
 
-A saved file reloads the open app in about a second. Look again after each change to the screen, and say which platforms you really saw. If no session runs, ask the person to start `rnkit dev web`.
+Check the log after saving. `Patched` and `Hot reloaded` keep the process running. Native changes can rebuild and restart the app. Look again after each change to the screen, and say which platforms you really saw. If no session runs, ask the person to start `rnkit dev web`.
 
 ## A screen
 
@@ -112,6 +112,8 @@ pub fn save(done: State<bool>) -> impl View {
 
 `text_field().placeholder("Email").value(email)` binds a `State<String>`. `text_area()` has several lines. `switch("Sound").value(on)`, `slider("Volume").range(0..=100).value(volume)` and `checkbox("Agree").value(agreed)` take the state in `.value`. `select("City", ["Seoul", "Busan"], index)`, `date_picker("Day", day)` and `time_picker("Time", time)` take it as the last argument. `spinner()` turns while something loads: show it with `when(move || loading.get(), || spinner())`. They are the controls of the platform. Do not build your own.
 
+A tap outside an editor releases focus. Give the next editor focus directly when changing fields. Use `.keyboard_overlay(|| true)` on an outer stack to keep the page at full height behind the keyboard. Check focus with `expect_focused()` and `expect_unfocused()` on mounted fields.
+
 ## Moving between screens
 
 ```rust
@@ -137,9 +139,11 @@ fn detail(id: u32) -> impl View {
 - `nav.present(sheet(screen()))` and `modal(screen())` open above the page.
 - The system back gesture, the Back key and browser history work by themselves.
 
+Use `rust_native::system_back(button("Back").on_press(go_back))` for a custom Android Back action. For a sized mobile sheet with scrolling content, `.floating_grabber(tint)` keeps the handle above the content.
+
 ## Content that comes and goes
 
-`when(move || open.get(), || panel())` shows a view while the condition holds. `keyed(move || kind.get(), |kind| ...)` makes the content again when its key changes, which loses its state. Use `keyed` only if the structure changes. For a new color, size or text use a closure on the property.
+`when(move || open.get(), || panel())` shows a view while the condition holds. `switch_view(move || kind.get(), |kind| ...)` keeps the current child until the value changes, then builds a new one. Keep shared state outside the builder. For a new color, size or text use a closure on the property.
 
 ```rust
 use rust_native::prelude::*;

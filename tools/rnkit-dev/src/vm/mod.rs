@@ -1197,11 +1197,11 @@ mod tests {
     // A CLI and an app of different releases work together while their
     // versions start with the same numbers. That holds only as long as what
     // the two exchange stays as it is. To change one of these, start the
-    // next line of versions (0.2.0 after 0.1) and change the line here.
+    // next line of versions and change the line here.
     #[test]
     fn what_the_cli_and_an_app_exchange_is_fixed_within_a_line_of_versions() {
         let line = rnkit_build::release_line(env!("CARGO_PKG_VERSION"));
-        assert_eq!(line.as_deref(), Some("0.1"));
+        assert_eq!(line.as_deref(), Some("0.2"));
         assert_eq!(rnkit_vm_engine::BYTECODE_VERSION, 3);
         assert_eq!(rnkit_live_protocol::VERSION, 1);
         assert_eq!(rnkit_live_protocol::tunnel::HELLO, b"RNK-live-1");

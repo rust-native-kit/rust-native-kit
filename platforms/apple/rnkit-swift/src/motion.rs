@@ -12,6 +12,7 @@ unsafe extern "C" {
         duration: u32,
         delay: u32,
         velocity: f32,
+        points: *const f32,
     );
     #[cfg(target_os = "ios")]
     fn rnkit_motion_place(surface: *mut c_void, x: f32, y: f32);
@@ -41,6 +42,14 @@ impl Surface {
             readers: Vec::new(),
         }
     }
+    #[cfg(target_os = "macos")]
+    pub fn ignore_hits(&self) {
+        unsafe extern "C" {
+            fn rnkit_motion_passive(raw: *mut c_void);
+        }
+        // SAFETY: this surface owns the Swift container until drop.
+        unsafe { rnkit_motion_passive(self.attachment.0.as_ptr()) };
+    }
     pub fn bind(&mut self, probe: MotionProbe) {
         let record = Rc::downgrade(&self.attachment);
         self.readers.push(probe.attach(move || {
@@ -61,6 +70,7 @@ impl Surface {
                 a.duration(),
                 a.delay(),
                 a.initial_velocity(),
+                a.control_points().as_ptr(),
             )
         }
     }

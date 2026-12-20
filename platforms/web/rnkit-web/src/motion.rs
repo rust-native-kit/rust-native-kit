@@ -123,8 +123,14 @@ impl Transitions {
                 if rule.is_instant() {
                     continue;
                 }
+                let custom;
                 let ease = match rule.curve() {
                     Curve::Linear => "linear",
+                    Curve::Bezier => {
+                        let [a, b, c, d] = rule.control_points();
+                        custom = format!("cubic-bezier({a},{b},{c},{d})");
+                        custom.as_str()
+                    }
                     Curve::EaseIn => "ease-in",
                     Curve::EaseOut => "ease-out",
                     Curve::EaseInOut => "ease-in-out",

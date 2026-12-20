@@ -7,13 +7,29 @@ use rnkit_android_sdk::{
             Editable, SpanWatcher, SpanWatcher_Impl, Spannable, Spanned, TextWatcher,
             TextWatcher_Impl,
         },
-        view::inputmethod::BaseInputConnection,
+        view::{
+            View,
+            inputmethod::{BaseInputConnection, InputMethodManager},
+        },
         widget::EditText,
     },
     java::lang::{CharSequence, Object, Runnable},
 };
 use rnkit_platform::{Edit, selection_after};
 use std::{cell::Cell, rc::Rc};
+
+fn keyboard(view: &View) -> Option<&InputMethodManager> {
+    view.get_context()
+        .and_then(|c| c.get_system_service("input_method"))
+        .and_then(|m| m.as_any().cast::<InputMethodManager>())
+}
+
+// Clearing focus alone leaves Android's IME up after the editor is gone.
+pub(super) fn dismiss_keyboard(view: &View) {
+    if let (Some(manager), Some(token)) = (keyboard(view), view.get_window_token()) {
+        manager.hide_soft_input_from_window_i_binder_int(token, 0);
+    }
+}
 
 pub(super) type Edited = Rc<dyn for<'env> Fn(Env<'env>, u64, Edit)>;
 
@@ -240,20 +256,12 @@ impl Field {
         field.set_on_editor_action_listener(listener);
     }
     pub fn command(&self, env: Env<'_>, action: rnkit_renderer::FieldCommand) {
-        use rnkit_android_sdk::android::view::{View, inputmethod::InputMethodManager};
         use rnkit_renderer::FieldCommand;
         let field = self.view.get(env);
         let view: &View = field.upcast();
-        let keyboard = || {
-            view.get_context()
-                .and_then(|c| c.get_system_service("input_method"))
-                .and_then(|m| m.as_any().cast::<InputMethodManager>())
-        };
         if action == FieldCommand::Blur {
             if view.is_focused() {
-                if let (Some(manager), Some(token)) = (keyboard(), view.get_window_token()) {
-                    manager.hide_soft_input_from_window_i_binder_int(token, 0);
-                }
+                dismiss_keyboard(view);
                 view.clear_focus();
             }
             return;
@@ -262,7 +270,7 @@ impl Field {
             if action == FieldCommand::SelectAll && !self.state.composing.get() {
                 field.select_all();
             }
-            if let Some(manager) = keyboard() {
+            if let Some(manager) = keyboard(view) {
                 manager.show_soft_input_view_int(view, 0);
             }
         }

@@ -33,12 +33,16 @@ struct Window {
 /// FrameLayout places the page edge to edge. Only the IME occludes the
 /// whole page. Controls can opt into system bars and cutout insets.
 /// An embedded host that calls open() manages its own insets instead.
-fn fit_content(root: &FrameLayout, window: &AndroidWindow) {
+pub(super) fn fit_content(root: &FrameLayout, window: &AndroidWindow, overlay: bool) {
     let env = root.env();
     let sdk = Build_VERSION::sdk_int(env);
     if sdk < 30 {
         #[allow(deprecated)] // The pre-WindowInsets.Type.ime resize API.
-        window.set_soft_input_mode(WindowManager_LayoutParams::SOFT_INPUT_ADJUST_RESIZE);
+        window.set_soft_input_mode(if overlay {
+            WindowManager_LayoutParams::SOFT_INPUT_ADJUST_NOTHING
+        } else {
+            WindowManager_LayoutParams::SOFT_INPUT_ADJUST_RESIZE
+        });
         return;
     }
     // The target-36 template is edge-to-edge by default on Android 15+.
@@ -52,7 +56,7 @@ fn fit_content(root: &FrameLayout, window: &AndroidWindow) {
     let listener = ApplyInsets::from_fn(env, move |_, view, insets| {
         // Android also sends the IME insets of a focused dialog to the
         // Activity behind it. The sheet already avoids that keyboard.
-        if view.has_window_focus() || view.has_focus() {
+        if !overlay && (view.has_window_focus() || view.has_focus()) {
             let visible = insets.get_insets(mask);
             view.set_padding(
                 visible.left(),
@@ -66,6 +70,7 @@ fn fit_content(root: &FrameLayout, window: &AndroidWindow) {
         insets
     });
     root.set_on_apply_window_insets_listener(listener);
+    root.request_apply_insets();
 }
 
 fn forward_link(key: u64, intent: &Intent) {
@@ -84,9 +89,9 @@ fn class(env: Env<'_>) -> Subclass<Activity, Window> {
     extend_local::<Activity, Window>(env, |class| {
         class.on_create_bundle(|window, this, saved| {
             this.above().on_create_bundle(saved);
-            let root = FrameLayout::new_context(this.env(), this.object());
+            let root = crate::outside::root(this.env(), this.object());
             if let Some(native_window) = this.get_window() {
-                fit_content(root, native_window);
+                fit_content(root, native_window, false);
             }
             this.set_content_view_view(root);
             // After a rotation Android makes a new Activity. The one before

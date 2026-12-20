@@ -319,6 +319,26 @@ impl Events {
     pub fn stopping(&self) -> bool {
         interrupted()
     }
+    // Only a probable native rebuild waits for formatter / multi-file saves.
+    // Leave host and lock events queued, and never starve continuous edits.
+    pub fn merge_sources(&self, saved: &mut BTreeSet<PathBuf>) {
+        for _ in 0..5 {
+            if self.stopping()
+                || self
+                    .notices
+                    .recv_timeout(Duration::from_millis(95))
+                    .is_err()
+            {
+                break;
+            }
+            let mut pending = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+            if pending.full || pending.lock {
+                let _ = self.wake.try_send(());
+                break;
+            }
+            saved.append(&mut pending.files);
+        }
+    }
     pub fn next(&self, waiting: bool, vm_root: Option<&Path>) -> EventReason {
         if self.stopping() {
             return EventReason::Stop;

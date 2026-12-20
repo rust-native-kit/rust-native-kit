@@ -9,10 +9,61 @@ pub(super) struct Region {
     in_action: bool,
     viewport: bool,
     selector: Selector,
+    motion: Option<rnkit_view::Environment>,
     child: Option<ScopeId>,
 }
 
 impl<R: Renderer> Runtime<R> {
+    fn region_root(&self, id: ScopeId) -> Option<ViewId> {
+        self.scopes
+            .get(&id)?
+            .items
+            .iter()
+            .find_map(|item| match item {
+                Item::View(view) => Some(*view),
+                Item::Child(child) => self.region_root(*child),
+                _ => None,
+            })
+    }
+
+    fn animate_region(
+        &mut self,
+        parent: ViewId,
+        from: ViewId,
+        to: ViewId,
+        transition: rnkit_renderer::Transition,
+    ) {
+        use rnkit_core::{Hook, PageState, VisitKind};
+        use rnkit_renderer::PageSwitch;
+        // Both children must still exist for native capture. These commands
+        // are transient, so reconnect never replays a swap.
+        self.renderer.perform(
+            parent,
+            &Hook::new(PageSwitch {
+                kind: VisitKind::Replace,
+                from,
+                transition,
+            }),
+        );
+        for (view, visible) in [(from, false), (to, true)] {
+            self.renderer.perform(
+                view,
+                &Hook::new(PageState {
+                    tab_index: 0,
+                    container: parent,
+                    system_back: false,
+                    presentation: None,
+                    previous: None,
+                    title: "".into(),
+                    dismissible: false,
+                    visible,
+                    covers: false,
+                }),
+            );
+        }
+        self.stats.writes += 3;
+    }
+
     pub(super) fn mount_region(
         &mut self,
         owner: ScopeId,
@@ -29,6 +80,10 @@ impl<R: Renderer> Runtime<R> {
         let notify = self
             .queue
             .selector_notifier_with(self.models.on_pending(self.window(), &self.wake));
+        let motion = selector
+            .1
+            .as_ref()
+            .map(|_| self.models.build(rnkit_view::environment));
         self.instance(owner).items.push(Item::Region(id));
         self.bindings.insert(
             id,
@@ -38,6 +93,7 @@ impl<R: Renderer> Runtime<R> {
                 property: Property::Region(Box::new(Region {
                     owner,
                     selector,
+                    motion,
                     viewport,
                     in_action,
                     child: None,
@@ -66,9 +122,16 @@ impl<R: Renderer> Runtime<R> {
             viewport,
             ..
         } = **slot;
-        if let Some(old) = slot.child.take()
-            && self.scopes.contains_key(&old)
-        {
+        let old = slot.child.take().filter(|id| self.scopes.contains_key(id));
+        let transition = slot
+            .motion
+            .filter(|env| old.is_some() && !env.reduce_motion())
+            .and(slot.selector.1.as_ref())
+            .map(|read| read());
+        let swap = old
+            .zip(transition)
+            .filter(|(_, t)| !t.is_none() && matches!(change, Selection::Replace(_)));
+        if let Some(old) = old.filter(|_| swap.is_none()) {
             // Old queue entries are tombstones. The flush loop skips them
             // without rescanning all surviving siblings for each replacement.
             self.remove_tree(old);
@@ -106,7 +169,19 @@ impl<R: Renderer> Runtime<R> {
                 self.remove_tree(child);
                 self.refresh_back();
             }
+            *self.region_child(id) = swap.map(|(old, _)| old);
             resume_unwind(payload)
+        }
+        if let Some((old, transition)) = swap {
+            let new = *self.region_child(id);
+            if let (Some(from), Some(to)) = (
+                self.region_root(old),
+                new.and_then(|id| self.region_root(id)),
+            ) {
+                self.animate_region(parent, from, to, transition);
+            }
+            self.remove_tree(old);
+            self.refresh_back();
         }
     }
 

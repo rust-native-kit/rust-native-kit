@@ -12,6 +12,7 @@ private typealias MotionView = UIView
 // preserves the arranged size and transforms the native coordinate space
 // of its child, including hit testing and accessibility frames.
 private final class MotionSurface: NSView {
+    var ignoresHits = false
     private weak var content: NSView?
     private var scheduled: [UInt8: DispatchWorkItem] = [:]
     private var tween: CABasicAnimation?
@@ -48,7 +49,7 @@ private final class MotionSurface: NSView {
     required init?(coder: NSCoder) { nil }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard !isHiddenOrHasHiddenAncestor && rnkitZoom > 0 && rnkitOpacity > 0.01 else { return nil }
+        guard !ignoresHits && !isHiddenOrHasHiddenAncestor && rnkitZoom > 0 && rnkitOpacity > 0.01 else { return nil }
         return content?.hitTest(convert(point, from: superview))
     }
 
@@ -84,6 +85,16 @@ private final class MotionSurface: NSView {
         // coordinate space. Restore the exact logical bounds after each pass.
         let logical = NSRect(origin: .zero, size: frame.size)
         if let content, content.frame != logical { content.frame = logical }
+        // Views inserted into an already displayed layer tree can retain an
+        // identity backing transform even after boundsRotation changed.
+        // Preserve the scale as well as the rotation. Replacing AppKit's
+        // scale with a bare rotation displaced the larger bounds on press.
+        if let layer, rnkitAngle != 0 || layer.affineTransform().b != 0 {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.setAffineTransform(CGAffineTransform(rotationAngle: angle).scaledBy(x: zoom, y: zoom))
+            CATransaction.commit()
+        }
     }
 
     override func animation(forKey key: NSAnimatablePropertyKey) -> Any? {
@@ -103,7 +114,7 @@ private final class MotionSurface: NSView {
         }
     }
     func apply(_ property: UInt8, value: CGFloat, curve: UInt8,
-               duration: UInt32, delay: UInt32, velocity: CGFloat) {
+               duration: UInt32, delay: UInt32, velocity: CGFloat, timing: CAMediaTimingFunction? = nil) {
         guard !detached else { return }
         scheduled.removeValue(forKey: property)?.cancel()
         let field = field(property)
@@ -114,7 +125,7 @@ private final class MotionSurface: NSView {
         if duration > 0 && delay > 0 {
             apply(property, value: self[keyPath:field], curve: 0, duration: 0, delay: 0, velocity: 0)
             let work = DispatchWorkItem { [weak self] in
-                self?.apply(property, value: value, curve: curve, duration: duration, delay: 0, velocity: velocity)
+                self?.apply(property, value: value, curve: curve, duration: duration, delay: 0, velocity: velocity, timing: timing)
             }
             scheduled[property] = work
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(delay)), execute: work)
@@ -134,7 +145,7 @@ private final class MotionSurface: NSView {
         }
         NSAnimationContext.runAnimationGroup { context in
             context.duration = Double(duration) / 1000
-            if curve < 4 {
+            if let timing { context.timingFunction = timing } else if curve < 4 {
                 let names: [CAMediaTimingFunctionName] = [.linear, .easeIn, .easeOut, .easeInEaseOut]
                 context.timingFunction = CAMediaTimingFunction(name: names[Int(curve)])
             }
@@ -212,7 +223,7 @@ private final class MotionSurface {
     }
 
     func apply(_ property: UInt8, value: CGFloat, curve: UInt8,
-               duration: UInt32, delay: UInt32, velocity: CGFloat) {
+               duration: UInt32, delay: UInt32, velocity: CGFloat, timing: CAMediaTimingFunction? = nil) {
         guard let view else { return }
         let path: String
         let target: CGFloat
@@ -260,7 +271,7 @@ private final class MotionSurface {
             tween = CABasicAnimation(keyPath: path)
             tween.duration = seconds
             let names: [CAMediaTimingFunctionName] = [.linear, .easeIn, .easeOut, .easeInEaseOut]
-            tween.timingFunction = CAMediaTimingFunction(name: names[Int(curve)])
+            tween.timingFunction = timing ?? CAMediaTimingFunction(name: names[min(3,Int(curve))])
         }
         tween.fromValue = start
         tween.toValue = target
@@ -292,11 +303,17 @@ public func attachMotion(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPoin
     let view = Unmanaged<MotionView>.fromOpaque(raw).takeUnretainedValue()
     return Unmanaged.passRetained(MotionSurface(view)).toOpaque()
 }
+#if os(macOS)
+@_cdecl("rnkit_motion_passive")
+public func passiveMotion(_ raw: UnsafeMutableRawPointer) {
+    Unmanaged<MotionSurface>.fromOpaque(raw).takeUnretainedValue().ignoresHits = true
+}
+#endif
 @_cdecl("rnkit_motion_apply")
 public func applyMotion(_ raw: UnsafeMutableRawPointer, _ property: UInt8, _ value: Float,
-                        _ curve: UInt8, _ duration: UInt32, _ delay: UInt32, _ velocity: Float) {
+                        _ curve: UInt8, _ duration: UInt32, _ delay: UInt32, _ velocity: Float, _ p: UnsafePointer<Float>) {
     Unmanaged<MotionSurface>.fromOpaque(raw).takeUnretainedValue().apply(
-        property, value: CGFloat(value), curve: curve, duration: duration, delay: delay, velocity: CGFloat(velocity))
+        property, value: CGFloat(value), curve: curve, duration: duration, delay: delay, velocity: CGFloat(velocity), timing: curve == 5 ? CAMediaTimingFunction(controlPoints:p[0],p[1],p[2],p[3]) : nil)
 }
 #if !os(macOS)
 @_cdecl("rnkit_motion_place")

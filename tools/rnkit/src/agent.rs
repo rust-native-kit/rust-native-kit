@@ -31,7 +31,7 @@ pub(crate) enum Action {
         #[arg(long)]
         all: bool,
     },
-    /// Press a button of the running app by its text or number.
+    /// Dispatch a button event by text or number. This bypasses physical hit testing.
     Press {
         what: String,
         #[command(flatten)]
@@ -497,7 +497,7 @@ impl App {
     }
 
     pub fn press(&mut self, what: &str) -> Result<String> {
-        self.act(what, "pressed", &["pressable", "button"], |p| {
+        self.act(what, "pressed via event", &["pressable", "button"], |p| {
             ("input.press", p)
         })
     }

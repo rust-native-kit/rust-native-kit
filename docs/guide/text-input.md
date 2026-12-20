@@ -85,8 +85,49 @@ fn search() -> impl View {
 
 `text_area()` provides the same handle. `select_all()` requests focus and selects the committed value, skipping active IME composition. `blur()` releases this field only when it owns focus. Keyboard visibility follows the host's policy. For initial focus, request it from `on_appear`. A handle cannot keep its control alive. Calls before mounting or after removal are discarded. `is_attached()` includes retained pages, but the runtime drops commands to a page that is hidden at dispatch.
 
+Tapping or clicking the background of an RNKit window or sheet releases
+the focused editor. No screen handler is needed. A tap inside the editor
+keeps focus. Tapping another editor transfers focus, and a button can
+act on the first tap. On mobile, dragging to scroll does not count as a
+tap. On the web, the browser handles focus changes.
+
 Within one batch, content changes run first. Actions across fields then run in call order, including multiple requests for the same field. Reconnecting a host restores content without replaying those actions. For a custom control, use `rust_native::command_handle::<ActionType>()`, attach the receiver to the control's attributes, and implement the action in the native renderer. The byte transport supports the built-in field commands. Custom Rust payloads require a Rust-owned host. Run `cargo test --locked -p rust-native-kit --test commands` for lifetime and delivery checks.
+
+If submitting a sheet opens a page with an editor, request focus from the
+new editor’s `on_appear`. Calling `blur()` first can start a keyboard dismissal.
+On iOS, RNKit can transfer focus before releasing a sheet when both edits
+arrive in the same update and UIKit accepts the new responder. A later
+network response, a different keyboard type or an interactive dismissal
+can still produce a separate keyboard transition. Check the
+[intermediate frames](../transition-testing.md) as well as the final focus.
 
 ## The keyboard on a phone
 
-The screen ends above the keyboard. On iOS the content follows the keyboard layout guide, and on Android the window takes the keyboard as an inset, so a field at the bottom of a `col!` moves up with it. Put a long form inside a `scroll_view` so the person can reach every field while the keyboard is open. No wrapper view is needed.
+By default the root shrinks to the area above the keyboard on iOS 17 and
+later and in the Android activity. A bottom button then moves up. An
+explicit `.safe_bottom()` or bottom padding can still leave space between
+the button and the keyboard. A long form can opt into a `scroll_view`.
+
+To keep the root at its full height while typing, use `.keyboard_overlay`
+on the outermost `stack!`. The keyboard can cover the bottom button.
+Provide a way to submit or dismiss the keyboard from the editor.
+
+```rust
+#[screen]
+fn editor() -> impl View {
+    let name = text_field();
+    let focus = name.handle();
+    stack! {
+        col! {
+            name.on_submit(move |_| focus.blur()),
+            spacer(),
+            button("Continue"),
+        }.fill().safe_area()
+    }
+    .keyboard_overlay(|| true)
+}
+```
+
+The closure can read reactive state to select a policy per page. This
+setting leaves keyboard handling inside a presented sheet alone. Earlier
+iOS hosts already use the full height. Desktop and web hosts ignore it.

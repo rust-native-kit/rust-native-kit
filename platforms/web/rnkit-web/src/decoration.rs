@@ -5,7 +5,16 @@ use web_sys::HtmlElement;
 
 pub(super) fn apply(node: &HtmlElement, layers: Decoration) -> Result<(), JsValue> {
     let css = node.style();
-    css.set_property("border-radius", &format!("{}px", layers.radius))?;
+    let [tl, tr, br, bl] = layers.radii();
+    css.set_property("border-radius", &format!("{tl}px {tr}px {br}px {bl}px"))?;
+    css.set_property(
+        "corner-shape",
+        if layers.continuous {
+            "squircle"
+        } else {
+            "round"
+        },
+    )?;
     let fill = if let Some(g) = layers.gradient {
         let side = match g.direction {
             GradientDirection::Down => "bottom",
@@ -13,11 +22,8 @@ pub(super) fn apply(node: &HtmlElement, layers: Decoration) -> Result<(), JsValu
             GradientDirection::DownRight => "bottom right",
             GradientDirection::UpRight => "top right",
         };
-        format!(
-            "linear-gradient(to {side}, #{:06x}, #{:06x})",
-            g.from.argb() & 0xffffff,
-            g.to.argb() & 0xffffff
-        )
+        let [from, to] = g.stops().map(|c| c.rotate_left(8));
+        format!("linear-gradient(to {side}, #{from:08x}, #{to:08x})")
     } else if let Some(c) = layers.fill {
         format!("#{:06x}", c.argb() & 0xffffff)
     } else {
@@ -31,7 +37,21 @@ pub(super) fn apply(node: &HtmlElement, layers: Decoration) -> Result<(), JsValu
     if let Some((width, color)) = layers.border {
         effects = format!("inset 0 0 0 {width}px #{:06x}", color.argb() & 0xffffff);
     }
-    if layers.elevation > 0 {
+    if let Some(s) = layers.shadow {
+        use std::fmt::Write;
+        if !effects.is_empty() {
+            effects.push_str(", ");
+        }
+        write!(
+            effects,
+            "{}px {}px {}px #{:08x}",
+            s.x,
+            s.y,
+            s.blur,
+            s.argb.rotate_left(8)
+        )
+        .unwrap();
+    } else if layers.elevation > 0 {
         use std::fmt::Write;
         let z = f32::from(layers.elevation);
         if !effects.is_empty() {

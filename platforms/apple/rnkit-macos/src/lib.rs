@@ -313,7 +313,7 @@ impl Control {
                 let view = unsafe { Retained::from_raw(ptr.cast()) }.unwrap();
                 Self::Scroll { view, binding }
             }
-            Kind::Overlay => Self::Overlay(rnkit_apple::overlay::Overlay::new(mtm, layout.padding)),
+            Kind::Overlay => Self::Overlay(rnkit_apple::overlay::Overlay::with_layout(mtm, layout)),
             Kind::Stack(axis) => {
                 let stack = NSStackView::new(mtm);
                 let (orientation, alignment) = match axis {
@@ -461,7 +461,9 @@ impl AppKit {
         window.center();
         // SAFETY: AppKit owns this NSView until after extension cleanup.
         let extensions = unsafe {
-            rnkit_swift::Extensions::attach(std::ptr::from_ref(&*content).cast_mut().cast())
+            let view = std::ptr::from_ref(&*content).cast_mut().cast();
+            rnkit_swift::destination::observe_outside_taps(view);
+            rnkit_swift::Extensions::attach(view)
         };
         Self {
             extensions,
@@ -566,11 +568,14 @@ impl AppKit {
             self.controls.insert(id, control);
             return;
         }
-        let view = if animated {
+        let view = if animated || (layout.passive && !matches!(control, Control::Overlay(_))) {
             let raw = std::ptr::from_ref(control.view()).cast_mut().cast();
             // SAFETY: The main-thread view is retained by this renderer.
             let surface = unsafe { rnkit_swift::motion::Surface::attach(raw) };
             let surface = self.motions.entry(id).or_insert(surface);
+            if layout.passive {
+                surface.ignore_hits();
+            }
             // SAFETY: On AppKit the retained Swift surface is an NSView subclass.
             unsafe { &*surface.container().cast::<NSView>() }
         } else {
@@ -595,6 +600,25 @@ impl AppKit {
         // The original size constraints still belong to this view. Only
         // constraints to the old parent disappeared with its removal.
         if !reused {
+            if layout.max_width.is_some()
+                || layout.max_height.is_some()
+                || layout.aspect.is_some()
+                || layout.fit.is_some()
+                || layout.passive
+            {
+                // SAFETY: The renderer owns the platform view on its main thread.
+                unsafe {
+                    rnkit_swift::constrain(
+                        std::ptr::from_ref(view).cast_mut().cast(),
+                        layout.max_width.map_or(-1, i32::from),
+                        layout.max_height.map_or(-1, i32::from),
+                        layout.aspect.unwrap_or_default(),
+                        layout.fit.unwrap_or_default(),
+                        layout.passive,
+                    )
+                }
+            }
+
             // Swift already owns exact dimensions for the image itself.
             let image = !animated && matches!(control, Control::Image { .. });
             let width = if image { 0 } else { layout.min_width };
@@ -665,13 +689,36 @@ impl AppKit {
                                 -(e.top + e.bottom),
                             )
                         };
-                        c.setPriority(999.);
+                        c.setPriority(
+                            if layout.aspect.is_some()
+                                || (vertical && layout.max_width.is_some())
+                                || (!vertical && layout.max_height.is_some())
+                            {
+                                480.
+                            } else {
+                                999.
+                            },
+                        );
                         c.setActive(true);
                         self.fills.insert(id, (parent, c));
                     }
                     if layout.grow > 0 {
                         self.groups
                             .attach(parent, view, layout.grow, stack.orientation(), false);
+                    } else if !reused
+                        && stack.distribution() == objc2_app_kit::NSStackViewDistribution::Fill
+                    {
+                        // Empty containers have no intrinsic size. Let a fixed
+                        // sibling hug its children before a growing sibling
+                        // (possibly containing many nested overlays) shrinks.
+                        let length = if vertical {
+                            view.heightAnchor()
+                        } else {
+                            view.widthAnchor()
+                        };
+                        let hug = length.constraintEqualToConstant(0.);
+                        hug.setPriority(2.);
+                        hug.setActive(true);
                     }
                 }
                 Control::Overlay(_) if self.drawers.contains_key(&parent) => {
@@ -681,12 +728,16 @@ impl AppKit {
                     };
                 }
                 Control::Overlay(overlay) => {
-                    let anchors = overlay.add_sized(
+                    let anchors = overlay.add_bounded(
                         view,
                         layout.placement.unwrap_or_default(),
                         layout.insets,
                         layout.fill_width,
                         layout.fill_height,
+                        [
+                            layout.max_width.is_some() || layout.aspect.is_some(),
+                            layout.max_height.is_some() || layout.aspect.is_some(),
+                        ],
                     );
                     self.anchors.insert(id, anchors);
                 }
@@ -872,7 +923,7 @@ impl Renderer for AppKit {
                 .cast_mut()
                 .cast();
             // SAFETY: This container belongs to the renderer on the UI thread.
-            unsafe { rnkit_swift::decoration(view, layers.wire()) }
+            unsafe { rnkit_swift::styled_decoration(view, layers.wire(), layers.effects()) }
             return;
         }
         if let Control::Field(_) | Control::Area { .. } = &self.controls[&id] {

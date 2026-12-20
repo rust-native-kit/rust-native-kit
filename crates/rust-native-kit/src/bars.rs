@@ -265,3 +265,67 @@ pub fn press_feedback(button: Button, pressed_scale: f32) -> Button {
         })
         .animation(Animation::ease_out().duration_ms(135))
 }
+
+/// Hold the pressed scale for at least one compression. A short tap waits
+/// for that interval. Long presses, keyboard activation and reduced motion
+/// incur no extra delay. Repeated activations during compression coalesce.
+pub fn press_motion(
+    button: Button,
+    scale: f32,
+    duration_ms: u32,
+    action: impl Fn() + 'static,
+) -> Button {
+    use crate::{Property, sleep, task};
+    use std::time::Duration;
+    let env = environment();
+    if duration_ms == 0 {
+        return button.on_press(action);
+    }
+    let down = state(|| false);
+    let shrinking = state(|| false);
+    let pending = state(|| false);
+    let action = Rc::new(action);
+    let after_motion = action.clone();
+    button
+        .scale(move || {
+            if (down.get() || shrinking.get()) && !env.reduce_motion() {
+                scale
+            } else {
+                1.
+            }
+        })
+        .animation(
+            Animation::ease_out()
+                .duration_ms(duration_ms)
+                .only(Property::Scale),
+        )
+        .on_interaction(move |touch| {
+            if down.get() == touch.pressed {
+                return;
+            }
+            down.set(touch.pressed);
+            if !touch.pressed || shrinking.get() || env.reduce_motion() {
+                return;
+            }
+            // Release alone is not activation. A cancelled drag never queues an action.
+            shrinking.set(true);
+            let run = after_motion.clone();
+            task(async move {
+                sleep(Duration::from_millis(duration_ms.into())).await;
+                shrinking.set(false);
+                if pending.get() {
+                    pending.set(false);
+                    down.set(false);
+                    run();
+                }
+            });
+        })
+        .on_press(move || {
+            if shrinking.get() && !env.reduce_motion() {
+                pending.set(true);
+            } else {
+                down.set(false);
+                action();
+            }
+        })
+}

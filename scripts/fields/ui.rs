@@ -50,3 +50,24 @@ fn submit_entry(app: &App) {
     app.expect_text("Title · 0");
     app.button("Save").expect_disabled();
 }
+
+#[rnkit_test::ui]
+fn editor_focus(app: &App) {
+    let title = app.field("note.title");
+    let body = app.field("note.body");
+    title.fill("Spring");
+    title.expect_focused();
+    body.fill("Note");
+    title.expect_unfocused();
+    body.expect_focused();
+    title.expect_value("Spring");
+    if matches!(
+        app.target(),
+        rnkit_test::ui::Target::Android | rnkit_test::ui::Target::Ios
+    ) {
+        app.button("Save").tap();
+        app.expect_text("Saved · Spring");
+        body.expect_unfocused();
+        title.expect_unfocused();
+    }
+}

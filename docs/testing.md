@@ -1,6 +1,8 @@
 # Test a generated app
 
-Choose the check that answers your question.
+Choose the check that answers your question. For interactive changes use the
+[screen transition checks](transition-testing.md) to exercise keyboards, rapid
+input, cancellation, resizing and restoration during the change.
 
 | Command | What passes |
 | --- | --- |
@@ -53,6 +55,34 @@ ambiguous matches or an uncertain press. It never chooses the first match
 or retries a potentially delivered press. Keep selectors free of private
 data. For additional layout assertions, see the
 [Reader checks](../scripts/reader/README.md).
+
+## Exercise physical mobile input
+
+```rust
+use rnkit_test::ui::{App, Orientation};
+
+#[rnkit_test::ui]
+fn login_rotation(app: &App) {
+    app.rotate(Orientation::Portrait);
+    app.button("Sign in").tap();
+    let field = app.field("name");
+    field.fill("Sample");
+    app.rotate(Orientation::LandscapeLeft);
+    field.expect_value("Sample");
+    field.expect_focused();
+    app.element("name").expect_above_keyboard();
+    app.element("continue").expect_above_keyboard();
+}
+```
+
+Run a named scenario with `rnkit test login_rotation --target ios --json`
+or `--target android`. Enable a docked software keyboard on the test device.
+A mobile `.tap()` targets the button center using a touch sequence. Assert
+the resulting state because successful injection alone cannot establish
+which view received the touch. Android `.press()` uses an accessibility
+action. The inspector command `rnkit press` dispatches an event. The JSON
+report lists the activation method for each planned press or tap. The
+mobile drivers restore the original orientation after a normal test exit.
 
 ## Check size and spacing
 
@@ -210,7 +240,10 @@ fn title(app: &App) {
 `fill` focuses the control and replaces its contents. `clear()` is shorthand
 for `fill("")`. Observe the resulting field value or a separate UI change,
 especially if the app can reject edits. `expect_focused()` observes keyboard
-focus without requesting it. Each step looks up the editor again. Inputs
+focus without requesting it. Use `expect_unfocused()` after a focus transfer
+or background tap. It requires the editor to still exist and have no keyboard
+focus. Neither assertion checks whether the software keyboard is visible.
+Each step looks up the editor again. Inputs
 accept up to 4,096 UTF-8 bytes. Use `\n` for line breaks in a text area.
 Other control characters are rejected at recording time.
 

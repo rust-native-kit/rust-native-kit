@@ -33,6 +33,8 @@ mod local;
 #[cfg(windows)]
 mod motion;
 #[cfg(windows)]
+mod outside;
+#[cfg(windows)]
 mod pointer;
 #[cfg(windows)]
 mod swap;

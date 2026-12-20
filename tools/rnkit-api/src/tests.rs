@@ -10,6 +10,21 @@ fn callable_surface_has_real_signatures() {
 }
 
 #[test]
+fn mobile_sheet_and_keyboard_options_are_discoverable() {
+    let catalog = Catalog::installed();
+    for name in ["Overlay::keyboard_overlay", "Placement::floating_grabber"] {
+        let found = catalog.search(Search::new(name, None)).unwrap();
+        assert!(
+            found["results"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["name"] == name)
+        );
+    }
+}
+
+#[test]
 fn filters_platform_variants_and_reports_native_factories() {
     let c = Catalog::installed();
     for target in TARGETS {
@@ -67,6 +82,7 @@ fn filters_platform_variants_and_reports_native_factories() {
         "ScopeId",
         "col!",
         "component",
+        "switch_view",
         "ViewId",
         "ScrollSpec",
         "SheetHeight",

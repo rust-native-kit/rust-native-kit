@@ -37,12 +37,64 @@ pub unsafe fn accessibility(view: *mut std::ffi::c_void, info: &rnkit_core::Acce
 /// # Safety
 /// The pointer must borrow a live NSView or UIView on the main thread.
 #[cfg(feature = "decoration")]
-pub unsafe fn decoration(view: *mut std::ffi::c_void, [colors, edge, options]: [u64; 3]) {
+pub unsafe fn decoration(view: *mut std::ffi::c_void, words: [u64; 3]) {
+    let radius = words[1] >> 48;
+    // SAFETY: Same synchronous view borrow and a uniform corner radius.
+    unsafe { styled_decoration(view, words, [radius * 0x0001000100010001, 0, 0]) }
+}
+
+/// # Safety
+/// The view must be live on the platform UI thread.
+#[cfg(feature = "decoration")]
+pub unsafe fn styled_decoration(
+    view: *mut std::ffi::c_void,
+    [colors, edge, options]: [u64; 3],
+    [radii, shadow, offset]: [u64; 3],
+) {
     unsafe extern "C" {
-        fn rnkit_decoration(view: *mut std::ffi::c_void, colors: u64, edge: u64, options: u64);
+        fn rnkit_decoration(
+            view: *mut std::ffi::c_void,
+            colors: u64,
+            edge: u64,
+            options: u64,
+            radii: u64,
+            shadow: u64,
+            offset: u64,
+        );
     }
     // SAFETY: Only scalar options and the synchronous view borrow cross this boundary.
-    unsafe { rnkit_decoration(view, colors, edge, options) }
+    unsafe { rnkit_decoration(view, colors, edge, options, radii, shadow, offset) }
+}
+
+/// # Safety
+/// Supply a live native view on the main thread before mounting its children.
+#[cfg(feature = "decoration")]
+pub unsafe fn constrain(
+    view: *mut std::ffi::c_void,
+    max_width: i32,
+    max_height: i32,
+    aspect: (u16, u16),
+    fit: (u16, u16),
+    passive: bool,
+) {
+    unsafe extern "C" {
+        fn rnkit_constrain(
+            view: *mut std::ffi::c_void,
+            w: i32,
+            h: i32,
+            x: u16,
+            y: u16,
+            a: u16,
+            b: u16,
+            passive: bool,
+        );
+    }
+    // SAFETY: Swift installs native constraints and does not retain the pointer.
+    unsafe {
+        rnkit_constrain(
+            view, max_width, max_height, aspect.0, aspect.1, fit.0, fit.1, passive,
+        )
+    }
 }
 
 /// Construct a native label that can align its text inside excess height.

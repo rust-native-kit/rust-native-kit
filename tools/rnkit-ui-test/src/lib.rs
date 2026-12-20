@@ -200,6 +200,37 @@ impl Request {
             .tempdir()?;
         let spec = temp.path().join("scenario.json");
         let plan = self.record(&spec)?;
+        use rnkit_test::ui::Action;
+        let mobile = matches!(self.target, Target::Ios | Target::Android);
+        if !mobile
+            && plan.steps.iter().any(|s| {
+                matches!(
+                    s.action,
+                    Action::Tap | Action::Rotate | Action::AboveKeyboard
+                )
+            })
+        {
+            out["ui"]["status"] = json!("unsupported");
+            out["code"] = json!("REQUIRES_MOBILE_DRIVER");
+            return Ok(());
+        }
+        out["ui"]["activations"] = json!(
+            plan.steps
+                .iter()
+                .enumerate()
+                .filter_map(|(index, s)| {
+                    let method = match s.action {
+                        Action::Tap => "coordinate-tap",
+                        Action::Press if self.target == Target::Android => "accessibility-click",
+                        Action::Press if self.target == Target::Ios => "xcui-tap",
+                        Action::Press => driver,
+                        _ => return None,
+                    };
+                    Some(json!({"number":index+1,"method":method}))
+                })
+                .collect::<Vec<_>>()
+        );
+
         out["ui"]["steps"] = json!(plan.steps.len());
         out["stage"] = json!("options");
         snapshots::validate(&plan, self.snapshots.as_deref())?;

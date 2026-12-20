@@ -11,6 +11,7 @@ use std::{
 pub(super) struct Parts {
     files: BTreeMap<PathBuf, ApiSource>,
     has_api: bool,
+    sources: BTreeMap<PathBuf, String>,
 }
 
 /// Shared by API detection, syntax diagnostics and the property diff for one save.
@@ -24,7 +25,33 @@ impl Parts {
     pub fn read(root: &Path) -> Self {
         let files = api_sources(root).unwrap_or_default();
         let has_api = files.values().any(|part| part.has_api);
-        Self { files, has_api }
+        let sources = files
+            .keys()
+            .filter_map(|file| {
+                fs::read_to_string(root.join(file))
+                    .ok()
+                    .map(|s| (file.clone(), s))
+            })
+            .collect();
+        Self {
+            files,
+            has_api,
+            sources,
+        }
+    }
+
+    pub fn reason(&self, root: &Path, file: &Path) -> String {
+        let path = file.to_string_lossy().replace('\\', "/");
+        let Some(before) = self.sources.get(file) else {
+            return format!("new source {path}");
+        };
+        let Ok(after) = fs::read_to_string(root.join(file)) else {
+            return format!("removed source {path}");
+        };
+        match rnkit_live_syntax::native_change(before, &after) {
+            Some((line, kind)) => format!("{kind} at {path}:{line}"),
+            None => format!("source outside the reloadable module set at {path}"),
+        }
     }
 
     pub fn retain_runtime_sources(&self, saved: &mut BTreeSet<PathBuf>) {
@@ -82,6 +109,38 @@ mod tests {
         }
     }
 
+    #[test]
+    fn only_private_screen_imports_preserve_host_and_api_key() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::create_dir(root.join("src")).unwrap();
+        let file = PathBuf::from("src/lib.rs");
+        let saved = BTreeSet::from([file.clone()]);
+        let write = |s: &str| fs::write(root.join(&file), s).unwrap();
+        let api = "#[api] fn year()->u32{2026}";
+        write(&format!("{api}\n#[screen] fn page(){{view()}}"));
+        let parts = Parts::read(root);
+        let page = "use rust_native::fit_box; #[screen] fn page(){fit_box(350,286,view())}";
+        write(&format!("{api}\n{page}"));
+        assert_eq!(parts.changed(root, &saved, None), None);
+        for other in [
+            "pub use rust_native::fit_box;",
+            "use rust_native::*;",
+            "use rust_native::SizeExt;",
+            "use rust_native::fit_box; fn helper(){fit_box()}",
+            "use rust_native::fit_box; mod child;",
+        ] {
+            write(&format!("{api}\n{other} #[screen] fn page(){{fit_box()}}"));
+            assert_eq!(parts.changed(root, &saved, None), Some(file.clone()));
+        }
+        write(&format!("{page}\n#[api] fn year()->u32{{2027}}"));
+        assert!(
+            parts
+                .reason(root, &file)
+                .contains("#[api] fn year at src/lib.rs:2")
+        );
+        assert!(parts.changed(root, &saved, None).is_some());
+    }
     #[test]
     fn test_only_files_do_not_restart_or_change_an_api_even_in_a_mixed_save() {
         let tmp = tempfile::tempdir().unwrap();

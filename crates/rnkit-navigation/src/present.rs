@@ -435,7 +435,16 @@ impl<S: Screen> Placement<S> {
 
     /// Change grabber visibility independently of interactive dismissal.
     pub fn grabber(self, visible: bool) -> Self {
-        self.configure_sheet(|o| o.grabber = Some(visible))
+        use rnkit_core::SheetGrabber::{Hidden, System};
+        self.configure_sheet(|o| o.grabber = Some(if visible { System } else { Hidden }))
+    }
+
+    /// Pin a tinted handle above the scrolling content of a sized mobile sheet.
+    /// The top edge fades into the sheet background. Dismissal stays native.
+    pub fn floating_grabber(self, tint: rnkit_style::Color) -> Self {
+        self.configure_sheet(|o| {
+            o.grabber = Some(rnkit_core::SheetGrabber::Floating { tint: tint.argb() });
+        })
     }
 
     pub fn title(mut self, title: impl Into<String>) -> Self {

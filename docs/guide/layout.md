@@ -26,7 +26,11 @@ fn welcome() -> impl View {
 
 On an edge-to-edge host the background reaches the edges. The content above keeps at least 16 logical units on each side. A 34-point bottom inset produces 34 points of bottom padding. Apply `.safe_area()` to a row, column or overlay, or choose edges with `.safe_top()`, `.safe_bottom()` and `.safe_horizontal()`. Apply each edge once along a path through the view tree. Embedded hosts and native presentations can already reserve space. Android before API 30 retains system window fitting.
 
-During resizing the host measures and positions the same views. For a vertical scroll with a footer, use `scroll_view(col! { body, view().grow(1), footer }.fill())`. The column fills a short viewport and scrolls when the content needs more space. Use a reactive property for spacing, and reserve `keyed` for a change of structure. Keying a form by the window dimensions discards its native fields on every resize.
+The software keyboard has a separate policy from safe areas. Use
+[`.keyboard_overlay(|| true)`](text-input.md#the-keyboard-on-a-phone)
+on the root stack to keep the page at full height while typing.
+
+During resizing the host measures and positions the same views. For a vertical scroll with a footer, use `scroll_view(col! { body, view().grow(1), footer }.fill())`. The column fills a short viewport and scrolls when the content needs more space. Use a reactive property for spacing, and reserve `switch_view` for a change of structure. Keying a form by the window dimensions discards its native fields on every resize.
 
 For projects generated before 0.1.7, merge the [Android activity configuration](../../tools/rnkit-build/templates/hosts/android/src/main/AndroidManifest.xml) to keep the activity alive during rotation. Keep the [iOS root background](../../tools/rnkit-build/templates/hosts/ios/App.swift) when it is already set. A custom [web host](../../tools/rnkit-build/templates/hosts/web/index.html) needs a bounded root and `viewport-fit=cover` for full-bleed content.
 
@@ -115,7 +119,27 @@ fn compose() -> impl View {
 }
 ```
 
-`when(condition, build)` and `keyed(read_key, |key| build(key))` keep one stable stack at their position. Each selected child owns its state and disposal hooks. An omitted `otherwise` leaves the stack empty, including any surrounding sibling gap. State outside a region, like the draft above, survives replacing the child. A key is scoped to that region. Returning to an earlier key creates fresh state. Use `tabs()` to keep separate screens alive.
+Use `when(condition, build)` to show or hide a view. Without `otherwise`, the empty region keeps the surrounding sibling gap.
+
+Use `switch_view` to show the view for a value, such as the selected page or a record ID.
+
+```rust
+use rust_native::prelude::*;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Page { Home, Settings }
+
+#[screen]
+fn app() -> impl View {
+    let page = state(|| Page::Home);
+    switch_view(move || page.get(), move |current| match current {
+        Page::Home => button("Settings").on_press(move || page.set(Page::Settings)),
+        Page::Settings => button("Home").on_press(move || page.set(Page::Home)),
+    })
+}
+```
+
+The region calls the builder once with the current value. If the value stays equal, it keeps the same child, including its input fields and local state. When the value changes, it disposes of that child and builds a new one. Keep shared state such as the draft above outside the builder. Switching back creates fresh local state. Use `tabs()` to keep separate screens alive.
 
 The runtime evaluates parent selectors before child selectors and writes. A batch returning to the same key leaves the controls intact. Read values that should update without replacement inside property closures. See [regions](../../examples/counter/src/regions.rs) and run `cargo run --release -p counter --example region_cost` to time the Rust portion in isolation.
 
@@ -239,3 +263,48 @@ A gradient closure can return `None` to reveal the background. While a
 gradient covers the fill, the background closure is not evaluated. The
 example switches back and forth on the same controls. Open `#profile`
 or `#covers` in the web example to try both.
+
+## Constrain a group inside its parent
+
+Use `.fill_width().max_width(380)` for a form that uses a narrow parent and stops
+growing on a wide desktop. Maximum dimensions cap the proposed size. An explicit
+minimum wins when the two conflict. `.aspect_ratio(3, 2)` expresses a width to
+height ratio. Use one fixed axis when the other should follow it. Two fixed
+axes take precedence.
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+fn cover_art() -> impl View {
+    let ink = Color::rgb(31, 37, 44);
+    let art = stack! {
+        view().dimensions(350, 286).background(Color::WHITE),
+        text("2026").offset(98, 96),
+    };
+    stack! {
+        fit_box(350, 286, art).max_width(380).max_height(400),
+        view().fill().hit_test(false)
+            .radius_edges(24, 0, 0, 24).continuous_corners()
+            .gradient(LinearGradient::rgba(ink.with_alpha(50), ink.with_alpha(0)))
+            .shadow(ink.with_alpha(48), 8, 0, 3),
+    }.fill()
+}
+```
+
+`fit_box` uses the parent's allocated rectangle. It scales the whole design
+uniformly about its center, including offsets and text. Give it a bounded
+area such as an overlay or a growing slot. Use `.scale()` for visual motion
+that should leave the original layout box intact.
+
+`.hit_test(false)` passes pointer input through the entire decorative subtree.
+Keep a modal backdrop interactive when it must block the screen below it.
+The four radii run clockwise from top left. The shadow arguments are color,
+blur, horizontal offset and vertical offset. Positive offsets move right and
+down. Continuous corners use the host curve where available, with ordinary
+rounded corners elsewhere. The shape and clipping of shadows depend on
+the host compositor. Avoid clipping the same layer that draws an outer shadow.
+
+Use the built-in native renderers or the version 7 VM bridge for these options.
+The legacy compact `encode` stream does not carry the extra layout fields,
+per-corner radii or custom shadows.

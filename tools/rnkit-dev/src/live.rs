@@ -233,6 +233,17 @@ impl std::fmt::Display for Stopped {
 }
 impl std::error::Error for Stopped {}
 
+/// A delayed host may still accept the update. It has not rejected the
+/// guest or requested a native rebuild.
+#[derive(Debug)]
+pub(super) struct NoReply;
+impl std::fmt::Display for NoReply {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("no reply from running host")
+    }
+}
+impl std::error::Error for NoReply {}
+
 pub(super) fn read_reply<T>(
     file: &Path,
     limit: usize,
@@ -258,7 +269,7 @@ fn read_reply_until<T>(
         }
         std::thread::sleep(Duration::from_millis(4));
     }
-    anyhow::bail!("no reply from running host")
+    Err(NoReply.into())
 }
 pub(super) fn apply(path: &Path, edit: &Edit) -> Result<usize> {
     publish(path, &edit.json)?;
@@ -313,6 +324,15 @@ pub(super) fn handoff(path: &Path, request: Option<&Capture>) -> Option<Handoff>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delayed_preview_is_distinct_from_native_incompatibility() {
+        let tmp = tempfile::tempdir().unwrap();
+        let error =
+            read_reply_until::<usize>(&tmp.path().join("missing"), 16, |_| None, Duration::ZERO)
+                .unwrap_err();
+        assert!(error.is::<NoReply>());
+    }
 
     #[test]
     fn only_a_matching_module_receipt_can_defer_a_screen() {

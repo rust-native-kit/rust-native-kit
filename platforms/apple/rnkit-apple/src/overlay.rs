@@ -82,13 +82,24 @@ impl Content {
 
 pub struct Overlay {
     pub view: Retained<View>,
+    fitted: bool,
     inset: Insets,
     content: Option<Box<Content>>,
 }
 
 impl Overlay {
     pub fn new(mtm: MainThreadMarker, padding: u16) -> Self {
-        let view = crate::passive::Passive::create(mtm);
+        Self::with_layout(
+            mtm,
+            rnkit_layout::Layout {
+                padding,
+                ..Default::default()
+            },
+        )
+    }
+    pub fn with_layout(mtm: MainThreadMarker, layout: rnkit_layout::Layout) -> Self {
+        let padding = layout.padding;
+        let view = crate::passive::Passive::create(mtm, layout.passive);
         let inset = f64::from(padding);
         // Choose the smallest size satisfying the children's intrinsic sizes,
         // container minima and padding. Empty overlays still own their padding.
@@ -104,6 +115,7 @@ impl Overlay {
         }
         Self {
             view,
+            fitted: layout.fit.is_some(),
             inset: Insets::all(padding),
             content: None,
         }
@@ -129,7 +141,14 @@ impl Overlay {
         #[cfg(target_os = "ios")]
         let parent = page.superview();
         if parent.is_none() {
-            self.attach(page, Alignment::Center, Insets::default(), true, true);
+            self.attach(
+                page,
+                Alignment::Center,
+                Insets::default(),
+                true,
+                true,
+                [false; 2],
+            );
         }
     }
 
@@ -145,6 +164,18 @@ impl Overlay {
         fill_width: bool,
         fill_height: bool,
     ) -> LayerAnchors {
+        self.add_bounded(child, placement, edges, fill_width, fill_height, [false; 2])
+    }
+
+    pub fn add_bounded(
+        &self,
+        child: &View,
+        placement: Alignment,
+        edges: Insets,
+        fill_width: bool,
+        fill_height: bool,
+        bounded: [bool; 2],
+    ) -> LayerAnchors {
         // These low-priority fitting constraints belong to the child
         // itself. They survive removal from its parent, so install them
         // only at creation, never when restoring a retained page.
@@ -153,7 +184,7 @@ impl Overlay {
             fit.setPriority(1.);
             fit.setActive(true);
         }
-        self.attach(child, placement, edges, fill_width, fill_height)
+        self.attach(child, placement, edges, fill_width, fill_height, bounded)
     }
 
     fn attach(
@@ -163,6 +194,7 @@ impl Overlay {
         edges: Insets,
         fill_width: bool,
         fill_height: bool,
+        bounded: [bool; 2],
     ) -> LayerAnchors {
         let parent = &self.view;
         let inset = self.inset;
@@ -181,26 +213,33 @@ impl Overlay {
             f64::from(edges.end) + f64::from(inset.end),
             f64::from(edges.bottom) + f64::from(inset.bottom),
         );
-        for (outer, inner, margins, fill) in [
+        for (outer, inner, margins, fill, limited) in [
             (
                 anchor!(widthAnchor),
                 child.widthAnchor(),
                 start + end,
                 fill_width,
+                bounded[0],
             ),
             (
                 anchor!(heightAnchor),
                 child.heightAnchor(),
                 top + bottom,
                 fill_height,
+                bounded[1],
             ),
         ] {
+            if self.fitted {
+                continue;
+            }
             outer
                 .constraintGreaterThanOrEqualToAnchor_constant(&inner, margins)
                 .setActive(true);
             if fill {
                 let stretch = outer.constraintEqualToAnchor_constant(&inner, margins);
-                stretch.setPriority(999.);
+                // A capped child cannot shrink the window. The root tracks
+                // live resize at priority 499 on AppKit.
+                stretch.setPriority(if limited { 480. } else { 999. });
                 stretch.setActive(true);
             }
         }

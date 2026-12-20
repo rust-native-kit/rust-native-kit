@@ -15,6 +15,8 @@ unsafe extern "C" {
     fn rnkit_area_ink(owner: *mut c_void, color: u32);
     fn rnkit_area_release(owner: *mut c_void);
     fn rnkit_field_command(view: *mut c_void, command: u8);
+    #[cfg(target_os = "ios")]
+    fn rnkit_field_handoff(view: *mut c_void);
 }
 extern "C" fn report(token: u64, ptr: *const u8, len: usize) {
     if let Some(f) = LISTENERS.with(|r| r.get(token)) {
@@ -65,4 +67,12 @@ impl Drop for Binding {
 pub unsafe fn field_command(view: *mut c_void, action: u8) {
     // SAFETY: Swift uses the borrowed view synchronously or captures it weakly.
     unsafe { rnkit_field_command(view, action) }
+}
+
+/// # Safety
+/// Borrow an editor on the main thread while the previous one is still attached.
+#[cfg(target_os = "ios")]
+pub unsafe fn handoff(view: *mut c_void) {
+    // SAFETY: The call only uses the borrowed editor synchronously.
+    unsafe { rnkit_field_handoff(view) }
 }

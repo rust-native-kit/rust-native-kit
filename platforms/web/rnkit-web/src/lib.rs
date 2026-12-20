@@ -990,6 +990,20 @@ impl Renderer for Dom {
                         css.set_property(&format!("min-{size}"), "0")
                             .expect("allow stretch");
                     }
+                    if grid && layout.placement.is_some() {
+                        let e = layout.insets;
+                        let (limit, first, last) = if size == "inline-size" {
+                            (layout.max_width, e.start, e.end)
+                        } else {
+                            (layout.max_height, e.top, e.bottom)
+                        };
+                        if limit.is_some() {
+                            let margin = u32::from(first) + u32::from(last);
+                            css.set_property(size, &format!("calc(100% - {margin}px)"))
+                                .expect("bounded track");
+                            continue;
+                        }
+                    }
                     css.set_property(size, if grid { "auto" } else { "100%" })
                         .expect("fill dimension");
                     if grid {
@@ -998,6 +1012,50 @@ impl Renderer for Dom {
                     }
                 }
             }
+        }
+        let css = control.element.unchecked_ref::<HtmlElement>().style();
+        for (axis, limit) in [("width", layout.max_width), ("height", layout.max_height)] {
+            if let Some(n) = limit {
+                css.set_property(&format!("max-{axis}"), &format!("{n}px"))
+                    .expect("limit size");
+            }
+        }
+        if let Some((w, h)) = layout.aspect {
+            css.set_property("aspect-ratio", &format!("{w} / {h}"))
+                .expect("aspect");
+            if layout.fill_height && (layout.fill_width || layout.fixed_width) {
+                css.set_property("block-size", "auto")
+                    .expect("aspect height");
+                css.set_property("align-self", "center")
+                    .expect("aspect alignment");
+            }
+        }
+        if layout.fit.is_some() {
+            control
+                .element
+                .set_attribute("data-rnkit-fit", "")
+                .expect("fit marker");
+            css.set_property("container-type", "size")
+                .expect("design viewport");
+            css.set_property("grid-template", "minmax(0, 1fr) / minmax(0, 1fr)")
+                .expect("fit track");
+        }
+        if parent.is_some_and(|p| self.controls[&p].element.has_attribute("data-rnkit-fit")) {
+            let (w, h) = (layout.min_width, layout.min_height);
+            // atan2 cancels the length units even on engines without typed division.
+            css.set_property(
+                "scale",
+                &format!("tan(atan2(min(100cqw, 100cqh * {w} / {h}), {w}px))"),
+            )
+            .expect("fit design");
+        }
+        if layout.passive {
+            control
+                .element
+                .set_attribute("inert", "")
+                .expect("pass through decoration");
+            css.set_property("pointer-events", "none")
+                .expect("pointer pass-through");
         }
         if parent.is_some_and(|p| self.controls[&p].pressable) {
             // One action and one accessible name, even for multi-line content.

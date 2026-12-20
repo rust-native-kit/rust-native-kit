@@ -316,6 +316,17 @@ impl SheetHeight {
     }
 }
 
+// Keep Hidden and System in this order. Postcard encoded the original
+// Option<bool> as None, Some(0) or Some(1).
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub enum SheetGrabber {
+    Hidden,
+    System,
+    Floating { tint: u32 },
+}
+
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
@@ -324,7 +335,7 @@ pub struct SheetOptions {
     pub max_height: Option<SheetHeight>,
     pub background: Option<u32>,
     pub radius: Option<u16>,
-    pub grabber: Option<bool>,
+    pub grabber: Option<SheetGrabber>,
 }
 
 /// A transient destination. Adaptive uses a sheet on mobile and a modal on desktop.

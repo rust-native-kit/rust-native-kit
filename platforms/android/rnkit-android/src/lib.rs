@@ -30,9 +30,11 @@ mod host;
 #[doc(hidden)]
 #[cfg(feature = "ota")]
 pub use host::ota_directory;
+mod bounds;
 mod input;
 mod level;
 mod motion;
+mod outside;
 mod pages;
 mod pointer;
 mod predictive;

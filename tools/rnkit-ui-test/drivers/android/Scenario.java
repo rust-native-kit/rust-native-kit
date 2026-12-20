@@ -11,6 +11,10 @@ import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.InputDevice;
+import android.view.Surface;
+import android.view.accessibility.AccessibilityWindowInfo;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -27,6 +31,7 @@ public final class Scenario extends Instrumentation {
     private String app;
     private int completed;
     private int count;
+    private Integer restoreRotation;
     private final JSONArray measured = new JSONArray();
 
     private String capture;
@@ -71,7 +76,8 @@ public final class Scenario extends Instrumentation {
         try {
             ui = getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES);
             AccessibilityServiceInfo info = ui.getServiceInfo();
-            info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
+            info.flags |= AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS |
+                    AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
             ui.setServiceInfo(info);
             JSONObject request;
             try (InputStream file = getContext().getAssets().open("request.json")) {
@@ -91,6 +97,8 @@ public final class Scenario extends Instrumentation {
         } catch (Exception error) {
             // Never put editor values, the view tree or test data in the report.
             code = "ENVIRONMENT";
+        } finally {
+            if (restoreRotation != null && !ui.setRotation(restoreRotation)) code = "ENVIRONMENT";
         }
         Bundle result = new Bundle();
         result.putString("rnkit", "{\"code\":\"" + code + "\",\"completed\":" + completed
@@ -106,8 +114,8 @@ public final class Scenario extends Instrumentation {
     private static boolean matches(AccessibilityNodeInfo node, String action, String expected, String id) {
         if (!node.isVisibleToUser() || (id != null && !id.equals(node.getViewIdResourceName())))
             return false;
-        if (action.equals("measure") || action.equals("snapshot") || action.equals("scroll")) return true;
-        if (action.equals("submit") || action.equals("fill") || action.equals("value") || action.equals("focused"))
+        if (action.equals("abovekeyboard") || action.equals("measure") || action.equals("snapshot") || action.equals("scroll")) return true;
+        if (action.equals("submit") || action.equals("fill") || action.equals("value") || action.equals("focused") || action.equals("unfocused"))
             return node.isEditable() && !node.isPassword();
         String title = text(node.getText());
         if (action.equals("text"))
@@ -191,13 +199,74 @@ public final class Scenario extends Instrumentation {
     }
 
     @SuppressWarnings("deprecation")
+    private String rotate(String value) throws Exception {
+        android.view.Display display = ((android.view.WindowManager)
+            getTargetContext().getSystemService(Context.WINDOW_SERVICE)).getDefaultDisplay();
+        if (restoreRotation == null) {
+            boolean auto = android.provider.Settings.System.getInt(getTargetContext().getContentResolver(),
+                android.provider.Settings.System.ACCELEROMETER_ROTATION, 1) != 0;
+            restoreRotation = auto ? UiAutomation.ROTATION_UNFREEZE : display.getRotation();
+        }
+        int target = value.equals("portrait") ? Surface.ROTATION_0 :
+            (value.equals("left") ? Surface.ROTATION_90 : Surface.ROTATION_270);
+        if (!ui.setRotation(target)) return "UNSUPPORTED";
+        long end = SystemClock.uptimeMillis() + 8000;
+        do {
+            if (display.getRotation() == target) {
+                ui.waitForIdle(150, 2500);
+                return "OK";
+            }
+            SystemClock.sleep(50);
+        } while (SystemClock.uptimeMillis() < end);
+        return "STATE";
+    }
+
+    private String tap(AccessibilityNodeInfo node) {
+        Rect bounds = new Rect();
+        node.getBoundsInScreen(bounds);
+        if (bounds.isEmpty()) return "STATE";
+        long start = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            if (action == MotionEvent.ACTION_UP) SystemClock.sleep(65);
+            MotionEvent event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            try {
+                if (!ui.injectInputEvent(event, true)) return "ACTION";
+            } finally { event.recycle(); }
+        }
+        return "OK";
+    }
+
+    @SuppressWarnings("deprecation")
+    private boolean aboveKeyboard(AccessibilityNodeInfo node) {
+        Rect view = new Rect(), ime = new Rect(), local = new Rect();
+        node.getBoundsInScreen(view);
+        node.getBoundsInParent(local);
+        // Accessibility clips the reported screen rectangle at scroll edges.
+        // A sliver above the keyboard cannot pass as a complete control.
+        if (view.height() + 1 < local.height() || view.width() + 1 < local.width()) return false;
+        boolean above = false;
+        for (AccessibilityWindowInfo window : ui.getWindows()) {
+            if (window.getType() == AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                window.getBoundsInScreen(ime);
+                above |= !ime.isEmpty() && !view.isEmpty() && view.top >= 0 && view.bottom <= ime.top + 1;
+            }
+            window.recycle();
+        }
+        return above;
+    }
+
+    @SuppressWarnings("deprecation")
     private String observe(JSONObject step) throws Exception {
         String action = step.getString("action"), value = step.getString("value");
         if (action.equals("measure")) return measure(step);
+        if (action.equals("rotate")) return rotate(value);
         String id = step.has("id") ? step.getString("id") : null;
         if (action.equals("snapshot") && id == null) return snapshot(null);
         long end = SystemClock.uptimeMillis() + 12000;
         ArrayList<AccessibilityNodeInfo> hits = new ArrayList<>();
+        long clearSince = 0;
         do {
             if (Build.VERSION.SDK_INT >= 33) ui.clearCache();
             try {
@@ -243,6 +312,17 @@ public final class Scenario extends Instrumentation {
                                 if (value.equals(current)) return "OK";
                                 break;
                             case "focused": if (node.isFocused()) return "OK"; break;
+                            case "unfocused": if (!node.isFocused()) return "OK"; break;
+                            case "tap":
+                                if (node.isEnabled() && node.isClickable()) return tap(node);
+                                break;
+                            case "abovekeyboard":
+                                if (aboveKeyboard(node)) {
+                                    long now = SystemClock.uptimeMillis();
+                                    if (clearSince == 0) clearSince = now;
+                                    if (now - clearSince >= 300) return "OK";
+                                } else clearSince = 0;
+                                break;
                             case "press":
                                 if (node.isEnabled() && node.isClickable())
                                     return node.performAction(AccessibilityNodeInfo.ACTION_CLICK) ? "OK" : "ACTION";

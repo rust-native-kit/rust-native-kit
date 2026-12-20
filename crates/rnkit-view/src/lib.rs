@@ -10,7 +10,10 @@ pub use handle::{CommandHandle, CommandReceiver, command_handle};
 mod motion;
 pub use motion::{IntoScalar, Track, Tracks};
 mod region;
-pub use region::{Conditional, Region, Selection, Selector, keyed, when};
+#[allow(deprecated)]
+#[doc(hidden)]
+pub use region::keyed;
+pub use region::{Conditional, Region, Selection, Selector, switch_view, when};
 mod environment;
 pub use environment::{Environment, Theme, Themed, WindowContext, environment};
 mod button_style;
@@ -28,7 +31,7 @@ pub use attributes::{
     Attributes, IntoColor, IntoLength, IntoRadius, NativeHook, PageContent, PageDetail, PageFrame,
     PageLinks, PageSelection, PageSlot, PageVisit, SizeExt, SurfaceExt, VisitKind,
 };
-pub use overlay::{InsetLayer, Layer, Overlay};
+pub use overlay::{InsetLayer, Layer, Overlay, fit_box};
 pub use rnkit_animation::MotionTarget;
 pub use rnkit_core::{FieldCommand, Hook, ITEM_SEPARATOR, LevelSpec};
 use rnkit_layout::Axis;

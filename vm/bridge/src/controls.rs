@@ -54,6 +54,7 @@ impl Controls {
     }
     pub fn clear(&mut self, r: &mut dyn Renderer) {
         self.clear_for(r, &mut native::Plan::default());
+        r.finish_updates();
     }
 
     fn clear_for(&mut self, r: &mut dyn Renderer, next: &mut native::Plan) {
@@ -234,6 +235,7 @@ impl Controls {
                     history = Some(owner);
                     unique && matches!(kind, Kind::Overlay) && msg.valid()
                 }
+                Op::KeyboardOverlay(..) => matches!(find(&key), Some((0, Kind::Overlay))),
                 Op::Bars(_, msg) => matches!(find(&key), Some((0, Kind::Overlay))) && msg.valid(),
                 Op::Drawer(
                     _,
@@ -451,6 +453,11 @@ impl Controls {
                     self.history = Some((key, update.owner));
                     r.configure(id(), 0, &Hook::new(update));
                 }
+                Op::KeyboardOverlay(_, enabled) => {
+                    if cfg!(any(target_os = "ios", target_os = "android")) {
+                        r.configure(id(), 0, &Hook::new(rnkit_layout::KeyboardOverlay(enabled)));
+                    }
+                }
                 Op::Bars(_, bar) => {
                     if let rnkit_platform::bars::Bars::Install { token, .. } = &bar {
                         self.bar = Some((key, *token));
@@ -583,6 +590,9 @@ impl Controls {
                 }
             }
         }
+        // Restoring an offset is part of the replacement. Finish once,
+        // after all siblings and their restored state have reached the host.
+        r.finish_updates();
     }
 }
 
@@ -610,6 +620,70 @@ mod tests {
                 }),
             }),
         )
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn reload_finishes_after_scroll_restoration_and_only_for_accepted_batches() {
+        use rnkit_renderer::{Axis, Paint, Point, ScrollSpec, ScrollTarget};
+        #[derive(Default)]
+        struct Trace(Vec<&'static str>);
+        impl Renderer for Trace {
+            fn create(&mut self, _: ViewId, _: Option<ViewId>, _: Kind, _: Layout) {
+                self.0.push("create");
+            }
+            fn remove(&mut self, _: ViewId) {
+                self.0.push("remove");
+            }
+            fn configure(&mut self, _: ViewId, _: usize, _: &Hook) {}
+            fn set_translation(&mut self, _: ViewId, _: Point) {}
+            fn set_paint(&mut self, _: ViewId, _: Paint) {}
+            fn set_text(&mut self, _: ViewId, _: &str) {}
+            fn set_level(&mut self, _: ViewId, _: u16) {}
+            fn set_enabled(&mut self, _: ViewId, _: bool) {}
+            fn scroll_to(&mut self, _: ViewId, target: ScrollTarget) {
+                assert_eq!(target, ScrollTarget::Offset(42));
+                self.0.push("scroll");
+            }
+            fn finish_updates(&mut self) {
+                self.0.push("finish");
+            }
+        }
+        let screen = |id| {
+            crate::encode(vec![Command::Create(
+                id,
+                0,
+                Kind::Scroll(ScrollSpec {
+                    axis: Axis::Vertical,
+                    indicators: true,
+                    observe: true,
+                    android: Default::default(),
+                    ios: Default::default(),
+                    macos: Default::default(),
+                    windows: Default::default(),
+                }),
+                Layout::default(),
+            )])
+        };
+        let mut ui = Trace::default();
+        let mut controls = Controls::default();
+        controls.apply(&mut ui, &screen(1), true).unwrap();
+        assert_eq!(ui.0, ["create", "finish"]);
+        ui.0.clear();
+        controls.input(Event::Scroll(controls.native[&1], 42, 120));
+        let prepared = controls.prepare(&screen(2)).unwrap();
+        controls.install(&mut ui, prepared);
+        assert_eq!(ui.0, ["remove", "create", "scroll", "finish"]);
+        ui.0.clear();
+        let bad = crate::encode(vec![Command::Remove(9)]);
+        assert!(controls.apply(&mut ui, &bad, false).is_err());
+        assert!(ui.0.is_empty());
+        let change = crate::encode(vec![Command::Scroll(2, ScrollTarget::Offset(42))]);
+        controls.apply(&mut ui, &change, false).unwrap();
+        assert_eq!(ui.0, ["scroll", "finish"]);
+        ui.0.clear();
+        controls.clear(&mut ui);
+        assert_eq!(ui.0, ["remove", "finish"]);
     }
 
     #[test]

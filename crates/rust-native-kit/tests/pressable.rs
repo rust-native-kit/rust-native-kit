@@ -156,3 +156,69 @@ fn nested_input_is_rejected_even_through_component_scopes() {
     assert_eq!(ui.live_counts(), LiveCounts::default());
     assert!(ui.renderer().controls().is_empty());
 }
+
+#[screen]
+fn timed_button(hits: Rc<std::cell::Cell<u32>>) -> impl View {
+    rust_native::press_motion(button("run"), 0.94, 30, move || hits.set(hits.get() + 1))
+}
+
+#[test]
+fn timed_activation_coalesces_short_taps_and_respects_motion_settings() {
+    use rust_native::{WindowMetrics, WindowSource, dispatch};
+    use std::{
+        cell::Cell,
+        thread,
+        time::{Duration, Instant},
+    };
+    let wake = thread::current();
+    dispatch::install(move || {
+        wake.unpark();
+        true
+    });
+    let hits = Rc::new(Cell::new(0));
+    let mount = |reduced| {
+        let mut ui = Runtime::new(TestRenderer::default());
+        ui.mount_in(
+            timed_button(hits.clone()),
+            Some(WindowSource::new(move |send| {
+                send(WindowMetrics {
+                    reduce_motion: reduced,
+                    ..Default::default()
+                });
+            })),
+        );
+        let id = ui.renderer().buttons("run").next().unwrap();
+        (ui, id)
+    };
+    let (mut ui, id) = mount(false);
+    let settle = |ui: &mut Runtime<TestRenderer>| {
+        let stop = Instant::now() + Duration::from_millis(90);
+        while Instant::now() < stop {
+            dispatch::drain();
+            ui.flush();
+            thread::park_timeout(Duration::from_millis(2));
+        }
+    };
+    for _ in 0..2 {
+        assert!(ui.interaction(id, Down));
+        assert!(ui.interaction(id, Up));
+        assert!(ui.press(id));
+    }
+    assert_eq!(hits.get(), 0);
+    settle(&mut ui);
+    assert_eq!(hits.get(), 1);
+    ui.interaction(id, Down);
+    settle(&mut ui);
+    ui.interaction(id, Up);
+    ui.press(id);
+    assert_eq!(hits.get(), 2);
+    ui.interaction(id, Down);
+    ui.interaction(id, Up);
+    settle(&mut ui);
+    assert_eq!(hits.get(), 2);
+    let (mut quiet, key) = mount(true);
+    quiet.interaction(key, Down);
+    quiet.interaction(key, Up);
+    quiet.press(key);
+    assert_eq!(hits.get(), 3);
+}

@@ -9,7 +9,7 @@ use std::{
 
 type Factory = fn(&[String]) -> Option<Node>;
 type Arguments = (&'static str, Vec<String>);
-type Motion = Option<[f32; 12]>;
+type Motion = Option<[f32; 16]>;
 type Saved = (
     String,
     Vec<String>,

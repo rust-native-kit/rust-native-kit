@@ -14,7 +14,10 @@ pub enum Selection {
 }
 
 #[doc(hidden)]
-pub struct Selector(Box<dyn FnMut() -> Selection>);
+pub struct Selector(
+    Box<dyn FnMut() -> Selection>,
+    pub Option<Box<dyn Fn() -> rnkit_animation::Transition>>,
+);
 impl Selector {
     pub fn select(&mut self) -> Selection {
         self.0()
@@ -29,10 +32,14 @@ pub struct Region {
     selector: Selector,
 }
 
-/// Rebuild only this region when the selected key changes. The key can be
-/// an enum, a record id or a window size class.
+/// Show the view for the current value. Build it once, then replace it only
+/// when the value changes. Equal values keep the current view and its state.
+///
+/// Put state that should survive a switch outside the builder. Switching back
+/// to a previous value builds a fresh view. Use [`when`] for a yes/no condition.
+#[doc(alias = "keyed")]
 #[cfg_attr(debug_assertions, track_caller)]
-pub fn keyed<K: PartialEq + Clone + 'static, V: View>(
+pub fn switch_view<K: PartialEq + Clone + 'static, V: View>(
     key: impl Fn() -> K + 'static,
     build: impl Fn(K) -> V + 'static,
 ) -> Region {
@@ -40,16 +47,29 @@ pub fn keyed<K: PartialEq + Clone + 'static, V: View>(
     let build = Rc::new(build);
     Region {
         attributes: Attributes::at_caller(),
-        selector: Selector(Box::new(move || {
-            let next = key();
-            if previous.as_ref() == Some(&next) {
-                return Selection::Keep;
-            }
-            previous = Some(next.clone());
-            let build = build.clone();
-            Selection::Replace(Box::new(move || build(next).into_node()))
-        })),
+        selector: Selector(
+            Box::new(move || {
+                let next = key();
+                if previous.as_ref() == Some(&next) {
+                    return Selection::Keep;
+                }
+                previous = Some(next.clone());
+                let build = build.clone();
+                Selection::Replace(Box::new(move || build(next).into_node()))
+            }),
+            None,
+        ),
     }
+}
+
+#[doc(hidden)]
+#[deprecated(note = "use switch_view() instead")]
+#[cfg_attr(debug_assertions, track_caller)]
+pub fn keyed<K: PartialEq + Clone + 'static, V: View>(
+    key: impl Fn() -> K + 'static,
+    build: impl Fn(K) -> V + 'static,
+) -> Region {
+    switch_view(key, build)
 }
 
 /// A conditional region has no child until its condition is true or an
@@ -93,18 +113,40 @@ impl View for Conditional {
         let mut previous = None;
         Region {
             attributes,
-            selector: Selector(Box::new(move || {
-                let next = condition();
-                if previous.replace(next) == Some(next) {
-                    return Selection::Keep;
-                }
-                let Some(build) = (if next { Some(yes.clone()) } else { no.clone() }) else {
-                    return Selection::Empty;
-                };
-                Selection::Replace(Box::new(move || build()))
-            })),
+            selector: Selector(
+                Box::new(move || {
+                    let next = condition();
+                    if previous.replace(next) == Some(next) {
+                        return Selection::Keep;
+                    }
+                    let Some(build) = (if next { Some(yes.clone()) } else { no.clone() }) else {
+                        return Selection::Empty;
+                    };
+                    Selection::Replace(Box::new(move || build()))
+                }),
+                None,
+            ),
         }
         .into_node()
+    }
+}
+
+impl Region {
+    /// Animate replacements only. Initial mount and unchanged keys never animate.
+    pub fn transition(mut self, transition: rnkit_animation::Transition) -> Self {
+        self.selector.1 = (!transition.is_none())
+            .then(|| Box::new(move || transition) as Box<dyn Fn() -> rnkit_animation::Transition>);
+        self
+    }
+
+    /// Choose the direction or distance at replacement time. The transition
+    /// never determines the key and cannot trigger a rebuild by itself.
+    pub fn transition_by(
+        mut self,
+        read: impl Fn() -> rnkit_animation::Transition + 'static,
+    ) -> Self {
+        self.selector.1 = Some(Box::new(read));
+        self
     }
 }
 

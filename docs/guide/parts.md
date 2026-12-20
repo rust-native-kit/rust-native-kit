@@ -92,10 +92,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-rust-native-kit = "0.1"
+rust-native-kit = "0.2"
 
 [dev-dependencies]
-rnkit-test = "0.1"
+rnkit-test = "0.2"
 
 # Pictures and fonts that the parts use. Every app that depends on this
 # package bundles them by itself.
@@ -104,7 +104,7 @@ images = ["assets/star.png", "assets/star-outline.png"]
 fonts = ["assets/fonts/Stars-Regular.ttf"]
 ```
 
-- Name `rust-native-kit` by its line, `"0.1"`. Every release of that line works with the package, so the app decides which one it gets.
+- Name `rust-native-kit` by its line, `"0.2"`. The app chooses the patch release. If you also maintain a 0.1 app, keep a compatible release of the shared package for it.
 - Name a picture of the package with `asset!("assets/star.png")`. It points at the folder of the package, so the same path in an app never collides. See [Images inside a package](images.md#images-inside-a-package).
 - A font of the package is named by its family, like a font of the app. See [Fonts inside a package](fonts.md#fonts-inside-a-package).
 

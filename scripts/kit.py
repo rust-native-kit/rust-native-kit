@@ -182,6 +182,11 @@ def survey(work):
                 # This release already published it.
                 row["release"] = False
                 row["done"] = True
+            elif line(versions[-1]) != line(version):
+                # Even a byte-identical leaf needs a compatible version for
+                # the new line. Older apps must not resolve its new siblings.
+                row["release"] = True
+                row["files"] = ["(first release on this version line)"]
             else:
                 theirs = download(name, versions[-1], work / "registry")
                 row["files"] = differences(archives / f"{name}-{version}.crate", theirs)
@@ -250,6 +255,14 @@ def set_version(version):
     pattern = re.compile(r'(\[workspace\.package\]\nversion = ")[^"]+(")')
     check(len(pattern.findall(text)) == 1, "Cannot find the version of the kit")
     path.write_text(pattern.sub(rf"\g<1>{version}\g<2>", text))
+
+
+def initial_floors(current, wanted):
+    # A path dependency also has to satisfy its registry requirement before
+    # Cargo will read the workspace, including private SDK build inputs.
+    if line(current) == line(wanted):
+        return {}
+    return {name: {"lowest": wanted} for name in floors()}
 
 
 def order(names, found):
@@ -379,7 +392,7 @@ def main():
                           f"rnkit {newest[-1]} is on the registry already")
                     set_version(wanted)
                     # Every lowest version must still fit before Cargo reads the workspace.
-                    write_floors({})
+                    write_floors(initial_floors(current, wanted))
             version, found, rows = survey(work)
             if options.command == "status":
                 report(version, rows)

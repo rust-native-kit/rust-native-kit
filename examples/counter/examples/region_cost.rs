@@ -29,7 +29,7 @@ fn regions(n: usize, handle: Rc<Cell<Option<State<u32>>>>) -> impl View {
     let key = state(|| 0u32);
     handle.set(Some(key));
     (0..n).fold(view(), |stack, _| {
-        stack.child(keyed(
+        stack.child(switch_view(
             move || key.get() / 2,
             |k| text(if k % 2 == 0 { "left" } else { "right" }),
         ))

@@ -550,7 +550,7 @@ impl<R: Renderer> Runtime<R> {
             } => (Kind::Native(create.clone()), attributes),
             Node::Scope { .. } => unreachable!(),
         };
-        let mut layout = attributes.layout;
+        let mut layout = attributes.layout.resolved();
         // Choose fallback bounds after page and component modifiers. A
         // scroll view with a stretched axis needs no default minimum there.
         if matches!(kind, Kind::Scroll(_)) {
@@ -577,7 +577,15 @@ impl<R: Renderer> Runtime<R> {
                 .native
                 .iter()
                 .any(|h| matches!(h, NativeHook::Region(_)));
-        let kind = if slot { Kind::Overlay } else { kind };
+        let animated = attributes
+            .native
+            .iter()
+            .any(|h| matches!(h,NativeHook::Region(s) if s.1.is_some()));
+        let kind = if slot || animated {
+            Kind::Overlay
+        } else {
+            kind
+        };
         if let Some((alignment, insets, _)) = &placement {
             layout.placement = Some(*alignment);
             layout.insets = *insets;
@@ -1331,6 +1339,7 @@ impl<R: Renderer> Runtime<R> {
             };
             self.run_effect(id);
         }
+        self.renderer.finish_updates();
     }
 
     #[inline]

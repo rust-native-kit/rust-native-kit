@@ -73,6 +73,7 @@ fn content_reserves_stroke_once_and_reconnect_keeps_exactly_one_fill() {
             radius: 18,
             elevation: 0,
             clip: false,
+            ..Default::default()
         }
     );
     let (next, commands) = host.reconnect(key).unwrap();
@@ -126,4 +127,34 @@ fn clipping_alone_makes_a_decoration_and_keeps_the_radius() {
     assert!(found.clip && found.radius == 20);
     assert_eq!(found.wire()[2] >> 24, 1);
     assert!(host.close(key));
+}
+
+#[screen]
+fn book() -> impl View {
+    stack! {
+        fit_box(350,286,view().size(50)).max_width(380).max_height(400).hit_test(false),
+        view().fill_width().aspect_ratio(3,2).radius_edges(24,0,8,0).continuous_corners()
+            .gradient(LinearGradient::rgba(INK.with_alpha(128),INK.with_alpha(0)))
+            .shadow(SEA.with_alpha(72),8,-2,3).clip()
+    }
+}
+
+#[test]
+fn responsive_art_and_surface_survive_the_renderer_boundary() {
+    let (_, init) = Connections::default().open(book());
+    assert!(init.iter().any(|c|matches!(c,Command::Create(_,_,Kind::Overlay,l)
+        if l.passive && l.fit==Some((350,286)) && l.max_width==Some(380) && l.max_height==Some(400))));
+    let (id, d) = read(&init);
+    assert!(
+        init.iter()
+            .any(|c| matches!(c,Command::Create(i,_,_,l) if *i==id && l.aspect==Some((3,2))))
+    );
+    assert_eq!(d.radii(), [24, 0, 8, 0]);
+    assert!(d.clip && d.continuous);
+    let shadow = d.shadow.unwrap();
+    assert_eq!(
+        (shadow.argb >> 24, shadow.blur, shadow.x, shadow.y),
+        (72, 8, -2, 3)
+    );
+    assert_eq!(d.gradient.unwrap().stops().map(|c| c >> 24), [128, 0]);
 }

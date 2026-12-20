@@ -48,8 +48,75 @@ fn named(attrs: &[syn::Attribute], name: &str) -> bool {
         .any(|attr| attr.path().segments.last().is_some_and(|s| s.ident == name))
 }
 
+fn identifiers(tokens: TokenStream, out: &mut BTreeSet<String>) {
+    for token in tokens {
+        match token {
+            TokenTree::Group(g) => identifiers(g.stream(), out),
+            TokenTree::Ident(id) => {
+                out.insert(id.to_string());
+            }
+            _ => {}
+        }
+    }
+}
+
+// Never strip a trait import, wildcard or re-export. Even an apparently
+// unused trait can change method resolution in native code. A child module
+// can also read private bindings via super, including out-of-line modules.
+fn screen_import(tree: &syn::UseTree, ui: &BTreeSet<String>, native: &BTreeSet<String>) -> bool {
+    let (original, local) = match tree {
+        syn::UseTree::Path(p) => return screen_import(&p.tree, ui, native),
+        syn::UseTree::Name(n) => (&n.ident, &n.ident),
+        syn::UseTree::Rename(n) => (&n.ident, &n.rename),
+        syn::UseTree::Group(g) => {
+            return !g.items.is_empty() && g.items.iter().all(|i| screen_import(i, ui, native));
+        }
+        syn::UseTree::Glob(_) => return false,
+    };
+    let local = local.to_string();
+    matches!(
+        original.to_string().as_str(),
+        "switch_view"
+            | "when"
+            | "fit_box"
+            | "button"
+            | "view"
+            | "text"
+            | "image"
+            | "spacer"
+            | "row"
+            | "col"
+            | "stack"
+            | "scroll"
+            | "press_feedback"
+            | "press_motion"
+    ) && local != "_"
+        && ui.contains(&local)
+        && !native.contains(&local)
+}
+
 fn filter(items: &mut Vec<Item>, has_api: &mut bool) {
+    let mut ui = BTreeSet::new();
+    let mut native = BTreeSet::new();
+    let can_drop = !items.iter().any(|item| {
+        matches!(item,Item::Mod(m) if !test_cfg(&m.attrs)) || matches!(item, Item::Macro(_))
+    });
+    if can_drop {
+        for item in items.iter() {
+            match item {
+                Item::Fn(f) if named(&f.attrs, "screen") || named(&f.attrs, "component") => {
+                    identifiers(item.to_token_stream(), &mut ui)
+                }
+                Item::Use(u) if matches!(u.vis, syn::Visibility::Inherited) => {}
+                _ => identifiers(item.to_token_stream(), &mut native),
+            }
+        }
+    }
+
     items.retain_mut(|item| match item {
+        Item::Use(u) if can_drop && u.attrs.is_empty() && matches!(u.vis,syn::Visibility::Inherited)
+            && matches!(&u.tree,syn::UseTree::Path(p) if p.ident=="rust_native" || p.ident=="crate")
+            && screen_import(&u.tree,&ui,&native)=>false,
         Item::Fn(f) if named(&f.attrs, "screen") || named(&f.attrs, "component") => false,
         Item::Fn(f) => {
             *has_api |= named(&f.attrs, "api") || named(&f.attrs, "native_view");
@@ -90,6 +157,60 @@ impl ApiSource {
             mark: (!tokens.is_empty()).then(|| mix(SEED, tokens.as_bytes())),
         }
     }
+}
+
+/// Locate the changed declaration only after the shared import key has changed.
+/// Do not print function bodies, constants or configuration values.
+pub fn native_change(before: &str, after: &str) -> Option<(usize, String)> {
+    use syn::spanned::Spanned;
+    fn declarations(s: &str) -> Option<Vec<(String, usize, String)>> {
+        let mut tree = syn::parse_file(s).ok()?;
+        strip_tests(&mut tree.items);
+        filter(&mut tree.items, &mut false);
+        Some(
+            tree.items
+                .iter()
+                .map(|item| {
+                    let description = match item {
+                        Item::Fn(f) => {
+                            let kind = if named(&f.attrs, "api") {
+                                "#[api]"
+                            } else if named(&f.attrs, "native_view") {
+                                "#[native_view]"
+                            } else {
+                                "helper"
+                            };
+                            format!("{kind} fn {}", f.sig.ident)
+                        }
+                        Item::Use(_) => "import".into(),
+                        Item::Mod(m) => format!("module {}", m.ident),
+                        Item::Const(c) => format!("constant {}", c.ident),
+                        Item::Struct(t) => format!("struct {}", t.ident),
+                        Item::Impl(_) => "impl".into(),
+                        _ => "native declaration".into(),
+                    };
+                    (
+                        item.to_token_stream().to_string(),
+                        item.span().start().line,
+                        description,
+                    )
+                })
+                .collect(),
+        )
+    }
+    let before = declarations(before)?;
+    let after = declarations(after)?;
+    let index = before
+        .iter()
+        .zip(&after)
+        .take_while(|(a, b)| a.0 == b.0)
+        .count();
+    if let Some((_, line, kind)) = after.get(index) {
+        return Some((*line, kind.clone()));
+    }
+    before
+        .get(index)
+        .map(|(_, line, kind)| (*line, format!("removed {kind}")))
 }
 
 /// The non-screen part of a file that declares an API function.

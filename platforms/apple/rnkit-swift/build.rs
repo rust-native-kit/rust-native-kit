@@ -112,10 +112,15 @@ fn main() {
         command.arg("src/Environment.swift");
     }
     if destination {
+        println!("cargo:rerun-if-changed=src/OutsideTap.swift");
+        command.arg("src/OutsideTap.swift");
         println!("cargo:rerun-if-changed=src/Destination.swift");
         command.arg("src/Destination.swift");
         println!("cargo:rerun-if-changed=src/Page.swift");
-        command.arg("src/Page.swift");
+        command
+            .arg("-D")
+            .arg("RNKIT_DESTINATION")
+            .arg("src/Page.swift");
         if os == "ios" {
             println!("cargo:rerun-if-changed=src/Tabs.swift");
             command.arg("src/Tabs.swift");

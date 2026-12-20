@@ -133,8 +133,14 @@ fn animate(
             ("opacity", pose.opacity.into()),
         ])
     };
+    let custom;
     let easing = match motion.curve() {
         Curve::Linear => "linear",
+        Curve::Bezier => {
+            let [a, b, c, d] = motion.animation.control_points();
+            custom = format!("cubic-bezier({a},{b},{c},{d})");
+            custom.as_str()
+        }
         Curve::EaseIn => "ease-in",
         Curve::EaseOut => "ease-out",
         Curve::EaseInOut => "ease-in-out",

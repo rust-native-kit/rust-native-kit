@@ -25,7 +25,7 @@ fn pane(log: Rc<RefCell<Vec<String>>>) -> impl View {
     on_appear(move || parent.borrow_mut().push("parent".into()));
     col! {
         button("before"),
-        keyed(move||current.get()/2,move|section|{
+        switch_view(move||current.get()/2,move|section|{
             let saved=value.get();
             let hits=state(||0u32);
             let show=log.clone();
@@ -81,6 +81,25 @@ fn equal_keys_skip_construction_and_only_the_removed_child_loses_local_state() {
     ui.unmount();
     assert_eq!(log.borrow().last().unwrap(), "hide 129");
     assert_eq!(ui.live_counts(), LiveCounts::default());
+}
+
+#[test]
+fn previous_name_still_builds_a_switchable_region() {
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(legacy_switch());
+    assert_eq!(ui.renderer().labels(), ["first"]);
+    tap(&mut ui, "change");
+    assert_eq!(ui.renderer().labels(), ["second"]);
+}
+
+#[screen]
+#[allow(deprecated)]
+fn legacy_switch() -> impl View {
+    let page = state(|| "first");
+    col! {
+        keyed(move || page.get(), text),
+        button("change").on_press(move || page.set("second")),
+    }
 }
 
 #[screen]
@@ -217,4 +236,96 @@ fn dismissed_regions_cannot_open_a_late_sheet() {
     assert_eq!(ui.active_presentation(), None);
     assert_eq!(ui.live_counts().views, 1);
     assert_eq!(ui.live_counts().scopes, 1);
+}
+
+#[screen]
+fn swapping() -> impl View {
+    let n = state(|| 0u32);
+    switch_view(
+        move || n.get() / 2,
+        move |k| {
+            col! {
+                button(format!("advance {k}")).on_press(move||n.inc())
+            }
+        },
+    )
+    .transition(Transition::fade())
+    .fill()
+}
+
+#[test]
+fn transition_is_transient_and_an_equal_key_never_animates() {
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(swapping());
+    let live = ui.live_counts();
+    let events = |ui: &mut Ui| {
+        ui.renderer_mut()
+            .take_changes()
+            .into_iter()
+            .filter_map(|c| match c {
+                Change::Configure(_, hook)
+                    if hook.get::<rnkit_renderer::PageSwitch>().is_some() =>
+                {
+                    Some("swap")
+                }
+                Change::Configure(_, hook) => hook
+                    .get::<rnkit_renderer::PageState>()
+                    .map(|p| if p.visible { "in" } else { "out" }),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(events(&mut ui).is_empty());
+    for i in 0..10 {
+        let button = id(&ui, &format!("advance {i}"));
+        assert!(ui.press(button));
+        assert!(events(&mut ui).is_empty());
+        assert!(ui.press(button));
+        assert_eq!(events(&mut ui), ["swap", "out", "in"]);
+        assert!(!ui.press(button));
+        assert_eq!(ui.live_counts(), live);
+    }
+}
+
+#[screen]
+fn directed(reads: Rc<Cell<u32>>) -> impl View {
+    let step = state(|| 0i32);
+    let back = state(|| false);
+    let go = move |delta: i32| {
+        back.set(delta < 0);
+        step.update(|n| *n += delta);
+    };
+    col! {
+        button("flip").on_press(move || back.set(!back.get())),
+        button("next").on_press(move || go(1)),
+        rust_native::system_back(button("back").on_press(move || go(-1))),
+        switch_view(move || step.get(), move |page| text(page.to_string()))
+            .transition_by(move || {
+                reads.set(reads.get()+1);
+                let dx = if back.get() { -0.25 } else { 0.25 };
+                Transition::custom().enter(|p| p.offset(dx, 0.))
+            }),
+    }
+}
+
+#[test]
+fn a_replacement_reads_its_direction_once_without_observing_it_as_a_key() {
+    let reads = Rc::new(Cell::new(0));
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(directed(reads.clone()));
+    tap(&mut ui, "flip");
+    assert_eq!(reads.get(), 0);
+    let mut shifts = vec![];
+    for action in ["next", "next", "back", "back"] {
+        tap(&mut ui, action);
+        for change in ui.renderer_mut().take_changes() {
+            if let Change::Configure(_, hook) = change {
+                if let Some(swap) = hook.get::<rnkit_renderer::PageSwitch>() {
+                    shifts.push(swap.transition.motion().unwrap().enter.x);
+                }
+            }
+        }
+    }
+    assert_eq!(reads.get(), 4);
+    assert_eq!(shifts, [0.25, 0.25, -0.25, -0.25]);
 }

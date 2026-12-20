@@ -78,7 +78,7 @@ async function run() {
                 completed++;
                 continue;
             }
-            const field = ["fill", "value", "focused", "submit"].includes(step.action);
+            const field = ["fill", "value", "focused", "unfocused", "submit"].includes(step.action);
             let found;
             if (step.action === "scroll") found = page.getByTestId(step.id);
             else if (field) found = page.locator('input:not([type]), input[type="text"], textarea');
@@ -129,8 +129,9 @@ async function run() {
                         break;
                     } else if (step.action === "value") {
                         if (await found.inputValue({timeout:1000}) === step.value) break;
-                    } else if (step.action === "focused") {
-                        if (await found.evaluate(el => el === el.ownerDocument.activeElement)) break;
+                    } else if (step.action === "focused" || step.action === "unfocused") {
+                        const focused = await found.evaluate(el => el === el.ownerDocument.activeElement);
+                        if (focused === (step.action === "focused")) break;
                     } else if (await found.isEnabled({timeout:1000}) === (step.action === "enabled")) break;
                 }
                 if (Date.now() >= end) return reply(matches ? "STATE" : "MISSING", matches);

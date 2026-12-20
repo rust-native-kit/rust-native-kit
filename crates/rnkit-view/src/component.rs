@@ -28,6 +28,10 @@ impl Overrides {
             inner.layout.fixed_height = layout.fixed_height;
             inner.layout.min_height = layout.min_height;
         }
+        inner.layout.max_width = layout.max_width.or(inner.layout.max_width);
+        inner.layout.max_height = layout.max_height.or(inner.layout.max_height);
+        inner.layout.aspect = layout.aspect.or(inner.layout.aspect);
+        inner.layout.passive |= layout.passive;
         inner.intrinsic |= self.properties.intrinsic;
         inner.native.extend(self.properties.native);
     }

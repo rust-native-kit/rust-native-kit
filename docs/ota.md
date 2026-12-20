@@ -6,8 +6,11 @@ Updates are off until you turn them on. They are experimental, so try a full upd
 
 Keep the store build's `Cargo.lock` with its source. The original releases
 through 0.1.3 used screen format 4. Versions 0.1.4 and 0.1.5 shipped with
-format 5. Version 0.1.6 uses format 6 for drawers, configured sheets and
-editor fonts. Ship a new store build before sending format 6 updates.
+format 5. Versions 0.1.6 and 0.1.7 shipped with format 6 for drawers,
+configured sheets and editor fonts. Version 0.2.0 uses format 7 for native
+bounds, animation curves, keyboard overlay and floating sheet handles.
+Ship a [new store build](./start/upgrade#store-builds-and-ota) before sending
+format 7 updates. A format 6 host rejects them.
 For an older build, restore its lockfile before packing a fix. Resolving
 dependencies again can select a newer bridge even if the app names an older
 kit. Check the actual format against the store build record.

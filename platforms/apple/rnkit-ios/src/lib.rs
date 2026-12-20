@@ -380,7 +380,14 @@ impl Control {
                         encode(options.max_height),
                         options.background,
                         options.radius,
-                        options.grabber,
+                        match options.grabber {
+                            None => (None, None),
+                            Some(rnkit_renderer::SheetGrabber::Hidden) => (Some(false), None),
+                            Some(rnkit_renderer::SheetGrabber::System) => (Some(true), None),
+                            Some(rnkit_renderer::SheetGrabber::Floating { tint }) => {
+                                (Some(false), Some(tint))
+                            }
+                        },
                     );
                 }
                 // SAFETY: The Swift constructor returns a retained platform view.
@@ -453,7 +460,7 @@ impl Control {
                 }
                 Self::Scroll { view, binding }
             }
-            Kind::Overlay => Self::Overlay(rnkit_apple::overlay::Overlay::new(mtm, layout.padding)),
+            Kind::Overlay => Self::Overlay(rnkit_apple::overlay::Overlay::with_layout(mtm, layout)),
             Kind::Stack(axis) => Self::Stack(Stack::new(mtm, axis, layout)),
             Kind::Text => {
                 let label = if layout.min_height > 0 || layout.grow > 0 || layout.fill_height {
@@ -566,6 +573,12 @@ pub struct UIKit {
     extensions: rnkit_swift::Extensions,
     row: Option<reuse::Row>,
     visible: Option<Retained<objc2_ui_kit::UILayoutGuide>>,
+    keyboard_bottom: Option<Retained<objc2_ui_kit::NSLayoutConstraint>>,
+    editing_changed: bool,
+    focus_request: Option<ViewId>,
+    // Keep a focused sheet editor and its ancestor chain mounted until
+    // the arriving screen has had a chance to request the keyboard.
+    sheet_removals: Vec<Control>,
     top: Option<ViewId>,
     covers: bool,
     tab_bar: Option<tabs::Binding>,
@@ -611,13 +624,19 @@ impl UIKit {
         let root = UIView::new(mtm);
         // SAFETY: UIKit owns this UIView until after extension cleanup.
         let extensions = unsafe {
-            rnkit_swift::Extensions::attach(std::ptr::from_ref(&*root).cast_mut().cast())
+            let view = std::ptr::from_ref(&*root).cast_mut().cast();
+            rnkit_swift::destination::observe_outside_taps(view);
+            rnkit_swift::Extensions::attach(view)
         };
         Self {
             extensions,
             root,
             row: None,
             visible: None,
+            keyboard_bottom: None,
+            editing_changed: false,
+            focus_request: None,
+            sheet_removals: Vec::new(),
             top: None,
             covers: false,
             tab_bar: None,
@@ -651,6 +670,10 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             row: Some(reuse::Row::open(&root)),
             root,
             visible: None,
+            keyboard_bottom: None,
+            editing_changed: false,
+            focus_request: None,
+            sheet_removals: Vec::new(),
             top: None,
             covers: false,
             tab_bar: None,
@@ -687,6 +710,29 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
 }
 
 impl Renderer for UIKit {
+    fn finish_updates(&mut self) {
+        let focus = self.focus_request.take();
+        if let Some(old) = self.sheet_removals.first() {
+            if let Some(next) = focus.and_then(|id| self.controls.get(&id)) {
+                let view = std::ptr::from_ref(next.view()).cast_mut().cast();
+                // SAFETY: Both editors belong to this main-thread renderer.
+                unsafe { rnkit_swift::area::handoff(view) };
+            }
+            if old.view().isFirstResponder() {
+                let view = std::ptr::from_ref(old.view()).cast_mut().cast();
+                // SAFETY: The old editor is still mounted until the drain below.
+                unsafe { rnkit_swift::page::resign(view) };
+            }
+            for control in self.sheet_removals.drain(..) {
+                if !matches!(control, Control::Presentation { .. }) {
+                    control.view().removeFromSuperview();
+                }
+            }
+        }
+        if std::mem::take(&mut self.editing_changed) {
+            self.settle();
+        }
+    }
     fn settle(&mut self) {
         let root = std::ptr::from_ref(&*self.root).cast_mut().cast();
         // SAFETY: The native host retains its main-thread root.
@@ -776,6 +822,25 @@ impl Renderer for UIKit {
         // The original size constraints still belong to this view. Only
         // constraints to the old parent disappeared with its removal.
         if !reused {
+            if layout.max_width.is_some()
+                || layout.max_height.is_some()
+                || layout.aspect.is_some()
+                || layout.fit.is_some()
+                || layout.passive
+            {
+                // SAFETY: The renderer owns the platform view on its main thread.
+                unsafe {
+                    rnkit_swift::constrain(
+                        std::ptr::from_ref(view).cast_mut().cast(),
+                        layout.max_width.map_or(-1, i32::from),
+                        layout.max_height.map_or(-1, i32::from),
+                        layout.aspect.unwrap_or_default(),
+                        layout.fit.unwrap_or_default(),
+                        layout.passive,
+                    )
+                }
+            }
+
             let width = layout.min_width;
             let height = layout.min_height;
             let viewport = matches!(control, Control::Scroll { .. });
@@ -844,20 +909,43 @@ impl Renderer for UIKit {
                             view.heightAnchor()
                                 .constraintEqualToAnchor(&g.heightAnchor())
                         };
-                        stretch.setPriority(999.);
+                        stretch.setPriority(
+                            if layout.aspect.is_some()
+                                || (vertical && layout.max_width.is_some())
+                                || (!vertical && layout.max_height.is_some())
+                            {
+                                480.
+                            } else {
+                                999.
+                            },
+                        );
                         stretch.setActive(true);
+                    }
+                    if layout.grow > 0 && !vertical {
+                        // A decorated editor wraps a text field in a stack. The
+                        // field's own hugging priority would otherwise leave
+                        // spare room in an adjacent empty conditional stack.
+                        let expand = view
+                            .widthAnchor()
+                            .constraintEqualToAnchor(&stack.widthAnchor());
+                        expand.setPriority(251.);
+                        expand.setActive(true);
                     }
                     if layout.grow > 0 {
                         self.groups
                             .attach(parent, view, layout.grow, stack.axis(), false);
                     }
                 }
-                Control::Overlay(overlay) => overlay.add_sized(
+                Control::Overlay(overlay) => overlay.add_bounded(
                     view,
                     layout.placement.unwrap_or_default(),
                     layout.insets,
                     layout.fill_width,
                     layout.fill_height,
+                    [
+                        layout.max_width.is_some() || layout.aspect.is_some(),
+                        layout.max_height.is_some() || layout.aspect.is_some(),
+                    ],
                 ),
                 _ => unreachable!("expected a container"),
             }
@@ -868,14 +956,22 @@ impl Renderer for UIKit {
         } else if self.row.is_some() {
             self.root.addSubview(view);
             if layout.fill_width {
-                view.widthAnchor()
-                    .constraintEqualToAnchor(&self.root.widthAnchor())
-                    .setActive(true);
+                let fill = view
+                    .widthAnchor()
+                    .constraintEqualToAnchor(&self.root.widthAnchor());
+                if layout.max_width.is_some() || layout.aspect.is_some() {
+                    fill.setPriority(999.);
+                }
+                fill.setActive(true);
             }
             if layout.fill_height {
-                view.heightAnchor()
-                    .constraintEqualToAnchor(&self.root.heightAnchor())
-                    .setActive(true);
+                let fill = view
+                    .heightAnchor()
+                    .constraintEqualToAnchor(&self.root.heightAnchor());
+                if layout.max_height.is_some() || layout.aspect.is_some() {
+                    fill.setPriority(999.);
+                }
+                fill.setActive(true);
             }
             view.centerXAnchor()
                 .constraintEqualToAnchor(&self.root.centerXAnchor())
@@ -890,9 +986,13 @@ impl Renderer for UIKit {
             // UIKit resizes the same view during rotation. Keep the full window
             // as the coordinate space, including the status and home bars.
             if layout.fill_width {
-                view.widthAnchor()
-                    .constraintEqualToAnchor(&self.root.widthAnchor())
-                    .setActive(true);
+                let fill = view
+                    .widthAnchor()
+                    .constraintEqualToAnchor(&self.root.widthAnchor());
+                if layout.max_width.is_some() || layout.aspect.is_some() {
+                    fill.setPriority(999.);
+                }
+                fill.setActive(true);
             }
             view.centerXAnchor()
                 .constraintEqualToAnchor(&self.root.centerXAnchor())
@@ -905,22 +1005,29 @@ impl Renderer for UIKit {
                 .setActive(true);
             // Before iOS 17 a hidden keyboard guide includes the bottom
             // safe area. Keep the root full size on those systems too.
-            let bottom = if objc2::available!(ios = 17.0) {
+            let full = vertical
+                .bottomAnchor()
+                .constraintEqualToAnchor(&self.root.bottomAnchor());
+            if objc2::available!(ios = 17.0) {
                 let keyboard = self.root.keyboardLayoutGuide();
                 keyboard.setUsesBottomSafeArea(false);
-                keyboard.topAnchor()
-            } else {
-                self.root.bottomAnchor()
-            };
-            vertical
-                .bottomAnchor()
-                .constraintEqualToAnchor(&bottom)
-                .setActive(true);
+                let fit = vertical
+                    .bottomAnchor()
+                    .constraintEqualToAnchor(&keyboard.topAnchor());
+                full.setPriority(999.);
+                fit.setActive(true);
+                self.keyboard_bottom = Some(fit);
+            }
+            full.setActive(true);
             self.visible = Some(vertical.clone());
             if layout.fill_height {
-                view.heightAnchor()
-                    .constraintEqualToAnchor(&vertical.heightAnchor())
-                    .setActive(true);
+                let fill = view
+                    .heightAnchor()
+                    .constraintEqualToAnchor(&vertical.heightAnchor());
+                if layout.max_height.is_some() || layout.aspect.is_some() {
+                    fill.setPriority(999.);
+                }
+                fill.setActive(true);
             }
             view.centerYAnchor()
                 .constraintEqualToAnchor(&vertical.centerYAnchor())
@@ -936,6 +1043,14 @@ impl Renderer for UIKit {
         self.controls.insert(id, control);
     }
     fn configure(&mut self, id: ViewId, _slot: usize, hook: &Hook) {
+        if let Some(policy) = hook.get::<rnkit_layout::KeyboardOverlay>() {
+            if self.top == Some(id)
+                && let Some(fit) = &self.keyboard_bottom
+            {
+                fit.setActive(!policy.0);
+            }
+            return;
+        }
         if let Some(switch) = hook.get::<rnkit_renderer::PageSwitch>() {
             // A system stack takes it with its next page. Other stacks have no
             // navigation controller of their own.
@@ -1073,7 +1188,7 @@ impl Renderer for UIKit {
                 .cast_mut()
                 .cast();
             // SAFETY: This container belongs to the renderer on the UI thread.
-            unsafe { rnkit_swift::decoration(view, layers.wire()) }
+            unsafe { rnkit_swift::styled_decoration(view, layers.wire(), layers.effects()) }
             return;
         }
         if let Control::Field(_) | Control::Area { .. } = &self.controls[&id] {
@@ -1136,6 +1251,12 @@ impl Renderer for UIKit {
             let view = std::ptr::from_ref(self.controls[&id].view())
                 .cast_mut()
                 .cast();
+            if command != rnkit_renderer::FieldCommand::Blur {
+                self.focus_request = Some(id);
+            } else if self.focus_request == Some(id) {
+                self.focus_request = None;
+            }
+            self.editing_changed = true;
             // SAFETY: The renderer owns this native view on the UI thread.
             unsafe { rnkit_swift::area::field_command(view, command as u8) };
             return;
@@ -1436,6 +1557,36 @@ impl UIKit {
         #[cfg(all(debug_assertions, not(doctest)))]
         self.tools.removed(id);
         let mut control = self.controls.remove(&id).expect("missing UIKit view");
+        if !reuse
+            && self
+                .sheet_removals
+                .first()
+                .is_some_and(|field| field.view().isDescendantOfView(control.view()))
+        {
+            self.sheet_removals.push(control);
+            return None;
+        }
+        // Plain switch_view / when replacements can remove a focused editor
+        // before mounting its successor. Settle the whole batch before UIKit
+        // includes that transient geometry in its keyboard animation.
+        if matches!(control, Control::Field(_) | Control::Area { .. })
+            && control.view().isFirstResponder()
+        {
+            if self.row.is_none()
+                && self.controls.values().any(|parent| {
+                    matches!(parent, Control::Presentation { .. })
+                        && control.view().isDescendantOfView(parent.view())
+                })
+            {
+                self.editing_changed = true;
+                self.sheet_removals.push(control);
+                return None;
+            }
+            let editor = std::ptr::from_ref(control.view()).cast_mut().cast();
+            // SAFETY: The outgoing editor is still held by this UIKit control.
+            unsafe { rnkit_swift::page::resign(editor) };
+            self.editing_changed = true;
+        }
         if !reuse && let Control::Native(mount) = &mut control {
             mount.detach();
         }
@@ -1443,10 +1594,16 @@ impl UIKit {
             row.release(id, control);
             return None;
         }
+        // UIKit owns the presented container through dismissal. Dropping its
+        // binding starts that transition with the last rendered content.
+        if matches!(control, Control::Presentation { .. }) {
+            return None;
+        }
         control.view().removeFromSuperview();
         if self.top == Some(id) {
             self.tab_bar = None;
             self.top = None;
+            self.keyboard_bottom = None;
             if let Some(area) = self.visible.take() {
                 self.root.removeLayoutGuide(&area);
             }

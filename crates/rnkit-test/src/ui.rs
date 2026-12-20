@@ -48,7 +48,30 @@ pub struct Button<'a> {
     id: Option<&'a str>,
 }
 
+/// Orientation requested from a phone UI driver. Restored after the scenario.
+#[derive(Clone, Copy, Debug)]
+pub enum Orientation {
+    Portrait,
+    LandscapeLeft,
+    LandscapeRight,
+}
+
 impl App {
+    /// Rotate the device and wait for the application to follow.
+    pub fn rotate(&self, orientation: Orientation) {
+        let value = match orientation {
+            Orientation::Portrait => "portrait",
+            Orientation::LandscapeLeft => "left",
+            Orientation::LandscapeRight => "right",
+        };
+        self.record(Step {
+            action: Action::Rotate,
+            value: value.into(),
+            id: None,
+            measure: None,
+        });
+    }
+
     /// The platform selected by `rnkit test --target`, even in a cross build.
     pub fn target(&self) -> Target {
         self.target
@@ -130,6 +153,11 @@ impl<'a> Button<'a> {
     pub fn press(&self) {
         self.step(Action::Press);
     }
+    /// Send a physical pointer sequence to the centre of this button on mobile.
+    /// Verify the result with a subsequent expectation.
+    pub fn tap(&self) {
+        self.step(Action::Tap);
+    }
 }
 
 /// Locate a visible element by its stable test ID. Measurements use
@@ -147,6 +175,16 @@ impl Element<'_> {
     pub fn within(mut self, tolerance: u16) -> Self {
         self.tolerance = tolerance;
         self
+    }
+
+    /// Require a visible software keyboard and the entire element above it.
+    pub fn expect_above_keyboard(&self) {
+        self.app.record(Step {
+            action: Action::AboveKeyboard,
+            value: String::new(),
+            id: Some(self.id.to_owned()),
+            measure: None,
+        });
     }
 
     fn measure(&self, other: &str, from: u8, to: u8, expected: u16) {
@@ -300,6 +338,12 @@ impl Field<'_> {
     pub fn expect_focused(&self) {
         self.step(Action::Focused, String::new());
     }
+
+    /// Wait for this visible field to lose keyboard focus. Removing the field
+    /// does not satisfy the expectation.
+    pub fn expect_unfocused(&self) {
+        self.step(Action::Unfocused, String::new());
+    }
 }
 
 #[doc(hidden)]
@@ -310,10 +354,14 @@ pub enum Action {
     Enabled,
     Disabled,
     Press,
+    Tap,
+    Rotate,
+    AboveKeyboard,
     Fill,
     Submit,
     Value,
     Focused,
+    Unfocused,
     Scroll,
     Measure,
     Snapshot,
@@ -389,9 +437,17 @@ impl Scenario {
                     step.id.is_some()
                         && matches!(step.value.as_str(), "up" | "down" | "left" | "right")
                 }
-                Action::Focused | Action::Submit => step.id.is_some() && step.value.is_empty(),
+                Action::Rotate => {
+                    step.id.is_none()
+                        && matches!(step.value.as_str(), "portrait" | "left" | "right")
+                }
+                Action::AboveKeyboard | Action::Focused | Action::Unfocused | Action::Submit => {
+                    step.id.is_some() && step.value.is_empty()
+                }
                 Action::Text => step.id.is_none() && value_ok(&step.value),
-                Action::Press | Action::Enabled | Action::Disabled => value_ok(&step.value),
+                Action::Tap | Action::Press | Action::Enabled | Action::Disabled => {
+                    value_ok(&step.value)
+                }
             };
             if !valid || step.id.as_deref().is_some_and(|s| !value_ok(s)) {
                 return Err(Error::other("invalid UI selector or text"));
@@ -400,7 +456,12 @@ impl Scenario {
         if !self.steps.iter().any(|s| {
             !matches!(
                 s.action,
-                Action::Press | Action::Fill | Action::Submit | Action::Scroll
+                Action::Rotate
+                    | Action::Tap
+                    | Action::Press
+                    | Action::Fill
+                    | Action::Submit
+                    | Action::Scroll
             )
         }) {
             return Err(Error::other("a UI scenario needs at least one expectation"));
@@ -553,11 +614,13 @@ mod tests {
         assert!(plan.validate().is_err());
         field.expect_value("");
         field.expect_focused();
+        field.expect_unfocused();
         plan.steps.extend(app.steps.take());
         plan.validate().unwrap();
         assert_eq!(plan.steps[0].value, "여름\n여행");
         assert_eq!(plan.steps[1].value, "");
         assert_eq!(plan.steps[2].action, Action::Value);
+        assert_eq!(plan.steps[4].action, Action::Unfocused);
         assert!(
             plan.steps
                 .iter()

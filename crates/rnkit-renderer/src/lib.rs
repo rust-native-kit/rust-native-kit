@@ -2,7 +2,7 @@
 use rnkit_core::ViewId;
 pub use rnkit_core::{
     Accessibility, FIRST_DAY, FieldCommand, Hook, ITEM_SEPARATOR, LevelSpec, PageState,
-    PresentationSpec, PresentationStyle, SheetHeight, SheetOptions, VisitKind,
+    PresentationSpec, PresentationStyle, SheetGrabber, SheetHeight, SheetOptions, VisitKind,
 };
 pub use rnkit_layout::Axis;
 pub use rnkit_layout::{
@@ -90,6 +90,9 @@ pub trait Renderer {
     /// Finish the layout of a tree that just replaced another one. Until then
     /// a platform may animate the new views from their unfinished positions.
     fn settle(&mut self) {}
+    /// Finish work that needs the complete set of native siblings after a
+    /// batch of edits. Also called for incremental VM updates.
+    fn finish_updates(&mut self) {}
     /// Run an ephemeral operation without restoring it after a reconnect.
     /// Immediate renderers receive a reserved, non-persistent hook slot.
     fn perform(&mut self, id: ViewId, hook: &Hook) {

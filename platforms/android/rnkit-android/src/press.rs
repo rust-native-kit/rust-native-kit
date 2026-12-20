@@ -4,7 +4,7 @@ use rnkit_android_sdk::{
     Env, Reference,
     android::{
         content::Context,
-        view::{View, ViewGroup},
+        view::{InputDevice, MotionEvent, View, ViewConfiguration, ViewGroup},
         widget::{Button, FrameLayout, HorizontalScrollView, ScrollView},
     },
     extend_local,
@@ -34,7 +34,67 @@ pub(super) fn dispatch_click(root: &FrameLayout, run: impl FnOnce()) {
 
 type Handler = dyn for<'a> Fn(Env<'a>, u64, PressChange);
 pub(super) type Interaction = Rc<Handler>;
+
+// Android posts the end of pressed feedback. During a burst, a pending
+// release from an earlier tap can clear a later press between DOWN and UP.
+// Protect only a short, stationary second tap that Android visibly accepted.
+// Android still handles click dispatch, long presses and scrolling.
+#[derive(Default)]
+struct RepeatTap {
+    last_up: Cell<Option<i64>>,
+    pressed: Cell<Option<i64>>,
+}
+
+impl RepeatTap {
+    fn touch(&self, view: &View, event: &MotionEvent, native: impl FnOnce() -> bool) -> bool {
+        let previous = self.last_up.take();
+        let pressed = self.pressed.take();
+        match event.get_action_masked() {
+            MotionEvent::ACTION_DOWN => {
+                let handled = native();
+                if handled
+                    && previous.is_some_and(|up| {
+                        let interval = event.get_down_time() - up;
+                        (0..=i64::from(ViewConfiguration::get_double_tap_timeout(event.env())))
+                            .contains(&interval)
+                    })
+                    && view.is_pressed()
+                    && view.is_enabled()
+                    && event.get_source() == InputDevice::SOURCE_TOUCHSCREEN
+                {
+                    self.pressed.set(Some(event.get_down_time()));
+                }
+                handled
+            }
+            MotionEvent::ACTION_UP => {
+                let now = event.get_event_time();
+                if pressed.is_some_and(|down| {
+                    down == event.get_down_time()
+                        && (0..=i64::from(ViewConfiguration::get_tap_timeout(event.env())))
+                            .contains(&(now - down))
+                }) && !view.is_pressed()
+                    && view.is_enabled()
+                    && view.is_clickable()
+                    && view.has_window_focus()
+                    && (0.0..view.get_width() as f32).contains(&event.get_x())
+                    && (0.0..view.get_height() as f32).contains(&event.get_y())
+                {
+                    view.set_pressed(true);
+                }
+                let handled = native();
+                if handled && view.is_pressed() {
+                    self.last_up.set(Some(now));
+                }
+                handled
+            }
+            // Movement, cancellation or a second pointer disarms recovery.
+            _ => native(),
+        }
+    }
+}
+
 struct Action {
+    repeat: RepeatTap,
     id: u64,
     notify: std::rc::Weak<Handler>,
     previous: Cell<[bool; 3]>,
@@ -69,6 +129,12 @@ pub(super) fn button<'a>(
     notify: &Interaction,
 ) -> &'a Button {
     let class = extend_local::<Button, Action>(env, |class| {
+        class.on_touch_event(|action, this, event| {
+            let Some(event) = event else { return false };
+            action.repeat.touch(this.object().upcast(), event, || {
+                this.above().on_touch_event(event)
+            })
+        });
         class.drawable_state_changed(|action, this| {
             this.above().drawable_state_changed();
             action.changed(this.object().upcast());
@@ -80,6 +146,7 @@ pub(super) fn button<'a>(
             id,
             notify: Rc::downgrade(notify),
             previous: Cell::default(),
+            repeat: RepeatTap::default(),
         },
         context,
     )
@@ -89,6 +156,12 @@ fn build<'a>(env: Env<'a>, context: &'a Context, action: Action) -> &'a FrameLay
     let class = extend_local::<FrameLayout, Action>(env, |class| {
         class.get_accessibility_class_name(|_, this| {
             Some(JavaString::from_rust(this.env(), "android.widget.Button").upcast())
+        });
+        class.on_touch_event(|action, this, event| {
+            let Some(event) = event else { return false };
+            action.repeat.touch(this.object().upcast(), event, || {
+                this.above().on_touch_event(event)
+            })
         });
         class.drawable_state_changed(|action, this| {
             this.above().drawable_state_changed();
@@ -136,16 +209,22 @@ pub(super) fn create<'a>(
                 id,
                 notify: Rc::downgrade(notify),
                 previous: Cell::default(),
+                repeat: RepeatTap::default(),
             },
         )
     } else {
-        struct Plain;
-        let class = extend_local::<FrameLayout, Plain>(env, |class| {
+        let class = extend_local::<FrameLayout, RepeatTap>(env, |class| {
+            class.on_touch_event(|repeat, this, event| {
+                let Some(event) = event else { return false };
+                repeat.touch(this.object().upcast(), event, || {
+                    this.above().on_touch_event(event)
+                })
+            });
             class.get_accessibility_class_name(|_, this| {
                 Some(JavaString::from_rust(this.env(), "android.widget.Button").upcast())
             });
         });
-        class.new_context(env, Plain, context)
+        class.new_context(env, RepeatTap::default(), context)
     };
     frame.set_clickable(true);
     frame.set_focusable(true);

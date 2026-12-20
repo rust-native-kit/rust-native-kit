@@ -320,6 +320,11 @@ fn other_editor(app: &App) {
     app.field("note.body").expect_focused();
 }
 #[rnkit_test::ui]
+fn missing_editor(app: &App) {
+    app.expect_text("Draft");
+    app.field("note.missing").expect_unfocused();
+}
+#[rnkit_test::ui]
 fn ambiguous_field(app: &App) {
     app.expect_text("Draft");
     app.field("note.title").fill("fixture-private");
@@ -327,12 +332,14 @@ fn ambiguous_field(app: &App) {
 """, encoding="utf-8")
         expect("edit_entry", None, 23)
         expect("submit_entry", None, 17)
+        expect("editor_focus", None, 10 if target in ("ios", "android") else 6)
         if target == "web":
             subprocess.run(["node", files / "check-submit.cjs",
                             app / "target/rnkit/web/debug/site", browser or "chromium"],
                            cwd=app, check=True)
         expect("wrong_draft", "STATE", 1, "value")
         expect("other_editor", "STATE", 1, "focused")
+        expect("missing_editor", "MISSING", 1, "unfocused")
         duplicate = screen.replace('test_id("note.body")', 'test_id("note.title")')
         assert duplicate != screen
         entry.write_text(duplicate, encoding="utf-8")

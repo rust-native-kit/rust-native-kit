@@ -129,6 +129,10 @@ pub(super) fn interpolate<'env>(
     set: impl FnOnce(&'env Interpolator),
 ) {
     set(match a.curve() {
+        Curve::Bezier => {
+            let [x, y, u, v] = a.control_points();
+            rnkit_android_sdk::android::view::animation::PathInterpolator::new_float_float_float_float(env,x,y,u,v).upcast()
+        }
         Curve::Linear => LinearInterpolator::new(env).upcast(),
         Curve::EaseIn => AccelerateInterpolator::new(env).upcast(),
         Curve::EaseOut => DecelerateInterpolator::new(env).upcast(),

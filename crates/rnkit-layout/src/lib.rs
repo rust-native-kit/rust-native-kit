@@ -9,6 +9,10 @@ pub const LIVE_SIZING: bool = cfg!(any(
     )
 ));
 
+/// Window root policy. A keyboard overlay leaves the page at its normal height.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KeyboardOverlay(pub bool);
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BoundSize {
     pub width: u16,
@@ -32,6 +36,17 @@ pub enum Axis {
 pub struct Layout {
     pub min_width: u16,
     pub min_height: u16,
+    /// Limit the native measurement within the immediate parent, in logical units.
+    pub max_width: Option<u16>,
+    pub max_height: Option<u16>,
+    pub aspect: Option<(u16, u16)>,
+    /// The design size of one child whose drawing fits the available rectangle.
+    pub fit: Option<(u16, u16)>,
+    /// Ignore the entire decorative subtree during pointer hit testing.
+    pub passive: bool,
+    /// Allocate native backing for the outer shadow or a non-uniform clip.
+    #[doc(hidden)]
+    pub shaped_surface: bool,
     /// When fixed, the corresponding length is an explicit dimension.
     pub fixed_width: bool,
     pub fixed_height: bool,
@@ -51,6 +66,16 @@ pub struct Layout {
 }
 
 impl Layout {
+    /// An explicit lower bound takes precedence over a conflicting upper bound.
+    pub fn resolved(mut self) -> Self {
+        self.max_width = self.max_width.map(|n| n.max(self.min_width));
+        self.max_height = self.max_height.map(|n| n.max(self.min_height));
+        if self.fixed_width && self.fixed_height {
+            self.aspect = None;
+        }
+        self
+    }
+
     /// Fill bits are outside the existing packed creation flags.
     pub fn fill_bits(self) -> u8 {
         u8::from(self.fill_width) | (u8::from(self.fill_height) << 1)

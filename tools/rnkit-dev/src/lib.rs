@@ -264,7 +264,7 @@ impl Launch {
                     }
                     number += 1;
                     note!(
-                        "Ready {} #{number} ({:.2}s)",
+                        "Ready {} #{number} ({:.2}s, native launch)",
                         target.name(),
                         started.elapsed().as_secs_f32()
                     );
@@ -339,12 +339,15 @@ impl Launch {
                         watch::EventReason::Sources(saved)
                     } else {
                         let reloadable = embedded.as_ref().and_then(|driver| driver.sources(root));
-                        match apis.check(root, &saved, reloadable.as_ref()) {
+                        let mut decision = apis.check(root, &saved, reloadable.as_ref());
+                        if decision.is_err() {
+                            events.merge_sources(&mut saved);
+                            apis.retain_runtime_sources(&mut saved);
+                            decision = apis.check(root, &saved, reloadable.as_ref());
+                        }
+                        match decision {
                             Err(file) => {
-                                note!(
-                                    "API code changed ({}). Building the app again.",
-                                    file.display().to_string().replace('\\', "/")
-                                );
+                                note!("Native rebuild required by {}.", apis.reason(root, &file));
                                 watch::EventReason::Rebuild
                             }
                             Ok(save) => {
@@ -450,7 +453,7 @@ impl Launch {
                                 Ok(()) => {
                                     baseline = candidate.filter(|base| base.unchanged(root));
                                     note!(
-                                        "Updated {} in {}ms",
+                                        "Hot reloaded {} in {}ms (process retained)",
                                         target.name(),
                                         started.elapsed().as_millis()
                                     );
@@ -474,6 +477,16 @@ impl Launch {
                                     host.failed();
                                     host.poll();
                                     problem!("{e}. Keeping the last working screen.");
+                                    rebuild = false;
+                                    continue;
+                                }
+                                Err(e) if e.is::<live::NoReply>() => {
+                                    // A late receipt makes both the old and the proposed
+                                    // property map uncertain. Resend a full module next.
+                                    baseline = None;
+                                    problem!(
+                                        "Hot reload unconfirmed ({e}). Bring the app to the front and press r to resend. R restarts the app."
+                                    );
                                     rebuild = false;
                                     continue;
                                 }

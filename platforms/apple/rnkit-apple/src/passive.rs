@@ -1,6 +1,8 @@
 //! The container of an overlay. Where it has neither a child nor a look of its
 //! own, a touch belongs to whatever lies below, as on the other platforms.
-use objc2::{define_class, msg_send, rc::Retained, runtime::AnyObject, sel};
+use objc2::{
+    DefinedClass, MainThreadOnly, define_class, msg_send, rc::Retained, runtime::AnyObject, sel,
+};
 #[cfg(target_os = "macos")]
 use objc2_app_kit::NSView as View;
 use objc2_foundation::{MainThreadMarker, NSArray, NSObjectProtocol, NSPoint};
@@ -9,9 +11,10 @@ use objc2_quartz_core::CALayer;
 use objc2_ui_kit::UIView as View;
 
 define_class!(
-    // SAFETY: The view supports subclassing. There are no ivars and no Drop.
+    // SAFETY: The view supports subclassing. The only ivar is a boolean initialized before init.
     #[unsafe(super = View)]
     #[name = "RNKitOverlay"]
+    #[ivars = bool]
     pub(crate) struct Passive;
 
     impl Passive {
@@ -34,12 +37,16 @@ define_class!(
 );
 
 impl Passive {
-    pub fn create(mtm: MainThreadMarker) -> Retained<View> {
-        // SAFETY: The class has no fields to set. The view is made on the main thread.
-        let view: Retained<Self> = unsafe { msg_send![mtm.alloc::<Self>(), init] };
+    pub fn create(mtm: MainThreadMarker, passive: bool) -> Retained<View> {
+        // SAFETY: Set the flag before the superclass initializer. The view is made on the main thread.
+        let view: Retained<Self> =
+            unsafe { msg_send![super(Self::alloc(mtm).set_ivars(passive)), init] };
         view.into_super()
     }
     fn passes(&self, found: &View) -> bool {
+        if *self.ivars() {
+            return true;
+        }
         let me: &View = self;
         if !std::ptr::eq(me, found) {
             return false;

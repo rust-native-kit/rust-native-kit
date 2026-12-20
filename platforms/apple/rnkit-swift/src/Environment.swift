@@ -77,6 +77,9 @@ private final class MetricProbe: NSObject {
             rtl: root.userInterfaceLayoutDirection == .rightToLeft,
             reduce: workspace.accessibilityDisplayShouldReduceMotion,
             active: !settled || (NSApp?.isActive ?? true))
+        #if RNKIT_DESTINATION
+        if let last, sample.size != last.size { finishPageSwaps(in: root) }
+        #endif
         if sample != last { last = sample; action(sample) }
     }
 
@@ -145,6 +148,9 @@ private final class MetricProbe: UIView {
             contrast: traits.accessibilityContrast == .high || UIAccessibility.isDarkerSystemColorsEnabled,
             rtl: root.effectiveUserInterfaceLayoutDirection == .rightToLeft,
             reduce: UIAccessibility.isReduceMotionEnabled, active: active)
+        #if RNKIT_DESTINATION
+        if let last, sample.size != last.size { finishPageSwaps(in: root) }
+        #endif
         if sample != last { last = sample; action(sample) }
     }
     func invalidate() {

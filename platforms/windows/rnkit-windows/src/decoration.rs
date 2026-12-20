@@ -59,7 +59,9 @@ fn background(layers: Decoration) -> Result<Brush> {
     let stops = brush.GradientStops()?;
     for (offset, color) in [(0., g.from), (1., g.to)] {
         let stop = GradientStop::new()?;
-        stop.SetColor(argb(color))?;
+        let mut c = argb(color);
+        c.A = g.alpha[offset as usize];
+        stop.SetColor(c)?;
         stop.SetOffset(offset)?;
         stops.Append(&stop)?;
     }
@@ -78,14 +80,59 @@ fn cut(element: &FrameworkElement, width: f64, height: f64) -> Result<()> {
     element.SetClip(&edge)
 }
 
+// Keep the shadow on a sibling below the real panel. Neither the shadow
+// nor its offset participates in layout or receives pointer input.
+pub(super) fn backing(child: &FrameworkElement) -> Result<FrameworkElement> {
+    use rnkit_windows_sdk::Microsoft::UI::Xaml::Controls::Grid;
+    let wrapper = Grid::new()?;
+    let background = Grid::new()?;
+    background.SetIsHitTestVisible(false)?;
+    wrapper.Children()?.Append(&background)?;
+    wrapper.Children()?.Append(child)?;
+    wrapper.cast()
+}
+
+fn cast_shadow(entry: &Entry, layers: Decoration) -> Result<()> {
+    use rnkit_windows_sdk::Microsoft::UI::Xaml::{
+        Controls::Grid, Hosting::ElementCompositionPreview as Preview,
+    };
+    use windows_numerics::{Vector2, Vector3};
+    let Some(s) = layers.shadow else {
+        return Ok(());
+    };
+    let outer = entry.element.cast::<Grid>()?;
+    let backdrop = outer.Children()?.GetAt(0)?;
+    let compositor = Preview::GetElementVisual(&backdrop)?.Compositor()?;
+    let sprite = compositor.CreateSpriteVisual()?;
+    sprite.SetRelativeSizeAdjustment(Vector2 { x: 1., y: 1. })?;
+    let shadow = compositor.CreateDropShadow()?;
+    let [a, r, g, b] = s.argb.to_be_bytes();
+    shadow.SetColor(Argb {
+        A: 255,
+        R: r,
+        G: g,
+        B: b,
+    })?;
+    shadow.SetOpacity(f32::from(a) / 255.)?;
+    shadow.SetOffset(Vector3 {
+        x: s.x.into(),
+        y: s.y.into(),
+        z: 0.,
+    })?;
+    shadow.SetBlurRadius(f32::from(s.blur).min(250.))?;
+    sprite.SetShadow(&shadow)?;
+    Preview::SetElementChildVisual(&backdrop, &sprite)?;
+    Ok(())
+}
+
 pub(super) fn apply(entry: &Entry, layers: Decoration) -> Result<()> {
     let background = background(layers)?;
-    let radius = f64::from(layers.radius);
+    let [tl, tr, br, bl] = layers.radii().map(f64::from);
     let corners = CornerRadius {
-        TopLeft: radius,
-        TopRight: radius,
-        BottomLeft: radius,
-        BottomRight: radius,
+        TopLeft: tl,
+        TopRight: tr,
+        BottomRight: br,
+        BottomLeft: bl,
     };
     let (width, color) = layers
         .border
@@ -125,7 +172,12 @@ pub(super) fn apply(entry: &Entry, layers: Decoration) -> Result<()> {
             .into_token();
     }
     let mut position = element.Translation()?;
-    let z = f32::from(layers.elevation);
+    cast_shadow(entry, layers)?;
+    let z = if layers.shadow.is_some() {
+        0.
+    } else {
+        f32::from(layers.elevation)
+    };
     if position.z != z {
         if z == 0. {
             element.SetShadow(None::<&Shadow>)?;

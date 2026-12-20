@@ -90,8 +90,8 @@ pub use rnkit_animation::{
 #[cfg(feature = "canvas")]
 pub use rnkit_canvas::{Canvas, Drawing, Path, canvas};
 pub use rnkit_components::{Button, IntoTextStyle, Text, button, text};
-pub use rnkit_core::LevelSpec;
 pub use rnkit_core::{Hook, ScopeId, ViewId, WindowId};
+pub use rnkit_core::{LevelSpec, SheetGrabber};
 pub use rnkit_gesture::{
     Direction, Gesture, GestureEvent, GestureInput, GesturePhase, GestureSet, GestureSignal,
     IntoGesture, PointerBatch, PointerEvent, PointerKind, PointerPhase, Recognition, Recognizer,
@@ -164,14 +164,17 @@ pub use rnkit_task::{
 };
 pub use rnkit_view::GestureExt;
 pub use rnkit_view::IntoScalar;
+#[allow(deprecated)]
+#[doc(hidden)]
+pub use rnkit_view::keyed;
 pub use rnkit_view::{AccessibilityExt, DecorationExt, PaddingExt};
 pub use rnkit_view::{
     Action, Boundary, InsetLayer, Layer, Native, NativeHook, Node, Overlay, Screen, SizeExt, Stack,
-    StackItem, SurfaceExt, View, col, row, spacer, stack, view,
+    StackItem, SurfaceExt, View, col, fit_box, row, spacer, stack, view,
 };
 pub use rnkit_view::{ButtonColors, ButtonStyle};
 pub use rnkit_view::{CommandHandle, CommandReceiver, command_handle};
-pub use rnkit_view::{Conditional, Region, keyed, when};
+pub use rnkit_view::{Conditional, Region, switch_view, when};
 pub use rnkit_view::{Environment, Theme, Themed, environment};
 pub use rnkit_view::{IntoFace, PressState, WebOptions};
 pub use rnkit_view::{ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
@@ -412,11 +415,11 @@ pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserH
 pub use rnkit_view::Attributes;
 pub use toast::{ToastMotion, Toaster, toaster};
 mod drawer;
-pub use drawer::{Drawer, DrawerMode, drawer};
+pub use drawer::{Drawer, DrawerMode, drawer, system_back};
 mod bars;
 mod haptic;
 mod status_bar;
-pub use bars::{BarIcon, TabItem, TabScaffold, press_feedback, tab_scaffold};
+pub use bars::{BarIcon, TabItem, TabScaffold, press_feedback, press_motion, tab_scaffold};
 pub use haptic::Haptic;
 pub use status_bar::StatusBar;
 
@@ -433,9 +436,10 @@ pub mod prelude {
         OverScrollMode, Overlay, Point, PointerEvent, PointerKind, PointerPhase, PressState,
         Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SheetHeight, SizeExt,
         Slider, Spinner, Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle,
-        Updater, View, button, col, component, grid, list, modal, model, model_by, navigation,
-        on_appear, on_dispose, progress, row, scoped_model_by, screen, scroll_view, sheet, slider,
-        spacer, spinner, stack, state, switch, text, text_area, text_field, updater, view,
+        Updater, View, button, col, component, fit_box, grid, list, modal, model, model_by,
+        navigation, on_appear, on_dispose, progress, row, scoped_model_by, screen, scroll_view,
+        sheet, slider, spacer, spinner, stack, state, switch, text, text_area, text_field, updater,
+        view,
     };
     pub use crate::{
         Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer, Transition,
@@ -443,8 +447,8 @@ pub mod prelude {
     };
     pub use crate::{
         Appearance, Axis, ColorScheme, ColorToken, Conditional, Environment, FoldPosture, Locale,
-        Region, SafeArea, Theme, Token, WidthClass, WindowFold, WindowSize, environment, keyed,
-        when,
+        Region, SafeArea, Theme, Token, WidthClass, WindowFold, WindowSize, environment,
+        switch_view, when,
     };
     pub use crate::{AsyncAction, AsyncState, Resource, async_action, resource};
     pub use crate::{
@@ -459,7 +463,7 @@ pub mod prelude {
     pub use crate::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};
     #[allow(deprecated)]
     #[doc(hidden)]
-    pub use crate::{Derived, derived};
+    pub use crate::{Derived, derived, keyed};
     pub use crate::{
         Direction, Gesture, GestureEvent, GestureExt, GestureInput, GesturePhase, GestureSet,
         GestureSignal, IntoGesture, Recognition, Recognizer, double_tap, drag, long_press, pinch,

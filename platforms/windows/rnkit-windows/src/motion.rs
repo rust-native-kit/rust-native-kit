@@ -38,6 +38,35 @@ pub(super) fn add(
     end: f64,
     rule: Animation,
 ) -> Result<()> {
+    if rule.curve() == Curve::Bezier {
+        use rnkit_windows_sdk::Microsoft::UI::Xaml::Media::Animation::LinearDoubleKeyFrame;
+        // WinUI KeySpline restricts the y coordinates. Sample once when creating
+        // the native storyboard to support overshoot without a timer in Rust.
+        let tween = DoubleAnimationUsingKeyFrames::new()?;
+        tween.SetFillBehavior(FillBehavior::Stop)?;
+        let frames = tween.KeyFrames()?;
+        let steps = rule.duration().div_ceil(8).clamp(1, 240);
+        let frame = |at: u32, value: f64| -> Result<()> {
+            let f = LinearDoubleKeyFrame::new()?;
+            f.SetKeyTime(KeyTime { TimeSpan: time(at) })?;
+            f.SetValue2(value)?;
+            frames.Append(&f)
+        };
+        if rule.delay() > 0 {
+            frame(0, start)?;
+        }
+        for i in 0..=steps {
+            let t = i as f32 / steps as f32;
+            frame(
+                rule.delay()
+                    .saturating_add((rule.duration() as f32 * t).round() as u32),
+                start + (end - start) * f64::from(rule.sample(t)),
+            )?;
+        }
+        Storyboard::SetTarget(&tween, object)?;
+        Storyboard::SetTargetProperty(&tween, &HSTRING::from(key))?;
+        return story.Children()?.Append(&tween);
+    }
     let easing: Option<EasingFunctionBase> = match rule.curve() {
         Curve::Linear => None,
         Curve::Spring => {

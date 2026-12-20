@@ -37,9 +37,9 @@ schema = 1
 id = "dev.rnkit.refresh"
 
 [package.metadata.rnkit.extension.android]
-sources = ["refresh/RnkitRefresh.kt"]
+sources = ["refresh/RnkitRefresh.kt", "refresh/RnkitBounds.kt"]
 artifacts = ["androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"]
-keep_classes = ["dev.rnkit.RnkitRefresh"]
+keep_classes = ["dev.rnkit.RnkitRefresh", "dev.rnkit.RnkitBounds"]
 
 [lints]
 workspace = true
@@ -87,4 +87,5 @@ rnkit-android-sdk = { workspace = true, features = [
     "android-widget",
     "extend",
     "java-lang",
+    "java-lang-ref",
 ] }

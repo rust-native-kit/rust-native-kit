@@ -3,7 +3,14 @@ use std::ffi::c_void;
 type Listener = Box<dyn Fn()>;
 type Report = extern "C" fn(u64);
 thread_local! {static LISTENERS: Registry<Listener>=Registry::default();}
+/// # Safety
+/// Pass a live root NSView or UIView once, on its UI thread.
+pub unsafe fn observe_outside_taps(root: *mut c_void) {
+    // SAFETY: The root retains the recognizer. Swift only borrows the pointer.
+    unsafe { rnkit_observe_outside_taps(root) };
+}
 unsafe extern "C" {
+    fn rnkit_observe_outside_taps(root: *mut c_void);
     fn rnkit_destination_create(
         flags: u16,
         token: u64,
@@ -18,6 +25,7 @@ unsafe extern "C" {
         color: i64,
         radius: i32,
         grabber: i32,
+        tint: i64,
     );
     fn rnkit_destination_title(owner: *mut c_void, ptr: *const u8, len: usize);
     fn rnkit_destination_mount(owner: *mut c_void, child: *mut c_void);
@@ -50,7 +58,7 @@ impl Binding {
         limit: i32,
         color: Option<u32>,
         radius: Option<u16>,
-        grabber: Option<bool>,
+        (grabber, tint): (Option<bool>, Option<u32>),
     ) {
         // SAFETY: The binding owns a live UIKit destination on the main thread.
         unsafe {
@@ -61,6 +69,7 @@ impl Binding {
                 color.map_or(-1, i64::from),
                 radius.map_or(-1, i32::from),
                 grabber.map_or(-1, i32::from),
+                tint.map_or(-1, i64::from),
             )
         }
     }

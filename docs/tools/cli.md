@@ -15,7 +15,7 @@
 | `rnkit logs` | Shows what the running app printed |
 | `rnkit ai` | Prepares the app for [AI assistants](../start/ai.md) |
 | `rnkit target add web` | Adds a platform to an app |
-| `rnkit upgrade` | Updates the CLI and the kit version of the app together |
+| `rnkit upgrade` | Updates the CLI and the app together. Use `--check` to inspect the latest version. See [Upgrade to 0.2](../start/upgrade). |
 | `rnkit clean` | Shows what build output takes up, then deletes it after a question |
 
 Add `--help` to any command for its options.

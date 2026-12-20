@@ -40,6 +40,20 @@ tab_scaffold(pages, item).transition(Transition::fade()); // the default of an a
 
 `slide`, `slide_up`, `fade`, `zoom`, `none` and `platform` are ready to use. In `enter` describe where the new page starts, and in `exit` where the page below ends up. Offsets are fractions of the page, so `offset(0.0, 1.0)` is one full height below. On iOS the edge swipe plays a chosen transition backwards under the finger.
 
+## A custom Back button
+
+Use `rust_native::system_back` to route Android's system Back action to
+the same handler as a visible button on the active page. The button keeps
+its own styling and accessibility label.
+
+```rust
+rust_native::system_back(button("Back").on_press(go_back))
+```
+
+If an editor has the keyboard open, test the first Back action with the
+keyboard visible and the next action after it closes. A single Back
+action should never pop two pages. See [screen transition checks](../transition-testing).
+
 ## Stacks, tabs and links
 
 The [chapters example](../../examples/counter/src/chapters.rs) shares one menu handle between ordinary buttons. A tab can also be selected by a custom sidebar or a keyboard command.

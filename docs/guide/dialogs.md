@@ -59,6 +59,20 @@ nav.present(presentation).send();
 | `.background(color)` | Colors the native surface, including the area behind the handle. |
 | `.radius(26)` | Requests a corner radius in logical units. Omit this on iOS to keep UIKit’s device-matched bottom corners. |
 | `.grabber(false)` | Hides the handle. Use `.dismissible(false)` separately to block interactive dismissal. |
+| `.floating_grabber(tint)` | Pins a tinted handle above scrolling content on a sized mobile sheet. |
+
+Use `.floating_grabber(Color::rgb(28, 27, 26))` in place of `.grabber(true)` to let a
+list slide under a fixed handle. Set `.background(...)` to the list surface
+and choose a tint with enough contrast. A sized sheet supplies the vertical
+scroll view and the initial 30-unit space for the handle. Pass the rows
+directly to the sheet. Adding another scroll view can give both containers
+control of the same gesture.
+
+The top edge fades into the sheet background. UIKit adds a masked blur.
+Android adds blur on hardware-accelerated surfaces from API 31. Older
+devices use the gradient. A title on iOS reserves a separate header.
+An unsized sheet uses the regular visible handle. The last call to
+`.grabber(...)` or `.floating_grabber(...)` wins.
 
 Plain `sheet(picker())` preserves each platform’s native presentation defaults.
 Custom iOS heights require iOS 16 or newer. On iOS 15 the sheet retains the

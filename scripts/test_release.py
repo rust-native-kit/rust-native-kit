@@ -14,6 +14,13 @@ import release
 
 
 class PublicationOrder(unittest.TestCase):
+    def test_new_line_moves_every_floor_before_cargo_reads_the_workspace(self):
+        self.assertEqual(kit.initial_floors("0.1.6", "0.1.7"), {})
+        floors = kit.initial_floors("0.1.7", "0.2.0")
+        self.assertIn("rnkit-platform", floors)
+        self.assertEqual(set(floors), set(kit.floors()))
+        self.assertEqual({item["lowest"] for item in floors.values()}, {"0.2.0"})
+
     def test_cli_announces_the_release_only_after_the_app_crates(self):
         def package(*deps):
             return {"dependencies": [{"name": name, "path": name} for name in deps]}

@@ -258,7 +258,7 @@ function report(s){
   const ul=el('ul','done');for(const [k,txt] of [[changed.length,`state changed: ${changed.join(', ')}`],[count(s,'apply'),'properties updated on the screen'],[count(s,'unchanged'),'checked and already right'],[count(s,'create'),'views made'],[count(s,'remove'),'views removed']])if(k){const li=el('li');li.append(el('b','',k),txt);ul.append(li);}
   if(!ul.childElementCount)ul.append(el('li','','Nothing on the screen depended on this press.'));
   box.append(part('What happened',ul));
-  const made=count(s,'create');if(made>2&&count(s,'remove')>2)box.append(part('Worth a look',el('p','',`This press made ${made} views again. That happens when the key of a keyed() view changes. Keep the key the same if only a color or a size changes.`)));
+  const made=count(s,'create');if(made>2&&count(s,'remove')>2)box.append(part('Worth a look',el('p','',`This press made ${made} views again. Check whether the value passed to switch_view() changed. Use a property closure for a color or size change.`)));
   if(all.has(s.view)){const b=el('button','st');b.type='button';b.append(el('b','',short(s.name,24)),el('span','','Show it'));b.onclick=()=>choose(s.view);box.append(part('Where',b));}
 }
 $('now').onclick=()=>{const id=view.has(sel)?sel:[...view.keys()][0];if(id)choose(id);else setStep(null);};

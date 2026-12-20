@@ -1,6 +1,6 @@
 # Hot reload
 
-Save a file and the running app follows. It stays open, on the screen you were working on.
+Keep the app open while you edit a screen. The terminal tells you whether a save patched a property, replaced the screen code or restarted the native app.
 
 ```sh
 rnkit dev ios      # or android, macos, windows, web
@@ -32,19 +32,32 @@ Press the button a few times before you save. The count is still there afterward
 
 | You changed | What happens | State |
 | --- | --- | --- |
-| A written color, text, size or padding | The property changes in place, without compiling | Kept |
-| A handler or the body of a screen or component | The new Rust code replaces the old code in the open app | Simple values, the open tab and screen, and scroll positions are kept |
+| A supported literal color, text, size or padding in a screen or component | The property changes in place, without compiling | Kept |
+| A handler or the body of a screen or component | The new Rust code replaces the old code in the open app | Compatible state can be restored. Use a named key for a custom selection |
 | A [test-only module](/guide/api-functions#what-a-save-does) in the standard Rust layout | The watcher skips the test edit | Kept |
 | An `#[api]` function or [potentially shared code](/guide/api-functions#what-a-save-does) | The native app is built again and started | Compatible `dev::state` values can be restored |
 | A dependency, an image, `Cargo.toml` or the native project | The native app is built again and started | Compatible `dev::state` values can be restored |
 
 A compile error leaves the running app as it is. If the new code panics while it starts, the app keeps the last working screen. Fix the code and save again.
 
-Look for `Patched` when a property changes and `Updated` when the screen
+Look for `Patched` when a property changes and `Hot reloaded` when the screen
 code is replaced. Both keep the process running. Screen construction and
-`on_appear` can run again after an `Updated` message. To play a splash
+`on_appear` can run again after a `Hot reloaded` message. To play a splash
 animation only once, keep a flag in the root screen and check it before
 starting the animation.
+
+If the log says `Native rebuild required by impl` or names a helper,
+check the indicated file and line. A package with `#[api]` or
+`#[native_view]` can share ordinary Rust code with the native host.
+Keep UI-only builders in `#[component]` functions returning `impl View`.
+For example, a list can take a model argument and build the rows while
+the model keeps the data and its methods. Moving the builder can require
+one native rebuild. Subsequent edits inside that component can reload in
+the same process.
+
+`Compiling` alone does not tell you whether the app restarted. Look for
+`process retained` or a fresh `native launch`. See the
+[watcher diagnostics](../devtools.md#understand-a-native-rebuild).
 
 ## Keep a value for sure
 
@@ -79,7 +92,7 @@ Ordinary `state` starts fresh after a restart. Press `R` to reset both.
 
 The code of your screens runs inside the open app after a save. It can use the views of the kit, state, navigation, `device`, and `task`, `sleep`, `resource` and `async_action`. During a dev session `compute` and a `#[worker]` run at once on the UI thread; the finished app gives that work to another thread.
 
-`SystemTime::now()` asks the app for the current time. `Instant::now()` uses a monotonic clock so changing the device time leaves timers alone. See [local time](/guide/api-functions#show-the-devices-local-time) for a `chrono::Local` example.
+`SystemTime::now()` asks the app for the current time. `Instant::now()` uses a monotonic clock so changing the device time leaves timers alone. See [local time](/guide/api-functions#show-the-device-s-local-time) for a `chrono::Local` example.
 
 A library that opens sockets or files, or a database, does not run there. Put the code that uses it into a function marked [`#[api]`](/guide/api-functions). The function stays in the app as it was built, and your screens call it and still reload. A change to such a function builds the app again, and `rnkit dev` says so.
 

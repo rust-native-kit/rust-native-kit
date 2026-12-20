@@ -616,6 +616,7 @@ impl Sidebar {
 /// The controls of one window. Lives on the thread of that window.
 pub struct Views {
     root: Panel,
+    outside: Option<crate::outside::OutsideTap>,
     controls: HashMap<u64, Entry>,
     dialogs: Option<Box<crate::dialogs::Dialogs>>,
     action_template: Option<Rc<ControlTemplate>>,
@@ -639,6 +640,7 @@ impl Views {
     pub fn new(root: &Panel, pressed: impl Fn(u64) + 'static) -> Self {
         Self {
             root: root.clone(),
+            outside: None,
             controls: HashMap::new(),
             dialogs: None,
             action_template: None,
@@ -1002,13 +1004,7 @@ impl Views {
                         })?);
                     } else if *command == FieldCommand::Blur {
                         if view.FocusState()? != FocusState::Unfocused {
-                            // Return focus to the panel rather than guessing a
-                            // successor and potentially opening another editor.
-                            let stop = self.root.IsTabStop()?;
-                            self.root.SetIsTabStop(true)?;
-                            let result = self.root.Focus(FocusState::Programmatic);
-                            self.root.SetIsTabStop(stop)?;
-                            result?;
+                            crate::outside::blur(&self.root)?;
                         }
                     } else if view.Focus(FocusState::Programmatic)?
                         && *command == FieldCommand::SelectAll
@@ -1172,6 +1168,7 @@ impl Views {
                 let grid = Grid::new()?;
                 let element = grid.cast()?;
                 let page = crate::dialogs::Page {
+                    _outside: Rc::new(crate::outside::OutsideTap::watch(&grid.cast()?)?),
                     grid,
                     title: Default::default(),
                     dismissible: spec.dismissible,
@@ -1272,7 +1269,19 @@ impl Views {
             Kind::Overlay => {
                 let grid = Grid::new()?;
                 grid.SetPadding(padding())?;
-                let element = grid.cast()?;
+                let element = if let Some((w, h)) = layout.fit {
+                    use rnkit_windows_sdk::Microsoft::UI::Xaml::{
+                        Controls::Viewbox, Media::Stretch,
+                    };
+                    grid.SetWidth(w.into())?;
+                    grid.SetHeight(h.into())?;
+                    let viewport = Viewbox::new()?;
+                    viewport.SetStretch(Stretch::Uniform)?;
+                    viewport.SetChild(&grid)?;
+                    viewport.cast()?
+                } else {
+                    grid.cast()?
+                };
                 (Native::Overlay(grid), element)
             }
             Kind::Stack(axis) if layout.weighted => {
@@ -1315,6 +1324,9 @@ impl Views {
                 }
             }
             Kind::TextField(hint) | Kind::TextArea(hint) => {
+                if self.outside.is_none() {
+                    self.outside = Some(crate::outside::OutsideTap::watch(&self.root)?);
+                }
                 let view = TextBox::new()?;
                 view.cast::<FrameworkElement>()?
                     .SetResources(&field_resources()?)?;
@@ -1493,6 +1505,11 @@ impl Views {
                 (Native::Other, (create.0)()?)
             }
         };
+        let element = if layout.shaped_surface {
+            decoration::backing(&element)?
+        } else {
+            element
+        };
         if layout.fixed_width {
             element.SetWidth(layout.min_width.into())?;
         }
@@ -1504,6 +1521,39 @@ impl Views {
         }
         if layout.min_height > 0 {
             element.SetMinHeight(layout.min_height.into())?;
+        }
+        if layout.passive {
+            element.SetIsHitTestVisible(false)?;
+        }
+        if let Some(width) = layout.max_width {
+            element.SetMaxWidth(width.into())?;
+        }
+        if let Some(height) = layout.max_height {
+            element.SetMaxHeight(height.into())?;
+        }
+        if let Some((w, h)) = layout.aspect {
+            let ratio = f64::from(w) / f64::from(h);
+            if layout.fixed_width {
+                element.SetHeight(f64::from(layout.min_width) / ratio)?;
+            } else if layout.fixed_height {
+                element.SetWidth(f64::from(layout.min_height) * ratio)?;
+            } else {
+                let by_height = layout.fill_height && !layout.fill_width;
+                element
+                    .SizeChanged(move |sender, args| {
+                        if let (Some(sender), Some(args)) = (sender.as_ref(), args.as_ref())
+                            && let Ok(element) = sender.cast::<FrameworkElement>()
+                            && let Ok(size) = args.NewSize()
+                        {
+                            if by_height {
+                                let _ = element.SetWidth(f64::from(size.Height) * ratio);
+                            } else {
+                                let _ = element.SetHeight(f64::from(size.Width) / ratio);
+                            }
+                        }
+                    })?
+                    .into_token();
+            }
         }
         let align = layout.placement.unwrap_or_default();
         let edges = layout.insets;

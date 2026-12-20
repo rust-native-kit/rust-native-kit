@@ -1,11 +1,13 @@
 //! Retained arranged children and a window-local native back interaction.
 use rnkit_platform::Registry;
-use std::ffi::c_void;
+use std::{ffi::c_void, ptr::NonNull};
 type Listener = Box<dyn Fn()>;
 thread_local! {static LISTENERS: Registry<Listener>=Registry::default();}
 unsafe extern "C" {
     #[cfg(target_os = "ios")]
     fn rnkit_page_transition(deck: *mut c_void, direction: i32);
+    #[cfg(target_os = "ios")]
+    fn rnkit_page_resign(editor: *mut c_void);
     #[cfg(target_os = "ios")]
     fn rnkit_page_settle(root: *mut c_void);
     fn rnkit_page_set(
@@ -44,8 +46,16 @@ pub unsafe fn settle(root: *mut c_void) {
     unsafe { rnkit_page_settle(root) }
 }
 
+/// # Safety
+/// The editor belongs to this main-thread renderer and is still mounted.
+#[cfg(target_os = "ios")]
+pub unsafe fn resign(editor: *mut c_void) {
+    // SAFETY: The caller retains the native editor through the call.
+    unsafe { rnkit_page_resign(editor) }
+}
+
 /// The numbers that Swift reads for an app's own transition.
-pub fn parts(motion: &rnkit_animation::PageMotion) -> [f32; 11] {
+pub fn parts(motion: &rnkit_animation::PageMotion) -> [f32; 15] {
     let (a, b, rule) = (motion.enter, motion.exit, motion.animation);
     [
         a.x,
@@ -59,11 +69,15 @@ pub fn parts(motion: &rnkit_animation::PageMotion) -> [f32; 11] {
         f32::from(rule.curve() as u8),
         rule.duration() as f32,
         rule.delay() as f32,
+        rule.control_points()[0],
+        rule.control_points()[1],
+        rule.control_points()[2],
+        rule.control_points()[3],
     ]
 }
 
 /// A picture of the pages before a change, until the new page arrives.
-pub struct Swap(*mut c_void);
+pub struct Swap(NonNull<c_void>);
 impl Swap {
     /// # Safety
     /// The deck and its old page must be live views of the main-thread renderer.
@@ -75,20 +89,22 @@ impl Swap {
     ) -> Option<Self> {
         // SAFETY: Swift copies the numbers and retains the deck it animates.
         let swap = unsafe { rnkit_page_capture(deck, old, parts(motion).as_ptr(), back) };
-        (!swap.is_null()).then_some(Self(swap))
+        // A detached/empty page has no snapshot. Never construct a Drop
+        // guard for a missing owner: Swift consumes a retained instance.
+        NonNull::new(swap).map(Self)
     }
     /// # Safety
     /// The page must be a live child of the captured deck.
     pub unsafe fn play(self, page: *mut c_void) {
         let swap = std::mem::ManuallyDrop::new(self);
         // SAFETY: Swift consumes the retained owner exactly once.
-        unsafe { rnkit_page_play(swap.0, page) }
+        unsafe { rnkit_page_play(swap.0.as_ptr(), page) }
     }
 }
 impl Drop for Swap {
     fn drop(&mut self) {
         // SAFETY: No page arrived. Swift consumes the owner and drops the picture.
-        unsafe { rnkit_page_play(self.0, std::ptr::null_mut()) }
+        unsafe { rnkit_page_play(self.0.as_ptr(), std::ptr::null_mut()) }
     }
 }
 

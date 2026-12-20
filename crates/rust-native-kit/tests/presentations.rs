@@ -283,7 +283,7 @@ fn sheet_settings_survive_a_reconnect_and_do_not_change_dismissal() {
     assert_eq!(sheet.max_height, Some(SheetHeight::Percent(80)));
     assert_eq!(sheet.background, Some(0xff17171a));
     assert_eq!(sheet.radius, Some(26));
-    assert_eq!(sheet.grabber, Some(true));
+    assert_eq!(sheet.grabber, Some(rnkit_core::SheetGrabber::System));
     let (next, snapshot) = ports.reconnect(key).unwrap();
     assert!(snapshot.contains(&commands[0]));
     assert!(ports.press(next, id).is_none());

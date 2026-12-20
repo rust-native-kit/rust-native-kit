@@ -57,6 +57,9 @@ pub(crate) struct Layers {
     border: Option<(Stroke, Prop<Color>)>,
     gradient: Option<Prop<Option<LinearGradient>>>,
     elevation: Option<Prop<u16>>,
+    pub(crate) corners: Option<[u16; 4]>,
+    continuous: bool,
+    shadow: Option<rnkit_style::SurfaceShadow>,
     clip: bool,
 }
 
@@ -198,6 +201,42 @@ impl PaddingExt for Overlay {}
 /// On containers, padding starts inside the border. Use a decorated view
 /// as the content of a custom pressable instead of restyling an OS button.
 pub trait DecorationExt: SurfaceExt {
+    /// Physical corners in clockwise order, starting at the top left.
+    fn radius_edges(
+        mut self,
+        top_left: u16,
+        top_right: u16,
+        bottom_right: u16,
+        bottom_left: u16,
+    ) -> Self {
+        let a = self.attributes();
+        a.radius = None;
+        a.layers.get_or_insert_with(Default::default).corners =
+            Some([top_left, top_right, bottom_right, bottom_left]);
+        self
+    }
+    /// Prefer continuous corner curves where supported by the host.
+    fn continuous_corners(mut self) -> Self {
+        self.attributes()
+            .layers
+            .get_or_insert_with(Default::default)
+            .continuous = true;
+        self
+    }
+    /// A shadow in logical units. Positive offsets point right and down.
+    fn shadow(mut self, color: impl Into<rnkit_style::Rgba>, blur: u16, x: i16, y: i16) -> Self {
+        self.attributes()
+            .layers
+            .get_or_insert_with(Default::default)
+            .shadow = Some(rnkit_style::SurfaceShadow {
+            argb: color.into().argb(),
+            blur,
+            x,
+            y,
+        });
+        self
+    }
+
     /// A stroke inside the box. Both values can follow a state. A changing
     /// width also moves the content, so animate the color where that is enough.
     fn border(mut self, width: impl IntoLength, color: impl IntoColor) -> Self {
@@ -269,7 +308,13 @@ impl Attributes {
     pub(crate) fn button_padding(&mut self) {
         let drawn = self.background.is_some()
             || self.layers.as_ref().is_some_and(|layers| {
-                layers.border.is_some() || layers.gradient.is_some() || layers.elevation.is_some()
+                layers.border.is_some()
+                    || layers.gradient.is_some()
+                    || layers.elevation.is_some()
+                    || layers.corners.is_some()
+                    || layers.continuous
+                    || layers.shadow.is_some()
+                    || layers.clip
             });
         if !drawn {
             return;
@@ -362,7 +407,13 @@ impl Attributes {
             }
         }
         let layers = layers.filter(|layers| {
-            layers.border.is_some() || layers.gradient.is_some() || layers.elevation.is_some()
+            layers.border.is_some()
+                || layers.gradient.is_some()
+                || layers.elevation.is_some()
+                || layers.corners.is_some()
+                || layers.continuous
+                || layers.shadow.is_some()
+                || layers.clip
         })?;
         // Both the frame and the button need the corners.
         let stroke = layers
@@ -465,8 +516,12 @@ impl Attributes {
             align,
             safe,
             padded: _,
+            corners,
+            continuous,
+            shadow,
             clip,
         } = *layers;
+        self.layout.shaped_surface = shadow.is_some() || (corners.is_some() && clip);
         let stroke = border
             .as_ref()
             .map_or(Stroke::Fixed(0), |(width, _)| width.clone());
@@ -502,13 +557,20 @@ impl Attributes {
             }
             custom
         };
-        if border.is_none() && gradient.is_none() && elevation.is_none() && !clip {
+        if border.is_none()
+            && gradient.is_none()
+            && elevation.is_none()
+            && !clip
+            && corners.is_none()
+            && !continuous
+            && shadow.is_none()
+        {
             return;
         }
         let background = self.background.take();
-        let corners = self.radius.take();
+        let uniform = self.radius.take();
         let bound = dynamic(&background)
-            || dynamic(&corners)
+            || dynamic(&uniform)
             || dynamic(&gradient)
             || dynamic(&elevation)
             || border
@@ -527,7 +589,10 @@ impl Attributes {
                     .as_ref()
                     .map(|(width, color)| (width.read(), resolve(color)))
                     .filter(|(width, _)| *width > 0),
-                radius: corners.as_ref().map_or(0, resolve),
+                radius: uniform.as_ref().map_or(0, resolve),
+                corners,
+                continuous,
+                shadow,
                 elevation: elevation.as_ref().map_or(0, resolve),
                 clip,
             }

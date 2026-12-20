@@ -235,6 +235,68 @@ private func applyFieldCommand(_ root: NSView, _ action: UInt8) {
 #else
 private typealias InputView = UIView
 
+// A sheet requested during a screen transition can be attached several
+// run-loop turns after on_appear. Keep one cancellable request on the field
+// until it actually enters the window, without retaining a detached screen.
+@MainActor private final class PendingFocus: UIView {
+    var action: UInt8 = 1
+    // A presentation may be dismissing while its replacement is mounted.
+    // Transfer focus in the same run-loop turn, before the keyboard starts
+    // hiding. Interactive transitions must wait for a committed dismissal.
+    private func transfer(_ field: UIView) -> Bool {
+        var responder: UIResponder? = field
+        while let current = responder {
+            if let controller = current as? UIViewController,
+               let transition = controller.transitionCoordinator,
+               !transition.isInteractive,
+               let from = transition.viewController(forKey: .from),
+               from.isBeingDismissed, from !== controller {
+                applyFieldCommand(field, action)
+                if field.isFirstResponder {
+                    removeFromSuperview()
+                    return true
+                }
+            }
+            responder = current.next
+        }
+        return false
+    }
+
+    override func didMoveToWindow() {
+        guard window != nil, let field = superview, !transfer(field) else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let field = self.superview, field.window != nil,
+                  !self.transfer(field) else { return }
+            var responder: UIResponder? = field
+            while let current = responder {
+                if let controller = current as? UIViewController,
+                   let transition = controller.transitionCoordinator,
+                   transition.animate(alongsideTransition: nil, completion: { [weak self] context in
+                       self?.finish(!context.isCancelled)
+                   }) { return }
+                responder = current.next
+            }
+            self.finish(true)
+        }
+    }
+    func finish(_ accepted: Bool) {
+        guard let field = superview else { return }
+        removeFromSuperview()
+        if accepted && field.window != nil { applyFieldCommand(field, action) }
+    }
+}
+
+// Transfer to an editor in the same update before tearing down the sheet.
+// If UIKit cannot grant focus yet, leave the ordinary pending request intact.
+@MainActor @_cdecl("rnkit_field_handoff")
+public func fieldHandoff(_ raw: UnsafeMutableRawPointer) {
+    let field = Unmanaged<UIView>.fromOpaque(raw).takeUnretainedValue()
+    guard let request = field.subviews.first(where: { $0 is PendingFocus }) as? PendingFocus,
+          field.window?.rootViewController?.transitionCoordinator?.isInteractive != true else { return }
+    applyFieldCommand(field, request.action)
+    if field.isFirstResponder { request.removeFromSuperview() }
+}
+
 @MainActor
 private func applyFieldCommand(_ root: UIView, _ action: UInt8) {
     guard root.window != nil, let field = root as? UITextInput else { return }
@@ -255,6 +317,16 @@ private func applyFieldCommand(_ root: UIView, _ action: UInt8) {
 @MainActor @_cdecl("rnkit_field_command")
 public func fieldCommand(_ raw: UnsafeMutableRawPointer, _ action: UInt8) {
     let root = Unmanaged<InputView>.fromOpaque(raw).takeUnretainedValue()
+    #if os(iOS)
+    root.subviews.first(where: { $0 is PendingFocus })?.removeFromSuperview()
+    if action != 2 && (root.window == nil || !root.isFirstResponder) {
+        let request = PendingFocus(frame: .zero)
+        request.isUserInteractionEnabled = false
+        request.action = action
+        root.addSubview(request)
+        return
+    }
+    #endif
     if root.window != nil {
         applyFieldCommand(root, action)
     } else {

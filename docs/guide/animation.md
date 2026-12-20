@@ -43,3 +43,33 @@ fn toolbar() -> impl View {
 - The host runs interpolation between boundaries. A replay first commits the starting values in a separate UI turn. Stage timers follow nominal durations. Exact easing, spring physics, compositor scheduling and release velocity support vary by host. Seeking evaluates a deterministic Rust curve. Reduced motion settles the targets immediately. A custom renderer without an animation clock also settles timelines immediately.
 
 Try [motion](../../examples/counter/src/motion.rs), [dock](../../examples/counter/src/dock.rs) and [reveal](../../examples/counter/src/reveal.rs) in the Rust-owned hosts or with the web fragments `#motion`, `#dock` and `#reveal`. The alternative command-only renderers in Kotlin and C# do not implement the native motion hooks.
+
+## Timing and view replacement
+
+`Animation::bezier(0.3, 1.5, 0.5, 1.0).duration_ms(700)` allows a scale to
+overshoot and settle. The horizontal control points must be in 0..=1.
+`sample(fraction)` evaluates the normalized curve for a test or seek. A
+timeline clip accepts the same rule with `.using(rule)`. Give simultaneous
+properties separate channels in `Timeline::together`.
+
+Use `rust_native::press_motion(button("Open"), 0.96, 120, open)` for a button
+that should finish compressing before opening a dialog. A fast tap waits for
+the rest of that interval. A long hold adds no delay. Repeated activations
+during the same compression coalesce. Cancellation without activation calls
+nothing. Keyboard activation and reduced motion skip the delay.
+
+`switch_view(key, build).transition(Transition::fade())` animates replacements
+through the native page transition. Initial mount, equal keys and reduced
+motion skip the transition. Keep state that must survive above this region.
+
+On iOS and Android, replacing a page again interrupts the previous swap.
+On iOS, a focused editor can also be removed by a plain conditional. The host
+finishes the replacement layout around keyboard dismissal. Keep the selector
+and any persistent header outside the replacing branch. Test both directions
+with the [interruption checks](../transition-testing.md).
+
+The native transition can clip at the bounds of the switching region.
+For an edge-to-edge slide with inset text, give `switch_view` the full
+width and put horizontal padding inside each moving page. This lets the
+text cross the gutter on its way out. An outer gutter narrows the viewport
+and can cut off text and button edges during motion.

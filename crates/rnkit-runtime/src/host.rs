@@ -11,15 +11,20 @@ use std::{
 /// Owns a window runtime. Native callbacks keep only a weak reference back.
 pub struct Host<R: Renderer>(Rc<Window<R>>);
 
+enum Pending {
+    Input(Event),
+    Wake,
+}
+
 struct Window<R: Renderer> {
     ui: RefCell<Runtime<R>>,
-    pending: RefCell<VecDeque<Event>>,
+    pending: RefCell<VecDeque<Pending>>,
     closed: Cell<bool>,
 }
 
 impl<R: Renderer> Window<R> {
-    /// After a change from outside an event. An event in progress ends with
-    /// a flush of its own.
+    /// Native layout can publish new metrics during the final renderer writes.
+    /// Defer a nested wake until the borrow ends, preserving input order.
     fn wake(&self) {
         if self.closed.get() {
             return;
@@ -27,6 +32,11 @@ impl<R: Renderer> Window<R> {
         if let Ok(mut ui) = self.ui.try_borrow_mut() {
             ui.flush();
             self.drain(&mut ui);
+        } else {
+            let mut pending = self.pending.borrow_mut();
+            if !matches!(pending.back(), Some(Pending::Wake)) {
+                pending.push_back(Pending::Wake);
+            }
         }
     }
     fn receive(&self, event: Event) {
@@ -39,7 +49,7 @@ impl<R: Renderer> Window<R> {
             self.dispatch(&mut ui, event);
             self.drain(&mut ui);
         } else {
-            self.pending.borrow_mut().push_back(event);
+            self.pending.borrow_mut().push_back(Pending::Input(event));
         }
     }
     fn drain(&self, ui: &mut Runtime<R>) {
@@ -47,7 +57,10 @@ impl<R: Renderer> Window<R> {
             let Some(event) = self.pending.borrow_mut().pop_front() else {
                 break;
             };
-            self.dispatch(ui, event);
+            match event {
+                Pending::Wake => ui.flush(),
+                Pending::Input(input) => self.dispatch(ui, input),
+            }
         }
     }
     fn dispatch(&self, ui: &mut Runtime<R>, event: Event) {

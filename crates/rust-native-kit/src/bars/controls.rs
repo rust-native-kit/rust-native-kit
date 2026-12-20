@@ -62,7 +62,7 @@ pub(super) fn build<K: Eq + Clone + 'static>(config: TabScaffold<K>) -> impl Vie
     let page_back = back.clone();
     // The header, the pages next to the tab bar and the tab bar form one screen.
     let shell = move |body: Node| {
-        let header = keyed(
+        let header = switch_view(
             move || (header_metrics(), tabs.shell_detail()),
             move |(_, detail)| {
                 let width = header_width.clone();
@@ -79,7 +79,7 @@ pub(super) fn build<K: Eq + Clone + 'static>(config: TabScaffold<K>) -> impl Vie
         col! {
             header,
             body.grow(1),
-            keyed(metrics, move |_| bottom_bar(tabs, &items, width.clone(), colors(), haptics).into_node()),
+            switch_view(metrics, move |_| bottom_bar(tabs, &items, width.clone(), colors(), haptics).into_node()),
         }
         .fill()
         .background(move || colors().background)
@@ -88,7 +88,7 @@ pub(super) fn build<K: Eq + Clone + 'static>(config: TabScaffold<K>) -> impl Vie
     // A covering detail is a screen of its own with its own header.
     let detail = move |page: PageDetail, body: Node| {
         let (width, back) = (page_width.clone(), page_back.clone());
-        let header = keyed(page_metrics.clone(), move |_| {
+        let header = switch_view(page_metrics.clone(), move |_| {
             detail_bar(tabs, &back, page.clone(), width.clone(), colors(), haptics).into_node()
         });
         col! { header, body.grow(1) }

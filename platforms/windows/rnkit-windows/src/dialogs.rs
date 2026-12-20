@@ -14,6 +14,7 @@ use windows_core::{EventRevoker, HSTRING, Interface, Result};
 #[derive(Clone)]
 pub(crate) struct Page {
     pub grid: Grid,
+    pub(super) _outside: Rc<crate::outside::OutsideTap>,
     pub title: RefCell<HSTRING>,
     pub dismissible: bool,
     pub id: u64,

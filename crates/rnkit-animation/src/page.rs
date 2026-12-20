@@ -140,13 +140,14 @@ impl Transition {
     }
     /// Plain numbers for a hot reload, which restores the open pages.
     #[doc(hidden)]
-    pub fn to_parts(self) -> [f32; 12] {
+    pub fn to_parts(self) -> [f32; 16] {
         let (a, b) = (self.enter, self.exit);
         let style = match self.style {
             Style::Platform => 0.0,
             Style::None => 1.0,
             Style::Custom => 2.0,
         };
+        let [x1, y1, x2, y2] = self.animation.control_points();
         let curve = f32::from(self.animation.curve() as u8);
         let (ms, delay) = (self.animation.duration(), self.animation.delay());
         [
@@ -162,16 +163,21 @@ impl Transition {
             curve,
             ms as f32,
             delay as f32,
+            x1,
+            y1,
+            x2,
+            y2,
         ]
     }
     #[doc(hidden)]
-    pub fn from_parts(p: [f32; 12]) -> Self {
+    pub fn from_parts(p: [f32; 16]) -> Self {
         let pose = |p: &[f32]| PagePose::REST.offset(p[0], p[1]).opacity(p[2]).scale(p[3]);
         let mut animation = match p[9] as u8 {
             0 => Animation::linear(),
             1 => Animation::ease_in(),
             2 => Animation::ease_out(),
             3 => Animation::ease_in_out(),
+            5 => Animation::bezier(p[12], p[13], p[14], p[15]),
             _ => Animation::spring(),
         };
         animation = animation.duration_ms(p[10] as u32).delay_ms(p[11] as u32);

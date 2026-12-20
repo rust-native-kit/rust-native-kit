@@ -16,6 +16,7 @@ struct PageMotion {
     }
     let enter, exit: Pose
     let curve: Int
+    let points: [Float]
     let duration, delay: TimeInterval
 
     init(_ p: UnsafePointer<Float>) {
@@ -25,6 +26,7 @@ struct PageMotion {
         enter = pose(0)
         exit = pose(4)
         curve = Int(p[8])
+        points = curve == 5 ? [p[11],p[12],p[13],p[14]] : []
         duration = TimeInterval(p[9]) / 1000
         delay = TimeInterval(p[10]) / 1000
     }
@@ -44,20 +46,29 @@ struct PageMotion {
     }
 
     /// A finger sets the pace itself, so nothing may delay or bend it.
-    func run(interactive: Bool = false, _ changes: @escaping () -> Void, completion: @escaping () -> Void) {
+    @discardableResult
+    func run(interactive: Bool = false, _ changes: @escaping () -> Void,
+             completion: @escaping () -> Void) -> UIViewPropertyAnimator? {
         if interactive {
             UIView.animate(withDuration: max(duration, 0.1), delay: 0, options: [.curveLinear],
                            animations: changes) { _ in completion() }
-            return
+            return nil
         }
-        if curve == 4 {
-            UIView.animate(withDuration: duration, delay: delay, usingSpringWithDamping: 0.78,
-                           initialSpringVelocity: 0, options: [], animations: changes) { _ in completion() }
-            return
+        let animator: UIViewPropertyAnimator
+        if curve == 5 {
+            animator = UIViewPropertyAnimator(duration: duration,
+                controlPoint1: CGPoint(x: CGFloat(points[0]), y: CGFloat(points[1])),
+                controlPoint2: CGPoint(x: CGFloat(points[2]), y: CGFloat(points[3])), animations: changes)
+        } else if curve == 4 {
+            animator = UIViewPropertyAnimator(duration: duration, dampingRatio: 0.78, animations: changes)
+        } else {
+            let curves: [UIView.AnimationCurve] = [.linear, .easeIn, .easeOut, .easeInOut]
+            animator = UIViewPropertyAnimator(duration: duration, curve: curves[min(max(curve, 0), 3)],
+                                              animations: changes)
         }
-        let curves: [UIView.AnimationOptions] = [.curveLinear, .curveEaseIn, .curveEaseOut, .curveEaseInOut]
-        UIView.animate(withDuration: duration, delay: delay, options: [curves[min(max(curve, 0), 3)]],
-                       animations: changes) { _ in completion() }
+        animator.addCompletion { _ in completion() }
+        animator.startAnimation(afterDelay: delay)
+        return animator
     }
     #else
     func animation(_ view: NSView, from: Pose, to: Pose, flipped: Bool) -> CAAnimation {
@@ -86,7 +97,7 @@ struct PageMotion {
         group.fillMode = .both
         group.isRemovedOnCompletion = false
         let curves: [CAMediaTimingFunctionName] = [.linear, .easeIn, .easeOut, .easeInEaseOut]
-        group.timingFunction = curve == 4 ? CAMediaTimingFunction(controlPoints: 0.16, 1.26, 0.33, 1)
+        group.timingFunction = curve == 5 ? CAMediaTimingFunction(controlPoints: points[0],points[1],points[2],points[3]) : curve == 4 ? CAMediaTimingFunction(controlPoints: 0.16, 1.26, 0.33, 1)
             : CAMediaTimingFunction(name: curves[min(max(curve, 0), 3)])
         return group
     }
@@ -109,7 +120,12 @@ private final class PageSwap: NSObject {
     private let motion: PageMotion
     private let back: Bool
     private weak var page: PageView?
-    private var clips = false
+    private var clips: Bool?
+    #if !os(macOS)
+    private weak var animator: UIViewPropertyAnimator?
+    private var transform = CGAffineTransform.identity
+    private var opacity: CGFloat = 1
+    #endif
     private var finished = false
 
     init?(_ deck: PageView, _ old: PageView, _ motion: PageMotion, _ back: Bool) {
@@ -163,10 +179,15 @@ private final class PageSwap: NSObject {
         deck.clipsToBounds = true
         UIView.performWithoutAnimation {
             deck.layoutIfNeeded()
+            transform = page.transform
+            opacity = page.alpha
             motion.place(page, at: arrive)
+            page.transform = transform.concatenating(page.transform)
+            page.alpha *= opacity
         }
-        motion.run({
-            self.motion.place(page, at: .rest)
+        animator = motion.run({
+            page.transform = self.transform
+            page.alpha = self.opacity
             self.motion.place(self.cover, at: leave)
         }, completion: { self.finish() })
         #endif
@@ -177,17 +198,37 @@ private final class PageSwap: NSObject {
         finished = true
         Self.live.remove(self)
         cover.removeFromSuperview()
-        guard let page else { return }
+        guard let clips else { return }
         #if os(macOS)
-        page.layer?.removeAnimation(forKey: "rnkit.page")
+        page?.layer?.removeAnimation(forKey: "rnkit.page")
         deck.layer?.masksToBounds = clips
         #else
-        page.layer.removeAllAnimations()
-        motion.place(page, at: .rest)
+        // The page can have its own timeline and a system rotation in flight.
+        // Interrupt only this swap, even when a delayed animation hasn't begun.
+        if let animator, animator.state == .active {
+            animator.stopAnimation(true)
+            UIView.performWithoutAnimation {
+                page?.transform = transform
+                page?.alpha = opacity
+            }
+        }
         deck.clipsToBounds = clips
         #endif
     }
+
+    static func resized(_ root: PageView) {
+        // An outgoing snapshot is valid only at its original window size.
+        for swap in live.allObjects where swap.deck === root || swap.deck.isDescendant(of: root) {
+            swap.finish()
+        }
+    }
 }
+
+#if os(macOS)
+func finishPageSwaps(in root: NSView) { PageSwap.resized(root) }
+#else
+func finishPageSwaps(in root: UIView) { PageSwap.resized(root) }
+#endif
 
 @_cdecl("rnkit_page_capture")
 public func pageCapture(_ ptr: UnsafeMutableRawPointer, _ page: UnsafeMutableRawPointer,
@@ -402,6 +443,15 @@ public func pageTransition(_ ptr: UnsafeMutableRawPointer, _ direction: Int32) {
     deck.layer.add(animation, forKey: "rnkit.page")
 }
 
+@_cdecl("rnkit_page_resign")
+public func pageResign(_ ptr: UnsafeMutableRawPointer) {
+    let editor = Unmanaged<UIView>.fromOpaque(ptr).takeUnretainedValue()
+    // Commit pending constraints outside the keyboard animation. Leave the
+    // keyboard itself under UIKit's normal timing.
+    UIView.performWithoutAnimation { editor.window?.layoutIfNeeded() }
+    editor.resignFirstResponder()
+}
+
 // A restored detail page hides the tab bar while its stack is still new. UIKit
 // animates that and takes every unfinished frame along, so finish them first.
 @_cdecl("rnkit_page_settle")
@@ -422,6 +472,9 @@ public func pageSet(_ host: UnsafeMutableRawPointer, _ stack: UnsafeMutableRawPo
     if !visible {
         if page.superview === deck {
             #if !os(macOS)
+            // Resigning the first responder can synchronously start a keyboard
+            // animation. Size the incoming sibling before UIKit collects frames.
+            UIView.performWithoutAnimation { deck.layoutIfNeeded() }
             page.endEditing(true)
             #endif
             page.removeFromSuperview()

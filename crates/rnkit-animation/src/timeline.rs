@@ -129,7 +129,7 @@ impl Score {
                     (elapsed.saturating_sub(u64::from(a.delay())) as f32 / a.duration() as f32)
                         .clamp(0., 1.)
                 };
-                let k = sample(a.curve(), t);
+                let k = a.sample(t);
                 values[*lane] = clip.start * (1. - k) + clip.end * k;
             }
         }
@@ -138,17 +138,6 @@ impl Score {
         }
     }
 }
-// Seeking needs one deterministic value. Actual playback uses the host curve.
-fn sample(curve: Curve, t: f32) -> f32 {
-    match curve {
-        Curve::Linear => t,
-        Curve::EaseIn => t * t * t,
-        Curve::EaseOut => 1. - (1. - t).powi(3),
-        Curve::EaseInOut => t * t * (3. - 2. * t),
-        Curve::Spring => 1. + (t - 1.).powi(2) * (2.25 * (t - 1.) + 1.25),
-    }
-}
-
 impl Stage {
     fn issue(&self, score: &Score, at: u64, reverse: bool) {
         for Part { lane, clip } in &self.parts {
@@ -163,6 +152,11 @@ impl Stage {
                 a.curve = match a.curve {
                     Curve::EaseIn => Curve::EaseOut,
                     Curve::EaseOut => Curve::EaseIn,
+                    Curve::Bezier => {
+                        let [a1, b1, a2, b2] = a.control_points;
+                        a.control_points = [1. - a2, 1. - b2, 1. - a1, 1. - b1];
+                        Curve::Bezier
+                    }
                     other => other,
                 };
                 a.velocity = -a.velocity;

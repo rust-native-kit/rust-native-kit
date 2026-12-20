@@ -30,6 +30,7 @@ private final class Destination: NSObject, NSWindowDelegate {
                       backing: .buffered, defer: false)
         super.init()
         panel.isReleasedWhenClosed = false
+        observeOutsideTaps(in: container)
         panel.contentView = container
         panel.owner = self
         panel.delegate = self
@@ -73,31 +74,91 @@ private final class Destination: NSObject, NSWindowDelegate {
     }
 }
 #else
+private final class SheetViewport: UIScrollView {
+    override func touchesShouldCancel(in view: UIView) -> Bool {
+        (view is UIControl && !(view is UISlider)) || super.touchesShouldCancel(in: view)
+    }
+}
+
+// Keep the handle out of the scrolling hierarchy. The blur is masked on
+// the effect view itself so its content and the tint can fade independently.
+private final class SheetHandle: UIView {
+    static let height: CGFloat = 30
+    private let blur: UIVisualEffectView
+    private let veil = CAGradientLayer()
+    private let grip = CAGradientLayer()
+
+    init(background: UIColor, tint: UIColor) {
+        var white: CGFloat = 0
+        background.getWhite(&white, alpha: nil)
+        blur = UIVisualEffectView(effect: UIBlurEffect(style: white < 0.5 ? .systemThinMaterialDark : .systemThinMaterialLight))
+        super.init(frame: .zero)
+        addSubview(blur)
+        veil.colors = [0.88, 0.68, 0].map { background.withAlphaComponent($0).cgColor }
+        veil.locations = [0, 0.46, 1]
+        layer.addSublayer(veil)
+        grip.colors = [0.28, 0.16].map { tint.withAlphaComponent($0 * tint.cgColor.alpha).cgColor }
+        grip.cornerRadius = 2
+        layer.addSublayer(grip)
+        isAccessibilityElement = false
+    }
+    required init?(coder: NSCoder) { fatalError("Programmatic sheet handle") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard blur.frame != bounds else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        blur.frame = bounds
+        let fade = UIView(frame: blur.bounds)
+        let mask = CAGradientLayer()
+        mask.frame = fade.bounds
+        mask.colors = [1, 0.94, 0].map { UIColor.black.withAlphaComponent($0).cgColor }
+        mask.locations = [0, 0.44, 1]
+        fade.layer.addSublayer(mask)
+        blur.mask = fade
+        veil.frame = bounds
+        grip.frame = CGRect(x: bounds.midX - 19, y: 12, width: 38, height: 4)
+    }
+}
+
 private final class Destination: UIViewController, UIAdaptivePresentationControllerDelegate {
     let container = UIView()
     private let header = UILabel()
     private var headerTop: NSLayoutConstraint!
     private var viewport: UIScrollView?
+    private var floating: SheetHandle?
     private var measuredHeight: CGFloat = 0
     private var sizes: (height: Int32, limit: Int32)?
     private weak var sheetContent: UIView?
 
     // Positive values are points, negative values are percentages. Int32.max
     // follows measured content. Zero leaves the corresponding option unset.
-    func configureSheet(_ height: Int32, _ limit: Int32, _ color: Int64, _ radius: Int32, _ grabber: Int32) {
+    func configureSheet(_ height: Int32, _ limit: Int32, _ color: Int64, _ radius: Int32, _ grabber: Int32, _ tint: Int64) {
+        func rgba(_ value: Int64) -> UIColor {
+            let byte: (Int) -> CGFloat = { CGFloat((value >> $0) & 255) / 255 }
+            return UIColor(red: byte(16), green: byte(8), blue: byte(0), alpha: byte(24))
+        }
+        let background = color >= 0 ? rgba(color) : UIColor.systemBackground
         if color >= 0 {
-            let byte: (Int) -> CGFloat = { CGFloat((color >> $0) & 255) / 255 }
             let fill = UIView(frame: container.bounds)
             fill.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             fill.isUserInteractionEnabled = false
-            fill.backgroundColor = UIColor(red: byte(16), green: byte(8), blue: byte(0), alpha: byte(24))
+            fill.backgroundColor = background
             container.backgroundColor = .clear
             container.insertSubview(fill, at: 0)
         }
         guard #available(iOS 15.0, *), let sheet = sheetPresentationController else { return }
         if radius >= 0 { sheet.preferredCornerRadius = CGFloat(radius) }
-        if grabber >= 0 { sheet.prefersGrabberVisible = grabber != 0 }
-        headerTop.constant = sheet.prefersGrabberVisible ? 30 : 0
+        if tint >= 0 && (height != 0 || limit != 0) {
+            floating = SheetHandle(background: background, tint: rgba(tint))
+            sheet.prefersGrabberVisible = false
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = false
+        } else if grabber >= 0 {
+            sheet.prefersGrabberVisible = grabber != 0 || tint >= 0
+        }
+        headerTop.constant = sheet.prefersGrabberVisible || floating != nil ? SheetHandle.height : 0
         guard height != 0 || limit != 0 else { return }
         sizes = (height == 0 ? .max : height, limit)
         if #available(iOS 16.0, *) {
@@ -149,6 +210,7 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
         self.report = report
         dismissible = flags & 4 != 0
         super.init(nibName: nil, bundle: nil)
+        observeOutsideTaps(in: container)
         modalPresentationStyle = flags & 3 == 1 ? .formSheet : .pageSheet
         isModalInPresentation = !dismissible
         preferredContentSize = CGSize(width: 420, height: 360)
@@ -176,13 +238,47 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
     required init?(coder: NSCoder) { fatalError("Programmatic destination") }
     override func loadView() { view = container }
     func title(_ value: String) { header.text = value; title = value }
+    // All keyboard guides in the window must agree about the bottom
+    // inset. Otherwise presenting a non-editing sheet can leave the
+    // underlying page shortened by the home indicator after dismissal.
+    private func pinBottom(_ edge: NSLayoutYAxisAnchor) {
+        let safe = container.safeAreaLayoutGuide.bottomAnchor
+        if #available(iOS 17.0, *) {
+            let keyboard = container.keyboardLayoutGuide
+            keyboard.usesBottomSafeArea = false
+            let rest = edge.constraint(equalTo: safe)
+            rest.priority = .init(999)
+            NSLayoutConstraint.activate([
+                edge.constraint(lessThanOrEqualTo: safe),
+                edge.constraint(lessThanOrEqualTo: keyboard.topAnchor),
+                rest
+            ])
+        } else if #available(iOS 15.0, *) {
+            edge.constraint(equalTo: container.keyboardLayoutGuide.topAnchor).isActive = true
+        } else {
+            edge.constraint(equalTo: safe).isActive = true
+        }
+    }
     func mount(_ child: UIView) {
         if sizes != nil {
-            let scroll = UIScrollView()
+            let scroll = SheetViewport()
             scroll.translatesAutoresizingMaskIntoConstraints = false
             scroll.contentInsetAdjustmentBehavior = .never
             scroll.keyboardDismissMode = .interactive
             container.addSubview(scroll)
+            var overlap: CGFloat = 0
+            if let floating {
+                floating.translatesAutoresizingMaskIntoConstraints = false
+                container.addSubview(floating)
+                NSLayoutConstraint.activate([
+                    floating.topAnchor.constraint(equalTo: container.safeAreaLayoutGuide.topAnchor),
+                    floating.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+                    floating.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+                    floating.heightAnchor.constraint(equalToConstant: SheetHandle.height)
+                ])
+                scroll.showsVerticalScrollIndicator = false
+                if header.text?.isEmpty != false { overlap = SheetHandle.height }
+            }
             scroll.addSubview(child)
             viewport = scroll
             sheetContent = child
@@ -192,17 +288,14 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
             // Resolve the viewport before UIKit computes multiline intrinsic
             // heights. Only an explicit width can override this constraint.
             width.priority = UILayoutPriority(999)
-            let bottom: NSLayoutYAxisAnchor
-            if #available(iOS 15.0, *) { bottom = container.keyboardLayoutGuide.topAnchor }
-            else { bottom = container.safeAreaLayoutGuide.bottomAnchor }
+            pinBottom(scroll.bottomAnchor)
             NSLayoutConstraint.activate([
                 scroll.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor),
                 scroll.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor),
-                scroll.topAnchor.constraint(equalTo: header.bottomAnchor),
-                scroll.bottomAnchor.constraint(equalTo: bottom),
+                scroll.topAnchor.constraint(equalTo: header.bottomAnchor, constant: -overlap),
                 guide.widthAnchor.constraint(equalTo: frame.widthAnchor),
                 child.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
-                child.topAnchor.constraint(equalTo: guide.topAnchor),
+                child.topAnchor.constraint(equalTo: guide.topAnchor, constant: overlap),
                 child.bottomAnchor.constraint(equalTo: guide.bottomAnchor), width
             ])
             return
@@ -211,12 +304,9 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
         let guide = UILayoutGuide()
         container.addLayoutGuide(guide)
         let safe = container.safeAreaLayoutGuide
-        let bottom: NSLayoutYAxisAnchor
-        if #available(iOS 15.0, *) { bottom = container.keyboardLayoutGuide.topAnchor }
-        else { bottom = safe.bottomAnchor }
+        pinBottom(guide.bottomAnchor)
         NSLayoutConstraint.activate([
             guide.topAnchor.constraint(equalTo: header.bottomAnchor),
-            guide.bottomAnchor.constraint(equalTo: bottom),
             guide.leadingAnchor.constraint(equalTo: safe.leadingAnchor),
             guide.trailingAnchor.constraint(equalTo: safe.trailingAnchor),
             child.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
@@ -257,11 +347,22 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
     func close() {
         report = nil
         presentationController?.delegate = nil
-        guard presentingViewController != nil && !isBeingDismissed else { return }
-        if isBeingPresented, let transition = transitionCoordinator,
+        guard presentingViewController != nil else { return }
+        if isBeingPresented || isBeingDismissed, let transition = transitionCoordinator,
            transition.animate(alongsideTransition: nil, completion: { [weak self] _ in
+               // A cancelled interactive dismissal still needs to close if
+               // its owner went away while the sheet was being dragged.
                DispatchQueue.main.async { self?.close() }
            }) { return }
+        guard !isBeingDismissed else { return }
+        // Rust releases the controls child-first. Keep the last committed
+        // frame visible while UIKit moves the sheet off screen.
+        if container.window != nil, let cover = container.snapshotView(afterScreenUpdates: false) {
+            cover.frame = container.bounds
+            cover.isUserInteractionEnabled = false
+            cover.accessibilityElementsHidden = true
+            container.addSubview(cover)
+        }
         dismiss(animated: true)
     }
 }
@@ -298,7 +399,7 @@ public func destinationRelease(_ ptr: UnsafeMutableRawPointer) {
 #if os(iOS)
 @_cdecl("rnkit_destination_sheet")
 public func destinationSheet(_ ptr: UnsafeMutableRawPointer, _ height: Int32, _ limit: Int32,
-                             _ color: Int64, _ radius: Int32, _ grabber: Int32) {
-    owner(ptr).configureSheet(height, limit, color, radius, grabber)
+                             _ color: Int64, _ radius: Int32, _ grabber: Int32, _ tint: Int64) {
+    owner(ptr).configureSheet(height, limit, color, radius, grabber, tint)
 }
 #endif

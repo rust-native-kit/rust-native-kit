@@ -110,3 +110,14 @@ CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true cargo run --release --locked -p rust
 ```
 
 The [benchmark](../crates/rust-native-kit/examples/inspection_cost.rs) uses a sink renderer, two state writes per press, a single label and the same mounted tree. It reports the median and p95 across batches of 1,000 presses with the recorder idle, running and stopped. These numbers exclude transport, UI layout and drawing.
+
+## Understand a native rebuild
+
+A private named import such as `use rust_native::fit_box;` can stay in a
+screen update when only screen and component builders use it. Shared helpers,
+re-exports, wildcard imports, possible trait resolution and modules with
+unresolved child dependencies are conservative inputs to the native key.
+The CLI collects nearby saves before rebuilding and names the changed
+declaration and line when it can. Screen updates retain the process.
+A native launch starts a new process. On a missing local guest receipt,
+bring the app forward and press `r` to send a full guest or `R` to restart.

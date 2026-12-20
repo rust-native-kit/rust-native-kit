@@ -77,7 +77,7 @@ fn analyze_tree(file: &str, tree: &mut syn::File) -> Source {
 }
 
 mod api;
-pub use api::{ApiSource, api_part, api_sources, package_mark};
+pub use api::{ApiSource, api_part, api_sources, native_change, package_mark};
 
 /// Rewrite a single annotated body. The macro caller selects the actual
 /// Cargo alias for the facade. No Rust source strings are evaluated at runtime.

@@ -98,7 +98,7 @@ export default defineConfig({
         const page = state.env.path ?? join(docs, state.env.relativePath ?? 'index.md')
         for (const token of state.tokens) {
           // Rustdoc attributes such as compile_fail are not languages.
-          if (token.type === 'fence' && token.info.startsWith('compile_fail')) token.info = 'rust'
+          if (token.type === 'fence' && (token.info.startsWith('compile_fail') || token.info.startsWith('rust,'))) token.info = 'rust'
           for (const child of token.children ?? [])
             if (child.type === 'link_open') {
               const href = child.attrGet('href')
@@ -118,7 +118,7 @@ export default defineConfig({
       { text: 'Get started', link: '/start/quick-start', activeMatch: '/start/' },
       { text: 'Guide', link: '/guide/state', activeMatch: '/guide/' },
       { text: 'Platform APIs', link: '/native/', activeMatch: '/native/' },
-      { text: 'Tools', link: '/tools/cli', activeMatch: '/tools/|/testing|/devtools|/ota|/release' }
+      { text: 'Tools', link: '/tools/cli', activeMatch: '/tools/|/testing|/transition-testing|/devtools|/ota|/release' }
     ],
     sidebar: [
       {
@@ -128,6 +128,7 @@ export default defineConfig({
           { text: 'Your first app', link: '/start/first-app' },
           { text: 'Create a project', link: '/start/projects' },
           { text: 'Hot reload', link: '/start/hot-reload' },
+          { text: 'Upgrade to 0.2', link: '/start/upgrade' },
           { text: 'Run and edit an app', link: '/start/run' },
           { text: 'Work with an AI assistant', link: '/start/ai' },
           { text: 'App settings', link: '/start/settings' }
@@ -181,6 +182,7 @@ export default defineConfig({
           { text: 'Command line', link: '/tools/cli' },
           { text: 'DevTools', link: '/devtools' },
           { text: 'Testing', link: '/testing' },
+          { text: 'Screen transitions', link: '/transition-testing' },
           { text: 'Native packages', link: '/tools/packages' },
           { text: 'Over-the-air updates', link: '/ota' },
           { text: 'Release', link: '/release' }

@@ -5,6 +5,74 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## Unreleased
+
+## 0.2.0 - 2026-12-21
+
+### Upgrading
+
+- Move the CLI, app and shared Rust UI packages together. The new
+  [0.2 line](docs/start/upgrade.md) keeps 0.1 apps from resolving
+  incompatible renderer types during a dependency update.
+- The screen format used for live updates and OTA is now version 7.
+  Existing store builds using format 6 reject format 7 updates. Keep the
+  original lockfile for those builds. After upgrading, rebuild the app
+  and record its new store build before generating OTA updates.
+- If you use the lower-level renderer API, `SheetOptions::grabber` now
+  takes `Option<SheetGrabber>`. Use `Hidden` or `System` for the old
+  boolean values. The sheet builder still accepts `.grabber(bool)`.
+
+### Changed
+
+- A background tap or click in a native window or sheet releases editor
+  focus. Mobile drags preserve focus.
+- `switch_view` replaces `keyed` for switching part of a screen when a value
+  changes. The arguments and state lifetime are unchanged. The old name
+  remains available with a deprecation warning.
+- The watcher keeps private, screen-only UI constructor imports out of the
+  native key in simple modules. Native changes report their declaration and
+  location. The CLI distinguishes dispatched button events from device taps.
+- [Light touch feedback](docs/guide/device.md#touch-feedback) requests
+  Android's `KEYBOARD_TAP` effect. The selection effect is unchanged.
+
+### Added
+
+- UI scenarios can check that a mounted editor lost focus with
+  `field.expect_unfocused()`.
+- Containers support maximum dimensions, aspect ratios, fitted groups,
+  pointer pass-through, per-corner radii, alpha gradients and custom shadows.
+- Animation supports cubic Bézier timing, timed button feedback and opt-in
+  transitions for `switch_view`.
+- Mobile UI scenarios can tap by coordinates, rotate and check keyboard clearance.
+- A root `stack!` supports [keyboard overlay](docs/guide/text-input.md#the-keyboard-on-a-phone)
+  on mobile. Sized sheets support a [floating handle](docs/guide/dialogs.md#choose-the-mobile-sheet-size-and-surface)
+  over scrolling content.
+
+### Fixed
+
+- Window hosts preserve resize notifications received during a renderer
+  update. Live reload restores scroll positions before finishing the update.
+- On iOS, switching away from a focused field now lays out the incoming
+  page before dismissing the keyboard. A fade could previously stretch
+  the new page from the top-left corner.
+- iOS also commits pending layout changes when a focused editor leaves
+  a plain `switch_view` or `when`. Fixed headers stay in place during blur.
+- On Android, rapid successive taps on the same button keep native click
+  handling when an earlier release clears the next pressed state.
+- iOS keeps the last visible contents of a closing sheet and can transfer
+  focus to an editor on the arriving page during dismissal.
+- Page switches clear stale outgoing content on rapid replacement or resize.
+  Interrupting an iOS swap preserves unrelated layer animations.
+- AppKit preserves the center of a rotated control while scaling it on press.
+- Mobile sheet lists can scroll from a press on a row. Android resolves a
+  percentage height once for both the sheet and its scroll viewport.
+
+## 0.1.7 - 2026-12-21
+
+- Root views fill the window by default. Use explicit safe insets on
+  content that needs them. See the [layout guide](docs/guide/layout.md)
+  for host changes in projects generated with older versions.
+
 ## 0.1.6 - 2026-12-21
 
 ### Added

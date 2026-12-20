@@ -236,6 +236,7 @@ struct Fill {
 }
 
 struct Control {
+    bounds: Option<Global<View>>,
     parent: u64,
     native: Native,
     listeners: Option<ListenerScope>,
@@ -285,7 +286,9 @@ impl Control {
     }
 
     fn view<'env>(&'env self, env: Env<'env>) -> &'env View {
-        self.native.view(env)
+        self.bounds
+            .as_ref()
+            .map_or_else(|| self.native.view(env), |v| v.get(env))
     }
     fn text<'env>(&'env self, env: Env<'env>) -> Option<&'env TextView> {
         match &self.native {
@@ -326,6 +329,7 @@ struct Inner {
     motions: HashMap<u64, crate::motion::Surface>,
     timers: HashMap<u64, crate::pointer::Timer>,
     pages: HashMap<u64, crate::pages::Binding>,
+    page_sizes: HashMap<u64, ListenerScope>,
     drawers: HashMap<u64, crate::drawer::Binding>,
     departing: Option<u64>,
     page_transition: Option<PageTransition>,
@@ -356,6 +360,7 @@ impl Views {
             motions: HashMap::new(),
             timers: HashMap::new(),
             pages: HashMap::new(),
+            page_sizes: HashMap::new(),
             drawers: HashMap::new(),
             page_transition: None,
             departing: None,
@@ -434,6 +439,7 @@ impl Views {
         self.0.page_transition = None;
         self.0.departing = None;
         self.0.pages.clear();
+        self.0.page_sizes.clear();
         self.0.drawers.clear();
         self.0.accessibility.clear();
         for (_, m) in self.0.motions.drain() {
@@ -490,6 +496,22 @@ impl Inner {
     fn apply(&mut self, env: Env<'_>, command: Command) {
         match command {
             Command::Create(id, parent, kind, layout) => self.create(env, id, parent, kind, layout),
+            Command::Configure(_, ref hook)
+                if hook.get::<rnkit_layout::KeyboardOverlay>().is_some() =>
+            {
+                let root = self.root.get(env);
+                if let Some(window) = root
+                    .get_context()
+                    .and_then(|ctx| {
+                        ctx.as_any()
+                            .cast::<rnkit_android_sdk::android::app::Activity>()
+                    })
+                    .and_then(|activity| activity.get_window())
+                {
+                    let overlay = hook.get::<rnkit_layout::KeyboardOverlay>().unwrap().0;
+                    crate::activity::fit_content(root, window, overlay);
+                }
+            }
             Command::Configure(id, ref hook) if hook.get::<DetachNative>().is_some() => {
                 // Detach before removing the parent. Keep the view, listener
                 // scope and cleanup together until the new parent is ready.
@@ -523,6 +545,11 @@ impl Inner {
             Command::Configure(id, ref hook)
                 if hook.get::<rnkit_renderer::PageSwitch>().is_some() =>
             {
+                if let Native::Overlay(deck) = &self.controls[&id].native {
+                    self.page_sizes
+                        .entry(id)
+                        .or_insert_with(|| crate::pages::watch_size(deck.get(env).upcast()));
+                }
                 self.page_transition = Some(PageTransition {
                     deck: id,
                     switch: *hook.get::<rnkit_renderer::PageSwitch>().unwrap(),
@@ -1011,6 +1038,14 @@ impl Inner {
                 let faint = (view.get_current_text_color() & 0x00ff_ffff) | 0x4d00_0000;
                 view.set_hint_text_color_int(faint);
                 view.set_single_line_boolean(!multiline);
+                // Keep the focused editor embedded during landscape rotation.
+                // A fullscreen IME extraction view would hide the entire sheet.
+                use rnkit_android_sdk::android::view::inputmethod::EditorInfo;
+                view.set_ime_options(
+                    view.get_ime_options()
+                        | EditorInfo::IME_FLAG_NO_EXTRACT_UI
+                        | EditorInfo::IME_FLAG_NO_FULLSCREEN,
+                );
                 if multiline {
                     view.set_gravity(Gravity::START | Gravity::TOP);
                     view.set_vertical_scroll_bar_enabled(true);
@@ -1137,7 +1172,20 @@ impl Inner {
                 Native::Other(view)
             }
         };
+        let bounds = if !matches!(native, Native::Presentation { .. })
+            && (layout.shaped_surface
+                || layout.fit.is_some()
+                || layout.max_width.is_some()
+                || layout.max_height.is_some()
+                || layout.passive
+                || layout.aspect.is_some())
+        {
+            crate::bounds::wrap(env, native.view(env), layout)
+        } else {
+            None
+        };
         let control = Control {
+            bounds,
             parent,
             native,
             listeners,
@@ -1304,7 +1352,8 @@ impl Inner {
         use rnkit_android_sdk::android::graphics::drawable::GradientDrawable_Orientation as Orientation;
         use rnkit_renderer::GradientDirection;
         let radius = self.dp(layers.radius) as f32;
-        let elevation = self.dp(layers.elevation) as f32;
+        let elevation = self.dp(layers.shadow.map_or(layers.elevation, |s| s.blur)) as f32;
+        let corners = layers.corners.map(|c| c.map(|v| self.dp(v) as f32));
         let (stroke, edge) = layers
             .border
             .map_or((0, 0), |(w, c)| (self.dp(w), c.argb() as i32));
@@ -1335,14 +1384,26 @@ impl Inner {
                 GradientDirection::DownRight => Orientation::tl_br(env),
                 GradientDirection::UpRight => Orientation::bl_tr(env),
             });
-            drawable.set_colors(&[g.from.argb() as i32, g.to.argb() as i32][..]);
+            drawable.set_colors(&g.stops().map(|c| c as i32)[..]);
         } else {
             drawable.set_color(color);
         }
-        drawable.set_corner_radius(radius);
+        if let Some([a, b, c, d]) = corners {
+            drawable.set_corner_radii(&[a, a, b, b, c, c, d, d][..]);
+        } else {
+            drawable.set_corner_radius(radius);
+        }
         drawable.set_stroke_int_int(stroke, edge);
-        view.set_elevation(elevation);
-        view.set_clip_to_outline(layers.clip);
+        let shaped = control
+            .bounds
+            .as_ref()
+            .is_some_and(|bounds| crate::bounds::draw(env, bounds.get(env), layers));
+        view.set_elevation(if shaped && layers.shadow.is_some() {
+            0.
+        } else {
+            elevation
+        });
+        view.set_clip_to_outline(layers.clip && !(shaped && layers.corners.is_some()));
         cached.gradient = layers.gradient.is_some();
         cached.color = color;
         cached.radius = radius;
@@ -1459,6 +1520,7 @@ impl Inner {
     fn remove(&mut self, env: Env<'_>, id: u64) {
         self.drawers.remove(&id);
         self.pages.remove(&id);
+        self.page_sizes.remove(&id);
         if let Some(m) = self.motions.remove(&id) {
             m.detach(env)
         }

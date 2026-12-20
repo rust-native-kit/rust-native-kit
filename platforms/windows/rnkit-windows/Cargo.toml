@@ -47,6 +47,8 @@ windows-numerics.workspace = true
 windows-time.workspace = true
 rnkit-windows-sdk = { workspace = true, features = [
     "UI_Text",
+    "UI_Composition",
+    "UI_Xaml_Hosting",
     "UI_Xaml_Automation",
     "System",
     "UI_Core",

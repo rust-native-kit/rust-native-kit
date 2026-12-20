@@ -1,8 +1,8 @@
 //! A short message that the app draws itself. Use `device::toast` for plain
 //! text in the look of the system.
 use crate::{
-    Alignment, Animation, Node, Overlay, SizeExt, State, Timer, View, animate, keyed, stack, state,
-    timer, view,
+    Alignment, Animation, Node, Overlay, SizeExt, State, Timer, View, animate, stack, state,
+    switch_view, timer, view,
 };
 use std::rc::Rc;
 
@@ -116,7 +116,7 @@ impl Toaster {
     }
     /// The place of the toasts. Put it last in a `stack!` that fills the screen.
     pub fn layer(self, position: Alignment) -> Overlay {
-        let content = keyed(
+        let content = switch_view(
             move || self.content.with(|(n, _)| *n),
             move |_| {
                 crate::untracked(|| self.content.with(|(_, content)| content.clone()))

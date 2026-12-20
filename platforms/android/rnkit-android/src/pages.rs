@@ -8,7 +8,7 @@ use rnkit_android_sdk::{
         app::{Activity, Dialog},
         os::Build_VERSION,
         view::{
-            View, ViewGroup,
+            View, View_OnLayoutChangeListener, ViewGroup,
             animation::{
                 AlphaAnimation, Animation, AnimationSet, AnimationUtils, ScaleAnimation,
                 TranslateAnimation,
@@ -45,6 +45,11 @@ impl Binding {
     ) -> Option<Self> {
         let env = view.env();
         if !page.visible {
+            // Only dismiss an IME owned by the outgoing subtree. Another
+            // screen or sheet may already have focused its own editor.
+            if let Some(field) = view.find_focus().filter(|v| v.on_check_is_text_editor()) {
+                crate::input::dismiss_keyboard(field);
+            }
             view.clear_focus();
         }
         view.set_visibility(if page.visible {
@@ -123,6 +128,37 @@ impl Drop for Binding {
     }
 }
 
+// A switch owns only the legacy view animations on its immediate pages.
+// The drawing cache can still contain a removed page from a previous switch.
+fn finish(deck: &ViewGroup) {
+    deck.clear_disappearing_children();
+    for i in 0..deck.get_child_count() {
+        if let Some(page) = deck.get_child_at(i)
+            && page.get_animation().is_some()
+        {
+            page.clear_animation();
+        }
+    }
+}
+
+pub(super) fn watch_size(deck: &ViewGroup) -> ListenerScope {
+    let owner = ListenerScope::default();
+    let layout = owner.install(|| {
+        View_OnLayoutChangeListener::from_fn_local(
+            deck.env(),
+            |_, view, left, top, right, bottom, l, t, r, b| {
+                if (right - left, bottom - top) != (r - l, b - t)
+                    && let Some(deck) = view.and_then(|v| v.as_any().cast::<ViewGroup>())
+                {
+                    finish(deck);
+                }
+            },
+        )
+    });
+    deck.add_on_layout_change_listener(layout);
+    owner
+}
+
 // A stack shares one Activity, so its pages borrow the animations that this
 // device plays between two activities. An app's own transition replaces them.
 // A view animation also draws a page that is hidden or already removed.
@@ -134,6 +170,7 @@ pub(super) fn enter(view: &View, outgoing: Option<&View>, switch: PageSwitch) {
     else {
         return;
     };
+    finish(deck);
     if !deck.is_laid_out() || !deck.is_shown() {
         return;
     }

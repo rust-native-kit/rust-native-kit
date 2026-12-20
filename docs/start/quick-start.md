@@ -7,11 +7,14 @@ Create an app and open it in a few commands. The web target needs the fewest too
 You need [Rust](https://rustup.rs) and, for the web target, [wasm-pack](https://wasm-bindgen.github.io/wasm-pack/installer/).
 
 ```sh
-cargo install rnkit
+cargo install rnkit --locked
 rustup target add wasm32-unknown-unknown
 ```
 
 Run `rnkit doctor` to see which platform tools are installed. For a missing one it shows the command that adds it and asks whether to run it.
+
+Already have an app? See [Upgrade to 0.2](./upgrade) before moving a
+project or publishing an OTA update.
 
 ## 2. Create an app
 

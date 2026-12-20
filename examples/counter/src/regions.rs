@@ -10,7 +10,7 @@ pub fn regions() -> impl View {
         text("오늘의 장면"),
         when(move||editing.get(),move||text_field().placeholder("한 줄 쓰기").value(draft).width(218))
             .otherwise(move||text(move||draft.with(|s|if s.is_empty(){"하루 한 줄".to_owned()}else{s.clone()}))),
-        keyed(move||next.get(),|evening|{
+        switch_view(move||next.get(),|evening|{
             let likes=state(||0u32);
             let name=if evening{"저녁"}else{"아침"};
             button(move||format!("{name} · 공감 {}",likes.get()))

@@ -37,6 +37,16 @@ with Playwright available, or replace `web` with the desired target.
 An incorrect distance must report the observed gap and the step number.
 A missing anchor must fail without inventing a distance.
 
+## Check intermediate frames on iOS
+
+Run `scripts/layout/transitions_ios.sh <booted-iphone-udid>` on macOS.
+Keep the simulator available to this test until it prints
+`RNKIT_TRANSITIONS_PASS`. It launches and removes its own UIKit test app.
+The checks sample presentation layers during a keyboard dismissal, a
+rapid page replacement and a resize. Also run the
+[screen transition scenarios](../../docs/transition-testing.md) against
+the app, because the test app does not cover the VM or system input methods.
+
 ## Review the rendering
 
 With the same app, run the following from its root.
@@ -199,3 +209,10 @@ The web smoke test also runs [check-edits.cjs](check-edits.cjs) on the
 standalone edit screen. It checks element identity, keyboard focus and
 the order and size of the accessible list after moving a row in each
 direction. It runs again with the atomic DOM move disabled.
+
+Use [bounds.rs](bounds.rs) and [bounds_ui.rs](bounds_ui.rs) as the app
+and its UI test to exercise `rnkit test bounds --target web --json`.
+The 120 by 80 rectangle follows a 3 to 2 ratio. A button below an inert
+gradient must still activate. On iOS and Android the scenario uses an actual
+coordinate tap. The top design scales from its 300 by 200 coordinate space
+to a maximum of 240 by 160.

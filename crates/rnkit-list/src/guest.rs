@@ -3,7 +3,7 @@
 use super::{Change, Listener, Source};
 use rnkit_reactive::state;
 use rnkit_view::{
-    Attributes, Node, Prop, SizeExt, Stack, View, col, component, keyed, scroll_view, view,
+    Attributes, Node, Prop, SizeExt, Stack, View, col, component, scroll_view, switch_view, view,
 };
 use std::{cell::Cell, rc::Rc};
 
@@ -52,7 +52,7 @@ pub(super) fn viewport(source: Source, attributes: Attributes) -> Node {
         let current = Rc::new(Cell::new(0u32));
         let page = state(|| (0u32, 0u64));
         let render = source.clone();
-        let visible = keyed(move || page.get(), move |(index, _)| rows(&render, index));
+        let visible = switch_view(move || page.get(), move |(index, _)| rows(&render, index));
         let offset = current.clone();
         let mut scroll = scroll_view(visible).on_scroll(move |metrics| {
             offset.set(metrics.offset);

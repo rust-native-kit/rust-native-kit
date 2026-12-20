@@ -9,7 +9,7 @@ private struct Plan: Decodable {
         let value: String
         let id: String?
         let measure: Measure?
-        var field: Bool { action == "submit" || action == "fill" || action == "value" || action == "focused" }
+        var field: Bool { action == "submit" || action == "fill" || action == "value" || action == "focused" || action == "unfocused" }
     }
     let steps: [Step]
 }
@@ -233,8 +233,8 @@ private func run(path: String, plan: Plan, directory: URL) async throws -> Reply
                 let enabled = value(hit, kAXEnabledAttribute) as? Bool
                 if step.action == "value" {
                     if value(hit, kAXValueAttribute) as? String == step.value { break }
-                } else if step.action == "focused" {
-                    if value(hit, kAXFocusedAttribute) as? Bool == true { break }
+                } else if step.action == "focused" || step.action == "unfocused" {
+                    if value(hit, kAXFocusedAttribute) as? Bool == (step.action == "focused") { break }
                 } else if step.action == "submit" {
                     // Only address the test process. Do not send a global
                     // keystroke if the field disappeared or lost focus.

@@ -474,7 +474,7 @@ fn safe_controls() -> impl View {
 
 #[screen]
 fn edge_to_edge() -> impl View {
-    keyed(|| 0, |_| safe_controls())
+    switch_view(|| 0, |_| safe_controls())
 }
 
 #[test]
@@ -566,4 +566,32 @@ fn root_sizing_keeps_explicit_axes_and_nested_scroll_bounds() {
     let root = ui.renderer().controls()[0].layout;
     assert!(!root.fill_width && !root.fill_height);
     assert_eq!((root.min_width, root.min_height), (260, 120));
+}
+
+#[test]
+fn a_native_resize_during_host_work_is_applied_before_the_next_input() {
+    let source = Mock::default();
+    let host = rust_native::Host::new(|_| TestRenderer::default());
+    host.with_runtime(|ui| {
+        ui.mount_in(panel(), Some(source.source(metrics(320., false))));
+    });
+    host.with_runtime(|ui| {
+        // An SDK layout callback can arrive while the host still borrows
+        // its runtime, including after the renderer's last property write.
+        source.send(0, metrics(510., false));
+        source.send(0, metrics(840., false));
+        assert!(ui.renderer().labels().contains(&"320pt"));
+    });
+    host.with_runtime(|ui| {
+        assert!(ui.renderer().labels().contains(&"840pt"));
+        assert!(
+            !ui.renderer_mut()
+                .take_changes()
+                .iter()
+                .any(|write| matches!(write, Change::Text(_, value) if value == "510pt"))
+        );
+    });
+    host.close();
+    source.send(0, metrics(450., true));
+    assert!(host.with_runtime(|ui| ui.renderer().controls().is_empty()));
 }

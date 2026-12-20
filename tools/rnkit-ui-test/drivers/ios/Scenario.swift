@@ -10,7 +10,7 @@ private struct Plan: Decodable {
         let value: String
         let id: String?
         let measure: Measure?
-        var field: Bool { action == "submit" || action == "fill" || action == "value" || action == "focused" }
+        var field: Bool { action == "submit" || action == "fill" || action == "value" || action == "focused" || action == "unfocused" }
     }
 }
 
@@ -59,8 +59,25 @@ final class Scenario: XCTestCase {
             try JSONEncoder().encode(data).write(to: destination, options: .atomic)
         }
         app.launch()
-        defer { app.terminate() }
+        let original = XCUIDevice.shared.orientation
+        defer {
+            app.terminate()
+            if plan.steps.contains(where: { $0.action == "rotate" }) && original != .unknown {
+                XCUIDevice.shared.orientation = original
+            }
+        }
         for (index, step) in plan.steps.enumerated() {
+            if step.action == "rotate" {
+                let target: UIDeviceOrientation = step.value == "portrait" ? .portrait :
+                    (step.value == "left" ? .landscapeLeft : .landscapeRight)
+                XCUIDevice.shared.orientation = target
+                let until = Date().addingTimeInterval(8)
+                while XCUIDevice.shared.orientation != target || (app.frame.width > app.frame.height) != target.isLandscape {
+                    if Date() >= until { return try save("STATE", index) }
+                    RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+                }
+                continue
+            }
             if step.action == "snapshot" {
                 guard app.state == .runningForeground, app.windows.count == 1,
                       app.keyboards.count == 0, app.alerts.count == 0 else {
@@ -85,7 +102,7 @@ final class Scenario: XCTestCase {
             while true {
                 if app.state == .notRunning { return try save("APP_EXITED", index) }
                 var hits: XCUIElementQuery
-                if step.measure != nil || step.action == "scroll" {
+                if step.measure != nil || step.action == "scroll" || step.action == "abovekeyboard" {
                     hits = app.descendants(matching: .any)
                 } else if step.field {
                     hits = app.descendants(matching: .any).matching(NSPredicate(
@@ -99,7 +116,7 @@ final class Scenario: XCTestCase {
                     hits = hits.matching(NSPredicate(format: "identifier == %@", id))
                 }
                 let matches = hits.count
-                let button = matches == 2 && ["press", "enabled", "disabled"].contains(step.action)
+                let button = matches == 2 && ["press", "tap", "enabled", "disabled"].contains(step.action)
                     ? nestedButton(hits) : nil
                 let count = button == nil ? matches : 1
                 if count > 1 { return try save("AMBIGUOUS", index, count) }
@@ -126,7 +143,18 @@ final class Scenario: XCTestCase {
                 } else if count == 1 {
                     let view = button ?? hits.element
                     if step.action == "text" { break }
-                    if step.action == "scroll" {
+                    if step.action == "abovekeyboard" {
+                        let keyboard = app.keyboards.firstMatch
+                        if keyboard.exists && !keyboard.frame.isEmpty && !view.frame.isEmpty &&
+                            app.frame.contains(view.frame) && view.frame.maxY <= keyboard.frame.minY + 1 {
+                            break
+                        }
+                    } else if step.action == "tap" {
+                        if view.isEnabled && view.isHittable {
+                            view.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                            break
+                        }
+                    } else if step.action == "scroll" {
                         guard [.collectionView, .table, .scrollView, .textView].contains(view.elementType) else {
                             return try save("UNSUPPORTED", index, count)
                         }
@@ -151,13 +179,13 @@ final class Scenario: XCTestCase {
                             return try save("UNSUPPORTED", index, count)
                         }
                         if value == step.value { break }
-                    } else if step.action == "focused" || step.action == "submit" {
+                    } else if step.action == "focused" || step.action == "unfocused" || step.action == "submit" {
                         // UI focus and keyboard focus differ on iOS. This
                         // XCTest predicate is optional and runner-only.
                         guard view.responds(to: NSSelectorFromString("hasKeyboardFocus")) else {
                             return try save("UNSUPPORTED", index, count)
                         }
-                        if hits.matching(NSPredicate(format: "hasKeyboardFocus == true")).count == 1 {
+                        if view.value(forKey: "hasKeyboardFocus") as? Bool == (step.action != "unfocused") {
                             if step.action == "submit" { view.typeText("\n") }
                             break
                         }

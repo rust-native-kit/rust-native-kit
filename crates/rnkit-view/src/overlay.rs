@@ -110,6 +110,21 @@ pub struct Overlay {
     attributes: Attributes,
 }
 
+/// Center a design of the given size in a bounded parent. Scale its entire
+/// subtree together without making the original design size a layout minimum.
+/// Put padding on the parent and apply motion to the content.
+#[cfg_attr(debug_assertions, track_caller)]
+pub fn fit_box(width: u16, height: u16, content: impl View) -> Overlay {
+    assert!(
+        width > 0 && height > 0,
+        "fit_box needs a positive design size"
+    );
+    let child = Overlay::new(vec![content.into()]).dimensions(width, height);
+    let mut outer = Overlay::new(vec![child.into()]).fill();
+    outer.attributes.layout.fit = Some((width, height));
+    outer
+}
+
 impl Overlay {
     #[doc(hidden)]
     #[cfg_attr(debug_assertions, track_caller)]
@@ -119,6 +134,26 @@ impl Overlay {
             alignment: Alignment::Center,
             attributes: Attributes::at_caller(),
         }
+    }
+
+    /// On the window's outermost stack, let the software keyboard cover the
+    /// bottom of the page instead of resizing it. The default is false.
+    /// Keep editable controls above the keyboard when enabling this.
+    #[must_use]
+    pub fn keyboard_overlay(mut self, enabled: impl Fn() -> bool + 'static) -> Self {
+        if !cfg!(any(
+            target_os = "ios",
+            target_os = "android",
+            rnkit_vm_guest
+        )) {
+            return self;
+        }
+        self.attributes
+            .native
+            .push(crate::attributes::NativeHook::bound(enabled, |enabled| {
+                rnkit_core::Hook::new(rnkit_layout::KeyboardOverlay(*enabled))
+            }));
+        self
     }
 
     /// Default placement for all children without an explicit `at`.
