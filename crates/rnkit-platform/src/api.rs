@@ -35,6 +35,17 @@ pub fn resolve(key: &str) -> Option<Entry> {
 type Hush = fn(u64, u64);
 thread_local! {
     static HUSH: Cell<Option<Hush>> = const { Cell::new(None) };
+    static RETIRE: Cell<Option<fn(u64)>> = const { Cell::new(None) };
+}
+/// Release both streams and pending calls, including for a screen that
+/// failed to start and therefore cannot send individual Hush requests.
+pub fn on_retire(retire: fn(u64)) {
+    RETIRE.set(Some(retire));
+}
+pub(crate) fn retire(guest: u64) {
+    if let Some(retire) = RETIRE.get() {
+        retire(guest);
+    }
 }
 /// Where the host hears that a guest stopped listening to a number.
 pub fn on_hush(hush: Hush) {

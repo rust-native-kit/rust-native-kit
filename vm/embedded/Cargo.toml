@@ -31,3 +31,9 @@ rnkit-inspect = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 web-sys = { version = "0.3", features = ["console"] }
+
+[dev-dependencies]
+rnkit-dispatch.workspace = true
+rnkit-task.workspace = true
+rnkit-vm-engine = { workspace = true, features = ["compiler"] }
+wat = "=1.264.0"

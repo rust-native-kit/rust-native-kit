@@ -132,6 +132,20 @@ mod host {
     pub fn serve() {
         rnkit_platform::api::install(resolve);
         rnkit_platform::api::on_hush(crate::callback::host::hush);
+        rnkit_platform::api::on_retire(retire);
+    }
+
+    fn retire(guest: u64) {
+        crate::callback::host::retire(guest);
+        // Dropping an app future can run user destructors. Do it after the
+        // registry borrow has ended.
+        let pending = CALLS.try_with(|calls| {
+            calls
+                .borrow_mut()
+                .extract_if(|_, call| call.guest == guest)
+                .collect::<Vec<_>>()
+        });
+        drop(pending);
     }
 
     fn resolve(key: &str) -> Option<Entry> {
@@ -160,6 +174,7 @@ mod host {
     type Answer = Box<dyn FnOnce(Response)>;
     struct Call {
         id: u64,
+        guest: u64,
         poller: Subscription,
         future: RefCell<Option<Later>>,
         answer: RefCell<Option<Answer>>,
@@ -178,6 +193,7 @@ mod host {
             let this = this.clone();
             Call {
                 id,
+                guest: rnkit_platform::device::host::asking(),
                 poller: Subscription::new(move || {
                     if let Some(call) = this.upgrade() {
                         call.poll()
@@ -221,6 +237,33 @@ mod host {
                 }
             }
         }
+    }
+
+    #[test]
+    fn retiring_a_guest_drops_only_its_unfinished_api_calls() {
+        use rnkit_platform::device::host;
+        serve();
+        host::replaced();
+        let pending = || {
+            let keep = Rc::new(());
+            let alive = Rc::downgrade(&keep);
+            spawn(
+                Box::pin(async move {
+                    let _keep = keep;
+                    std::future::pending().await
+                }),
+                Box::new(|_| panic!("cancelled call answered")),
+            );
+            alive
+        };
+        let current = pending();
+        let (id, candidate) = host::starting(pending);
+        rnkit_dispatch::drain();
+        host::discard(id);
+        assert!(candidate.upgrade().is_none());
+        assert!(current.upgrade().is_some());
+        host::replaced();
+        assert!(current.upgrade().is_none());
     }
 }
 

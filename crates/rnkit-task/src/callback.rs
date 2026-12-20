@@ -223,10 +223,20 @@ pub(crate) mod host {
 
     /// Read the arguments of a call that comes from the interpreter.
     pub(crate) fn calling<R>(read: impl FnOnce() -> R) -> R {
-        let before = CALLING.replace(true);
-        let result = read();
-        CALLING.set(before);
-        result
+        struct Restore(bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                CALLING.set(self.0);
+            }
+        }
+        let _restore = Restore(CALLING.replace(true));
+        read()
+    }
+
+    pub(crate) fn retire(guest: u64) {
+        let _ = HELD.try_with(|held| {
+            held.borrow_mut().retain(|(owner, _), _| *owner != guest);
+        });
     }
 
     /// The guest stopped listening to this number.
@@ -240,6 +250,16 @@ pub(crate) mod host {
             return None;
         }
         let guest = host::asking();
+        // Two calls can carry clones of one listener. They must share a queue
+        // and a lifetime. A different wire type cannot take over the number.
+        if let Some(existing) = HELD.with_borrow(|all| {
+            all.get(&(guest, listener)).map(|kept| {
+                kept.downcast_ref::<Keep<T>>()
+                    .map(|kept| Callback(kept.inner.clone()))
+            })
+        }) {
+            return existing;
+        }
         let send = host::stream(listener);
         let slot = Shared::<T>::default();
         let from = slot.clone();
@@ -268,8 +288,6 @@ pub(crate) mod host {
         });
         slot.replace(Some(inner.clone()));
         HELD.with_borrow_mut(|all| {
-            // Guests that are gone left theirs behind.
-            all.retain(|(of, _), _| *of >= guest);
             all.insert(
                 (guest, listener),
                 Box::new(Keep {
@@ -287,6 +305,52 @@ mod tests {
     use super::*;
     use crate::calls::{decode, encode};
     use rnkit_platform::device::{Response, host as guests};
+
+    fn listener(id: u64) -> Callback<u32> {
+        host::calling(|| decode(&encode(&id).unwrap())).unwrap()
+    }
+
+    #[test]
+    fn passing_one_callback_twice_shares_the_listener_until_hush() {
+        crate::calls::serve();
+        guests::replaced();
+        let first = listener(7);
+        let second = listener(7);
+        assert!(first.call(1));
+        assert!(second.call(2));
+        rnkit_dispatch::drain();
+        assert_eq!(
+            guests::answers(),
+            vec![
+                (7, Response::Bytes(encode(&1u32).unwrap())),
+                (7, Response::Bytes(encode(&2u32).unwrap())),
+            ]
+        );
+        host::hush(guests::asking(), 7);
+        assert!(first.is_closed() && second.is_closed());
+    }
+
+    #[test]
+    fn preparing_a_replacement_preserves_the_current_listener_until_install() {
+        crate::calls::serve();
+        guests::replaced();
+        let current = listener(1);
+        let (next, candidate) = guests::starting(|| listener(1));
+        assert!(current.call(10) && candidate.call(20));
+        rnkit_dispatch::drain();
+        assert_eq!(
+            guests::answers(),
+            [(1, Response::Bytes(encode(&10u32).unwrap()))]
+        );
+        guests::replaced_by(next);
+        assert!(current.is_closed());
+        assert_eq!(
+            guests::answers(),
+            [(1, Response::Bytes(encode(&20u32).unwrap()))]
+        );
+        guests::replaced();
+        assert!(candidate.is_closed());
+    }
 
     #[test]
     fn a_callback_of_a_guest_sends_its_values_as_bytes_until_the_guest_is_quiet() {

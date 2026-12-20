@@ -1,6 +1,6 @@
 //! Preview a local RNKit app in its real platform host. One owned module and
 //! one borrowed screen per generation, including single-threaded browsers.
-use rnkit_platform::Event;
+use rnkit_platform::{Event, device::host};
 use rnkit_renderer::Renderer;
 use rnkit_runtime::preview::{self, Session};
 use rnkit_vm_bridge::{Input, controls::Controls};
@@ -59,13 +59,23 @@ fn mark_start() {
 )))]
 fn mark_start() {}
 
+/// A staged guest already owns subscriptions. It can be superseded before
+/// installation or dropped without ever getting a window.
+struct Bound {
+    id: u64,
+    code: Guest,
+}
+impl Drop for Bound {
+    fn drop(&mut self) {
+        host::discard(self.id);
+    }
+}
+
+#[derive(Default)]
 struct Preview {
     views: Controls,
-    active: Option<Guest>,
-    staged: Option<Guest>,
-    /// The name under which the staged guest asked the app for things while
-    /// it drew its first screen.
-    arriving: u64,
+    active: Option<Bound>,
+    staged: Option<Bound>,
     edits: Option<Vec<u8>>,
     health: Option<Rc<Cell<Option<bool>>>>,
     /// A guest that trapped takes no more input until the next update.
@@ -204,7 +214,7 @@ fn reason(error: &Error) -> String {
 impl Preview {
     fn input(&mut self, r: &mut dyn Renderer, input: Input) -> Result<bool, String> {
         let guest = self.active.as_mut().ok_or("no VM screen")?;
-        let result = guest.with_dependent_mut(|_, screen| {
+        let result = guest.code.with_dependent_mut(|_, screen| {
             let token = screen.attachment();
             #[cfg(feature = "dev")]
             if self.halted {
@@ -266,13 +276,15 @@ impl Session for Preview {
             .active
             .as_mut()
             .map(|guest| {
-                guest.with_dependent_mut(|_, screen| screen.snapshot().unwrap_or_default())
+                guest
+                    .code
+                    .with_dependent_mut(|_, screen| screen.snapshot().unwrap_or_default())
             })
             .unwrap_or_default();
         let refused = Cell::new(None);
         // An `#[api]` function that the first screen calls answers this guest,
         // also when the answer is ready before the guest is on the screen.
-        let (arriving, candidate) = rnkit_platform::device::host::starting(|| {
+        let (id, candidate) = host::starting(|| {
             Guest::try_new(module, |m| {
                 Screen::resume_linked(
                     m,
@@ -292,6 +304,7 @@ impl Session for Preview {
             })
         });
         let candidate = candidate.map_err(|e| {
+            host::discard(id);
             self.stopped = matches!(e, Error::Guest(_));
             let problem = match refused.take() {
                 Some(reason) => reason,
@@ -304,14 +317,16 @@ impl Session for Preview {
             problem
         })?;
         self.edits = None;
-        self.staged = Some(candidate);
-        self.arriving = arriving;
+        self.staged = Some(Bound {
+            id,
+            code: candidate,
+        });
         Ok(())
     }
     fn properties(&mut self, body: &[u8]) -> Result<(), String> {
         let guest = self.active.as_mut().ok_or("no VM screen")?;
         let bytes = Input::Properties(body.to_vec()).bytes();
-        self.edits = Some(guest.with_dependent_mut(|_, screen| {
+        self.edits = Some(guest.code.with_dependent_mut(|_, screen| {
             let batch = screen
                 .input(&screen.attachment(), &bytes)
                 .map_err(|e| format!("{e:?}"))?;
@@ -325,15 +340,17 @@ impl Session for Preview {
             return self.views.apply(r, &edits, false);
         }
         let candidate = self.staged.take().ok_or("no staged guest")?;
-        rnkit_platform::device::host::replaced_by(self.arriving);
-        let installed = candidate.with_dependent(|_, screen| {
-            self.views
-                .apply(r, screen.commands().map_err(|e| format!("{e:?}"))?, true)
+        let installed = host::with_guest(candidate.id, || {
+            candidate.code.with_dependent(|_, screen| {
+                self.views
+                    .apply(r, screen.commands().map_err(|e| format!("{e:?}"))?, true)
+            })
         });
         if let Some(health) = &self.health {
             health.set(Some(installed.is_ok()));
         }
         installed?;
+        host::replaced_by(candidate.id);
         self.halted = false;
         self.active = Some(candidate);
         Ok(())
@@ -361,7 +378,7 @@ impl Session for Preview {
     fn inspect(&mut self, call: &[u8]) -> Option<Vec<u8>> {
         let guest = self.active.as_mut().filter(|_| !self.halted)?;
         let question = Input::Inspect(call.to_vec()).bytes();
-        guest.with_dependent_mut(|_, screen| {
+        guest.code.with_dependent_mut(|_, screen| {
             let token = screen.attachment();
             screen.input(&token, &question).ok().map(<[u8]>::to_vec)
         })
@@ -373,6 +390,8 @@ impl Session for Preview {
         self.input(r, Input::Back).unwrap_or(false)
     }
     fn close(&mut self, r: &mut dyn Renderer) {
+        self.staged = None;
+        self.active = None;
         self.views.clear(r);
     }
 }
@@ -382,13 +401,7 @@ pub fn register() {
     preview::register(|ids| {
         Box::new(Preview {
             views: Controls::with_ids(ids),
-            active: None,
-            staged: None,
-            arriving: 0,
-            edits: None,
-            health: None,
-            halted: false,
-            stopped: false,
+            ..Preview::default()
         })
     });
 }
@@ -398,14 +411,8 @@ pub fn register() {
 #[doc(hidden)]
 pub fn launch(image: &[u8], health: Rc<Cell<Option<bool>>>) -> Result<(), String> {
     let mut app = Preview {
-        views: Controls::default(),
-        active: None,
-        staged: None,
-        arriving: 0,
-        edits: None,
         health: Some(health),
-        halted: false,
-        stopped: false,
+        ..Preview::default()
     };
     app.stage(image)?;
     preview::queue(Box::new(move |ids| {
@@ -413,3 +420,6 @@ pub fn launch(image: &[u8], health: Rc<Cell<Option<bool>>>) -> Result<(), String
         Box::new(app)
     }))
 }
+
+#[cfg(test)]
+mod tests;

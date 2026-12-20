@@ -1,0 +1,90 @@
+use super::*;
+use rnkit_platform::device::Response;
+use rnkit_renderer::{
+    Kind, Layout,
+    commands::{Command, Commands},
+};
+use rnkit_task::{
+    Callback,
+    calls::{self, Function, Run},
+};
+
+thread_local! {
+    static SENT: RefCell<Option<Callback<u32>>> = const { RefCell::new(None) };
+}
+
+static WATCH: Function = Function::new(
+    "watch",
+    Run::Now(|input| {
+        SENT.replace(Some(calls::decode(input)?));
+        calls::encode(&())
+    }),
+);
+
+fn watching(trap: bool) -> Vec<u8> {
+    let commands =
+        rnkit_vm_bridge::encode(vec![Command::Create(1, 0, Kind::Button, Layout::default())]);
+    let data = commands
+        .iter()
+        .map(|b| format!("\\{b:02x}"))
+        .collect::<String>();
+    let descriptor = (commands.len() as u64) << 32;
+    let end = if trap {
+        "unreachable".into()
+    } else {
+        format!("i64.const {descriptor}")
+    };
+    // Every instance reuses listener number seven. Start the stream before
+    // the screen either returns the first batch or fails.
+    let wasm = wat::parse_str(format!(
+        r#"(module
+        (import "rnkit_api" "watch" (func $watch (param i32 i32 i64) (result i32)))
+        (memory 1) (data (i32.const 0) "{data}") (data (i32.const 4096) "\07")
+        (func (export "run_event") (param i64) (result i64)
+            i32.const 4096 i32.const 1 i64.const 0 call $watch drop {end})
+    )"#
+    ))
+    .unwrap();
+    Module::compile(&wasm).unwrap().image().unwrap()
+}
+
+#[test]
+fn failed_and_superseded_guests_release_only_their_own_callbacks() {
+    calls::add(&WATCH);
+    calls::serve();
+    let mut preview = Preview::default();
+    let mut renderer = Commands::default();
+    let good = watching(false);
+    let bad = watching(true);
+    preview.stage(&good).unwrap();
+    preview.install(&mut renderer).unwrap();
+    let original = SENT.take().unwrap();
+    for _ in 0..3 {
+        assert!(preview.stage(&bad).is_err());
+        assert!(preview.stopped());
+        assert!(!SENT.take().unwrap().call(12));
+        assert!(original.call(3));
+        rnkit_dispatch::drain();
+        assert_eq!(
+            host::answers(),
+            [(7, Response::Bytes(calls::encode(&3u32).unwrap()))]
+        );
+    }
+    preview.stage(&good).unwrap();
+    let superseded = SENT.take().unwrap();
+    preview.stage(&good).unwrap();
+    let newest = SENT.take().unwrap();
+    assert!(superseded.is_closed());
+    assert!(!original.is_closed());
+    assert!(newest.call(9));
+    rnkit_dispatch::drain();
+    assert!(host::answers().is_empty());
+    preview.install(&mut renderer).unwrap();
+    assert!(original.is_closed());
+    assert_eq!(
+        host::answers(),
+        [(7, Response::Bytes(calls::encode(&9u32).unwrap()))]
+    );
+    preview.close(&mut renderer);
+    assert!(newest.is_closed());
+}

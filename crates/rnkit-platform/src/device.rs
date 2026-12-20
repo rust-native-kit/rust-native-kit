@@ -315,60 +315,74 @@ pub mod guest {
 /// host is drawing, so it waits for the next turn of the UI thread.
 pub mod host {
     use super::*;
-    use std::task::Waker;
+    use std::{collections::BTreeMap, task::Waker};
+
+    type Answers = Vec<(u64, Response)>;
     thread_local! {
-        /// The guest that runs now.
         static GUEST: Cell<u64> = const { Cell::new(0) };
-        /// The guest that draws its first screen right now, if one does. It
-        /// has not taken the place of the running one yet.
         static STARTING: Cell<Option<u64>> = const { Cell::new(None) };
         static LAST: Cell<u64> = const { Cell::new(0) };
-        /// Each answer with the guest that it is for.
-        static READY: RefCell<Vec<(u64, u64, Response)>> = const { RefCell::new(Vec::new()) };
+        // Only the mounted guest and live candidates have mailboxes. A failed
+        // candidate may have a higher number than the one still on screen.
+        static READY: RefCell<BTreeMap<u64, Answers>> = RefCell::new(BTreeMap::from([(0, vec![])]));
         static WAKE: RefCell<Option<Waker>> = const { RefCell::new(None) };
     }
     pub fn on_answer(waker: Waker) {
         WAKE.replace(Some(waker));
     }
+
     /// A new guest counts its requests from the start. Forget the old ones.
     pub fn replaced() {
-        let guest = LAST.get() + 1;
-        LAST.set(guest);
+        let (guest, ()) = starting(|| ());
         replaced_by(guest);
     }
-    /// Run the start of a new guest, and get its name for [`replaced_by`].
-    /// What it asks for while it draws its first screen is answered once it
-    /// has taken the place of the running guest, and never to another one.
+
+    /// Attribute requests made during the first render and the first batch of
+    /// native commands to the same guest. Restore the caller even on unwind.
+    pub fn with_guest<R>(guest: u64, run: impl FnOnce() -> R) -> R {
+        struct Restore(Option<u64>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                STARTING.set(self.0);
+            }
+        }
+        let _restore = Restore(STARTING.replace(Some(guest)));
+        run()
+    }
+
+    /// Pair each start with either [`replaced_by`] or [`discard`].
     pub fn starting<R>(start: impl FnOnce() -> R) -> (u64, R) {
         let guest = LAST.get() + 1;
         LAST.set(guest);
-        let before = STARTING.replace(Some(guest));
-        let result = start();
-        STARTING.set(before);
-        (guest, result)
+        READY.with_borrow_mut(|all| all.insert(guest, vec![]));
+        (guest, with_guest(guest, start))
     }
-    /// The guest that [`starting`] named runs from now on.
+
+    /// A failed or superseded candidate, or a guest whose window closed.
+    pub fn discard(guest: u64) {
+        let removed = READY.try_with(|all| all.borrow_mut().remove(&guest));
+        if let Ok(Some(_)) = removed {
+            crate::api::retire(guest);
+        }
+    }
+
+    /// Keep early replies to this guest. Release the previous guest only once
+    /// the replacement has successfully installed its controls.
     pub fn replaced_by(guest: u64) {
         GUEST.set(guest);
-        READY.with_borrow_mut(|all| all.retain(|(to, ..)| *to == guest));
+        let older =
+            READY.with_borrow(|all| all.range(..guest).map(|(&id, _)| id).collect::<Vec<_>>());
+        for id in older {
+            discard(id);
+        }
     }
     pub fn perform(call: Call) {
         request(call.request, promise(call.token));
     }
-    /// The way of one answer to the guest that asks now. A guest that came
-    /// later counts from the start again and does not get it.
     pub fn promise(token: u64) -> impl FnOnce(Response) + 'static {
-        let guest = STARTING.get().unwrap_or(GUEST.get());
+        let send = stream(token);
         move |response| {
-            // The guest runs, or it is still on its way to the screen.
-            if guest >= GUEST.get() {
-                READY.with_borrow_mut(|all| all.push((guest, token, response)));
-                WAKE.with_borrow(|wake| {
-                    if let Some(wake) = wake {
-                        wake.wake_by_ref();
-                    }
-                });
-            }
+            send(response);
         }
     }
     /// The guest that asks right now: the one that starts, or else the one
@@ -381,32 +395,26 @@ pub mod host {
     pub fn stream(token: u64) -> impl Fn(Response) -> bool + 'static {
         let guest = asking();
         move |response| {
-            if guest < GUEST.get() {
-                return false;
-            }
-            READY.with_borrow_mut(|all| all.push((guest, token, response)));
-            WAKE.with_borrow(|wake| {
-                if let Some(wake) = wake {
-                    wake.wake_by_ref();
-                }
+            let queued = READY.with_borrow_mut(|all| {
+                let Some(answers) = all.get_mut(&guest) else {
+                    return false;
+                };
+                answers.push((token, response));
+                true
             });
-            true
+            if queued && let Some(wake) = WAKE.with_borrow(Clone::clone) {
+                wake.wake();
+            }
+            queued
         }
     }
-    /// The answers that have arrived for the guest that runs now.
+    /// Leave early replies in the candidate's own queue until installation.
     pub fn answers() -> Vec<(u64, Response)> {
-        let guest = GUEST.get();
-        READY
-            .with_borrow_mut(|all| {
-                let (ours, rest) = std::mem::take(all)
-                    .into_iter()
-                    .partition(|(to, ..)| *to == guest);
-                *all = rest;
-                ours
-            })
-            .into_iter()
-            .map(|(_, token, response)| (token, response))
-            .collect()
+        READY.with_borrow_mut(|all| {
+            all.get_mut(&GUEST.get())
+                .map(std::mem::take)
+                .unwrap_or_default()
+        })
     }
 }
 
@@ -457,6 +465,19 @@ mod tests {
         lost(Response::Done);
         host::replaced();
         assert!(host::answers().is_empty());
+    }
+
+    #[test]
+    fn rejected_candidates_leave_no_queued_or_late_answers() {
+        host::replaced();
+        let current = host::stream(7);
+        let (id, (stream, late)) = host::starting(|| (host::stream(7), host::promise(8)));
+        assert!(stream(Response::Done));
+        host::discard(id);
+        assert!(!stream(Response::Done));
+        late(Response::Done);
+        assert!(current(Response::Nothing));
+        assert_eq!(host::answers(), [(7, Response::Nothing)]);
     }
 
     #[test]

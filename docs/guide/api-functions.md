@@ -99,6 +99,13 @@ pub fn chat() -> impl View {
 
 The closure runs on the UI thread, in the order of the calls. The callback ends with the screen that made it. After that `call` returns `false`, and `is_closed()` says the same.
 
+You can pass clones of one callback to several functions. They share one queue.
+If a replacement screen fails to start, the current screen keeps receiving
+events. A successful reload closes the old callbacks and drops unfinished
+`#[api]` futures for the old screens. A thread you started yourself must still
+check `call` or `is_closed()`. Reloading cannot undo writes or requests that
+have already left the app.
+
 ## Keep a package out of the screens
 
 A package that cannot be compiled for the interpreter stops hot reload for the whole app. `rnkit dev` names it:
