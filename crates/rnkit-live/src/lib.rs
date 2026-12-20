@@ -130,11 +130,15 @@ pub enum Refused {
     Stopped,
 }
 type StageModule = Box<dyn Fn(&[u8]) -> Result<(), Refused>>;
-struct Listener(
-    Weak<dyn Fn()>,
-    RefCell<Option<StageModule>>,
-    RefCell<Option<Stage>>,
-);
+#[cfg(not(rnkit_vm_guest))]
+type CaptureGuest = Box<dyn Fn() -> Option<Vec<u8>>>;
+struct Listener {
+    wake: Weak<dyn Fn()>,
+    module: RefCell<Option<StageModule>>,
+    properties: RefCell<Option<Stage>>,
+    #[cfg(not(rnkit_vm_guest))]
+    capture: RefCell<Option<CaptureGuest>>,
+}
 #[derive(Default)]
 struct Client {
     build: RefCell<Option<String>>,
@@ -168,14 +172,14 @@ impl Client {
             .borrow()
             .iter()
             .filter_map(Weak::upgrade)
-            .filter(|l| l.1.borrow().is_some())
+            .filter(|l| l.module.borrow().is_some())
             .collect();
         // A module owns exactly one app root. Avoid a partial multi-window switch.
         if let [listener] = &targets[..]
-            && let Some(wake) = listener.0.upgrade()
+            && let Some(wake) = listener.wake.upgrade()
         {
             let result = listener
-                .1
+                .module
                 .borrow()
                 .as_ref()
                 .map_or(Err(Refused::Unsupported), |stage| stage(&edit.image));
@@ -210,11 +214,11 @@ impl Client {
                 .borrow()
                 .iter()
                 .filter_map(Weak::upgrade)
-                .find(|l| l.2.borrow().is_some());
+                .find(|l| l.properties.borrow().is_some());
             if let Some(listener) = listener
-                && let Some(wake) = listener.0.upgrade()
+                && let Some(wake) = listener.wake.upgrade()
                 && listener
-                    .2
+                    .properties
                     .borrow()
                     .as_ref()
                     .is_some_and(|stage| stage(body.as_bytes()))
@@ -232,7 +236,7 @@ impl Client {
         if accepted && self.registry.borrow().updated > 0 {
             let mut calls = Vec::new();
             self.listeners.borrow_mut().retain(|w| {
-                if let Some(wake) = w.upgrade().and_then(|entry| entry.0.upgrade()) {
+                if let Some(wake) = w.upgrade().and_then(|entry| entry.wake.upgrade()) {
                     calls.push(wake);
                     true
                 } else {
@@ -256,10 +260,10 @@ pub struct Root {
 
 impl Root {
     pub fn on_properties(&self, stage: impl Fn(&[u8]) -> bool + 'static) {
-        self._listener.2.replace(Some(Box::new(stage)));
+        self._listener.properties.replace(Some(Box::new(stage)));
     }
     pub fn on_module(&self, stage: impl Fn(&[u8]) -> Result<(), Refused> + 'static) {
-        self._listener.1.replace(Some(Box::new(stage)));
+        self._listener.module.replace(Some(Box::new(stage)));
     }
 }
 
@@ -271,7 +275,13 @@ pub fn register(clock: Option<AnimationClock>, wake: Weak<dyn Fn()>) -> Root {
             client
         })
     });
-    let listener = Rc::new(Listener(wake, RefCell::default(), RefCell::default()));
+    let listener = Rc::new(Listener {
+        wake,
+        module: RefCell::default(),
+        properties: RefCell::default(),
+        #[cfg(not(rnkit_vm_guest))]
+        capture: RefCell::default(),
+    });
     let mut listeners = client.listeners.borrow_mut();
     listeners.retain(|w| w.strong_count() != 0);
     listeners.push(Rc::downgrade(&listener));

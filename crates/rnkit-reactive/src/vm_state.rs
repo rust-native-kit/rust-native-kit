@@ -36,7 +36,7 @@ pub(super) struct Slot {
 impl Slot {
     fn new<T: Display + FromStr + 'static>(key: String) -> Self {
         Self {
-            key: format!("{}:{key}", type_name::<T>()),
+            key,
             read: |value| {
                 Some(
                     value
@@ -56,14 +56,25 @@ impl Slot {
     }
 }
 
-/// Preserve the existing dev::state key/version semantics across source moves.
+/// Explicit dev::state slots can be selected for a bounded restart handoff.
+pub fn restorable<T: Display + FromStr + 'static>(
+    key: &str,
+    version: u32,
+    init: impl FnOnce() -> T,
+) -> State<T> {
+    let slot = (!key.is_empty() && key.len() <= 160)
+        .then(|| Slot::new::<T>(super::restart::slot(type_name::<T>(), version, key)));
+    allocate(init, slot)
+}
+
+/// Framework state such as tab history stays in memory within one session.
 pub fn keyed<T: Display + FromStr + 'static>(
     key: &str,
     version: u32,
     init: impl FnOnce() -> T,
 ) -> State<T> {
     let slot = (!key.is_empty() && key.len() <= 160)
-        .then(|| Slot::new::<T>(format!("named:{version}:{key}")));
+        .then(|| Slot::new::<T>(format!("{}:named:{version}:{key}", type_name::<T>())));
     allocate(init, slot)
 }
 
@@ -73,7 +84,7 @@ pub(super) fn automatic<T: 'static>(initializer: &str) -> Option<Slot> {
     macro_rules! scalar {
         ($($ty:ty),+) => {$(
             if TypeId::of::<T>() == TypeId::of::<$ty>() {
-                return Some(Slot::new::<$ty>(format!("auto:{initializer}@{}",std::panic::Location::caller())));
+                return Some(Slot::new::<$ty>(format!("{}:auto:{initializer}@{}",type_name::<$ty>(),std::panic::Location::caller())));
             }
         )+};
     }

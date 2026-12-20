@@ -10,6 +10,13 @@ pub trait Session {
         false
     }
     fn stage(&mut self, image: &[u8]) -> Result<(), String>;
+    /// Seed the first module after a development build replaced the app.
+    #[cfg(all(feature = "live", debug_assertions))]
+    fn restore(&mut self, _: Vec<u8>) {}
+    #[cfg(all(feature = "live", debug_assertions))]
+    fn snapshot(&mut self) -> Option<Vec<u8>> {
+        None
+    }
     /// The last staged code failed by itself, not because of this host.
     fn stopped(&self) -> bool {
         false
@@ -88,6 +95,14 @@ impl Preview {
     pub fn new(live: &rnkit_live::Root, ids: Rc<Ids>) -> Option<Self> {
         let window = ids.window();
         let session = Rc::new(RefCell::new(FACTORY.get()?(ids)));
+        #[cfg(not(rnkit_vm_guest))]
+        let capture = Rc::downgrade(&session);
+        #[cfg(not(rnkit_vm_guest))]
+        if let Some(state) =
+            live.on_restart(move || capture.upgrade()?.try_borrow_mut().ok()?.snapshot())
+        {
+            session.borrow_mut().restore(state);
+        }
         let weak = Rc::downgrade(&session);
         let pending = Rc::new(Cell::new(false));
         let ready = pending.clone();

@@ -23,6 +23,7 @@ rnkit-style.workspace = true
 
 [target.'cfg(not(rnkit_vm_guest))'.dependencies]
 rnkit-dispatch.workspace = true
+postcard = { version = "1", default-features = false, features = ["alloc"] }
 
 [target.'cfg(all(target_arch="wasm32", target_os="unknown", not(rnkit_vm_guest)))'.dependencies]
 wasm-bindgen.workspace = true

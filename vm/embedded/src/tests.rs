@@ -47,6 +47,45 @@ thread_local! {
     static SENT: RefCell<Option<Callback<u32>>> = const { RefCell::new(None) };
 }
 
+#[cfg(all(feature = "dev", debug_assertions))]
+#[test]
+fn only_the_first_install_reads_the_restart_handoff() {
+    let batch =
+        rnkit_vm_bridge::encode(vec![Command::Create(1, 0, Kind::Button, Layout::default())]);
+    let data = batch
+        .iter()
+        .map(|b| format!("\\{b:02x}"))
+        .collect::<String>();
+    let descriptor = (batch.len() as u64) << 32;
+    // Increment the byte restored by prepare_state on every first render.
+    let wasm = wat::parse_str(format!(
+        r#"(module
+        (memory 1) (data (i32.const 0) "{data}")
+        (func (export "prepare_state") (param i32) (result i32) i32.const 4096)
+        (func (export "run_event") (param i64) (result i64)
+            i32.const 4096 i32.const 4096 i32.load8_u i32.const 1 i32.add i32.store8
+            i64.const {descriptor})
+        (func (export "save_state") (result i64) i64.const 4294971392)
+    )"#
+    ))
+    .unwrap();
+    let image = Module::compile(&wasm).unwrap().image().unwrap();
+    let mut renderer = Commands::default();
+    let mut app = Preview::default();
+    app.restore(vec![7]);
+    assert!(app.stage(&[]).is_err());
+    app.stage(&image).unwrap();
+    assert_eq!(app.snapshot(), None);
+    app.install(&mut renderer).unwrap();
+    assert_eq!(app.snapshot(), Some(vec![8]));
+    assert!(app.initial.is_none());
+    app.stage(&image).unwrap();
+    assert_eq!(app.snapshot(), Some(vec![8]));
+    app.install(&mut renderer).unwrap();
+    assert_eq!(app.snapshot(), Some(vec![9]));
+    app.close(&mut renderer);
+}
+
 static WATCH: Function = Function::new(
     "watch",
     Run::Now(|input| {

@@ -33,8 +33,9 @@ Press the button a few times before you save. The count is still there afterward
 | You changed | What happens | State |
 | --- | --- | --- |
 | A written color, text, size or padding | The property changes in place, without compiling | Kept |
-| A handler, a function, the views of a screen | The new Rust code is compiled and replaces the old code in the open app | Simple values, the open tab and screen, and scroll positions are kept |
-| A dependency, an image, `Cargo.toml` or the native project | The native app is built again and started | Starts fresh |
+| A handler or the body of a screen or component | The new Rust code replaces the old code in the open app | Simple values, the open tab and screen, and scroll positions are kept |
+| An `#[api]` function or [potentially shared code](/guide/api-functions#what-a-save-does) | The native app is built again and started | Compatible `dev::state` values can be restored |
+| A dependency, an image, `Cargo.toml` or the native project | The native app is built again and started | Compatible `dev::state` values can be restored |
 
 A compile error leaves the running app as it is. If the new code panics while it starts, the app keeps the last working screen. Fix the code and save again.
 
@@ -52,7 +53,11 @@ fn reader() -> impl View {
 }
 ```
 
-Raise the `1` when the meaning of the value changes. Running tasks, the focus of a text field and your own types start again after a code change.
+On an automatic restart, the running screen passes small `dev::state` values
+to the next build. Use a unique key and keep the type and version the same.
+Raise the `1` when the meaning changes. Only use this for non-sensitive data.
+The [restart limits](run.md) are 8 KiB per value and 64 KiB in total.
+Ordinary `state` starts fresh after a restart. Press `R` to reset both.
 
 ## What the reloaded code can use
 

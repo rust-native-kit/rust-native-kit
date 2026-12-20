@@ -3160,6 +3160,7 @@ name = "rnkit-live"
 version = "0.1.3"
 dependencies = [
  "js-sys",
+ "postcard",
  "rnkit-animation",
  "rnkit-dispatch",
  "rnkit-inspect",

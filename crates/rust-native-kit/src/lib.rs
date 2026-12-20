@@ -186,7 +186,7 @@ pub mod dev {
     ) -> crate::State<T> {
         #[cfg(rnkit_vm_guest)]
         {
-            rnkit_reactive::vm_state::keyed(key, version, init)
+            rnkit_reactive::vm_state::restorable(key, version, init)
         }
         #[cfg(all(not(rnkit_vm_guest), debug_assertions, feature = "live"))]
         {

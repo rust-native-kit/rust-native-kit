@@ -76,6 +76,8 @@ struct Preview {
     views: Controls,
     active: Option<Bound>,
     staged: Option<Bound>,
+    #[cfg(all(feature = "dev", debug_assertions))]
+    initial: Option<Vec<u8>>,
     edits: Option<Vec<u8>>,
     health: Option<Rc<Cell<Option<bool>>>>,
     /// A guest that trapped takes no more input until the next update.
@@ -259,8 +261,23 @@ impl Preview {
         }
         result
     }
+    fn current_state(&mut self) -> Option<Vec<u8>> {
+        let guest = self.active.as_mut()?;
+        guest
+            .code
+            .with_dependent_mut(|_, screen| screen.snapshot().ok())
+    }
 }
+
 impl Session for Preview {
+    #[cfg(all(feature = "dev", debug_assertions))]
+    fn restore(&mut self, state: Vec<u8>) {
+        self.initial = Some(state);
+    }
+    #[cfg(all(feature = "dev", debug_assertions))]
+    fn snapshot(&mut self) -> Option<Vec<u8>> {
+        self.current_state()
+    }
     fn failed(&self) -> bool {
         self.health.as_ref().is_some_and(|h| h.get() == Some(false))
     }
@@ -274,15 +291,10 @@ impl Session for Preview {
         if self.active.is_none() {
             mark_start();
         }
-        let state = self
-            .active
-            .as_mut()
-            .map(|guest| {
-                guest
-                    .code
-                    .with_dependent_mut(|_, screen| screen.snapshot().unwrap_or_default())
-            })
-            .unwrap_or_default();
+        let state = self.current_state();
+        let state = state.as_deref();
+        #[cfg(all(feature = "dev", debug_assertions))]
+        let state = state.or(self.initial.as_deref());
         let refused = Cell::new(None);
         // An `#[api]` function that the first screen calls answers this guest,
         // also when the answer is ready before the guest is on the screen.
@@ -291,7 +303,7 @@ impl Session for Preview {
                 Screen::resume_linked(
                     m,
                     limits(),
-                    &state,
+                    state.unwrap_or_default(),
                     |bytes| match rnkit_vm_bridge::decode(bytes) {
                         Ok(_) => self.views.accepts(bytes),
                         // Such as a view that only a native build has.
@@ -352,6 +364,8 @@ impl Session for Preview {
             health.set(Some(installed.is_ok()));
         }
         installed?;
+        #[cfg(all(feature = "dev", debug_assertions))]
+        self.initial.take();
         host::replaced_by(candidate.id);
         self.halted = false;
         self.active = Some(candidate);

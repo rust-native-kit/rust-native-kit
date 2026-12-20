@@ -5,6 +5,21 @@
 #[doc(hidden)]
 pub mod vm_state;
 
+/// Only explicitly opted-in development state may cross a process restart.
+/// Automatic and navigation slots start with a Rust type, never this tag.
+#[doc(hidden)]
+pub mod restart {
+    pub fn slot(kind: &str, version: u32, key: &str) -> String {
+        // A Rust type name cannot contain NUL. The user's key is unrestricted.
+        format!("@dev:{version}:{kind}\0{key}")
+    }
+    pub fn parts(slot: &str) -> Option<(&str, u32, &str)> {
+        let (version, rest) = slot.strip_prefix("@dev:")?.split_once(':')?;
+        let (kind, key) = rest.split_once('\0')?;
+        Some((kind, version.parse().ok()?, key))
+    }
+}
+
 mod derived;
 pub use derived::{Derived, derived};
 mod models;

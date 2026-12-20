@@ -177,6 +177,9 @@ Pass Unix seconds to `local_label` from the screen. A direct call to
 
 `rnkit dev` prints `API code changed (src/api.rs). Building the app again.` when it does so.
 
+Use [`dev::state`](/start/hot-reload#keep-a-value-for-sure) to keep a
+small, non-sensitive value across these automatic restarts.
+
 In a package with `#[api]`, the kit treats Rust code under `src/` outside
 `#[screen]` and `#[component]` functions as potentially shared. Changing a
 type, import or helper can trigger a rebuild even if only a screen uses it.

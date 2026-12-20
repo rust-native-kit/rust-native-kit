@@ -47,6 +47,16 @@ release.
 
 ### Changed
 
+- An automatic development restart can restore small, explicitly named
+  `dev::state` values from the active screen. Pressing `R` still resets them.
+- In packages with `#[api]`, changes to helpers and types in other Rust
+  files under `src/` trigger a rebuild. Updates that call an API now require
+  matching shared code in the installed app.
+- A failed replacement keeps the previous screen's callbacks alive. Passing
+  the same callback twice keeps both senders connected.
+- Elapsed time uses a monotonic clock. If a screen needs a browser time
+  zone import, the CLI points to the call to move into an `#[api]` function.
+
 - The format between the screens and the app is 5. It had changed since
   0.1.3 without a new number. An app built with 0.1.3 or older refuses an
   update that was made with this kit, and needs a new store build first.
