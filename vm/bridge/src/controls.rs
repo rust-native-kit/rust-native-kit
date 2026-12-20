@@ -311,10 +311,14 @@ impl Controls {
         slots
     }
     pub fn prepare(&self, bytes: &[u8]) -> Result<Prepared, String> {
-        self.checked(bytes, true)
+        self.prepare_decoded(decode(bytes)?)
     }
-    fn checked(&self, bytes: &[u8], full: bool) -> Result<Prepared, String> {
-        let ops = decode(bytes)?;
+    /// Check a replacement after the caller has established that this host
+    /// understands the commands. An invalid tree is an error in the screen.
+    pub fn prepare_decoded(&self, ops: Vec<Op>) -> Result<Prepared, String> {
+        self.checked(ops, true)
+    }
+    fn checked(&self, ops: Vec<Op>, full: bool) -> Result<Prepared, String> {
         if !self.validate(&ops, full) {
             return Err("invalid view tree or command target".into());
         }
@@ -322,7 +326,7 @@ impl Controls {
         Ok(Prepared { ops, views })
     }
     pub fn apply(&mut self, r: &mut dyn Renderer, bytes: &[u8], full: bool) -> Result<(), String> {
-        let prepared = self.checked(bytes, full)?;
+        let prepared = self.checked(decode(bytes)?, full)?;
         self.commit(r, prepared, full);
         Ok(())
     }

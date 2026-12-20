@@ -116,7 +116,9 @@ fn settings() -> impl View {
 - The first argument is a `NativeProp<T>`. The key must be unique for this
   factory in the window and take 1 to 160 bytes. Use a struct for several
   reactive fields. The value must be cloneable and support serde. Other
-  arguments travel once when the control is created.
+  arguments travel once when the control is created. If a replacement
+  contains a duplicate key, the current screen keeps running. Correct
+  the key and save again.
 - Call `changed.send(value)` on the UI thread. It returns false when the
   screen has gone away. An ordinary native build updates synchronously.
   Some switches also notify their listeners when a binding sets the value.

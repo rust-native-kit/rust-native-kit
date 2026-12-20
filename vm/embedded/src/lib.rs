@@ -306,6 +306,10 @@ impl Session for Preview {
         let state = state.as_deref();
         #[cfg(all(feature = "dev", debug_assertions))]
         let state = state.or(self.initial.as_deref());
+        enum Refusal {
+            Unsupported(String),
+            InvalidView(String),
+        }
         let refused = Cell::new(None);
         let mut prepared = None;
         // An `#[api]` function that the first screen calls answers this guest,
@@ -316,12 +320,17 @@ impl Session for Preview {
                     m,
                     limits(),
                     state.unwrap_or_default(),
-                    |bytes| match self.views.prepare(bytes) {
+                    |bytes| match rnkit_vm_bridge::decode(bytes)
+                        .map_err(Refusal::Unsupported)
+                        .and_then(|ops| {
+                            self.views
+                                .prepare_decoded(ops)
+                                .map_err(Refusal::InvalidView)
+                        }) {
                         Ok(batch) => {
                             prepared = Some(batch);
                             true
                         }
-                        // Such as a view that only a native build has.
                         Err(reason) => {
                             refused.set(Some(reason));
                             false
@@ -334,14 +343,22 @@ impl Session for Preview {
         });
         let candidate = candidate.map_err(|e| {
             host::discard(id);
-            self.stopped = matches!(e, Error::Guest(_));
-            let problem = match refused.take() {
-                Some(reason) => reason,
+            // A decoded but invalid replacement (e.g. duplicate view keys)
+            // cannot be fixed by rebuilding the host. Keep the active view
+            // and its native editing session. Unsupported commands still
+            // take the native fallback path.
+            let refused = refused.take();
+            self.stopped = matches!(e, Error::Guest(_))
+                || (self.active.is_some() && matches!(refused, Some(Refusal::InvalidView(_))));
+            let problem = match refused {
+                Some(Refusal::InvalidView(reason) | Refusal::Unsupported(reason)) => reason,
                 None => format!("startup failed: {}", reason(&e)),
             };
             // A browser has no error output. Its console reaches the terminal.
-            if cfg!(all(target_arch = "wasm32", target_os = "unknown")) {
-                print(problem.as_bytes());
+            if cfg!(all(target_arch = "wasm32", target_os = "unknown"))
+                || (self.stopped && matches!(e, Error::InvalidBatch))
+            {
+                print(format!("{problem}\n").as_bytes());
             }
             problem
         })?;

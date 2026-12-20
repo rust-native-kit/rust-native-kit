@@ -126,7 +126,7 @@ pub enum Refused {
     /// The module calls `#[api]` functions that this build of the app does
     /// not have, at these places. The native app has to be built again.
     Api(String),
-    /// The application code stopped while it started.
+    /// The new screen stopped at startup or produced an invalid view tree.
     Stopped,
 }
 type StageModule = Box<dyn Fn(&[u8]) -> Result<(), Refused>>;

@@ -188,12 +188,12 @@ impl std::fmt::Display for ApiChanged {
 }
 impl std::error::Error for ApiChanged {}
 
-/// The new code panicked while it started. Its message is in the app output.
+/// The new screen failed on startup or produced an invalid view tree.
 #[derive(Debug)]
 pub(super) struct Stopped;
 impl std::fmt::Display for Stopped {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("The new code stopped while starting")
+        f.write_str("The new screen could not start")
     }
 }
 impl std::error::Error for Stopped {}

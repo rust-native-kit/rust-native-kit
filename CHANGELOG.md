@@ -91,6 +91,10 @@ release.
 
 ### Fixed
 
+- A duplicate native view key in a replacement screen could cause
+  `rnkit dev` to restart the app and lose an editing session. It now reports
+  the key and keeps the current screen available for input.
+
 - `rnkit ota pack` signs an update with the format of the kit that the app
   locked, and not with the one of the installed tool. The two can be
   different releases, and every app would have refused such an update.

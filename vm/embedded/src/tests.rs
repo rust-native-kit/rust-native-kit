@@ -163,6 +163,72 @@ fn failed_and_superseded_guests_release_only_their_own_callbacks() {
 }
 
 #[test]
+fn an_invalid_replacement_keeps_the_host_but_an_unsupported_command_can_fall_back() {
+    use rnkit_core::Hook;
+    use rnkit_platform::api::ViewRequest;
+    let image = |commands| {
+        let batch = rnkit_vm_bridge::encode(commands);
+        let data = batch
+            .iter()
+            .map(|b| format!("\\{b:02x}"))
+            .collect::<String>();
+        let descriptor = (batch.len() as u64) << 32;
+        let wasm = wat::parse_str(format!(
+            r#"(module
+                (memory 1) (data (i32.const 0) "{data}")
+                (func (export "run_event") (param i64) (result i64) i64.const {descriptor})
+            )"#
+        ))
+        .unwrap();
+        Module::compile(&wasm).unwrap().image().unwrap()
+    };
+    let mut preview = Preview::default();
+    let mut renderer = Commands::default();
+    let good = image(vec![Command::Create(1, 0, Kind::Button, Layout::default())]);
+    preview.stage(&good).unwrap();
+    preview.install(&mut renderer).unwrap();
+    let original = preview.native(1).unwrap();
+    renderer.take();
+    let sheet = |id| {
+        let request = ViewRequest {
+            factory: "sheet@1".into(),
+            key: "paper".into(),
+            args: vec![],
+        };
+        Command::Create(id, 0, Kind::Native(Hook::new(request)), Layout::default())
+    };
+    let duplicate = image(vec![sheet(1), sheet(2)]);
+    assert!(
+        preview
+            .stage(&duplicate)
+            .unwrap_err()
+            .contains("duplicate native view key")
+    );
+    assert!(preview.stopped());
+    assert_eq!(preview.native(1), Some(original));
+    assert!(renderer.take().is_empty());
+
+    let unsupported = image(vec![Command::Create(
+        1,
+        0,
+        Kind::Native(Hook::new(())),
+        Layout::default(),
+    )]);
+    assert!(
+        preview
+            .stage(&unsupported)
+            .unwrap_err()
+            .contains("requires a native host")
+    );
+    assert!(!preview.stopped());
+    assert_eq!(preview.native(1), Some(original));
+    preview.stage(&good).unwrap();
+    preview.install(&mut renderer).unwrap();
+    assert_ne!(preview.native(1), Some(original));
+    preview.close(&mut renderer);
+}
+
+#[test]
 fn unmounted_native_views_must_already_match_the_host() {
     static VIEW: Function = Function::new(
         "demo/src/lib.rs:toggle@1#known",
