@@ -50,13 +50,19 @@ fn fit_content(root: &FrameLayout, window: &AndroidWindow) {
     let mask = Insets::ime(env);
     // Capture only a bit mask. The listener owns no Activity or view.
     let listener = ApplyInsets::from_fn(env, move |_, view, insets| {
-        let visible = insets.get_insets(mask);
-        view.set_padding(
-            visible.left(),
-            visible.top(),
-            visible.right(),
-            visible.bottom(),
-        );
+        // Android also sends the IME insets of a focused dialog to the
+        // Activity behind it. The sheet already avoids that keyboard.
+        if view.has_window_focus() || view.has_focus() {
+            let visible = insets.get_insets(mask);
+            view.set_padding(
+                visible.left(),
+                visible.top(),
+                visible.right(),
+                visible.bottom(),
+            );
+        } else {
+            view.set_padding(0, 0, 0, 0);
+        }
         insets
     });
     root.set_on_apply_window_insets_listener(listener);
