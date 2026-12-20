@@ -9,6 +9,11 @@ release.
 
 ### Added
 
+- On a native VM preview, `NativeProp::hold_reload()` keeps the current
+  platform view attached during a stroke. The latest screen can take over
+  when the last interaction ends. On macOS and iOS, `watch_pointer` and
+  `watch_size` report input samples and view size changes to the host.
+
 - On macOS and iOS, `native_with_cleanup` runs a cleanup action for each
   mounted platform view. A GPU editor can detach the old surface before
   hot reload connects its document to a new one.

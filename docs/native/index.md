@@ -175,3 +175,41 @@ macos::native_with_cleanup(move |mtm| {
 Draw the current document as soon as the surface is ready and redraw it
 when the drawable size changes. Stop frame callbacks in the cleanup action.
 Keep the platform view, its surface and its callbacks out of the session.
+
+## Finish a stroke before hot reload
+
+On a registered view, call `input.hold_reload()` in the native pointer-down
+handler. Keep the returned `rust_native::ReloadGuard` with that contact.
+Drop it on up, cancellation or detach. Each contact can hold its own guard.
+For a single pen, the contact can own both its points and the guard.
+
+```rust,ignore
+struct Stroke {
+    id: u64,
+    points: Vec<PointerEvent>,
+    _hold: rust_native::ReloadGuard,
+}
+
+fn start(input: &NativeProp<u32>, down: PointerEvent) -> Stroke {
+    Stroke { id: down.id, points: vec![down], _hold: input.hold_reload() }
+}
+```
+
+The native development host keeps the current view and input recognizer
+attached until all guards on mounted views in the window are gone.
+`rnkit dev` retries the latest pending screen, taking the state snapshot
+after the gesture ends. A newer save supersedes the pending edit. Keep the
+guard only while input is active. A forgotten guard delays replacement until
+the view goes away. In-place property edits can still apply. This covers a
+running native VM preview. Native rebuilds, app restarts, browser previews
+and OTA launches are outside the guard's scope.
+
+On macOS and iOS, `watch_pointer(&view, true, receive)` sends batches of
+local samples to the host, including the coalesced positions UIKit provides.
+`watch_size(&view, changed)` reports the view's bounds in points and display
+scale. Use the two functions from `macos` or `ios`. Save both return values
+in the cleanup closure and drop them before detaching the surface. Skip
+zero bounds during layout. When the size or scale changes, update the layer,
+configure the drawable in pixels and repaint the current document. See the
+[Metal integration test](../../vm/fixtures/gpu/metal.rs) for a complete
+example using one texel per point for reproducible pixel counts.

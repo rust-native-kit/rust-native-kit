@@ -59,6 +59,33 @@ pub fn press_feedback(selection: bool) {
     }
 }
 
+/// Observe the actual size in points and display scale of a native view.
+/// The initial report may have zero size. Keep the observation until
+/// `native_with_cleanup` detaches the view.
+#[must_use = "dropping the observation stops size reports"]
+pub fn watch_size(
+    view: &UIView,
+    changed: impl Fn(rnkit_layout::WindowSize, f32) + 'static,
+) -> rnkit_swift::environment::Watch {
+    let raw = std::ptr::from_ref(view).cast_mut().cast();
+    // SAFETY: A borrowed UIView is live and confined to the main thread.
+    unsafe { rnkit_swift::environment::Watch::size(raw, changed) }
+}
+
+/// Receive pointer samples directly on the native view, including pressure
+/// and tilt where available. Set `capture` for an exclusive gesture. Keep
+/// the binding until cleanup and release any in-progress interaction there.
+#[must_use = "dropping the binding stops pointer reports"]
+pub fn watch_pointer(
+    view: &UIView,
+    capture: bool,
+    receive: impl Fn(rnkit_platform::PointerBatch) + 'static,
+) -> rnkit_swift::pointer::Binding {
+    let raw = std::ptr::from_ref(view).cast_mut().cast();
+    // SAFETY: A borrowed UIView is live and confined to the main thread.
+    unsafe { rnkit_swift::pointer::Binding::attach(raw, capture, Box::new(receive)) }
+}
+
 /// What [`native`] puts in a hook.
 struct Create(Box<dyn Fn(MainThreadMarker) -> rnkit_apple::MountedView<UIView>>);
 /// What [`NativeExt::with_native`] puts in a hook.

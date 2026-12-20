@@ -62,6 +62,23 @@ pub struct Watch {
     raw: *mut c_void,
 }
 impl Watch {
+    /// Only notify a drawing surface when the logical size or display scale
+    /// changes. A new view can have zero bounds before its first layout.
+    ///
+    /// # Safety
+    /// The same live main-thread view requirement as [Self::new].
+    pub unsafe fn size(root: *mut c_void, changed: impl Fn(WindowSize, f32) + 'static) -> Self {
+        let last = std::cell::Cell::new(None);
+        let send = std::rc::Rc::new(move |metrics: WindowMetrics| {
+            let size = (metrics.size, metrics.scale);
+            if last.replace(Some(size)) != Some(size) {
+                changed(size.0, size.1);
+            }
+        });
+        // SAFETY: The caller provides the platform view on the UI thread.
+        unsafe { Self::new(root, send) }
+    }
+
     /// # Safety
     /// The root is a live NSView or UIView of this host on its main thread.
     pub unsafe fn new(root: *mut c_void, signal: WindowReport) -> Self {
