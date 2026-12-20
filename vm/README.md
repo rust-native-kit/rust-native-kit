@@ -88,6 +88,34 @@ pad and must fail before mounting. The host is built once. Each update
 starts a new process, so the check makes no assumption about surviving
 editor state across an OTA restart. Both updates stay on this Mac.
 
+## Measure a save in a macOS window
+
+In a graphical session, run `cargo build --release --locked -p rnkit` and
+`python3 vm/check-reload-frames.py --rounds 10 --out frames.json`. Each
+round changes a background color, then adds or removes a button while
+changing the color again. The script checks that the first save uses a
+property patch and the second replaces the guest in the same process.
+
+The [test app](fixtures/frames/lib.rs) uses ordinary controls. Its only
+`#[api]` starts a test-only worker that samples two points in the app's own
+window. It saves timestamps and color categories. No images are stored.
+Keep the test window visible at its original size. The probe uses the
+deprecated Core Graphics window capture API and requires a macOS version
+that still provides it.
+
+- `first_ms` measures from the start of the source write until the first
+  sample with both the expected new color and a green reference point.
+- `watch_ms` and `ack_ms` measure until the CLI reports the file event and
+  update, respectively. The guest compilation, translation and delivery
+  durations are parts of the update.
+- `unexpected` records unexpected colors or missing samples. The test fails
+  on these observations. A flash shorter than a sampling gap can go
+  undetected. Check `max_gap_ms` when interpreting the results.
+
+Compare runs with the same fixture, machine and CLI build profile. The
+worker adds capture overhead and can miss display refreshes. These timings
+exclude the initial build and have no performance threshold.
+
 ## Run the checks
 
 Run `rustup target add wasm32-unknown-unknown` once. From the kit root, run the following.

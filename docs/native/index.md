@@ -88,9 +88,18 @@ Use `#[cfg]` around the imports and calls of one platform. The types come from `
 
 ## Hot reload for a platform view
 
-Declare one factory outside the target-specific modules. The screen can call
-it on every target. The app builds the platform object and keeps all the
-closures that touch it.
+Screens built from the kit's controls already participate in hot reload.
+Use a factory when adding a new kind of platform view, such as a map from
+a native SDK. The component author declares the factory once outside the
+target-specific modules and supplies the implementation for each supported
+platform. Any screen can then use the component. Give each instance a
+stable key.
+
+The host keeps the platform objects and their callbacks. A supported
+property edit updates the existing view. A structural edit replaces the
+screen and creates fresh views. A component with its own editing state can
+use `NativeProp::session` to restore that state. Editing the platform
+implementation itself requires a native build.
 
 ```rust
 use rust_native::prelude::*;
