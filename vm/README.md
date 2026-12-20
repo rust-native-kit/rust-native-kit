@@ -34,6 +34,12 @@ The test inserts a sibling, changes the handler and presses both the old and
 new switches. It checks the retained session and the state of the control,
 then changes the factory version and checks the restart.
 
+Run `python3 vm/check-native-view.py --ota` on macOS for a headless check
+with disposable signing keys. One host built with the OTA feature receives
+two signed updates. The new button works with the existing switch. The
+second update requires a new switch version and fails before mounting.
+The test uses the in-memory renderer and does not upload either update.
+
 ## Run the checks
 
 Run `rustup target add wasm32-unknown-unknown` once. From the kit root, run the following.
