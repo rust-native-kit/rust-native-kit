@@ -12,6 +12,43 @@ use std::rc::{Rc, Weak};
 type Handler = dyn for<'a> Fn(Env<'a>, u64, PointerBatch);
 pub(super) type Input = Rc<Handler>;
 
+/// Owns the touch and hover listeners on a native Android view.
+pub struct PointerBinding {
+    view: Global<View>,
+    _input: Input,
+}
+
+impl Drop for PointerBinding {
+    fn drop(&mut self) {
+        rnkit_android_sdk::attach(|env| {
+            let view = self.view.get(env);
+            view.set_on_touch_listener(rnkit_android_sdk::Null);
+            view.set_on_hover_listener(rnkit_android_sdk::Null);
+        });
+    }
+}
+
+/// Receive Android motion events in logical units, including historical
+/// samples. Set `capture` to prevent parent interception during a gesture.
+/// This owns both listener slots. Keep one binding per view until cleanup.
+#[must_use = "dropping the binding stops pointer reports"]
+pub fn watch_pointer(
+    view: &View,
+    capture: bool,
+    receive: impl Fn(PointerBatch) + 'static,
+) -> PointerBinding {
+    let density = view
+        .get_resources()
+        .and_then(|resources| resources.get_display_metrics())
+        .map_or(1.0, |metrics| metrics.density());
+    let input: Input = Rc::new(move |_, _, batch| receive(batch));
+    bind(view, 0, density, capture, &input);
+    PointerBinding {
+        view: view.global(),
+        _input: input,
+    }
+}
+
 pub(super) struct Stream {
     id: u64,
     input: Weak<Handler>,

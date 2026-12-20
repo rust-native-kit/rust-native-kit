@@ -19,9 +19,29 @@ use rnkit_renderer::{Hook, Kind, Layout, Paint, commands::Command};
 use rnkit_view::{Native as NativeView, NativeHook, SizeExt};
 use std::{collections::HashMap, rc::Rc};
 
-type CreateFn = dyn for<'env> Fn(Env<'env>, &'env Context) -> &'env View;
+type CreateFn = dyn for<'env> Fn(Env<'env>, &'env Context) -> MountedView;
 /// What [`native`] puts in a hook.
 struct Create(Box<CreateFn>);
+
+struct MountedView {
+    view: Global<View>,
+    cleanup: Option<Box<dyn FnOnce()>>,
+}
+
+impl MountedView {
+    fn detach(&mut self) {
+        if let Some(cleanup) = self.cleanup.take() {
+            cleanup();
+        }
+    }
+}
+
+impl Drop for MountedView {
+    fn drop(&mut self) {
+        self.detach();
+    }
+}
+
 /// What [`NativeExt::with_native`] puts in a hook.
 struct Configure(Box<dyn for<'env> Fn(&'env View)>);
 
@@ -33,8 +53,28 @@ struct Configure(Box<dyn for<'env> Fn(&'env View)>);
 pub fn native<T: Extends<View> + Reference>(
     create: impl for<'env> Fn(Env<'env>, &'env Context) -> &'env T + 'static,
 ) -> NativeView {
+    native_with_cleanup(move |env, context| (create(env, context), || {}))
+}
+
+/// Like [`native`], with a teardown action for each mounted view.
+///
+/// Cleanup runs once on the UI thread, before the renderer releases the
+/// view and its listeners. A new Activity creates a fresh mount. Capture
+/// global references and use [`rnkit_android_sdk::attach`] for JNI calls in
+/// cleanup. Local references and the creation environment expire on return.
+pub fn native_with_cleanup<T, F>(
+    create: impl for<'env> Fn(Env<'env>, &'env Context) -> (&'env T, F) + 'static,
+) -> NativeView
+where
+    T: Extends<View> + Reference,
+    F: FnOnce() + 'static,
+{
     NativeView::new(Hook::new(Create(Box::new(move |env, context| {
-        create(env, context).upcast()
+        let (view, cleanup) = create(env, context);
+        MountedView {
+            view: view.upcast().global(),
+            cleanup: Some(Box::new(cleanup)),
+        }
     }))))
 }
 
@@ -137,7 +177,7 @@ enum Native {
     #[cfg(feature = "canvas")]
     Canvas(Box<crate::canvas::Binding>),
     Image(rnkit_android_image::Binding),
-    Other(Global<View>),
+    Other(MountedView),
 }
 
 struct ButtonDefaults {
@@ -225,12 +265,21 @@ impl Native {
             Native::Canvas(binding) => binding.view(env),
             Native::Image(binding) => binding.view(env),
             Native::List { view, .. } => view.view(env),
-            Native::Other(view) => view.get(env),
+            Native::Other(mount) => mount.view.get(env),
         }
     }
 }
 
 impl Control {
+    fn disconnect(&mut self, env: Env<'_>) {
+        match &mut self.native {
+            Native::Field(field) => field.disconnect(env),
+            Native::Other(mount) => mount.detach(),
+            _ => {}
+        }
+        self.listeners.take();
+    }
+
     fn view<'env>(&'env self, env: Env<'env>) -> &'env View {
         self.native.view(env)
     }
@@ -394,10 +443,7 @@ impl Views {
                 dialog.set_on_cancel_listener(Null);
                 dialog.dismiss();
             }
-            if let Native::Field(field) = &control.native {
-                field.disconnect(env);
-            }
-            control.listeners.take();
+            control.disconnect(env);
         }
         for control in self.0.controls.values() {
             if matches!(
@@ -1027,7 +1073,7 @@ impl Inner {
                 let create = create.expect("a view declared for Android");
                 let context = context.expect("a view of an Activity has a context");
                 let owner = ListenerScope::default();
-                let view = owner.install(|| (create.0)(env, context)).global();
+                let view = owner.install(|| (create.0)(env, context));
                 listeners = Some(owner);
                 Native::Other(view)
             }
@@ -1344,10 +1390,7 @@ impl Inner {
             dialog.dismiss();
             return;
         }
-        if let Native::Field(field) = &control.native {
-            field.disconnect(env);
-        }
-        control.listeners.take();
+        control.disconnect(env);
         let view = control.view(env);
         if matches!(
             control.native,

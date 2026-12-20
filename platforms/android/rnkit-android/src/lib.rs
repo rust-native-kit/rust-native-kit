@@ -42,9 +42,10 @@ mod typography;
 mod views;
 pub use activity::activity;
 pub use host::{close, disconnect, open, open_url, system_back};
+pub use pointer::{PointerBinding, watch_pointer};
 /// The bindings that the view types in this crate come from.
 pub use rnkit_android_sdk as sdk;
-pub use views::{NativeExt, Views, native};
+pub use views::{NativeExt, Views, native, native_with_cleanup};
 
 pub fn send(
     env: &mut JNIEnv<'_>,
