@@ -86,7 +86,28 @@ struct Pending {
     lock: bool,
     files: BTreeSet<PathBuf>,
 }
+
+const BATCH_WAIT: Duration = Duration::from_millis(35);
+const SOURCE_WAIT: Duration = Duration::from_millis(8);
+
 impl Pending {
+    // Most VM edits touch one existing Rust file. Keep the wider window
+    // for a project change, a batch of files or a save still in progress.
+    fn quiet_period(&self, vm_root: Option<&Path>) -> Duration {
+        if !self.full
+            && !self.lock
+            && self.files.len() == 1
+            && let (Some(root), Some(path)) = (vm_root, self.files.first())
+            && root
+                .join(path)
+                .symlink_metadata()
+                .is_ok_and(|m| m.is_file() && m.len() != 0)
+        {
+            return SOURCE_WAIT;
+        }
+        BATCH_WAIT
+    }
+
     fn add(&mut self, event: &Event, root: &Path, target: Target, extra: &[PathBuf]) -> bool {
         if matches!(event.kind, EventKind::Access(_)) {
             return false;
@@ -298,7 +319,7 @@ impl Events {
     pub fn stopping(&self) -> bool {
         interrupted()
     }
-    pub fn next(&self, waiting: bool) -> EventReason {
+    pub fn next(&self, waiting: bool, vm_root: Option<&Path>) -> EventReason {
         if self.stopping() {
             return EventReason::Stop;
         }
@@ -307,14 +328,19 @@ impl Events {
             .recv_timeout(Duration::from_millis(300))
             .is_ok();
         if changed {
-            {
-                let batch = self.pending.lock().unwrap_or_else(|e| e.into_inner());
-                if !batch.full && !batch.lock && batch.files.is_empty() {
-                    return EventReason::Idle;
+            // Re-evaluate the delay when another file joins the batch.
+            // Never hold the queue lock while waiting for a notification.
+            loop {
+                let delay = {
+                    let batch = self.pending.lock().unwrap_or_else(|e| e.into_inner());
+                    if !batch.full && !batch.lock && batch.files.is_empty() {
+                        return EventReason::Idle;
+                    }
+                    batch.quiet_period(vm_root)
+                };
+                if self.stopping() || self.notices.recv_timeout(delay).is_err() {
+                    break;
                 }
-            }
-            // A second batch that arrives while compiling will remain queued.
-            while !self.stopping() && self.notices.recv_timeout(Duration::from_millis(35)).is_ok() {
             }
         }
         if self.stopping() {
@@ -346,6 +372,32 @@ impl Events {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_one_populated_source_in_a_vm_preview_uses_the_short_wait() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        std::fs::create_dir(root.join("src")).unwrap();
+        let file = root.join("src/main.rs");
+        let mut batch = Pending::default();
+        let event = |path| Event::new(EventKind::Any).add_path(path);
+        let source = event(file.clone());
+        batch.add(&source, root, Target::Macos, &[]);
+        assert_eq!(batch.quiet_period(Some(root)), BATCH_WAIT);
+        std::fs::write(&file, "").unwrap();
+        assert_eq!(batch.quiet_period(Some(root)), BATCH_WAIT);
+        std::fs::write(&file, "fn main() {}").unwrap();
+        batch.add(&source, root, Target::Macos, &[]);
+        assert_eq!(batch.quiet_period(None), BATCH_WAIT);
+        assert_eq!(batch.quiet_period(Some(root)), SOURCE_WAIT);
+        for path in ["Cargo.lock", "assets/image.png", "src/other.rs"] {
+            let mut mixed = Pending::default();
+            mixed.add(&source, root, Target::Macos, &[]);
+            mixed.add(&event(root.join(path)), root, Target::Macos, &[]);
+            assert_eq!(mixed.quiet_period(Some(root)), BATCH_WAIT);
+        }
+    }
+
     #[test]
     fn batch_keeps_every_unique_source_and_defers_to_host_changes() {
         let root = Path::new("app");

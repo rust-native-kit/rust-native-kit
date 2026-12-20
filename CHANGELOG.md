@@ -63,6 +63,10 @@ release.
 
 ### Changed
 
+- In an active VM preview, `rnkit dev` waits 8 ms for more file events
+  when one nonempty Rust source changes. Batches containing multiple
+  sources, a manifest or a lockfile retain the 35 ms wait.
+
 - An automatic development restart can restore small, explicitly named
   `dev::state` values from the active screen. Pressing `R` still resets them.
 - In packages with `#[api]`, changes to helpers and types in other Rust

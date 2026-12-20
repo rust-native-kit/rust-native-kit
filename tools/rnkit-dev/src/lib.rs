@@ -296,7 +296,7 @@ impl Launch {
             host.poll();
             terminal::release_late();
             let event = match keys.as_ref().and_then(keys::Keys::next) {
-                None => events.next(deferred.is_some()),
+                None => events.next(deferred.is_some(), embedded.as_ref().map(|_| root)),
                 Some(keys::Key::Quit) => return Ok(()),
                 Some(keys::Key::Help) => {
                     println!("{}", keys::HELP);
