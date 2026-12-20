@@ -29,6 +29,11 @@ After building the CLI, run `python3 vm/check-dev.py` from the kit root. It crea
 
 Run `python3 vm/check-api.py` to check API and state changes in a temporary macOS window. It presses a button, edits its handler, then changes a shared helper, a host-only module and an `#[api]` function. The first edit keeps the process and both counters. Automatic rebuilds only restore the explicitly named counter. Each new screen also reads both clocks.
 
+Run `python3 vm/check-native-view.py` on macOS to exercise a real AppKit switch.
+The test inserts a sibling, changes the handler and presses both the old and
+new switches. It checks the retained session and the state of the control,
+then changes the factory version and checks the restart.
+
 ## Run the checks
 
 Run `rustup target add wasm32-unknown-unknown` once. From the kit root, run the following.

@@ -118,3 +118,16 @@ fn settings() -> impl View {
 A closure attached directly to an arbitrary kit control cannot be sent to the
 interpreter. The example applies its optional platform label marker only in
 native builds.
+
+## Keep editing state across a screen replacement
+
+Clone the `NativeProp` before moving it into the platform's `native` closure.
+Inside that closure, call `input.session(&document_id, || std::cell::Cell::new(1.0_f32))`
+to get a shared zoom value. Use a nonempty owner ID that distinguishes each
+document or screen instance. Put related values in a single struct.
+
+The host reuses one `Rc<T>` when the window, factory, version, instance key,
+owner and Rust type all match. A rejected screen leaves the current session
+alone. Keep platform objects and event handlers out of the session so the new
+control can attach its own. Removing the control or restarting the app ends
+the session. This mechanism does not persist data across an OTA restart.

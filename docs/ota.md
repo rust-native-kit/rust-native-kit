@@ -14,6 +14,13 @@ Updates are off until you turn them on. They are experimental, so try a full upd
 
 A function marked [`#[api]`](/guide/api-functions) belongs to the store build. An update can call the ones that the app has, and an app refuses an update that needs one it does not have or one that changed.
 
+An update can also change the layout, inputs and event handlers of a
+[registered platform view](/native/#hot-reload-for-a-platform-view).
+`rnkit ota pack` lists the required `#[native_view]` factories and their
+versions. Before showing the first screen, the app checks every imported
+factory, including those used on later screens. Adding or changing a native
+factory requires a new store build.
+
 Updates work on iOS, Android, macOS and Windows. A website needs none: publish it again.
 
 The app from the store runs as machine code. An updated app runs the new screens in an interpreter, which is slower for heavy computation. Put the same fix in your next store build.

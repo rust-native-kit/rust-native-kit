@@ -17,6 +17,23 @@ pub(super) struct Plan {
 }
 
 impl Plan {
+    /// Never share a handle with a candidate during preflight. Guest view
+    /// numbers can move when a sibling is inserted before a native view.
+    pub fn transfer_sessions(&self, active: &HashMap<u64, Instance>) {
+        if self.new.is_empty() || active.is_empty() {
+            return;
+        }
+        let previous: HashMap<_, _> = active
+            .values()
+            .filter(|old| !old.view.session.is_empty())
+            .map(|old| ((&old.factory, &old.key), &old.view.session))
+            .collect();
+        for new in self.new.values() {
+            if let Some(old) = previous.get(&(&new.factory, &new.key)) {
+                new.view.session.take_from(old);
+            }
+        }
+    }
     pub fn prepare(
         ops: &[Op],
         active: &HashMap<u64, Instance>,
@@ -128,6 +145,7 @@ mod tests {
             "toggle@1" => Some(|_, bytes| {
                 Ok(NativeView {
                     create: Hook::new("switch"),
+                    session: Default::default(),
                     initial: vec![Hook::new(toggle(bytes)?)],
                     change: Box::new(|bytes| {
                         let next = toggle(bytes)?;
@@ -181,6 +199,51 @@ mod tests {
             matches!(&ui.take()[..], [Command::Configure(_, value)] if value.get::<bool>() == Some(&true))
         );
         assert_eq!(controls.native(1), Some(original));
+    }
+
+    #[test]
+    fn session_follows_the_key_only_on_a_valid_replacement_in_the_same_window() {
+        use std::{cell::Cell, rc::Rc};
+        register();
+        let mut controls = Controls::default();
+        let mut ui = Commands::default();
+        let batch = |id, key| encode(vec![create(id, "toggle@1", key), set(id, 1)]);
+        controls.apply(&mut ui, &batch(1, "editor"), true).unwrap();
+        let value = controls.registered[&1]
+            .view
+            .session
+            .get("page/1", || Cell::new(3));
+        let pending = controls.prepare(&batch(5, "editor")).unwrap();
+        assert!(pending.views.new[&5].view.session.is_empty());
+        drop(pending);
+        let invalid = encode(vec![create(2, "toggle@1", "editor"), set(2, 3)]);
+        assert!(controls.prepare(&invalid).is_err());
+        value.set(19);
+        let next = controls.prepare(&batch(6, "editor")).unwrap();
+        controls.install(&mut ui, next);
+        let saved = controls.registered[&6]
+            .view
+            .session
+            .get("page/1", || Cell::new(0));
+        assert!(Rc::ptr_eq(&value, &saved));
+        assert_eq!(saved.get(), 19);
+
+        let mut second = Controls::default();
+        second
+            .apply(&mut Commands::default(), &batch(1, "editor"), true)
+            .unwrap();
+        assert!(second.registered[&1].view.session.is_empty());
+        let other = controls.registered[&6]
+            .view
+            .session
+            .get("page/2", || Cell::new(0));
+        assert!(!Rc::ptr_eq(&value, &other));
+        assert_eq!(other.get(), 0);
+        let weak = Rc::downgrade(&other);
+        drop(other);
+        controls.apply(&mut ui, &batch(7, "other"), true).unwrap();
+        assert!(controls.registered[&7].view.session.is_empty());
+        assert!(weak.upgrade().is_none());
     }
 
     #[test]

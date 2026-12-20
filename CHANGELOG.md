@@ -12,7 +12,8 @@ release.
 - `#[native_view]` registers a platform control with the app so its screen
   can hot reload. `NativeProp` supplies reactive values and `NativeEvent`
   returns UI events. OTA builds list the required factories and the host
-  checks them before the first render.
+  checks them before the first render. `NativeProp::session` lets a new
+  control reuse its document's editing state during hot reload.
 
 - `#[api]` marks a function that uses the network, a file, a database, a
   thread, or a library that uses them. An app with such code

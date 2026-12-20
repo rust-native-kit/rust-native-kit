@@ -9,12 +9,16 @@ use std::rc::Rc;
 pub struct NativeProp<T> {
     key: String,
     read: Rc<dyn Fn() -> T>,
+    #[cfg(not(rnkit_vm_guest))]
+    session: rnkit_platform::api::ViewSession,
 }
 impl<T> NativeProp<T> {
     pub fn new(key: impl Into<String>, read: impl Fn() -> T + 'static) -> Self {
         Self {
             key: key.into(),
             read: Rc::new(read),
+            #[cfg(not(rnkit_vm_guest))]
+            session: Default::default(),
         }
     }
     pub fn key(&self) -> &str {
@@ -22,6 +26,16 @@ impl<T> NativeProp<T> {
     }
     pub fn get(&self) -> T {
         (self.read)()
+    }
+
+    /// Inside the platform's `native` creation closure, obtain the object
+    /// that holds this screen's editing state. Give each document or screen
+    /// instance a distinct owner. A replacement can reuse one value for
+    /// the same window, factory, key, owner and Rust type. Keep UI objects
+    /// and event handlers outside it so the new control can attach afresh.
+    #[cfg(not(rnkit_vm_guest))]
+    pub fn session<S: 'static>(&self, owner: &str, make: impl FnOnce() -> S) -> Rc<S> {
+        self.session.get(owner, make)
     }
 }
 
@@ -59,7 +73,9 @@ pub fn build_view<T: rnkit_task::calls::Wire + Clone + 'static>(
     use std::cell::RefCell;
     let value = Rc::new(RefCell::new(decode::<T>(initial)?));
     let read = value.clone();
-    let view = make(NativeProp::new(key, move || read.borrow().clone()));
+    let prop = NativeProp::new(key, move || read.borrow().clone());
+    let session = prop.session.clone();
+    let view = make(prop);
     let Node::Native {
         create, attributes, ..
     } = view.into_node()
@@ -83,9 +99,13 @@ pub fn build_view<T: rnkit_task::calls::Wire + Clone + 'static>(
         }
     }
     let bindings = Rc::new(bindings);
+    if !session.is_empty() {
+        return Err("obtain the session inside the native creation closure".into());
+    }
     Ok(rnkit_platform::api::NativeView {
         create,
         initial,
+        session,
         change: Box::new(move |bytes| {
             let next = decode::<T>(bytes)?;
             let (value, bindings) = (value.clone(), bindings.clone());

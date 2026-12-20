@@ -52,6 +52,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_view_without_api_functions_still_tracks_platform_helpers() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::create_dir(root.join("src")).unwrap();
+        fs::write(
+            root.join("src/lib.rs"),
+            "mod target; #[native_view(version = 1)] fn toggle(on: NativeProp<bool>) -> Native { target::make(on) }",
+        )
+        .unwrap();
+        let helper = root.join("src/target.rs");
+        fs::write(&helper, "fn label() -> u8 { 1 }").unwrap();
+        let parts = Parts::read(root);
+        let saved = BTreeSet::from([PathBuf::from("src/target.rs")]);
+        assert_eq!(parts.changed(root, &saved, None), None);
+        fs::write(&helper, "fn label() -> u8 { 2 }").unwrap();
+        assert_eq!(
+            parts.changed(root, &saved, None),
+            Some("src/target.rs".into())
+        );
+    }
+
+    #[test]
     fn shared_code_invalidates_both_the_running_host_and_update_keys() {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path();

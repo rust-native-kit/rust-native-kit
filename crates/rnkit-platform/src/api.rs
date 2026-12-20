@@ -86,10 +86,47 @@ pub struct ViewValue(pub Vec<u8>);
 /// Decode a new value before touching any controls in this batch.
 pub type ApplyValue = Box<dyn FnOnce() -> Vec<(usize, rnkit_core::Hook)>>;
 pub type DecodeValue = Box<dyn Fn(&[u8]) -> Result<ApplyValue, String>>;
+
+type Resource = (String, rnkit_core::Hook);
+
+/// A single host-owned resource. Its identity never enters the byte stream.
+/// The factory and instance key are matched by the window's control table.
+#[derive(Clone, Default)]
+pub struct ViewSession(std::rc::Rc<std::cell::RefCell<Option<Resource>>>);
+
+impl ViewSession {
+    pub fn get<T: 'static>(&self, owner: &str, make: impl FnOnce() -> T) -> std::rc::Rc<T> {
+        assert!(
+            !owner.is_empty(),
+            "a native session needs a screen or document identifier"
+        );
+        if let Some((id, saved)) = &*self.0.borrow()
+            && id == owner
+            && let Some(value) = saved.shared::<T>()
+        {
+            return value;
+        }
+        let value = std::rc::Rc::new(make());
+        self.0.replace(Some((
+            owner.to_owned(),
+            rnkit_core::Hook::from_shared(value.clone()),
+        )));
+        value
+    }
+    pub fn is_empty(&self) -> bool {
+        self.0.borrow().is_none()
+    }
+    /// Transfer only after the entire replacement has passed validation.
+    pub fn take_from(&self, previous: &Self) {
+        self.0.replace(previous.0.take());
+    }
+}
+
 pub struct NativeView {
     pub create: rnkit_core::Hook,
     pub initial: Vec<rnkit_core::Hook>,
     pub change: DecodeValue,
+    pub session: ViewSession,
 }
 pub type Factory = fn(&ViewRequest, &[u8]) -> Result<NativeView, String>;
 type FindView = fn(&str) -> Option<Factory>;

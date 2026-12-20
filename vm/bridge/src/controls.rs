@@ -341,6 +341,7 @@ impl Controls {
             Vec::new()
         };
         if full {
+            views.transfer_sessions(&self.registered);
             self.clear(r);
             #[cfg(all(feature = "inspect", debug_assertions))]
             {

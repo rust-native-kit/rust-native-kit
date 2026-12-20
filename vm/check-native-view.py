@@ -12,14 +12,19 @@ import time
 
 KIT = Path(__file__).resolve().parents[1]
 COUNTER = KIT / "examples/counter"
-SOURCE = """use rust_native::prelude::*;
+SOURCE = """#![forbid(unsafe_code)]
+use rust_native::{dev, prelude::*};
 mod platform;
 
 #[cfg(target_os = "macos")]
 thread_local! {
+    static ATTACHMENTS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
     static SWITCHES: std::cell::RefCell<Vec<objc2::rc::Retained<objc2_app_kit::NSSwitch>>> =
         const { std::cell::RefCell::new(Vec::new()) };
 }
+
+#[api]
+fn attachments() -> u32 { ATTACHMENTS.get() }
 
 #[api]
 fn probe(action: u32) -> bool {
@@ -38,8 +43,9 @@ pub fn app() -> impl View {
     let on = dev::state("on", 1, || false);
     let count = dev::state("count", 1, || 0_u32);
     let read = state(|| false);
+    let mounts = state(|| 0u32);
     col! {
-        text(move || format!("A on={} count={} read={}", on.get(), count.get(), read.get())),
+        platform::mark(text(move || format!("A on={} count={} read={} mounts={}", on.get(), count.get(), read.get(), mounts.get()))),
         platform::toggle(
             NativeProp::new("power", move || on.get()),
             NativeEvent::new(move |next| {
@@ -48,11 +54,11 @@ pub fn app() -> impl View {
             }),
         ),
         button("Current").on_press(move || { probe(1); }),
-        button("Read").on_press(move || read.set(probe(0))),
+        button("Read").on_press(move || { read.set(probe(0)); mounts.set(attachments()); }),
         button("Reset").on_press(move || on.set(false)),
     }
 }
-""".replace("dev::state", "rust_native::dev::state")
+"""
 
 
 def project(app, cli):
@@ -72,9 +78,15 @@ unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
 """)
     # Keep old AppKit objects alive just for this test. Production code
     # releases them when their controls leave the screen.
-    platform = (COUNTER / "src/platform.rs").read_text().replace(
+    instrumented = (COUNTER / "src/platform.rs").read_text().replace(
+        "native(move |mtm| {", "let input = on.clone(); native(move |mtm| {")
+    platform = instrumented.replace(
         "let switch = NSSwitch::new(mtm);",
-        "let switch = NSSwitch::new(mtm); crate::SWITCHES.with_borrow_mut(|v| v.push(switch.clone()));")
+        """let switch = NSSwitch::new(mtm);
+            crate::SWITCHES.with_borrow_mut(|v| v.push(switch.clone()));
+            let counter = input.session("settings", || std::cell::Cell::new(0u32));
+            counter.set(counter.get() + 1);
+            crate::ATTACHMENTS.set(counter.get());""")
     (app / "src/platform.rs").write_text(platform)
     (app / "src/lib.rs").write_text(SOURCE)
 
@@ -121,6 +133,8 @@ def verify(app, cli):
         threading.Thread(target=read, daemon=True).start()
         pid = ready()
         expect("A on=false count=0 read=false")
+        press("Read")
+        expect("A on=false count=0 read=false mounts=1")
         press("Current")
         expect("A on=true count=1 read=false")
         # A sibling is inserted before the switch, so the guest IDs move.
@@ -131,7 +145,7 @@ def verify(app, cli):
         assert pid == updated
         expect("B on=true count=1 read=false")
         press("Read")
-        expect("B on=true count=1 read=true")
+        expect("B on=true count=1 read=true mounts=2")
         press("Previous")
         press("Reset")
         press("Read")
@@ -143,6 +157,8 @@ def verify(app, cli):
         rebuilt = ready()
         assert pid != rebuilt
         expect("B on=true count=11 read=false")
+        press("Read")
+        expect("B on=true count=11 read=true mounts=1")
     finally:
         if dev.poll() is None:
             dev.send_signal(signal.SIGINT)

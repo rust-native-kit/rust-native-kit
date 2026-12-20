@@ -202,4 +202,3 @@ functions.
 - An `#[api]` function runs on the UI thread, like a handler. Long work belongs in an `async fn` that awaits, or in [`compute`](/guide/background).
 - An `async fn` runs with the kit's Tokio runtime, so Tokio types work inside it.
 - A panic inside an `#[api]` function ends that call. The screen that called it stops, as it does for a panic of its own.
-- An app that forbids `unsafe_code` has to allow it for `#[api]` functions. The mark writes the few lines that connect the function, and Rust counts them as unsafe.
