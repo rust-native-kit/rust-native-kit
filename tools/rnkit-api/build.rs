@@ -121,7 +121,7 @@ fn exports(source: &str) -> Exports {
         (
             "rnkit-navigation",
             "rnkit-core",
-            &["PresentationSpec", "PresentationStyle"][..],
+            &["PresentationSpec", "PresentationStyle", "SheetHeight"][..],
         ),
     ] {
         for &name in names {

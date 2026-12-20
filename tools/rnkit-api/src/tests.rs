@@ -69,6 +69,9 @@ fn filters_platform_variants_and_reports_native_factories() {
         "component",
         "ViewId",
         "ScrollSpec",
+        "SheetHeight",
+        "DrawerMode",
+        "Drawer::on_open_change",
         "Edit",
     ] {
         assert_eq!(
