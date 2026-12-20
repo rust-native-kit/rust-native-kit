@@ -17,7 +17,8 @@ A function marked [`#[api]`](/guide/api-functions) belongs to the store build. A
 An update can also change the layout, inputs and event handlers of a
 [registered platform view](/native/#hot-reload-for-a-platform-view).
 `rnkit ota pack` lists the required `#[native_view]` factories and their
-versions. Before showing the first screen, the app checks every imported
+versions and can [check them against a store build](#check-a-store-build).
+Before showing the first screen, the app checks every imported
 factory, including those used on later screens. Adding or changing a native
 factory requires a new store build.
 
@@ -85,6 +86,52 @@ includes values 0 through 19. A rollout of zero pauses new downloads.
 Already staged or active versions remain in place. Publish the signed
 artifact before its index. Ship a higher code version to replace a bad
 release. Keep the signing seeds outside both the app and the feed.
+
+## Check a store build
+
+An OTA-enabled native release built with `rnkit build` writes a local
+record of the app's registered functions and platform views. For an iOS
+device build at code version 100, the file is
+`target/rnkit/ota/hosts/ios/100.json`. An iOS simulator build leaves this
+file alone. For Android, the record contains only registrations present
+in every configured ABI.
+
+**Archive the JSON with the binary you submit to the store.** Cleaning the
+project removes the local copy. Rebuilding the same target and code version
+can replace it. The file contains the public root key and full registration
+keys. Keep it in trusted build storage outside the feed.
+
+`rnkit ota pack` automatically looks for the record matching the target
+and bundled `code_version` in Cargo.toml. It checks the compiled update
+before reading the signing seed or creating the release directory.
+`rnkit ota verify` authenticates the supplied patch and checks its imports
+against the same record. The checks cover app ID, public root, platform,
+host API, code version, bridge and bytecode versions, and every imported
+`#[api]` and `#[native_view]` key. This includes shared Rust code covered by
+[the package key](/guide/api-functions#updates-over-the-air). The record
+may contain additional functions that the update never calls.
+
+To check archived releases in CI, pass `--store-build` to both commands.
+Explicit paths replace the automatic lookup. Repeat the option for every
+build that must accept the update. With the signing files from the
+[local example](#make-a-local-release-candidate), run
+
+```sh
+rnkit ota pack --target ios --code-version 101 \
+  --store-build releases/ios/99.json --store-build releases/ios/100.json \
+  --signer-seed-file "$SIGNER_FILE" --certificate certificate.json \
+  --expires "$expires" --out candidate
+rnkit ota verify --target ios --index candidate/latest.json \
+  --image candidate/patches/*.patch \
+  --store-build releases/ios/99.json --store-build releases/ios/100.json
+```
+
+A missing explicit file, unreadable record or incompatible build fails
+the command. If there is no automatic record and no explicit path, the CLI
+warns and continues with the existing signing and verification checks.
+This supports older SDKs and custom hosts. A successful signature check
+alone cannot confirm which native functions an installed app has.
+The app still checks the update on the device.
 
 ## Make a local release candidate
 

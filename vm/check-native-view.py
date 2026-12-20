@@ -476,6 +476,101 @@ def verify(app, cli, gpu=False, simulator=None, emulator=None, map_view=False):
                 dev.wait()
 
 
+def signing_keys(app, cli):
+    def key(name):
+        path = app.parent / name
+        path.touch(mode=0o600, exist_ok=False)
+        path.write_bytes(secrets.token_bytes(32))
+        public = subprocess.check_output([cli, "ota", "public", "--seed-file", path],
+                                         cwd=app, text=True).strip()
+        return path, public
+
+    root, public = key("root")
+    signer, signing_public = key("signer")
+    cert = app.parent / "cert.json"
+    app_id = "dev.example.native"
+    expires = str(int(time.time()) + 86400)
+    subprocess.run([cli, "ota", "authorize", "--app-id", app_id, "--root-seed-file", root, "--signer", signing_public,
+        "--epoch", "1", "--expires", expires, "--out", cert], cwd=app, check=True)
+    return app_id, public, signer, cert, expires
+
+
+def verify_store_build(app, cli, target):
+    app_id, public, signer, cert, expires = signing_keys(app, cli)
+    with (app / "Cargo.toml").open("a") as manifest:
+        if target == "ios":
+            manifest.write("""
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "UIAccessibilityIdentification", "UIControl", "UILabel", "UIResponder", "UISwitch", "UIView"
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+""")
+        manifest.write(f"""
+[package.metadata.rnkit.ota]
+app_id = "{app_id}"
+root = "{public}"
+host_api = 1
+code_version = 100
+[package.metadata.rnkit.ota.feeds]
+{target} = "https://example.org/updates"
+""")
+    source = app / "src/lib.rs"
+    shared = app / "src/shared.rs"
+    shared.write_text("pub fn amount() -> u32 { 7 }\n")
+    source.write_text(source.read_text().replace("#[screen]", """
+mod shared;
+#[api]
+fn amount() -> u32 { shared::amount() }
+#[api]
+fn unused() -> u32 { 8 }
+#[screen]""").replace("let on =", "let _ = amount(); let on ="))
+    subprocess.run([cli, "build", target], cwd=app, check=True)
+    record = app / "target/rnkit/ota/hosts" / target / "100.json"
+    saved = record.read_bytes()
+    info = json.loads(saved)
+    assert len(info["apis"]) == 2 and len(info["views"]) == 1
+    assert any(":unused#" in key for key in info["apis"])
+    assert ":toggle@1#" in info["views"][0]
+
+    def ota(*args, error=None):
+        result = subprocess.run([cli, "ota", *args], cwd=app, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        print(result.stdout, end="")
+        if error is not None:
+            assert result.returncode != 0 and error in result.stdout
+        else:
+            result.check_returncode()
+            assert f"Matched {target} store build 100." in result.stdout
+
+    def pack(version, error=None):
+        out = app.parent / version
+        # Incompatible candidates must fail before even reading the signing key.
+        key = signer if error is None else app.parent / "absent-key"
+        ota("pack", "--target", target, "--code-version", version, "--certificate", cert,
+            "--expires", expires, "--signer-seed-file", key, "--out", out, error=error)
+        assert out.exists() == (error is None)
+        return out
+
+    source.write_text(source.read_text().replace('"Store"', '"OTA"'))
+    out = pack("101")
+    image, = (out / "patches").glob("*.patch")
+    verify = ["verify", "--target", target, "--index", out / "latest.json", "--image", image]
+    ota(*verify)
+    # The second build lacks a factory. Verify the signed bytes against both.
+    other = app.parent / "older.json"
+    other.write_text(json.dumps(dict(info, code_version=99, views=[])))
+    ota(*verify, "--store-build", record, "--store-build", other, error="platform.rs:toggle@1")
+    shared.write_text("pub fn amount() -> u32 { 9 }\n")
+    pack("102", "lib.rs:amount")
+    shared.write_text("pub fn amount() -> u32 { 7 }\n")
+    view = app / "src/platform.rs"
+    view.write_text(view.read_text().replace("version = 1", "version = 2"))
+    pack("103", "platform.rs:toggle@2")
+    assert record.read_bytes() == saved
+    print("Store build checks passed.")
+
+
 def verify_ota(app, cli, gpu=False):
     # Compile the host once. Rebuilding it after changing the screens would
     # hide both accidental key changes and missing compatibility checks.
@@ -540,21 +635,7 @@ pub fn verify(view: impl View, health: &std::cell::Cell<Option<bool>>) {
     def ota(*args):
         subprocess.run([cli, "ota", *args], cwd=app, check=True)
 
-    def key(name):
-        path = app.parent / name
-        path.touch(mode=0o600, exist_ok=False)
-        path.write_bytes(secrets.token_bytes(32))
-        public = subprocess.check_output([cli, "ota", "public", "--seed-file", path],
-                                         cwd=app, text=True).strip()
-        return path, public
-
-    root, public = key("root")
-    signer, signing_public = key("signer")
-    cert = app.parent / "cert.json"
-    app_id = "dev.example.native"
-    expires = str(int(time.time()) + 86400)
-    ota("authorize", "--app-id", app_id, "--root-seed-file", root, "--signer", signing_public,
-        "--epoch", "1", "--expires", expires, "--out", cert)
+    app_id, public, signer, cert, expires = signing_keys(app, cli)
     common = ["--app-id", app_id, "--root", public, "--target", "macos", "--host-api", "1"]
 
     def check(version, expected):
@@ -634,6 +715,8 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path, nargs="?", default=KIT / "target/debug/rnkit")
     parser.add_argument("--ota", action="store_true", help="verify signed updates on a fixed macOS host")
     fixture = parser.add_mutually_exclusive_group()
+    fixture.add_argument("--store-build", nargs="?", const="macos", choices=["macos", "ios"],
+                         help="check OTA against a linked native release")
     fixture.add_argument("--gpu", action="store_true", help="read frames from Metal or an Android TextureView")
     fixture.add_argument("--map", action="store_true", help="test a macOS MKMapView")
     device = parser.add_mutually_exclusive_group()
@@ -642,6 +725,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if (args.simulator or args.emulator) and (not args.gpu or args.ota):
         parser.error("a mobile device requires --gpu without --ota")
+    if args.store_build and args.ota:
+        parser.error("run --store-build separately from --ota")
     if args.map and args.ota:
         parser.error("--map requires a live preview")
     if not args.emulator and sys.platform != "darwin":
@@ -656,8 +741,11 @@ if __name__ == "__main__":
             simulator_check(root, binary, args.simulator)
             sys.exit(0)
         app = root / "native-check"
-        project(app, binary, args.ota, args.gpu, map_view=args.map)
-        if args.ota:
+        project(app, binary, args.ota or bool(args.store_build), args.gpu,
+                target=args.store_build or "macos", map_view=args.map)
+        if args.store_build:
+            verify_store_build(app, binary, args.store_build)
+        elif args.ota:
             verify_ota(app, binary, args.gpu)
         else:
             verify(app, binary, args.gpu, map_view=args.map)

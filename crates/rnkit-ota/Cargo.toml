@@ -15,7 +15,8 @@ workspace = true
 
 [features]
 default = []
-sign = []
+catalog = []
+sign = ["catalog"]
 https = ["dep:ureq"]
 host = ["dep:rnkit-vm-embedded"]
 

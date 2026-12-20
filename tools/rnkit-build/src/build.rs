@@ -258,14 +258,20 @@ impl Build {
             project.emit(target, &build.generated)?;
         }
         let mut android_id = None;
+        let mut binaries = Vec::new();
         let (path, description) = match target {
-            Target::Macos => build.macos()?,
-            Target::Ios => build.ios()?,
-            Target::Windows => build.windows()?,
-            Target::Android => build.android(&mut android_id)?,
+            Target::Macos => build.macos(&mut binaries)?,
+            Target::Ios => build.ios(&mut binaries)?,
+            Target::Windows => build.windows(&mut binaries)?,
+            Target::Android => build.android(&mut android_id, &mut binaries)?,
             Target::Web => build.web()?,
         };
         ensure!(path.exists(), "missing build artifact {}", path.display());
+        if (target != Target::Ios || self.ios_device)
+            && let Some(config) = build.ota()
+        {
+            crate::ota::record(&build.root, target, config, &binaries)?;
+        }
         Ok(Artifact {
             path,
             description,
@@ -409,14 +415,18 @@ impl HostBuild<'_> {
         cmd
     }
 
+    fn ota(&self) -> Option<&rnkit_ota::Config> {
+        self.project.config.ota.as_ref().filter(|ota| {
+            self.options.release
+                && self.live.is_none()
+                && ota.feeds.contains_key(self.target.name())
+        })
+    }
+
     fn enable_live(&self, cmd: &mut Command) {
         // Only a configured release host opts into the update interpreter.
         cmd.env_remove("RNKIT_OTA_CONFIG");
-        if self.options.release
-            && self.live.is_none()
-            && let Some(ota) = &self.project.config.ota
-            && ota.feeds.contains_key(self.target.name())
-        {
+        if let Some(ota) = self.ota() {
             cmd.args(["--features", "rust-native-kit/ota"]).env(
                 "RNKIT_OTA_CONFIG",
                 serde_json::to_string(ota).expect("validated update metadata"),
@@ -578,7 +588,7 @@ impl HostBuild<'_> {
         Ok((built.host()?, plan))
     }
 
-    fn windows(&self) -> Result<(PathBuf, &'static str)> {
+    fn windows(&self, binaries: &mut Vec<PathBuf>) -> Result<(PathBuf, &'static str)> {
         if self.options.windows_msix {
             crate::msix::stage(self.project, &self.host, &self.generated)?;
         }
@@ -587,6 +597,7 @@ impl HostBuild<'_> {
         self.fonts(&images);
         images.stage(&self.generated.join("assets"))?;
         let (library, _) = self.compile(&graph, None, Some("dll"))?;
+        binaries.push(library.clone());
         let kit = graph.stage_sdk(self.target, &self.generated)?;
         let dir = self.out.join("app");
         step("Building the Windows app with .NET");
@@ -689,7 +700,7 @@ impl HostBuild<'_> {
         Ok((site, "web, serve the directory over HTTP"))
     }
 
-    fn macos(&self) -> Result<(PathBuf, &'static str)> {
+    fn macos(&self, binaries: &mut Vec<PathBuf>) -> Result<(PathBuf, &'static str)> {
         let graph = self.graph()?;
         let images = graph.images(&self.project.images)?;
         self.fonts(&images);
@@ -729,10 +740,11 @@ impl HostBuild<'_> {
                 .arg(self.generated.join("App.entitlements"));
         }
         run(sign.arg(&bundle))?;
+        binaries.push(exe);
         Ok((bundle, "macOS, ad hoc signed"))
     }
 
-    fn ios(&self) -> Result<(PathBuf, &'static str)> {
+    fn ios(&self, binaries: &mut Vec<PathBuf>) -> Result<(PathBuf, &'static str)> {
         let (triple, sdk, dest, description) = if self.options.ios_device {
             (
                 "aarch64-apple-ios",
@@ -785,7 +797,17 @@ impl HostBuild<'_> {
         if !self.project.config.ios.entitlements.is_empty() {
             cmd.arg(format!("CODE_SIGN_ENTITLEMENTS={}", entitlements.display()));
         }
-        for (key, value) in &self.project.config.ios.settings {
+        let mut settings = self.project.config.ios.settings.clone();
+        if self.ota().is_some() || self.live.is_some_and(|stamp| stamp.starts_with("vm-")) {
+            // Xcode normally extracts only referenced archive members. An
+            // API or view registered by a constructor can live in its own
+            // object, even when the bundled screens use that function.
+            let flags = settings
+                .entry("OTHER_LDFLAGS".into())
+                .or_insert_with(|| "$(inherited)".into());
+            flags.insert_str(0, r#"-Xlinker -force_load -Xlinker "$(RNKIT_STATIC_LIB)" "#);
+        }
+        for (key, value) in settings {
             cmd.arg(format!("{key}={value}"));
         }
         if let Some(tablet) = self.project.config.ios.supports_tablet {
@@ -807,13 +829,27 @@ impl HostBuild<'_> {
         }
         run(cmd.arg("build"))?;
         let app = products.join("App.app");
+        // Only the final Xcode link decides which symbols from the Rust
+        // static archive make it into the application.
+        if self.ota().is_some() && self.options.ios_device {
+            let info = Command::new("/usr/libexec/PlistBuddy")
+                .args(["-c", "Print :CFBundleExecutable"])
+                .arg(app.join("Info.plist"))
+                .output()?;
+            ensure!(info.status.success(), "cannot locate the iOS executable");
+            binaries.push(app.join(std::str::from_utf8(&info.stdout)?.trim()));
+        }
         images.stage(&app)?;
         // Whoever signs the app next finds its capabilities beside it.
         fs::copy(&entitlements, app.with_extension("entitlements"))?;
         Ok((app, description))
     }
 
-    fn android(&mut self, android_id: &mut Option<String>) -> Result<(PathBuf, &'static str)> {
+    fn android(
+        &mut self,
+        android_id: &mut Option<String>,
+        binaries: &mut Vec<PathBuf>,
+    ) -> Result<(PathBuf, &'static str)> {
         let ndk = android_ndk()?;
         let android = &self.project.config.android;
         let abis = android.abis();
@@ -851,7 +887,9 @@ impl HostBuild<'_> {
         for (abi, library) in libraries {
             let libs = dir.join(abi.name());
             fs::create_dir_all(&libs)?;
-            fs::copy(library, libs.join("librnkit_host_android.so"))?;
+            let binary = libs.join("librnkit_host_android.so");
+            fs::copy(library, &binary)?;
+            binaries.push(binary);
         }
         // Remove only outputs owned by the kit. Otherwise switching back to
         // the host's default configuration can resurrect a previous build.

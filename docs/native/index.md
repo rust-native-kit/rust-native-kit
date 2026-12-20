@@ -142,7 +142,8 @@ fn settings() -> impl View {
   Changing the factory rebuilds the app. Raise the version when the meaning
   of the inputs changes.
   An OTA update needs the matching factory in the installed app, even for a
-  screen reached later.
+  screen reached later. Save the [store build record](/ota#check-a-store-build)
+  to check factory versions and implementation keys before signing.
 
 A closure attached directly to an arbitrary kit control cannot be sent to the
 interpreter. The example applies its optional platform label marker only in

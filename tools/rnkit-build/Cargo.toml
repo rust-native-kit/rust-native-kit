@@ -14,7 +14,7 @@ categories = ["development-tools"]
 workspace = true
 
 [dependencies]
-rnkit-ota.workspace = true
+rnkit-ota = { workspace = true, features = ["catalog"] }
 rnkit-asset.workspace = true
 rnkit-layout = { workspace = true, features = ["serde"] }
 anyhow = "1"

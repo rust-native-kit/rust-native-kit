@@ -2,6 +2,11 @@
 //! running screen. Every launch authenticates the exact bytes it will execute.
 #[cfg(feature = "automatic")]
 pub mod automatic;
+pub mod catalog;
+#[cfg(any(test, feature = "catalog"))]
+mod store_build;
+#[cfg(any(test, feature = "catalog"))]
+pub use store_build::StoreBuild;
 mod config;
 pub use config::Config;
 mod store;
@@ -152,10 +157,9 @@ impl Host {
     }
 }
 impl Index {
-    fn authenticate(&self, image: &[u8]) -> Result<()> {
+    fn authenticate(&self, image: &[u8]) -> Result<Module> {
         self.authenticate_bytes(image)?;
-        Module::load(image).map_err(anyhow::Error::msg)?;
-        Ok(())
+        Module::load(image).map_err(anyhow::Error::msg)
     }
     fn authenticate_bytes(&self, image: &[u8]) -> Result<()> {
         let r = &self.release;

@@ -3,7 +3,7 @@
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Subcommand};
 use rnkit_build::Target;
-use rnkit_ota::{Host, sign};
+use rnkit_ota::{Host, StoreBuild, sign};
 use std::{
     fs,
     io::Write,
@@ -26,16 +26,53 @@ struct Identity {
     /// Pinned offline root public key in hex.
     #[arg(long)]
     root: Option<String>,
+    /// Check a saved native release record. Repeat for multiple supported builds.
+    #[arg(long, value_name = "JSON")]
+    store_build: Vec<PathBuf>,
 }
 impl Identity {
-    fn host(&self, manifest: &Path, installed: Option<u64>) -> Result<Host> {
+    fn builds(&self, manifest: &Path, host: &Host) -> Result<Vec<StoreBuild>> {
+        let mut paths = self.store_build.clone();
+        if paths.is_empty() && host.code_version > 0 {
+            let manifest = manifest.canonicalize()?;
+            let root = manifest.parent().context("missing app directory")?;
+            let path = rnkit_build::ota_store_path(root, self.target, host.code_version);
+            if path.try_exists()? {
+                paths.push(path);
+            }
+        }
+        if paths.is_empty() {
+            eprintln!(
+                "Warning: no OTA store build record. Native API and view compatibility is unchecked. Pass --store-build <JSON> to check a release."
+            );
+        }
+        paths
+            .iter()
+            .map(|path| {
+                let read = || -> Result<StoreBuild> {
+                    let build: StoreBuild = serde_json::from_reader(fs::File::open(path)?)?;
+                    build.check_identity(host)?;
+                    if self.store_build.is_empty() {
+                        ensure!(
+                            build.code_version() == host.code_version,
+                            "wrong bundled code version"
+                        );
+                    }
+                    Ok(build)
+                };
+                read().with_context(|| format!("checking OTA store build {}", path.display()))
+            })
+            .collect()
+    }
+
+    fn host(&self, manifest: &Path) -> Result<Host> {
         let project = if manifest.is_file() && rnkit_build::Project::is_app(manifest)? {
             Some(rnkit_build::Project::read(&manifest.canonicalize()?)?)
         } else {
             None
         };
         if let Some(config) = project.as_ref().and_then(|app| app.config().ota.as_ref()) {
-            let mut host = config.host(self.target.name())?;
+            let host = config.host(self.target.name())?;
             ensure!(
                 self.app_id.as_ref().is_none_or(|id| id == &host.app_id)
                     && self
@@ -45,15 +82,12 @@ impl Identity {
                     && self.host_api.is_none_or(|v| v == host.host_api),
                 "OTA identity conflicts with package.metadata.rnkit.ota"
             );
-            if let Some(v) = installed {
-                host.code_version = v;
-            }
             return Ok(host);
         }
         Ok(Host {
             app_id: self.app_id.clone().context("set ota.app_id or --app-id")?,
             target: self.target.name().into(),
-            code_version: installed.unwrap_or(0),
+            code_version: 0,
             host_api: self.host_api.context("set ota.host_api or --host-api")?,
             root: public(self.root.as_deref().context("set ota.root or --root")?)?,
         })
@@ -178,7 +212,8 @@ impl Options {
                 features,
             } => {
                 ensure!(!out.exists(), "choose a new release directory");
-                let host = identity.host(manifest, None)?;
+                let host = identity.host(manifest)?;
+                let builds = identity.builds(manifest, &host)?;
                 ensure!(
                     code_version > host.code_version,
                     "patch must be newer than the bundled code_version"
@@ -187,6 +222,14 @@ impl Options {
                 rnkit_build::Project::read(&manifest.canonicalize()?)?.check(identity.target)?;
                 let update = rnkit_dev::release_image(manifest, &features)?;
                 let image = update.image;
+                for build in &builds {
+                    build.check_candidate(&host, code_version, update.bridge, &image)?;
+                    println!(
+                        "Matched {} store build {}.",
+                        host.target,
+                        build.code_version()
+                    );
+                }
                 let package = sign::Package {
                     code_version,
                     host_api: host.host_api,
@@ -230,12 +273,29 @@ impl Options {
                         && fs::metadata(&image)?.len() <= rnkit_ota::MAX_PATCH as u64,
                     "oversized update"
                 );
-                let host = identity.host(manifest, installed)?;
+                let mut host = identity.host(manifest)?;
+                let builds = identity.builds(manifest, &host)?;
+                if let Some(installed) = installed {
+                    host.code_version = installed;
+                }
                 ensure!(
-                    installed.is_some() || host.code_version > 0,
+                    installed.is_some() || host.code_version > 0 || !builds.is_empty(),
                     "set ota.code_version or pass --installed to verify an update"
                 );
-                let version = host.verify(&fs::read(index)?, &fs::read(image)?)?;
+                let (index, image) = (fs::read(index)?, fs::read(image)?);
+                let mut checked = None;
+                for build in &builds {
+                    checked = Some(build.verify(&host, &index, &image)?);
+                    println!(
+                        "Matched {} store build {}.",
+                        host.target,
+                        build.code_version()
+                    );
+                }
+                let version = match checked {
+                    Some(version) => version,
+                    None => host.verify(&index, &image)?,
+                };
                 println!("Verified code version {version}");
             }
         }
@@ -277,26 +337,36 @@ ios = "https://example.org/updates"
             target: Target::Ios,
             app_id: None,
             host_api: None,
+            store_build: Vec::new(),
             root: None,
         };
-        let host = id.host(&manifest, None)?;
+        let host = id.host(&manifest)?;
         assert_eq!(host.code_version, 12);
         assert_eq!(host.host_api, 2);
         assert_eq!(host.app_id, "dev.fixture");
         assert_eq!(host.root, sign::public([7; 32])?);
-        assert_eq!(id.host(&manifest, Some(15))?.code_version, 15);
+        // When a record exists, it must be usable. A lookup failure must
+        // never silently turn a requested check into signature-only mode.
+        assert!(id.builds(&manifest, &host)?.is_empty());
+        let record = rnkit_build::ota_store_path(tmp.path(), id.target, 12);
+        fs::create_dir_all(record.parent().unwrap())?;
+        fs::write(&record, b"{}")?;
+        assert!(id.builds(&manifest, &host).is_err());
+        id.store_build.push(tmp.path().join("missing.json"));
+        assert!(id.builds(&manifest, &host).is_err());
+        id.store_build.clear();
         id.app_id = Some("dev.other".into());
-        assert!(id.host(&manifest, None).is_err());
+        assert!(id.host(&manifest).is_err());
         id.app_id = Some(host.app_id);
         id.host_api = Some(1);
-        assert!(id.host(&manifest, None).is_err());
+        assert!(id.host(&manifest).is_err());
         id.host_api = Some(2);
         id.root = Some(hex::encode(sign::public([8; 32])?));
-        assert!(id.host(&manifest, None).is_err());
+        assert!(id.host(&manifest).is_err());
         id.root = Some(root.to_uppercase());
-        assert!(id.host(&manifest, None).is_ok());
+        assert!(id.host(&manifest).is_ok());
         id.target = Target::Windows;
-        assert!(id.host(&manifest, None).is_err());
+        assert!(id.host(&manifest).is_err());
         Ok(())
     }
 }

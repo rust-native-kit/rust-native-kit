@@ -9,6 +9,11 @@ release.
 
 ### Added
 
+- OTA-enabled native releases save a local record of their linked
+  `#[api]` functions and `#[native_view]` factories. `rnkit ota pack` and
+  `rnkit ota verify` check matching records automatically. Use
+  `--store-build <JSON>` to check one or more archived releases.
+
 - On macOS, iOS and Android, hot reload can keep an unchanged
   `#[native_view]` alive when a sibling changes. The host checks the
   factory, key, arguments, value and layout. Views with screen callbacks
@@ -110,6 +115,10 @@ release.
   as an example: `examples/rating`.
 
 ### Fixed
+
+- On iOS, the final Xcode link could leave API and native view
+  registrations in the Rust archive. OTA releases and VM previews now
+  load those registrations even when no bundled screen calls them.
 
 - If an input finishes a gesture and releases a waiting hot reload,
   `rnkit press`, `rnkit type` and `rnkit set` can read the replacement

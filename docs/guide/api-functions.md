@@ -190,7 +190,11 @@ files outside `src/`. Press `R` after changing those.
 
 An update changes screens. It cannot change an `#[api]` function, because that is machine code of the app in the store.
 
-`rnkit ota pack` lists the `#[api]` functions that the update calls. An app takes the update only if it was built with each of them as they are in your source now. Otherwise it keeps what it has and writes `api functions changed` with the name of the function to its log.
+`rnkit ota pack` lists the `#[api]` functions that the update calls. With
+a [store build record](/ota#check-a-store-build), it also compares their
+full keys before signing. The app checks again before showing the update.
+If a function is missing or changed, the app keeps the previous screen
+and logs `api functions changed` with the name of the function.
 
 Each function's key includes the same shared code checked by `rnkit dev`.
 Ship a new store build when that code changes. Apps built with the older

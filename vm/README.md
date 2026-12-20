@@ -104,6 +104,15 @@ pad and must fail before mounting. The host is built once. Each update
 starts a new process, so the check makes no assumption about surviving
 editor state across an OTA restart. Both updates stay on this Mac.
 
+Run `python3 vm/check-native-view.py --store-build` on macOS to build
+an OTA-enabled release and check its linked registry. Add `ios` after
+`--store-build` to check the executable in an unsigned iOS device bundle.
+The test requires both the unused API and the factory to survive the
+final link. It signs a screen edit, checks it against two release records,
+then changes a shared helper and a view version. Each incompatible edit
+must fail before the CLI reads the signing seed or writes a candidate.
+All files stay local.
+
 ## Measure a save in a macOS window
 
 In a graphical session, run `cargo build --release --locked -p rnkit` and

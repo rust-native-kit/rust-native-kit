@@ -250,6 +250,33 @@ macro_rules! __api_item {
     (app { $($app:tt)* } screen { $($screen:tt)* }) => { $($screen)* };
 }
 
+/// Give the build tool the exact keys used by this target, including
+/// registered functions that the bundled screens never call.
+#[cfg(all(feature = "ota", not(target_family = "wasm")))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __rnkit_registered_key {
+    ($key:expr, $run:expr) => {{
+        static RECORD: $crate::__private::api::Record<{ $key.len() }> =
+            $crate::__private::api::Record::new(
+                match $run {
+                    $crate::__private::api::Run::View(_) => b'V',
+                    _ => b'A',
+                },
+                $key,
+            );
+        RECORD.text()
+    }};
+}
+#[cfg(any(not(feature = "ota"), target_family = "wasm"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __rnkit_registered_key {
+    ($key:expr, $run:expr) => {
+        $key
+    };
+}
+
 /// A build that carries the interpreter lists its `#[api]` functions as the
 /// program loads, the way a linker runs the constructors of C++. Every other
 /// build has nothing to list.
@@ -260,8 +287,12 @@ macro_rules! __api_register {
     ($key:expr, $run:expr) => {
         #[allow(non_upper_case_globals)]
         const _: () = {
+            const RUN: $crate::__private::api::Run = $run;
             static FUNCTION: $crate::__private::api::Function =
-                $crate::__private::api::Function::new($key, $run);
+                $crate::__private::api::Function::new(
+                    $crate::__rnkit_registered_key!($key, RUN),
+                    RUN,
+                );
             extern "C" fn __rnkit_native() {
                 $crate::__private::api::add(&FUNCTION)
             }
@@ -297,6 +328,8 @@ pub mod __private {
         pub use crate::native_view::build_view;
         #[cfg(rnkit_vm_guest)]
         pub use crate::native_view::request_view;
+        #[cfg(all(feature = "ota", not(target_family = "wasm")))]
+        pub use rnkit_ota::catalog::Record;
         #[cfg(rnkit_vm_guest)]
         pub use rnkit_task::calls::guest::{later, now};
         #[cfg(not(rnkit_vm_guest))]
@@ -313,12 +346,18 @@ pub mod __private {
         rnkit_task::calls::serve();
         #[cfg(all(feature = "ota", not(target_family = "wasm")))]
         if build.is_none() && option_env!("RNKIT_OTA_CONFIG").is_some() {
+            const CONFIG: &str = match option_env!("RNKIT_OTA_CONFIG") {
+                Some(text) => text,
+                None => "",
+            };
+            static BUNDLED: rnkit_ota::catalog::Record<{ CONFIG.len() }> =
+                rnkit_ota::catalog::Record::new(b'H', CONFIG);
             rnkit_runtime::preview::prepare_on_mount(|| {
                 #[cfg(target_os = "android")]
                 let dir = rnkit_android::ota_directory();
                 #[cfg(not(target_os = "android"))]
                 let dir = rnkit_ota::automatic::data_directory();
-                rnkit_ota::automatic::prepare(option_env!("RNKIT_OTA_CONFIG")?, dir?)
+                rnkit_ota::automatic::prepare(BUNDLED.text(), dir?)
             });
         }
         #[cfg(all(feature = "live", debug_assertions))]

@@ -21,6 +21,8 @@ mod icons;
 mod images;
 mod locks;
 mod msix;
+mod ota;
+pub use ota::ota_store_path;
 mod permissions;
 pub use permissions::{Named, Permission, Table};
 mod release_flags;
