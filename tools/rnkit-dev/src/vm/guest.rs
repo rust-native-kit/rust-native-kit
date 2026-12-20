@@ -1,22 +1,10 @@
-//! This cdylib links the application's library, including its actual app() entry.
-#![cfg_attr(
-    feature = "output",
-    allow(internal_features),
-    feature(internal_output_capture)
-)]
 use rust_native::{
-    __private::vm_app::{self as guest, Node, Output},
+    __private::vm_app::{self as guest, Node},
     View,
 };
 
 fn root() -> Node {
     app::app().into_node()
-}
-fn capture(output: Output) {
-    #[cfg(feature = "output")]
-    std::io::set_output_capture(Some(output));
-    #[cfg(not(feature = "output"))]
-    let _ = output;
 }
 
 #[unsafe(no_mangle)]

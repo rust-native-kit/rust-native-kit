@@ -146,6 +146,23 @@ pub fn reader() -> impl View {
         source.write_text(collection)
         assert f"pid {pid})" in wait_for("VM ready #11")
         capture("collection")
+        # Exercise both reasons to use the original compiler calls: an
+        # inner attribute and a valid app that shadows the generated module.
+        # A subsequent ordinary edit must still work in the same process.
+        library = app / "src/lib.rs"
+        for generation, header in enumerate((
+                "#![forbid(unsafe_code)]", "mod __rnkit_entry {}", ""), 12):
+            label = f"Generation {generation}"
+            library.write_text(f"""{header}
+use rust_native::prelude::*;
+pub fn app() -> impl View {{
+    button("{label}").on_press(|| println!("Pressed generation {generation}"))
+}}
+""")
+            assert f"pid {pid})" in wait_for(f"VM ready #{generation}")
+            subprocess.run([cli, "press", label, "--target", "macos"], cwd=app, check=True)
+            if list((app / "target/rnkit/vm").glob("session-*/librnkit_vm_guest.rlib")):
+                wait_for(f"Pressed generation {generation}")
         assert (app / "Cargo.toml").read_bytes() == manifest
         assert (app / "Cargo.lock").read_bytes() == lock
     finally:

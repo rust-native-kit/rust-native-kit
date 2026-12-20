@@ -1,6 +1,6 @@
-//! Repeat the two compiler calls of a reload without asking Cargo which of
-//! the other packages changed. Cargo makes the calls first. This command
-//! stands in front of rustc and writes them down.
+//! Cargo makes the first build through this command, which records the app
+//! and wrapper compiler calls. On a save, compile both as a single cdylib
+//! when possible, otherwise replay the original calls.
 //!
 //! Only edits below `src/` come here. Everything else, and every surprise,
 //! goes back through Cargo.
@@ -18,7 +18,7 @@ use std::{
 
 const FOLDER: &str = "RNKIT_RECORD_FOLDER";
 const APP: &str = "RNKIT_RECORD_APP";
-const KEY: &str = "RNKIT_RECORD_KEY";
+const SETTINGS: &str = "RNKIT_RECORD_SETTINGS";
 const NEXT: &str = "RNKIT_RECORD_WRAPPER";
 
 #[derive(Serialize, Deserialize)]
@@ -84,7 +84,7 @@ pub fn intercept() -> Option<ExitCode> {
         }
         None => Command::new(program),
     };
-    for name in [FOLDER, APP, KEY, NEXT, "RUSTC_WRAPPER"] {
+    for name in [FOLDER, APP, SETTINGS, NEXT, "RUSTC_WRAPPER"] {
         command.env_remove(name);
     }
     Some(match command.args(rest).status() {
@@ -94,6 +94,23 @@ pub fn intercept() -> Option<ExitCode> {
             ExitCode::FAILURE
         }
     })
+}
+
+/// Cargo can create the first lockfile between starting the build and
+/// invoking rustc. Record the lock actually in effect at that invocation.
+fn resolved_key(cache: &Path, settings: &str) -> Option<String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let wrapper = cache.join("wrapper");
+    // Cargo adds the wrapper to its lockfile. Prefer the app's original.
+    let original = wrapper.join("application.lock");
+    let lock = if original.is_file() {
+        original
+    } else {
+        wrapper.join("Cargo.lock")
+    };
+    let mut hash = DefaultHasher::new();
+    fs::read(lock).ok()?.hash(&mut hash);
+    Some(format!("{settings}-{:016x}", hash.finish()))
 }
 
 fn record(folder: &Path, program: Option<&str>, args: &[OsString]) -> Option<()> {
@@ -118,7 +135,7 @@ fn record(folder: &Path, program: Option<&str>, args: &[OsString]) -> Option<()>
         return None;
     }
     let call = Call {
-        key: std::env::var(KEY).ok()?,
+        key: resolved_key(folder.parent()?, &std::env::var(SETTINGS).ok()?)?,
         program: program?.to_owned(),
         args,
         folder: std::env::current_dir().ok()?,
@@ -167,13 +184,18 @@ pub(super) enum Outcome {
 
 pub(super) struct Direct {
     folder: PathBuf,
-    key: String,
+    settings: String,
+    key: Option<String>,
 }
 impl Direct {
-    pub fn new(cache: &Path, key: String) -> Result<Self> {
+    pub fn new(cache: &Path, settings: String) -> Result<Self> {
         let folder = cache.join("calls");
         fs::create_dir_all(&folder)?;
-        Ok(Self { folder, key })
+        Ok(Self {
+            folder,
+            key: resolved_key(cache, &settings),
+            settings,
+        })
     }
     fn file(&self, name: &str) -> PathBuf {
         self.folder.join(name)
@@ -181,7 +203,7 @@ impl Direct {
     fn call(&self, role: &str) -> Option<Call> {
         let call: Call =
             serde_json::from_slice(&fs::read(self.file(&format!("{role}.json"))).ok()?).ok()?;
-        (call.key == self.key).then_some(call)
+        (call.key == *self.key.as_ref()?).then_some(call)
     }
 
     /// Let Cargo call rustc through this program.
@@ -203,7 +225,7 @@ impl Direct {
             .env("RUSTC_WRAPPER", std::env::current_exe()?)
             .env(FOLDER, &self.folder)
             .env(APP, root)
-            .env(KEY, &self.key);
+            .env(SETTINGS, &self.settings);
         Ok(())
     }
 
@@ -228,12 +250,10 @@ impl Direct {
     }
 
     fn inputs(&self, root: &Path) -> Option<Last> {
+        let key = self.key.clone()?;
         let mut found = Inputs::new();
         inputs(&root.join("src"), &mut found).ok()?;
-        Some(Last {
-            key: self.key.clone(),
-            inputs: found,
-        })
+        Some(Last { key, inputs: found })
     }
     /// Remember which sources the current output came from.
     pub fn built(&self, root: &Path, before: Option<Last>) {
@@ -250,7 +270,7 @@ impl Direct {
 
     /// `library` is the file that Cargo reported for the app. A different
     /// name means that the written call belongs to other settings.
-    pub fn build(&self, root: &Path, library: Option<&str>) -> Result<Outcome> {
+    pub fn build(&self, root: &Path, library: Option<&str>, session: &Path) -> Result<Outcome> {
         let (Some(app), Some(guest)) = (self.call("app"), self.call("guest")) else {
             return Ok(Outcome::Unsure);
         };
@@ -271,14 +291,91 @@ impl Direct {
         }
         let _ = fs::remove_file(self.file("last.json"));
         fs::write(self.file("direct"), "")?;
+        // Keep the same output and dep-info paths as the two original
+        // commands. A failed optimization must never diagnose generated code
+        // to the user or hide an error in the app.
+        if let Some(combined) = app.combined(root, session, &output)
+            && matches!(run(&combined, true), Ok(Outcome::Built(_)))
+            && output.is_file()
+        {
+            self.built(root, before);
+            return Ok(Outcome::Built(output));
+        }
         for call in [app, guest] {
-            match run(&call)? {
+            match run(&call, false)? {
                 Outcome::Built(_) => {}
                 other => return Ok(other),
             }
         }
         self.built(root, before);
         Ok(Outcome::Built(output))
+    }
+}
+
+impl Call {
+    /// Use the app's crate identity and all Cargo-resolved features. Linking
+    /// needs the libraries behind Cargo's metadata-only externs. Restrict the
+    /// shortcut to the usual library root and known argument shapes.
+    fn combined(&self, root: &Path, session: &Path, output: &Path) -> Option<Self> {
+        let input = root.join("src/lib.rs");
+        let source = session.join("src/combined.rs");
+        let capture = session.join("librnkit_vm_guest.rlib");
+        if !source.is_file()
+            || !capture.is_file()
+            || value(&self.args, "--crate-type")? != "lib"
+            || value(&self.args, "--target")? != super::TARGET
+            || value(&self.args, "--crate-name")? == super::GUEST
+            || output.to_str()?.contains(',')
+        {
+            return None;
+        }
+        // Inner attributes and inner doc comments must stay at a crate root.
+        let text = fs::read_to_string(&input).ok()?;
+        if text.contains("#!") || text.contains("//!") {
+            return None;
+        }
+        let mut args = self.args.clone();
+        let input = input.to_str()?;
+        let pos = args.iter().position(|arg| arg == input)?;
+        args[pos] = source.to_str()?.to_owned();
+        let kind = args.iter().position(|a| a == "--crate-type")?;
+        args[kind + 1] = "cdylib".into();
+        let emit = args
+            .iter()
+            .position(|a| a == "--emit=dep-info,metadata,link")?;
+        args[emit] = format!("--emit=dep-info,link={}", output.to_str()?);
+        let mut kit = false;
+        for i in 1..args.len() {
+            if args[i - 1] != "--extern" {
+                continue;
+            }
+            let (name, path) = args[i].split_once('=')?;
+            kit |= name == "rust_native";
+            if name == super::GUEST {
+                return None;
+            }
+            if let Some(base) = path.strip_suffix(".rmeta") {
+                let lib = format!("{base}.rlib");
+                if !Path::new(&lib).is_file() {
+                    return None;
+                }
+                args[i] = format!("{name}={lib}");
+            }
+        }
+        if !kit {
+            return None;
+        }
+        args.extend([
+            "--extern".into(),
+            format!("{}={}", super::GUEST, capture.to_str()?),
+        ]);
+        Some(Self {
+            key: self.key.clone(),
+            program: self.program.clone(),
+            args,
+            folder: self.folder.clone(),
+            env: self.env.clone(),
+        })
     }
 }
 
@@ -336,7 +433,7 @@ const OUTDATED: [&str; 8] = [
     "E0460", "E0461", "E0462", "E0463", "E0464", "E0514", "E0519", "E0786",
 ];
 
-fn run(call: &Call) -> Result<Outcome> {
+fn run(call: &Call, combined: bool) -> Result<Outcome> {
     let started = std::time::Instant::now();
     // Cargo asks for colored messages and removes the color itself.
     let color = std::io::stderr().is_terminal();
@@ -389,12 +486,19 @@ fn run(call: &Call) -> Result<Outcome> {
     let ok = child.wait()?.success();
     if std::env::var_os("RNKIT_TRACE_WATCH").is_some() {
         eprintln!(
-            "Compiled {} in {}ms",
+            "Compiled {} in {}ms{}",
             value(&call.args, "--crate-name").unwrap_or_default(),
-            started.elapsed().as_millis()
+            started.elapsed().as_millis(),
+            if combined && ok {
+                " (app and guest)"
+            } else if combined {
+                " (retry separately)"
+            } else {
+                ""
+            }
         );
     }
-    if outdated || (!ok && messages.is_empty()) {
+    if outdated || (!ok && (combined || messages.is_empty())) {
         return Ok(Outcome::Unsure);
     }
     let mut missing = Vec::new();
@@ -415,6 +519,77 @@ mod tests {
     fn args(text: &str) -> Vec<String> {
         text.split(' ').map(str::to_owned).collect()
     }
+    #[test]
+    fn first_save_matches_the_lock_created_by_cargo_and_rejects_changed_inputs() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cache = tmp.path();
+        let wrapper = cache.join("wrapper");
+        fs::create_dir(&wrapper).unwrap();
+        let build = Direct::new(cache, "settings".into()).unwrap();
+        assert!(build.key.is_none());
+        fs::write(wrapper.join("Cargo.lock"), "first").unwrap();
+        let recorded = resolved_key(cache, &build.settings).unwrap();
+        let save = Direct::new(cache, "settings".into()).unwrap();
+        assert_eq!(save.key.as_ref(), Some(&recorded));
+        assert_ne!(resolved_key(cache, "other"), save.key);
+        fs::write(wrapper.join("Cargo.lock"), "second").unwrap();
+        assert_ne!(resolved_key(cache, "settings"), save.key);
+        fs::write(wrapper.join("application.lock"), "first").unwrap();
+        assert_eq!(resolved_key(cache, "settings"), save.key);
+    }
+
+    #[test]
+    fn combined_call_keeps_the_app_identity_and_links_the_actual_libraries() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("example app");
+        let session = root.join("target/session");
+        fs::create_dir_all(root.join("src")).unwrap();
+        fs::create_dir_all(session.join("src")).unwrap();
+        let input = root.join("src/lib.rs");
+        let output = root.join("target/rnkit_vm_guest.wasm");
+        fs::write(&input, "mod app; pub use app::app;").unwrap();
+        fs::write(session.join("src/combined.rs"), "").unwrap();
+        fs::write(session.join("librnkit_vm_guest.rlib"), "").unwrap();
+        let library = root.join("target/libkit.rlib");
+        let mut args = args(
+            "--crate-name example --target wasm32-unknown-unknown --crate-type lib --emit=dep-info,metadata,link --cfg rnkit_vm_guest",
+        );
+        args.extend([
+            input.display().to_string(),
+            "--extern".into(),
+            format!("rust_native={}", library.with_extension("rmeta").display()),
+        ]);
+        let call = Call {
+            key: "my-settings".into(),
+            program: "rustc".into(),
+            args,
+            folder: root.clone(),
+            env: [("CARGO_PKG_NAME".into(), "example".into())].into(),
+        };
+        let combine = || call.combined(&root, &session, &output);
+        assert!(combine().is_none());
+        fs::write(&library, "").unwrap();
+        let both = combine().unwrap();
+        assert_eq!(both.env, call.env);
+        assert_eq!(both.folder, call.folder);
+        assert_eq!(value(&both.args, "--crate-name"), Some("example"));
+        assert_eq!(value(&both.args, "--crate-type"), Some("cdylib"));
+        assert_eq!(value(&both.args, "--cfg"), Some("rnkit_vm_guest"));
+        assert!(
+            both.args
+                .contains(&format!("rust_native={}", library.display()))
+        );
+        assert!(
+            both.args
+                .contains(&format!("--emit=dep-info,link={}", output.display()))
+        );
+        assert_eq!(value(&call.args, "--crate-type"), Some("lib"));
+        for header in ["#![forbid(unsafe_code)]", "//! My library"] {
+            fs::write(&input, header).unwrap();
+            assert!(combine().is_none());
+        }
+    }
+
     #[test]
     fn a_warning_about_what_only_api_functions_use_is_left_out() {
         let tmp = tempfile::tempdir().unwrap();

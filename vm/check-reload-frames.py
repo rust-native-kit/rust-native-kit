@@ -132,6 +132,9 @@ def verify(app, cli, rounds):
                         continue
                     if line.startswith("Watch "):
                         stats.setdefault("watch_ms", round((stamp - start) / 1e6, 1))
+                    if match := re.fullmatch(r"Compiled (\S+) in (\d+)ms(?: \((.+)\))?", line):
+                        stats.setdefault("compiler", []).append(dict(
+                            crate=match[1], ms=int(match[2]), mode=match[3] or "separate"))
                     if match := re.search(r"VM guest (\d+)ms, translation (\d+)ms", line):
                         stats.update(guest_ms=int(match[1]), translate_ms=int(match[2]))
                     if match := re.search(r"VM delivery \d+ bytes in (\d+)ms", line):
@@ -165,6 +168,8 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path, default=KIT / "target/release/rnkit", nargs="?")
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--require-combined", action="store_true",
+                        help="Check that every structural save runs a single combined rustc call.")
     args = parser.parse_args()
     if sys.platform != "darwin" or not 1 <= args.rounds <= 25:
         parser.error("Use a graphical macOS session and 1 to 25 rounds.")
@@ -178,3 +183,10 @@ if __name__ == "__main__":
                 json.dump(results, stream, indent=2)
         if any(row["unexpected"] for row in results):
             sys.exit("Unexpected or missing window samples. Inspect the per-save records.")
+        if args.require_combined:
+            for row in results:
+                modes = [call["mode"] for call in row.get("compiler", [])]
+                expected = ["app and guest"] if row["kind"] == "structure" else []
+                if modes != expected:
+                    sys.exit(f"Unexpected compiler calls in round {row['round']} "
+                             f"({row['kind']}): expected {expected}, got {modes}")

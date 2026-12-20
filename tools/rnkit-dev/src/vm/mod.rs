@@ -153,7 +153,6 @@ impl Guest {
             .prefix("session-")
             .tempdir_in(&base)?;
         fs::create_dir(dir.path().join("src"))?;
-        fs::write(dir.path().join("src/lib.rs"), include_str!("guest.rs"))?;
         Ok(Self {
             dir,
             cache: base.join("build"),
@@ -220,10 +219,31 @@ overflow-checks = true
         };
         fs::write(self.dir.path().join("src/project.txt"), project)?;
         fs::write(self.dir.path().join("Cargo.toml"), config)?;
-        if source.kit.names_format() {
+        let format = if source.kit.names_format() {
+            FORMAT
+        } else {
+            ""
+        };
+        let entry = format!("{}{format}", include_str!("guest.rs"));
+        let src = self.dir.path().join("src");
+        fs::write(src.join("lib.rs"), format!("{CAPTURE}\n{entry}"))?;
+        if !self.production && self.output {
+            fs::write(src.join("entry.rs"), entry)?;
+            let library = root.join("src/lib.rs");
+            // include! preserves file locations and module-relative paths.
+            // Keep the app's crate name, cfgs and Cargo environment.
             fs::write(
-                self.dir.path().join("src/lib.rs"),
-                format!("{}{FORMAT}", include_str!("guest.rs")),
+                src.join("combined.rs"),
+                format!(
+                    r#"::std::include!({library:?});
+mod __rnkit_entry {{
+    // Preserve the public entry required by the separate wrapper crate.
+    mod app {{ pub use crate::app; }}
+    use ::rnkit_vm_guest::capture;
+    ::std::include!("entry.rs");
+}}
+"#
+                ),
             )?;
         }
         if source.lock.is_file() {
@@ -268,10 +288,10 @@ overflow-checks = true
         let direct = if self.production {
             None
         } else {
-            Some(Direct::new(&self.cache, self.key(&wrapper)?)?)
+            Some(Direct::new(&self.cache, self.settings(&wrapper))?)
         };
         if edited && let Some(direct) = &direct {
-            match direct.build(root, self.library.borrow().as_deref())? {
+            match direct.build(root, self.library.borrow().as_deref(), self.dir.path())? {
                 Outcome::Built(path) => return read(&path),
                 Outcome::Failed(missing) => {
                     return Err(Unreloadable::app(root, missing).into());
@@ -356,7 +376,7 @@ overflow-checks = true
         if self.production {
             return None;
         }
-        let direct = Direct::new(&self.cache, self.key(&self.cache.join("wrapper")).ok()?).ok()?;
+        let direct = Direct::new(&self.cache, self.settings(&self.cache.join("wrapper"))).ok()?;
         let root = root.canonicalize().ok()?;
         let found: std::collections::BTreeSet<PathBuf> = direct
             .sources()?
@@ -374,17 +394,11 @@ overflow-checks = true
         (!found.is_empty()).then_some(found)
     }
 
-    /// Everything that selects the compiler's settings besides the sources.
-    fn key(&self, wrapper: &Path) -> Result<String> {
+    /// Settings known before Cargo resolves the lockfile.
+    fn settings(&self, wrapper: &Path) -> String {
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut hash = DefaultHasher::new();
-        // Cargo adds the wrapper itself to its lockfile. Use the app's own.
-        let lock = if wrapper.join("application.lock").is_file() {
-            "application.lock"
-        } else {
-            "Cargo.lock"
-        };
-        for file in ["Cargo.toml", lock, "src/lib.rs", "src/project.txt"] {
+        for file in ["Cargo.toml", "src/lib.rs", "src/project.txt"] {
             fs::read(wrapper.join(file))
                 .unwrap_or_default()
                 .hash(&mut hash);
@@ -393,7 +407,7 @@ overflow-checks = true
         for name in ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS"] {
             std::env::var_os(name).hash(&mut hash);
         }
-        Ok(format!("{:016x}", hash.finish()))
+        format!("{:016x}", hash.finish())
     }
 }
 
@@ -705,23 +719,21 @@ fn compile(
     Ok(library)
 }
 
-/// Ask this compiler once per session. Without the capture an app still
-/// reloads and reports panics. Only its prints stay silent.
-fn captures_output(root: &Path) -> bool {
+const CAPTURE: &str = include_str!("capture.rs");
+
+/// Probe the compiler once. Keep the result for single-pass reloads, so
+/// the app itself never needs an unstable feature or a bootstrap override.
+fn captures_output(root: &Path, dir: &Path) -> bool {
     let probe = || -> Result<bool> {
-        let dir = tempfile::tempdir()?;
-        let file = dir.path().join("probe.rs");
-        fs::write(
-            &file,
-            "#![feature(internal_output_capture)]\n\
-             pub fn f(b: std::sync::Arc<std::sync::Mutex<Vec<u8>>>) { std::io::set_output_capture(Some(b)); }\n",
-        )?;
+        let file = dir.join("capture.rs");
+        fs::write(&file, CAPTURE)?;
         Ok(Command::new("rustc")
             .current_dir(root)
             .env("RUSTC_BOOTSTRAP", GUEST)
-            .args(["--crate-name", GUEST, "--crate-type", "lib"])
-            .args(["--edition", "2024", "--emit", "metadata", "--out-dir"])
-            .arg(dir.path())
+            .args(["--crate-name", GUEST, "--crate-type", "rlib"])
+            .args(["--target", TARGET, "--cfg", "feature=\"output\""])
+            .args(["--edition", "2024", "--out-dir"])
+            .arg(dir)
             .arg(&file)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -741,7 +753,7 @@ impl Embedded {
     pub fn prepare(launch: &Launch, manifest: &Path, root: &Path) -> Result<Self> {
         let source = Source::read(manifest)?;
         let mut guest = Guest::new(root)?;
-        guest.output = captures_output(root);
+        guest.output = captures_output(root, guest.dir.path());
         guest.configure(root, &source, &launch.features)?;
         Ok(Self {
             guest,

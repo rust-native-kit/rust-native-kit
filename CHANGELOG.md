@@ -68,6 +68,11 @@ release.
 
 ### Changed
 
+- On compatible Rust source edits, `rnkit dev` compiles the app and VM
+  entry points in a single compiler invocation. The first edit can reuse
+  the recorded commands even when Cargo just created the lockfile.
+  The initial Cargo build and OTA build still use separate crates.
+
 - In an active VM preview, `rnkit dev` waits 8 ms for more file events
   when one nonempty Rust source changes. Batches containing multiple
   sources, a manifest or a lockfile retain the 35 ms wait.

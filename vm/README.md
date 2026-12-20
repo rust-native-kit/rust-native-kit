@@ -6,6 +6,19 @@ This experimental workspace compiles a subset of WebAssembly into register instr
 
 Run `rnkit dev ios`, `rnkit dev android`, `rnkit dev macos`, `rnkit dev windows` or `rnkit dev web` with the Rust target `wasm32-unknown-unknown` installed. The CLI compiles the guest on the development machine. A supported property edit skips guest compilation. Structural edits and event handlers replace a whole guest in the running host. A full build is still required to change the host, packaged resources or dependencies. See [device selection and transport](../docs/sdk.md#choose-a-development-device) and [opt-in signed updates](../docs/ota.md).
 
+For source-only edits, the CLI can use Cargo's recorded app settings to
+compile `src/lib.rs` and the VM entry points in one Rust compiler invocation.
+The temporary crate includes the original files and uses the app's crate
+name, features and dependency paths. Only the output capture helper needs
+the compiler's internal output API. The project files stay untouched.
+
+The CLI keeps the separate build for crate-level attributes, inner docs,
+custom library roots and unavailable link inputs. If the combined call
+fails, the regular calls produce diagnostics. A build script or stale
+compiler inputs can still require Cargo. The optimization only applies
+to development previews. Set `RNKIT_TRACE_WATCH=1` and look for
+`(app and guest)` in the compiler timings to see when it ran.
+
 ## Local macOS preview
 
 Build the CLI in the kit checkout with `cargo build --locked -p rnkit`. On a Mac with Xcode and a graphical login, use the following commands from the kit root.
@@ -98,6 +111,8 @@ In a graphical session, run `cargo build --release --locked -p rnkit` and
 round changes a background color, then adds or removes a button while
 changing the color again. The script checks that the first save uses a
 property patch and the second replaces the guest in the same process.
+Add `--require-combined` to check that every structural edit, including
+the first one in the fresh project, uses a single combined compiler call.
 
 The [test app](fixtures/frames/lib.rs) uses ordinary controls. Its only
 `#[api]` starts a test-only worker that samples two points in the app's own
@@ -111,6 +126,10 @@ that still provides it.
 - `watch_ms` and `ack_ms` measure until the CLI reports the file event and
   update, respectively. The guest compilation, translation and delivery
   durations are parts of the update.
+- `compiler` lists the timed Rust compiler calls for a direct build. Each
+  entry reports the crate name, milliseconds and whether the app and VM
+  entry points compiled together. The total `guest_ms` includes build
+  preparation and can also cover a Cargo build.
 - `unexpected` records unexpected colors or missing samples. The test fails
   on these observations. A flash shorter than a sampling gap can go
   undetected. Check `max_gap_ms` when interpreting the results.
