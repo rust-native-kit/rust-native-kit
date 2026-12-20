@@ -76,9 +76,9 @@ export default defineConfig({
       ['meta', { property: 'og:description', content: pageData.description }]
     )
   },
-  buildEnd(site) {
-    const address = `${site}${base}`
-    assistantPages(docs, site.outDir, address, site.site.themeConfig.sidebar)
+  buildEnd(config) {
+    const address = new URL(base, site).href
+    assistantPages(docs, config.outDir, address, config.site.themeConfig.sidebar)
   },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
