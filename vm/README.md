@@ -53,6 +53,14 @@ on its first binding. The test compares the complete readback, exercises
 redo and undo, and switches documents under the same view key. Only the test
 waits for GPU readback on the UI thread.
 
+Run `python3 vm/check-native-view.py --gpu --ota` on macOS to exercise the
+same pad in an offscreen AppKit window. The first signed update changes
+the button and doubles the brush width. Pressing the new button must draw
+768 pixels. A second signed update requires an unregistered version of the
+pad and must fail before mounting. The host is built once. Each update
+starts a new process, so the check makes no assumption about surviving
+editor state across an OTA restart. Both updates stay on this Mac.
+
 ## Run the checks
 
 Run `rustup target add wasm32-unknown-unknown` once. From the kit root, run the following.

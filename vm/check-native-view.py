@@ -89,7 +89,7 @@ objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std",
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
 """)
-        for file in GPU.glob("*.rs"):
+        for file in [GPU / "lib.rs", GPU / "metal.rs"]:
             (app / "src" / file.name).write_text(file.read_text())
         return
     with (app / "Cargo.toml").open("a") as manifest:
@@ -284,11 +284,14 @@ def verify(app, cli, gpu=False, simulator=None):
                 dev.wait()
 
 
-def verify_ota(app, cli):
+def verify_ota(app, cli, gpu=False):
     # Compile the host once. Rebuilding it after changing the screens would
     # hide both accidental key changes and missing compatibility checks.
     host = app.parent / "host"
     (host / "src").mkdir(parents=True)
+    renderer = ('objc2-app-kit = { version = "0.3.2", default-features = false, '
+                'features = ["std", "NSView", "NSWindow", "NSButton", "NSTextField"] }'
+                if gpu else f'rnkit-test = {{ path = "{KIT}/crates/rnkit-test" }}')
     (host / "Cargo.toml").write_text(f"""
 [package]
 name = "native-ota-host"
@@ -299,26 +302,34 @@ edition = "2024"
 native-check = {{ path = "../native-check" }}
 rust-native-kit = {{ path = "{KIT}/crates/rust-native-kit", features = ["ota"] }}
 rnkit-vm-embedded = {{ path = "{KIT}/vm/embedded" }}
-rnkit-test = {{ path = "{KIT}/crates/rnkit-test" }}
+{renderer}
 """)
     (host / "src/main.rs").write_text("""
-use rust_native::{Kind, Runtime};
+mod check;
 
 fn main() {
     let app = rust_native::__private::host_entry(None, native_check::app);
     let image = std::fs::read(std::env::args_os().nth(1).unwrap()).unwrap();
     let health = std::rc::Rc::new(std::cell::Cell::new(None));
     let launch = rnkit_vm_embedded::launch(&image, health.clone());
-    if std::env::args().nth(2).as_deref() == Some("reject") {
+    let expected = std::env::args().nth(2).unwrap();
+    if expected != "accept" {
         let reason = launch.unwrap_err();
-        assert!(reason.contains("src/platform.rs:toggle@2"), "{reason}");
+        assert_eq!(reason, format!("api functions changed: {expected}"));
         assert_eq!(health.get(), None);
         println!("Rejected before mount: {reason}");
         return;
     }
     launch.unwrap();
+    check::verify(app(), &health);
+}
+""")
+    (host / "src/check.rs").write_text((GPU / "ota.rs").read_text() if gpu else """
+use rust_native::{Kind, Runtime, View};
+
+pub fn verify(view: impl View, health: &std::cell::Cell<Option<bool>>) {
     let mut ui = Runtime::new(rnkit_test::TestRenderer::default());
-    ui.mount(app());
+    ui.mount(view);
     assert_eq!(health.get(), Some(true));
     let native_count = || ui.renderer().controls().iter().filter(|c| matches!(c.kind, Kind::Native(_))).count();
     assert_eq!(native_count(), 1);
@@ -363,11 +374,24 @@ fn main() {
         subprocess.run([binary, image, expected], cwd=host, check=True)
 
     source = app / "src/lib.rs"
-    source.write_text(source.read_text().replace('"Store"', '"OTA"').replace("on.set(false)", "on.set(true)"))
+    if gpu:
+        source.write_text(source.read_text().replace('"Draw"', '"OTA Draw"').replace("4_u32", "8_u32"))
+        platform, missing = source, "src/lib.rs:sheet@2"
+    else:
+        source.write_text(source.read_text().replace('"Store"', '"OTA"').replace("on.set(false)", "on.set(true)"))
+        platform, missing = app / "src/platform.rs", "src/platform.rs:toggle@2"
     check("101", "accept")
-    platform = app / "src/platform.rs"
+    if gpu:
+        # Host code shares a package mark. Use a screen with no #[api] calls
+        # so the missing view must be the only reason for rejection.
+        source.write_text(source.read_text().split("#[screen]")[0] + """
+#[screen]
+pub fn app() -> impl View {
+    sheet(NativeProp::new("paper", || 8_u32), "first".into())
+}
+""")
     platform.write_text(platform.read_text().replace("version = 1", "version = 2"))
-    check("102", "reject")
+    check("102", missing)
 
 
 def simulator_check(directory, binary, udid):
@@ -391,13 +415,12 @@ def simulator_check(directory, binary, udid):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, nargs="?", default=KIT / "target/debug/rnkit")
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--ota", action="store_true", help="use a headless OTA host on macOS")
-    modes.add_argument("--gpu", action="store_true", help="read back actual Metal frames across replacements")
+    parser.add_argument("--ota", action="store_true", help="verify signed updates on a fixed macOS host")
+    parser.add_argument("--gpu", action="store_true", help="use a Metal drawing pad and read back the frames")
     parser.add_argument("--simulator", metavar="UDID", help="run --gpu on a booted iOS simulator")
     args = parser.parse_args()
-    if args.simulator and not args.gpu:
-        parser.error("--simulator requires --gpu")
+    if args.simulator and (not args.gpu or args.ota):
+        parser.error("--simulator requires --gpu without --ota")
     if sys.platform != "darwin":
         sys.exit("This check requires a Mac.")
     binary = args.cli.resolve()
@@ -409,6 +432,6 @@ if __name__ == "__main__":
         app = root / "native-check"
         project(app, binary, args.ota, args.gpu)
         if args.ota:
-            verify_ota(app, binary)
+            verify_ota(app, binary, args.gpu)
         else:
             verify(app, binary, args.gpu)
