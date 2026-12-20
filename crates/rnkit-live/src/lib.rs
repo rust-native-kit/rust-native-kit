@@ -121,6 +121,8 @@ type Stage = Box<dyn Fn(&[u8]) -> bool>;
 /// Why a mounted window refused a module.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
+    /// Keep this module for the next attempt after a native interaction.
+    Deferred,
     /// This host cannot run it. The native app has to be built again.
     Unsupported,
     /// The module calls `#[api]` functions that this build of the app does
@@ -145,28 +147,58 @@ struct Client {
     registry: RefCell<Registry>,
     book: RefCell<snapshot::Book>,
     generation: std::cell::Cell<u64>,
+    #[cfg(not(rnkit_vm_guest))]
+    deferred: RefCell<Option<rnkit_live_protocol::module::ModuleEdit>>,
     listeners: RefCell<Vec<Weak<Listener>>>,
     transport: RefCell<Option<channel::Channel>>,
 }
 impl Client {
+    #[cfg(not(target_family = "wasm"))]
+    fn retry(&self, request: rnkit_live_protocol::module::Retry) -> rnkit_live_protocol::Receipt {
+        let pending = self.deferred.borrow_mut().take_if(|edit| {
+            edit.build == request.build
+                && edit.sequence == request.previous
+                && request.sequence > edit.sequence
+        });
+        if let Some(mut edit) = pending {
+            edit.sequence = request.sequence;
+            return self.module(edit);
+        }
+        rnkit_live_protocol::Receipt {
+            build: request.build,
+            sequence: request.sequence,
+            accepted: false,
+            mounted: 0,
+            stopped: true,
+            deferred: false,
+            api: String::new(),
+        }
+    }
     #[cfg(not(rnkit_vm_guest))]
     fn module(
         &self,
         edit: rnkit_live_protocol::module::ModuleEdit,
     ) -> rnkit_live_protocol::Receipt {
         let mut receipt = rnkit_live_protocol::Receipt {
-            build: edit.build,
+            build: edit.build.clone(),
             sequence: edit.sequence,
             mounted: 0,
             stopped: false,
+            deferred: false,
             api: String::new(),
             accepted: false,
         };
         if self.build.borrow().as_ref() != Some(&receipt.build)
             || edit.sequence <= self.generation.get()
+            || self
+                .deferred
+                .borrow()
+                .as_ref()
+                .is_some_and(|old| edit.sequence <= old.sequence)
         {
             return receipt;
         }
+        self.deferred.take();
         let targets: Vec<_> = self
             .listeners
             .borrow()
@@ -189,7 +221,12 @@ impl Client {
                 receipt.accepted = true;
                 receipt.mounted = 1;
             }
-            receipt.stopped = result == Err(Refused::Stopped);
+            // Older tools also keep the current screen on a stopped receipt.
+            receipt.stopped = matches!(result, Err(Refused::Stopped | Refused::Deferred));
+            if result == Err(Refused::Deferred) {
+                self.deferred.replace(Some(edit));
+                receipt.deferred = true;
+            }
             if let Err(Refused::Api(places)) = result {
                 // The whole receipt stays small.
                 receipt.api = places.chars().take(240).collect();
@@ -383,6 +420,55 @@ mod tests {
     use rnkit_live_protocol::Change;
     use rnkit_reactive::StateScope;
     use std::cell::Cell;
+
+    #[cfg(not(target_family = "wasm"))]
+    #[test]
+    fn deferred_screen_keeps_only_the_latest_image_and_mounts_once() {
+        use rnkit_live_protocol::module::{ModuleEdit, Retry};
+        let held = Rc::new(Cell::new(true));
+        let blocked = held.clone();
+        let seen = Rc::new(Cell::new(0));
+        let installed = seen.clone();
+        let wake: Rc<dyn Fn()> = Rc::new(move || installed.set(installed.get() + 1));
+        let root = register(None, Rc::downgrade(&wake));
+        let client = &root._client;
+        client.build.replace(Some("kit".into()));
+        root.on_module(move |image| {
+            if blocked.get() {
+                return Err(Refused::Deferred);
+            }
+            assert_eq!(image, b"latest");
+            Ok(())
+        });
+        let send = |sequence, bytes: &[u8]| {
+            client.module(ModuleEdit {
+                build: "kit".into(),
+                sequence,
+                image: bytes.to_vec(),
+            })
+        };
+        let retry = |build: &str, previous, sequence| {
+            client.retry(Retry {
+                build: build.into(),
+                previous,
+                sequence,
+            })
+        };
+        assert!(send(1, b"first").deferred);
+        assert!(retry("kit", 1, 2).deferred);
+        assert!(send(3, b"latest").deferred);
+        assert!(!send(2, b"stale").deferred);
+        assert_eq!(seen.get(), 0);
+        assert_eq!(client.generation.get(), 0);
+        held.set(false);
+        assert!(!retry("kit", 2, 4).accepted);
+        assert!(!retry("other", 3, 4).accepted);
+        assert!(retry("kit", 3, 4).accepted);
+        assert!(!retry("kit", 3, 5).accepted);
+        assert_eq!(client.generation.get(), 4);
+        assert_eq!(seen.get(), 1);
+        assert!(client.deferred.borrow().is_none());
+    }
 
     #[test]
     fn compiler_and_watcher_coordinates_agree_for_absolute_and_relative_source_paths() {

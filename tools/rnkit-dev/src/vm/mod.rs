@@ -774,37 +774,48 @@ impl Embedded {
         &mut self,
         host: &super::host::Host,
         stamp: &str,
-        image: Vec<u8>,
+        image: Option<Vec<u8>>,
         target: Target,
     ) -> Result<()> {
         self.generation += 1;
         let build = stamp.to_string();
         let sequence = self.generation;
-        let edit = rnkit_live_protocol::module::ModuleEdit {
+        let edit = image.map(|image| rnkit_live_protocol::module::ModuleEdit {
             build: build.clone(),
             sequence,
             image,
-        };
+        });
         let start = std::time::Instant::now();
-        let (result, size) = if let super::host::Host::Phone(phone) = host {
-            let (mounted, size) = phone.module(edit)?;
-            (Some(mounted), size)
-        } else {
-            let json = if target == Target::Android {
-                edit.encode_for_device()
-            } else {
-                edit.encode()
+        let (result, size) = match (host, edit) {
+            (super::host::Host::Phone(phone), Some(edit)) => {
+                let (mounted, size) = phone.module(edit)?;
+                (Some(mounted), size)
             }
-            .context("VM module exceeds the local transport limit")?;
-            let size = json.len();
-            (
-                host.apply(super::live::Edit {
-                    build,
-                    sequence,
-                    json,
-                })?,
-                size,
-            )
+            (_, edit) => {
+                let json = match edit {
+                    None => rnkit_live_protocol::module::Retry {
+                        build: build.clone(),
+                        sequence,
+                        previous: sequence - 1,
+                    }
+                    .encode(),
+                    Some(edit) => if target == Target::Android {
+                        edit.encode_for_device()
+                    } else {
+                        edit.encode()
+                    }
+                    .context("VM module exceeds the local transport limit")?,
+                };
+                let size = json.len();
+                (
+                    host.apply(super::live::Edit {
+                        build,
+                        sequence,
+                        json,
+                    })?,
+                    size,
+                )
+            }
         };
         if std::env::var_os("RNKIT_TRACE_WATCH").is_some() {
             eprintln!(

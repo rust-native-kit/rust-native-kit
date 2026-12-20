@@ -167,6 +167,8 @@ impl Edit {
         }
         Some(if receipt.accepted {
             Ok(receipt.mounted)
+        } else if receipt.deferred && self.is_module() {
+            Err(Deferred.into())
         } else if receipt.stopped {
             Err(Stopped.into())
         } else if !receipt.api.is_empty() {
@@ -176,6 +178,15 @@ impl Edit {
         })
     }
 }
+
+#[derive(Debug)]
+pub(super) struct Deferred;
+impl std::fmt::Display for Deferred {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Waiting for the native interaction to finish")
+    }
+}
+impl std::error::Error for Deferred {}
 
 /// The new screens call `#[api]` functions that the running app does not have:
 /// one was added or changed since the app was built.
@@ -278,6 +289,48 @@ pub(super) fn handoff(path: &Path, request: Option<&Capture>) -> Option<Handoff>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_matching_module_receipt_can_defer_a_screen() {
+        let mut edit = Edit {
+            build: "kit".into(),
+            sequence: 3,
+            json: rnkit_live_protocol::module::Retry {
+                build: "kit".into(),
+                sequence: 3,
+                previous: 2,
+            }
+            .encode(),
+        };
+        let mut receipt = Receipt {
+            build: "kit".into(),
+            sequence: 2,
+            accepted: false,
+            mounted: 0,
+            api: String::new(),
+            stopped: true,
+            deferred: true,
+        };
+        assert!(edit.verify(receipt.encode().as_bytes()).is_none());
+        receipt.sequence = 3;
+        let encoded = receipt.encode();
+        assert!(
+            edit.verify(encoded.as_bytes())
+                .unwrap()
+                .unwrap_err()
+                .is::<Deferred>()
+        );
+        edit.json = "{}".into();
+        assert!(
+            edit.verify(encoded.as_bytes())
+                .unwrap()
+                .unwrap_err()
+                .is::<Stopped>()
+        );
+        let old = br#"{"build":"kit","sequence":3,"mounted":1,"accepted":true}"#;
+        assert_eq!(edit.verify(old).unwrap().unwrap(), 1);
+    }
+
     fn write(root: &Path, name: &str, label: &str) {
         fs::write(
             root.join("src").join(name),

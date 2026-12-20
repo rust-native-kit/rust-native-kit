@@ -232,6 +232,8 @@ macro_rules! __rnkit_live_body {
 mod native_view;
 pub use native_view::NativeProp;
 pub use rnkit_macros::{api, native_view, worker};
+#[cfg(not(rnkit_vm_guest))]
+pub use rnkit_platform::api::ReloadGuard;
 
 /// What `#[api]` leaves of a function: the function itself in the app, or
 /// the call to it in a screen that runs in the interpreter.

@@ -137,6 +137,7 @@ impl Pending {
 pub(super) enum EventReason {
     Sources(BTreeSet<PathBuf>),
     Rebuild,
+    Retry,
     Idle,
     Stop,
 }
@@ -297,7 +298,7 @@ impl Events {
     pub fn stopping(&self) -> bool {
         interrupted()
     }
-    pub fn next(&self) -> EventReason {
+    pub fn next(&self, waiting: bool) -> EventReason {
         if self.stopping() {
             return EventReason::Stop;
         }
@@ -332,6 +333,10 @@ impl Events {
                 batch.lock = false;
             }
             std::mem::take(&mut *batch).finish()
+        } else if waiting {
+            // Inspecting or pressing a control also wakes the watcher. Let
+            // those requests finish before replacing their view IDs.
+            EventReason::Retry
         } else {
             EventReason::Idle
         }

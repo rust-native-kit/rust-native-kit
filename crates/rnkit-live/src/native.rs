@@ -91,11 +91,19 @@ enum Incoming {
     #[cfg(debug_assertions)]
     Probe(Box<rnkit_inspect_protocol::Probe>),
     Module(ModuleEdit),
+    Retry(rnkit_live_protocol::module::Retry),
     Patch(Patch),
     Capture(Capture),
 }
 impl Incoming {
+    #[cfg(all(target_os = "ios", debug_assertions))]
+    fn is_edit(&self) -> bool {
+        matches!(self, Self::Module(_) | Self::Retry(_) | Self::Patch(_))
+    }
     fn decode(bytes: &[u8]) -> Option<Self> {
+        if let Some(request) = rnkit_live_protocol::module::Retry::decode(bytes) {
+            return Some(Self::Retry(request));
+        }
         if let Some(edit) = ModuleEdit::decode(bytes) {
             return Some(Self::Module(edit));
         }
@@ -122,12 +130,17 @@ impl Incoming {
                 Receipt::FILE.into(),
                 owner.module(edit).encode(),
             )),
+            Self::Retry(request) => Some(Outgoing::Text(
+                Receipt::FILE.into(),
+                owner.retry(request).encode(),
+            )),
             Self::Patch(patch) => {
                 let mut status = Receipt {
                     build: patch.build.clone(),
                     sequence: patch.sequence,
                     mounted: 0,
                     stopped: false,
+                    deferred: false,
                     api: String::new(),
                     accepted: false,
                 };

@@ -6,6 +6,9 @@ use rnkit_platform::Event;
 use std::cell::{Cell, RefCell};
 
 pub trait Session {
+    fn reload_held(&self) -> bool {
+        false
+    }
     fn failed(&self) -> bool {
         false
     }
@@ -128,6 +131,12 @@ impl Preview {
             let Ok(mut s) = s.try_borrow_mut() else {
                 return Err(rnkit_live::Refused::Unsupported);
             };
+            // Take the snapshot and start the guest only after the last
+            // event of the gesture has reached the current screen.
+            #[cfg(not(target_family = "wasm"))]
+            if s.reload_held() {
+                return Err(rnkit_live::Refused::Deferred);
+            }
             match s.stage(image) {
                 Ok(()) => {
                     ready.set(true);

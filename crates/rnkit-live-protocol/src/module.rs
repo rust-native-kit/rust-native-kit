@@ -3,6 +3,46 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 pub const LIMIT: usize = 24 * 1024 * 1024;
 const PREFIX: &str = "RNKVM1:";
+fn valid_build(build: &str) -> bool {
+    !build.is_empty()
+        && build.len() <= 80
+        && build
+            .bytes()
+            .all(|v| v.is_ascii_alphanumeric() || v == b'-')
+}
+
+/// Ask the host to try its one retained image. Use a fresh sequence so a
+/// previous receipt in the file transport can never satisfy this request.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Retry {
+    pub build: String,
+    pub sequence: u64,
+    pub previous: u64,
+}
+impl Retry {
+    pub fn encode(&self) -> String {
+        format!(
+            "{PREFIX}{}:{}:retry:{}",
+            self.build, self.sequence, self.previous
+        )
+    }
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        if bytes.len() > 160 {
+            return None;
+        }
+        let text = std::str::from_utf8(bytes).ok()?.strip_prefix(PREFIX)?;
+        let (build, rest) = text.split_once(':')?;
+        let (seq, old) = rest.split_once(":retry:")?;
+        let sequence = seq.parse().ok()?;
+        let previous = old.parse().ok()?;
+        (valid_build(build) && previous > 0 && previous < sequence).then(|| Self {
+            build: build.to_owned(),
+            sequence,
+            previous,
+        })
+    }
+}
+
 pub struct ModuleEdit {
     pub build: String,
     pub sequence: u64,
@@ -10,12 +50,7 @@ pub struct ModuleEdit {
 }
 impl ModuleEdit {
     fn valid(&self) -> bool {
-        !self.build.is_empty()
-            && self.build.len() <= 80
-            && self
-                .build
-                .bytes()
-                .all(|v| v.is_ascii_alphanumeric() || v == b'-')
+        valid_build(&self.build)
             && self.sequence != 0
             && self.image.starts_with(b"RNKB")
             && self.image.len() <= 16 * 1024 * 1024
@@ -75,6 +110,21 @@ impl ModuleEdit {
         };
         update.valid().then_some(update)
     }
+}
+#[test]
+fn retry_is_small_and_cannot_replace_its_own_receipt() {
+    let retry = Retry {
+        build: "test-1".into(),
+        sequence: 3,
+        previous: 2,
+    };
+    let encoded = retry.encode();
+    assert_eq!(Retry::decode(encoded.as_bytes()), Some(retry));
+    assert!(ModuleEdit::decode(encoded.as_bytes()).is_none());
+    assert!(Retry::decode(b"RNKVM1:a:2:retry:2").is_none());
+    assert!(Retry::decode(b"RNKVM1:a:2:retry:3").is_none());
+    assert!(Retry::decode(b"RNKVM1:a:2:retry:0").is_none());
+    assert!(Retry::decode(b"RNKVM1:../:2:retry:1").is_none());
 }
 #[test]
 fn modules_cannot_masquerade_as_property_edits() {

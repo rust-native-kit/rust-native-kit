@@ -134,6 +134,14 @@ impl Launch {
         let mut embedded: Option<vm::Embedded> = None;
         let mut number = 0;
         let mut baseline: Option<live::Baseline> = None;
+        // While a gesture owns its native view, the host keeps the image
+        // and we keep only its property baseline and original start time.
+        struct PendingScreen {
+            baseline: Option<live::Baseline>,
+            started: Instant,
+            last_attempt: Instant,
+        }
+        let mut deferred: Option<PendingScreen> = None;
         let mut active: Option<String> = None;
         let mut edits = 0;
         let mut rebuild = true;
@@ -233,7 +241,7 @@ impl Launch {
                     let mut candidate = candidate;
                     let mut stopped = false;
                     if let Some((image, mut driver)) = prepared {
-                        match driver.send(&host, &stamp, image, target) {
+                        match driver.send(&host, &stamp, Some(image), target) {
                             Ok(()) => embedded = Some(driver),
                             Err(e) => {
                                 candidate = None;
@@ -288,7 +296,7 @@ impl Launch {
             host.poll();
             terminal::release_late();
             let event = match keys.as_ref().and_then(keys::Keys::next) {
-                None => events.next(),
+                None => events.next(deferred.is_some()),
                 Some(keys::Key::Quit) => return Ok(()),
                 Some(keys::Key::Help) => {
                     println!("{}", keys::HELP);
@@ -337,8 +345,26 @@ impl Launch {
                 }
                 other => other,
             };
+            // Continue servicing the inspector and source watcher. A newer
+            // save supersedes the waiting image, even when it fails to build.
+            let retry = match event {
+                watch::EventReason::Retry => deferred.take(),
+                // Continuous inspector traffic must not starve an edit.
+                watch::EventReason::Idle => deferred.take_if(|screen| {
+                    screen.last_attempt.elapsed() >= std::time::Duration::from_secs(2)
+                }),
+                _ => {
+                    deferred = None;
+                    None
+                }
+            };
+            let event = if retry.is_some() {
+                watch::EventReason::Sources(Default::default())
+            } else {
+                event
+            };
             rebuild = match event {
-                watch::EventReason::Idle => false,
+                watch::EventReason::Idle | watch::EventReason::Retry => false,
                 watch::EventReason::Stop => return Ok(()),
                 watch::EventReason::Rebuild => {
                     embedded = None;
@@ -401,9 +427,21 @@ impl Launch {
                                 live::Update::Build => {}
                             }
                         }
-                        let candidate =
-                            live::Baseline::read(root, &driver.next_property_stamp(stamp));
-                        match driver.build(root, true) {
+                        let next = driver.next_property_stamp(stamp);
+                        let resuming = retry.is_some();
+                        let (candidate, started, image) = match retry {
+                            Some(screen) => (
+                                screen.baseline.map(|b| b.for_guest(next)),
+                                screen.started,
+                                Ok(None),
+                            ),
+                            None => (
+                                live::Baseline::read(root, &next),
+                                started,
+                                driver.build(root, true).map(Some),
+                            ),
+                        };
+                        match image {
                             Ok(image) => match driver.send(&host, stamp, image, target) {
                                 Ok(()) => {
                                     baseline = candidate.filter(|base| base.unchanged(root));
@@ -412,6 +450,19 @@ impl Launch {
                                         target.name(),
                                         started.elapsed().as_millis()
                                     );
+                                    rebuild = false;
+                                    continue;
+                                }
+                                Err(e) if e.is::<live::Deferred>() => {
+                                    if !resuming {
+                                        note!("{e}. The current screen is still active.");
+                                    }
+                                    deferred = Some(PendingScreen {
+                                        baseline: candidate,
+                                        started,
+                                        last_attempt: Instant::now(),
+                                    });
+                                    baseline = None;
                                     rebuild = false;
                                     continue;
                                 }

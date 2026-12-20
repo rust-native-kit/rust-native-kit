@@ -28,6 +28,16 @@ impl<T> NativeProp<T> {
         (self.read)()
     }
 
+    /// Delay a full development screen replacement while this native view
+    /// owns an interaction. Keep the guard from pointer down through up or
+    /// cancellation, and drop it on detach. Other windows, property updates
+    /// and native rebuilds are independent. Only mounted views in a native
+    /// preview participate.
+    #[cfg(not(rnkit_vm_guest))]
+    pub fn hold_reload(&self) -> crate::ReloadGuard {
+        self.session.hold_reload()
+    }
+
     /// Inside the platform's `native` creation closure, obtain the object
     /// that holds this screen's editing state. Give each document or screen
     /// instance a distinct owner. A replacement can reuse one value for

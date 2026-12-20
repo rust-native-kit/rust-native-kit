@@ -100,7 +100,7 @@ pub(super) fn start(tx: mpsc::SyncSender<Delivery>, ready: Waker, stop: Arc<Atom
                     .and_then(|base| delta::decode(base, &bytes))
                     .map(Incoming::Module)
                     .or_else(|| Incoming::decode(&bytes));
-                let Some(message @ (Incoming::Module(_) | Incoming::Patch(_))) = decoded else {
+                let Some(message) = decoded.filter(Incoming::is_edit) else {
                     break;
                 };
                 let candidate = match &message {

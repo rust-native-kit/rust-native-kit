@@ -107,6 +107,9 @@ pub struct Receipt {
     /// The new code itself failed while it started. The previous screen stays.
     #[serde(default)]
     pub stopped: bool,
+    /// The host retained this module until a native interaction ends.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub deferred: bool,
     /// The `#[api]` functions that the new code asks for and this build of the
     /// app does not have. The app has to be built again.
     #[serde(default, skip_serializing_if = "String::is_empty")]

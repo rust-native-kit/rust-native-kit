@@ -295,6 +295,9 @@ impl Session for Preview {
     fn stopped(&self) -> bool {
         self.stopped
     }
+    fn reload_held(&self) -> bool {
+        self.views.reload_held()
+    }
     fn stage(&mut self, image: &[u8]) -> Result<(), String> {
         self.stopped = false;
         let module = Module::load(image)?;

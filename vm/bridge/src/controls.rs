@@ -41,6 +41,10 @@ impl Controls {
             ..Self::default()
         }
     }
+    /// Only currently mounted instances can delay a development reload.
+    pub fn reload_held(&self) -> bool {
+        self.registered.values().any(|v| v.view.session.held())
+    }
     /// The native view behind a view of the guest.
     pub fn native(&self, key: u64) -> Option<ViewId> {
         self.native.get(&key).copied()

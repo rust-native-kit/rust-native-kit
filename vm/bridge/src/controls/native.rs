@@ -202,6 +202,32 @@ mod tests {
     }
 
     #[test]
+    fn a_hold_is_scoped_to_the_mounted_instance_and_released_by_the_last_contact() {
+        register();
+        let mut ui = Commands::default();
+        let mut a = Controls::default();
+        let mut b = Controls::default();
+        let screen = encode(vec![create(1, "toggle@1", "paper"), set(1, 1)]);
+        a.apply(&mut ui, &screen, true).unwrap();
+        b.apply(&mut ui, &screen, true).unwrap();
+        let session = a.registered[&1].view.session.clone();
+        let first = session.hold_reload();
+        let second = session.hold_reload();
+        drop(first);
+        assert!(a.reload_held());
+        assert!(!b.reload_held());
+        a.apply(&mut ui, &encode(vec![set(1, 0)]), false).unwrap();
+        assert!(a.reload_held());
+        drop(second);
+        assert!(!a.reload_held());
+        let stale = session.hold_reload();
+        a.clear(&mut ui);
+        a.apply(&mut ui, &screen, true).unwrap();
+        assert!(!a.reload_held());
+        drop(stale);
+    }
+
+    #[test]
     fn session_follows_the_key_only_on_a_valid_replacement_in_the_same_window() {
         use std::{cell::Cell, rc::Rc};
         register();
