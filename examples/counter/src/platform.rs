@@ -132,20 +132,29 @@ mod target {
     use rust_native::{android::native, prelude::*};
 
     pub fn toggle(on: NativeProp<bool>, changed: NativeEvent<bool>) -> Native {
+        // set_checked can notify the listener too, including at mount.
+        let displayed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let observed = displayed.clone();
         native(move |env, context| {
             let switch = Switch::new_context(env, context);
             let changed = changed.clone();
+            let observed = observed.clone();
             switch.set_on_checked_change_listener(Listener::from_fn_local(
                 env,
                 move |_, _, checked| {
-                    changed.send(checked);
+                    if observed.replace(checked) != checked {
+                        changed.send(checked);
+                    }
                 },
             ));
             switch
         })
         .bind_native(
             move || on.get(),
-            |switch: &Switch, on| switch.set_checked(*on),
+            move |switch: &Switch, on| {
+                displayed.set(*on);
+                switch.set_checked(*on);
+            },
         )
     }
 
@@ -170,15 +179,21 @@ mod target {
     };
 
     pub fn toggle(on: NativeProp<bool>, changed: NativeEvent<bool>) -> Native {
+        // SetIsOn can raise Toggled during a programmatic update.
+        let displayed = std::rc::Rc::new(std::cell::Cell::new(false));
+        let observed = displayed.clone();
         native(move || {
             let switch = ToggleSwitch::new()?;
             // The label of the screen says what the switch would say again.
             switch.SetOnContent(None)?;
             switch.SetOffContent(None)?;
             let changed = changed.clone();
+            let observed = observed.clone();
             on_event(&switch, ToggleSwitch::Toggled, move |switch, _| {
                 // A switch that cannot be read leaves the state as it is.
-                if let Ok(value) = switch.IsOn() {
+                if let Ok(value) = switch.IsOn()
+                    && observed.replace(value) != value
+                {
                     changed.send(value);
                 }
             })?;
@@ -186,7 +201,10 @@ mod target {
         })
         .bind_native(
             move || on.get(),
-            |switch: &ToggleSwitch, on| switch.SetIsOn(*on),
+            move |switch: &ToggleSwitch, on| {
+                displayed.set(*on);
+                switch.SetIsOn(*on)
+            },
         )
     }
 

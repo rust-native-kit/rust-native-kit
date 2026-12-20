@@ -11,18 +11,26 @@ use rnkit_android_sdk::android::widget::{
 use rust_native::{android::native, prelude::*};
 
 pub fn toggle(on: NativeProp<bool>, changed: NativeEvent<bool>) -> Native {
+    let displayed = std::rc::Rc::new(std::cell::Cell::new(false));
+    let observed = displayed.clone();
     native(move |env, context| {
         let switch = Switch::new_context(env, context);
         let changed = changed.clone();
+        let observed = observed.clone();
         switch.set_on_checked_change_listener(Listener::from_fn_local(
             env,
             move |_, _, checked| {
-                changed.send(checked);
+                if observed.replace(checked) != checked {
+                    changed.send(checked);
+                }
             },
         ));
         switch
     })
-    .bind_native(move || on.get(), |switch: &Switch, on| switch.set_checked(*on))
+    .bind_native(move || on.get(), move |switch: &Switch, on| {
+        displayed.set(*on);
+        switch.set_checked(*on);
+    })
 }
 
 pub fn mark(label: Text) -> Text {
@@ -51,17 +59,23 @@ use rnkit_windows_sdk::{
 use rust_native::{prelude::*, windows::{native, on_event}};
 
 pub fn toggle(on: NativeProp<bool>, changed: NativeEvent<bool>) -> Native {
+    let displayed = std::rc::Rc::new(std::cell::Cell::new(false));
+    let observed = displayed.clone();
     native(move || {
         let switch = ToggleSwitch::new()?;
         let changed = changed.clone();
+        let observed = observed.clone();
         on_event(&switch, ToggleSwitch::Toggled, move |switch, _| {
-            if let Ok(value) = switch.IsOn() {
+            if let Ok(value) = switch.IsOn() && observed.replace(value) != value {
                 changed.send(value);
             }
         })?;
         Ok(switch)
     })
-    .bind_native(move || on.get(), |switch: &ToggleSwitch, on| switch.SetIsOn(*on))
+    .bind_native(move || on.get(), move |switch: &ToggleSwitch, on| {
+        displayed.set(*on);
+        switch.SetIsOn(*on)
+    })
 }
 
 pub fn mark(label: Text) -> Text {
@@ -105,6 +119,9 @@ fn settings() -> impl View {
   arguments travel once when the control is created.
 - Call `changed.send(value)` on the UI thread. It returns false when the
   screen has gone away. An ordinary native build updates synchronously.
+  Some switches also notify their listeners when a binding sets the value.
+  The Android and Windows examples remember the displayed value so a state
+  update cannot trigger a second event.
 - Use `native`, `.with_native` and `.bind_native` inside the factory. Apply
   layout, gestures and styling to the result in the screen. Keep platform
   object creation inside the closure passed to `native`. The kit can evaluate
