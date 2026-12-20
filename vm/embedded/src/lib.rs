@@ -3,7 +3,10 @@
 use rnkit_platform::{Event, device::host};
 use rnkit_renderer::Renderer;
 use rnkit_runtime::preview::{self, Session};
-use rnkit_vm_bridge::{Input, controls::Controls};
+use rnkit_vm_bridge::{
+    Input,
+    controls::{Controls, Prepared},
+};
 use rnkit_vm_engine::{
     Host, Limits, Module, Trap,
     ValType::{I32, I64},
@@ -75,7 +78,7 @@ impl Drop for Bound {
 struct Preview {
     views: Controls,
     active: Option<Bound>,
-    staged: Option<Bound>,
+    staged: Option<(Bound, Prepared)>,
     #[cfg(all(feature = "dev", debug_assertions))]
     initial: Option<Vec<u8>>,
     edits: Option<Vec<u8>>,
@@ -149,6 +152,14 @@ fn apis(module: &Module) -> Result<Vec<Host>, String> {
     for (from, name) in module.imports() {
         if let Some(clock) = clock(from, name) {
             hosts.push(clock);
+            continue;
+        }
+        if from == rnkit_platform::api::VIEW_MODULE {
+            if rnkit_platform::api::view(name).is_some() {
+                hosts.push(Host::new(from, name, &[], None, |_, _| Ok(0)));
+            } else {
+                missing.push(place(name));
+            }
             continue;
         }
         if from != MODULE {
@@ -296,6 +307,7 @@ impl Session for Preview {
         #[cfg(all(feature = "dev", debug_assertions))]
         let state = state.or(self.initial.as_deref());
         let refused = Cell::new(None);
+        let mut prepared = None;
         // An `#[api]` function that the first screen calls answers this guest,
         // also when the answer is ready before the guest is on the screen.
         let (id, candidate) = host::starting(|| {
@@ -304,8 +316,11 @@ impl Session for Preview {
                     m,
                     limits(),
                     state.unwrap_or_default(),
-                    |bytes| match rnkit_vm_bridge::decode(bytes) {
-                        Ok(_) => self.views.accepts(bytes),
+                    |bytes| match self.views.prepare(bytes) {
+                        Ok(batch) => {
+                            prepared = Some(batch);
+                            true
+                        }
                         // Such as a view that only a native build has.
                         Err(reason) => {
                             refused.set(Some(reason));
@@ -331,10 +346,13 @@ impl Session for Preview {
             problem
         })?;
         self.edits = None;
-        self.staged = Some(Bound {
-            id,
-            code: candidate,
-        });
+        self.staged = Some((
+            Bound {
+                id,
+                code: candidate,
+            },
+            prepared.expect("accepted screen has a first batch"),
+        ));
         Ok(())
     }
     fn properties(&mut self, body: &[u8]) -> Result<(), String> {
@@ -353,17 +371,11 @@ impl Session for Preview {
         if let Some(edits) = self.edits.take() {
             return self.views.apply(r, &edits, false);
         }
-        let candidate = self.staged.take().ok_or("no staged guest")?;
-        let installed = host::with_guest(candidate.id, || {
-            candidate.code.with_dependent(|_, screen| {
-                self.views
-                    .apply(r, screen.commands().map_err(|e| format!("{e:?}"))?, true)
-            })
-        });
+        let (candidate, prepared) = self.staged.take().ok_or("no staged guest")?;
+        host::with_guest(candidate.id, || self.views.install(r, prepared));
         if let Some(health) = &self.health {
-            health.set(Some(installed.is_ok()));
+            health.set(Some(true));
         }
-        installed?;
         #[cfg(all(feature = "dev", debug_assertions))]
         self.initial.take();
         host::replaced_by(candidate.id);

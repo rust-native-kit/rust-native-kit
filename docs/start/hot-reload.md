@@ -67,7 +67,11 @@ The code of your screens runs inside the open app after a save. It can use the v
 
 A library that opens sockets or files, or a database, does not run there. Put the code that uses it into a function marked [`#[api]`](/guide/api-functions). The function stays in the app as it was built, and your screens call it and still reload. A change to such a function builds the app again, and `rnkit dev` says so.
 
-A view that you made from the classes of a platform does not build for this yet. `rnkit dev` then says `Hot reload is off` with the reason, and builds the native app again after each save. The app works the same, only slower to change.
+A platform control such as an AppKit switch can participate in hot reload
+through [`#[native_view]`](../native/index.md#hot-reload-for-a-platform-view).
+The screen and its handlers reload in place. Changes to the registered
+factory rebuild the app. Unregistered platform closures can still require a
+native build.
 
 ## Keys
 

@@ -9,6 +9,11 @@ release.
 
 ### Added
 
+- `#[native_view]` registers a platform control with the app so its screen
+  can hot reload. `NativeProp` supplies reactive values and `NativeEvent`
+  returns UI events. OTA builds list the required factories and the host
+  checks them before the first render.
+
 - `#[api]` marks a function that uses the network, a file, a database, a
   thread, or a library that uses them. An app with such code
   could not hot reload at all. Now its screens reload in place and call

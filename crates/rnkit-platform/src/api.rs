@@ -67,3 +67,39 @@ pub const CHANGED: &str = "api functions changed: ";
 pub const MODULE: &str = "rnkit_api";
 /// The import that copies the answer of the last call into the guest.
 pub const TAKE: &str = "$take";
+
+/// A native factory is linked before a screen runs, including factories
+/// reached only when a user navigates to a different page.
+pub const VIEW_MODULE: &str = "rnkit_view";
+
+/// Only a factory name, instance name and serializable arguments cross the
+/// bridge. The actual platform hooks never leave the host.
+#[derive(Clone, Debug)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub struct ViewRequest {
+    pub factory: String,
+    pub key: String,
+    pub args: Vec<u8>,
+}
+pub struct ViewValue(pub Vec<u8>);
+
+/// Decode a new value before touching any controls in this batch.
+pub type ApplyValue = Box<dyn FnOnce() -> Vec<(usize, rnkit_core::Hook)>>;
+pub type DecodeValue = Box<dyn Fn(&[u8]) -> Result<ApplyValue, String>>;
+pub struct NativeView {
+    pub create: rnkit_core::Hook,
+    pub initial: Vec<rnkit_core::Hook>,
+    pub change: DecodeValue,
+}
+pub type Factory = fn(&ViewRequest, &[u8]) -> Result<NativeView, String>;
+type FindView = fn(&str) -> Option<Factory>;
+
+thread_local! {
+    static VIEWS: Cell<Option<FindView>> = const { Cell::new(None) };
+}
+pub fn install_views(find: FindView) {
+    VIEWS.set(Some(find));
+}
+pub fn view(key: &str) -> Option<Factory> {
+    VIEWS.get()?(key)
+}

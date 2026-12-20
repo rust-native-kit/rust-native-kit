@@ -1,6 +1,8 @@
 //! Local futures follow their screen. Only independent values cross to workers.
 //! On every wake the UI thread polls a future in its original scope.
 mod callback;
+mod native_event;
+pub use native_event::NativeEvent;
 pub mod calls;
 mod resource;
 pub use callback::{Callback, callback};

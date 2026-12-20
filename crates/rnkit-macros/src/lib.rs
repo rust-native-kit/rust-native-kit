@@ -324,6 +324,28 @@ pub fn api(args: TokenStream, item: TokenStream) -> TokenStream {
     api::expand(parse_macro_input!(item as ItemFn)).into()
 }
 
+/// Keep a platform view's constructor and bindings in the app. The first
+/// argument is a NativeProp<T>. Other arguments can include callbacks.
+#[proc_macro_attribute]
+pub fn native_view(args: TokenStream, item: TokenStream) -> TokenStream {
+    let mut version = None;
+    let options = syn::meta::parser(|meta| {
+        if !meta.path.is_ident("version") || version.is_some() {
+            return Err(meta.error("expected version = 1"));
+        }
+        version = Some(
+            meta.value()?
+                .parse::<syn::LitInt>()?
+                .base10_parse::<u32>()?,
+        );
+        Ok(())
+    });
+    parse_macro_input!(args with options);
+    api::view(parse_macro_input!(item as ItemFn), version.unwrap_or(1))
+        .unwrap_or_else(|err| err.into_compile_error())
+        .into()
+}
+
 /// Mark a scenario for the external UI runner. The ordinary Rust test harness
 /// lists this test as ignored. It never silently treats a recorded plan as UI.
 #[proc_macro_attribute]

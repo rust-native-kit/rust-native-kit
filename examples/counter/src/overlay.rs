@@ -58,7 +58,7 @@ fn movement() -> impl View {
             Point::new(8.5, 6)
         });
     });
-    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
     let handle = drag(handle, point);
     stack! {
         text("↔").at(Alignment::Center),
@@ -72,7 +72,7 @@ fn movement() -> impl View {
 
 // This demo extends an existing DOM button and keeps keyboard activation.
 // Custom surfaces can use GestureExt::on_drag across all hosts.
-#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+#[cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))]
 fn drag(button: Button, point: State<Point>) -> Button {
     use rust_native::web::listen;
     use std::{cell::Cell, rc::Rc};

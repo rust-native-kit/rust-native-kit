@@ -42,7 +42,7 @@ objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 
-[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))'.dependencies]
 wasm-bindgen.workspace = true
 web-sys = { version = "0.3.107", features = [
     "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "PointerEvent", "MouseEvent",

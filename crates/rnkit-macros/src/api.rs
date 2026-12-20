@@ -122,21 +122,10 @@ pub fn expand(function: ItemFn) -> Tokens {
     };
     let name = &sig.ident;
     let words = name.to_string();
-    let body = mark(&quote!(#function).to_string());
-    #[cfg(feature = "api-checks")]
-    let (body, dependencies) = match package() {
-        Ok((shared, inputs)) => (mark(&format!("{body:016x}/{shared:016x}")), inputs),
-        Err(error) => return refuse(name, error),
+    let (key, dependencies) = match identity(&function, "") {
+        Ok(info) => info,
+        Err(err) => return err.into_compile_error(),
     };
-    #[cfg(not(feature = "api-checks"))]
-    let dependencies = Tokens::new();
-    let key = format!(
-        "{}/{}:{}#{:016x}",
-        std::env::var("CARGO_PKG_NAME").unwrap_or_default(),
-        file(name.span()),
-        words.trim_start_matches("r#"),
-        body
-    );
     let (vis, attrs, output) = (&function.vis, &function.attrs, &sig.output);
     let (run, stub) = if sig.asyncness.is_some() {
         (
@@ -149,7 +138,6 @@ pub fn expand(function: ItemFn) -> Tokens {
             quote! {
                 #(#attrs)* #vis async fn #name(#(#vars: #types),*) #output {
                     #[link(wasm_import_module = "rnkit_api")]
-                    #[allow(unsafe_code)]
                     unsafe extern "C" {
                         #[link_name = #key]
                         safe fn call(args: *const u8, len: u32, token: u64) -> u32;
@@ -167,7 +155,6 @@ pub fn expand(function: ItemFn) -> Tokens {
             quote! {
                 #(#attrs)* #vis fn #name(#(#vars: #types),*) #output {
                     #[link(wasm_import_module = "rnkit_api")]
-                    #[allow(unsafe_code)]
                     unsafe extern "C" {
                         #[link_name = #key]
                         safe fn call(args: *const u8, len: u32, token: u64) -> u32;
@@ -200,4 +187,83 @@ pub fn expand(function: ItemFn) -> Tokens {
             }
         }
     }
+}
+
+fn identity(function: &ItemFn, suffix: &str) -> syn::Result<(String, Tokens)> {
+    let name = &function.sig.ident;
+    let words = name.to_string();
+    let body = mark(&quote!(#function).to_string());
+    #[cfg(feature = "api-checks")]
+    let (body, dependencies) = match package() {
+        Ok((shared, inputs)) => (mark(&format!("{body:016x}/{shared:016x}")), inputs),
+        Err(error) => return Err(Error::new_spanned(name, error)),
+    };
+    #[cfg(not(feature = "api-checks"))]
+    let dependencies = Tokens::new();
+    let key = format!(
+        "{}/{}:{}{suffix}#{:016x}",
+        std::env::var("CARGO_PKG_NAME").unwrap_or_default(),
+        file(name.span()),
+        words.trim_start_matches("r#"),
+        body
+    );
+    Ok((key, dependencies))
+}
+
+pub fn view(function: ItemFn, version: u32) -> syn::Result<Tokens> {
+    let sig = &function.sig;
+    if sig.asyncness.is_some()
+        || sig.constness.is_some()
+        || matches!(sig.safety, syn::Safety::Unsafe(_))
+        || sig.abi.is_some()
+        || sig.variadic.is_some()
+        || !sig.generics.params.is_empty()
+        || sig.generics.where_clause.is_some()
+        || sig.inputs.is_empty()
+    {
+        return Err(Error::new_spanned(
+            sig,
+            "expected a plain fn taking a NativeProp<T> followed by optional wire arguments and returning Native",
+        ));
+    }
+    let kit = kit_path();
+    let wire = quote!(#kit::__private::api);
+    let (key, dependencies) = identity(&function, &format!("@{version}"))?;
+    let (vis, attrs, name, output) = (&function.vis, &function.attrs, &sig.ident, &sig.output);
+    let mut types = Vec::new();
+    for arg in &sig.inputs {
+        let FnArg::Typed(arg) = arg else {
+            return Err(Error::new_spanned(arg, "a native view is a free function"));
+        };
+        types.push(&arg.ty);
+    }
+    let prop = types.remove(0);
+    let vars: Vec<_> = (0..types.len())
+        .map(|i| format_ident!("__arg{i}"))
+        .collect();
+    Ok(quote! {
+        #dependencies
+        #kit::__api_item! {
+            app {
+                #function
+                #kit::__api_register! { #key, #wire::Run::View(|request, initial| {
+                    #wire::make_view(|| {
+                        let (#(#vars,)*): (#(#types,)*) = #wire::decode(&request.args)?;
+                        #wire::build_view(&request.key, initial, move |prop| #name(prop, #(#vars),*))
+                    })
+                }) }
+            }
+            screen {
+                #(#attrs)* #vis fn #name(__prop: #prop, #(#vars: #types),*) #output {
+                    #[link(wasm_import_module = "rnkit_view")]
+                    unsafe extern "C" {
+                        #[link_name = #key]
+                        safe fn require();
+                    }
+                    require();
+                    #wire::request_view(#key, __prop, (#(#vars,)*))
+                }
+            }
+        }
+    })
 }

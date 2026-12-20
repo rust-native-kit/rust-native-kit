@@ -24,7 +24,7 @@ fn filter(items: &mut Vec<Item>, has_api: &mut bool) {
     items.retain_mut(|item| match item {
         Item::Fn(f) if named(&f.attrs, "screen") || named(&f.attrs, "component") => false,
         Item::Fn(f) => {
-            *has_api |= named(&f.attrs, "api");
+            *has_api |= named(&f.attrs, "api") || named(&f.attrs, "native_view");
             true
         }
         Item::Mod(m) => {

@@ -5,6 +5,13 @@ use rnkit_core::{Hook, Ids, ViewId};
 use rnkit_platform::Event;
 use rnkit_renderer::{Kind, Layout, PageState, PageSwitch, Renderer, commands::Command};
 use std::collections::{BTreeMap, HashMap, HashSet};
+mod native;
+
+/// A validated first render. Holds the new guest's bindings until install.
+pub struct Prepared {
+    ops: Vec<Op>,
+    views: native::Plan,
+}
 
 #[cfg(debug_assertions)]
 type ScrollSlot = (Option<(usize, bool)>, bool);
@@ -17,6 +24,7 @@ pub struct Controls {
     native: BTreeMap<u64, ViewId>,
     guest: HashMap<ViewId, u64>,
     nodes: HashMap<u64, (u64, Kind)>,
+    registered: HashMap<u64, native::Instance>,
     animated: HashSet<u64>,
     bar: Option<(u64, u64)>,
     history: Option<(u64, u64)>,
@@ -38,7 +46,7 @@ impl Controls {
         self.native.get(&key).copied()
     }
     pub fn accepts(&self, batch: &[u8]) -> bool {
-        decode(batch).is_ok_and(|ops| self.validate(&ops, true))
+        self.prepare(batch).is_ok()
     }
     pub fn clear(&mut self, r: &mut dyn Renderer) {
         for &id in self.native.values().rev() {
@@ -55,6 +63,7 @@ impl Controls {
         self.native.clear();
         self.guest.clear();
         self.nodes.clear();
+        self.registered.clear();
         self.animated.clear();
         self.bar = None;
         self.history = None;
@@ -130,6 +139,7 @@ impl Controls {
                 Op::Image(_, parent, frame, _) => {
                     Some((*parent, Kind::Native(Hook::new(frame.clone()))))
                 }
+                Op::Native(_, parent, _, _) => Some((*parent, Kind::Native(Hook::new(())))),
                 _ => None,
             };
             if let Some((parent, kind)) = new {
@@ -214,7 +224,10 @@ impl Controls {
                 Op::Motion(..) => {
                     added.contains_key(&key) || (!full && self.animated.contains(&key))
                 }
-                Op::Source(..) => matches!(kind, Kind::Native(_)),
+                Op::Source(..) => {
+                    matches!(kind, Kind::Native(h) if h.get::<rnkit_image::Frame>().is_some())
+                }
+                Op::NativeValue(..) => matches!(kind, Kind::Native(_)),
                 Op::Page {
                     container,
                     presentation,
@@ -297,11 +310,27 @@ impl Controls {
         }
         slots
     }
-    pub fn apply(&mut self, r: &mut dyn Renderer, bytes: &[u8], full: bool) -> Result<(), String> {
+    pub fn prepare(&self, bytes: &[u8]) -> Result<Prepared, String> {
+        self.checked(bytes, true)
+    }
+    fn checked(&self, bytes: &[u8], full: bool) -> Result<Prepared, String> {
         let ops = decode(bytes)?;
         if !self.validate(&ops, full) {
             return Err("invalid view tree or command target".into());
         }
+        let views = native::Plan::prepare(&ops, &self.registered, full)?;
+        Ok(Prepared { ops, views })
+    }
+    pub fn apply(&mut self, r: &mut dyn Renderer, bytes: &[u8], full: bool) -> Result<(), String> {
+        let prepared = self.checked(bytes, full)?;
+        self.commit(r, prepared, full);
+        Ok(())
+    }
+    pub fn install(&mut self, r: &mut dyn Renderer, prepared: Prepared) {
+        self.commit(r, prepared, true);
+    }
+    fn commit(&mut self, r: &mut dyn Renderer, prepared: Prepared, full: bool) {
+        let Prepared { ops, mut views } = prepared;
         #[cfg(debug_assertions)]
         let offsets = if full && !self.offsets.is_empty() {
             self.scrollers()
@@ -340,6 +369,28 @@ impl Controls {
                 }
                 Op::Image(_, parent, frame, layout) => {
                     self.create(r, key, parent, Kind::Native(Hook::new(frame)), layout)
+                }
+                Op::Native(_, parent, _, layout) => {
+                    let instance = views.new.remove(&key).expect("prepared native view");
+                    self.create(
+                        r,
+                        key,
+                        parent,
+                        Kind::Native(instance.view.create.clone()),
+                        layout,
+                    );
+                    self.registered.insert(key, instance);
+                }
+                Op::NativeValue(..) => {
+                    if let Some(change) = views.values.pop_front().expect("prepared native value") {
+                        for (slot, hook) in change() {
+                            r.configure(id(), slot, &hook);
+                        }
+                    } else {
+                        for (slot, hook) in self.registered[&key].view.initial.iter().enumerate() {
+                            r.configure(id(), slot, hook);
+                        }
+                    }
                 }
                 Op::PageSwitch(_, kind, from, transition) => {
                     if !full {
@@ -447,6 +498,7 @@ impl Controls {
                         let id = self.native.remove(&key).unwrap();
                         self.guest.remove(&id);
                         self.nodes.remove(&key);
+                        self.registered.remove(&key);
                         #[cfg(debug_assertions)]
                         self.pages.remove(&key);
                         #[cfg(debug_assertions)]
@@ -476,7 +528,6 @@ impl Controls {
                 }
             }
         }
-        Ok(())
     }
 }
 

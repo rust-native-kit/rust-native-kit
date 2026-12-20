@@ -100,7 +100,10 @@ pub fn switches() -> impl View {
     let on = state(|| false);
     let label = text(move || if on.get() { "On" } else { "Off" }).min_width(36);
     col! {
-        row! { platform::mark(label), platform::toggle(on) }.gap(GAP),
+        row! { platform::mark(label), platform::toggle(
+            NativeProp::new("power", move || on.get()),
+            NativeEvent::new(move |next| on.set(next)),
+        ) }.gap(GAP),
         button("Reset")
             .on_press(move || on.set(false))
             .min_height(ACTION_SIZE),

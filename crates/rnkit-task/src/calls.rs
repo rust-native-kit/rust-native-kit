@@ -51,7 +51,7 @@ fn open(answer: &[u8]) -> Result<&[u8], String> {
 }
 
 #[cfg(not(rnkit_vm_guest))]
-pub use host::{Function, Later, Run, add, serve};
+pub use host::{Function, Later, Run, add, make_view, serve};
 
 /// The side of the app as it was built.
 #[cfg(not(rnkit_vm_guest))]
@@ -83,6 +83,8 @@ mod host {
         Now(fn(&[u8]) -> Result<Vec<u8>, String>),
         /// An `async fn`. It answers on a later turn of the UI thread.
         Later(fn(&[u8]) -> Result<Later, String>),
+        /// Builds platform hooks on the UI thread. Never callable as an API.
+        View(rnkit_platform::api::Factory),
     }
 
     /// One `#[api]` function of the app. The attribute writes this.
@@ -131,6 +133,10 @@ mod host {
     /// Let the interpreter of this thread find the `#[api]` functions.
     pub fn serve() {
         rnkit_platform::api::install(resolve);
+        rnkit_platform::api::install_views(|key| match find(key)?.run {
+            Run::View(make) => Some(make),
+            _ => None,
+        });
         rnkit_platform::api::on_hush(crate::callback::host::hush);
         rnkit_platform::api::on_retire(retire);
     }
@@ -151,6 +157,7 @@ mod host {
     fn resolve(key: &str) -> Option<Entry> {
         let run = find(key)?.run;
         Some(match run {
+            Run::View(_) => return None,
             Run::Now(run) => {
                 Box::new(move |input, _| Some(seal(guarded(|| calling(|| run(input))))))
             }
@@ -167,6 +174,12 @@ mod host {
 
     /// A panic in a function of the app must not take the interpreter with
     /// it. The screen that called hears what was said.
+    pub fn make_view(
+        make: impl FnOnce() -> Result<rnkit_platform::api::NativeView, String>,
+    ) -> Result<rnkit_platform::api::NativeView, String> {
+        guarded(|| calling(make))
+    }
+
     fn guarded<T>(run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
         catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|panic| Err(crate::panic_message(panic)))
     }

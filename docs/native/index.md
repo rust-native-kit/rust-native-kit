@@ -2,7 +2,7 @@
 
 Place any view class of a platform in a screen, or borrow the object behind a control of the kit.
 
-The [switch screen](../../examples/counter/src/lib.rs) of the example puts a switch of the platform itself next to a label of the kit: `NSSwitch`, `UISwitch`, `android.widget.Switch`, a WinUI `ToggleSwitch` or an `<input>` element. [The platform part](../../examples/counter/src/platform.rs) has one module per target. This is the Android one.
+The [switch screen](../../examples/counter/src/lib.rs) of the example puts a switch of the platform itself next to a label of the kit: `NSSwitch`, `UISwitch`, `android.widget.Switch`, a WinUI `ToggleSwitch` or an `<input>` element. [The platform part](../../examples/counter/src/platform.rs) has one module per target. Here is the Android implementation.
 
 ```rust
 use rnkit_android_sdk::android::widget::{
@@ -10,15 +10,14 @@ use rnkit_android_sdk::android::widget::{
 };
 use rust_native::{android::native, prelude::*};
 
-pub fn toggle(on: State<bool>) -> impl View {
-    let update = updater();
+pub fn toggle(on: NativeProp<bool>, changed: NativeEvent<bool>) -> Native {
     native(move |env, context| {
         let switch = Switch::new_context(env, context);
-        let update = update.clone();
+        let changed = changed.clone();
         switch.set_on_checked_change_listener(Listener::from_fn_local(
             env,
             move |_, _, checked| {
-                update.run(|| on.set(checked));
+                changed.send(checked);
             },
         ));
         switch
@@ -51,14 +50,13 @@ use rnkit_windows_sdk::{
 };
 use rust_native::{prelude::*, windows::{native, on_event}};
 
-pub fn toggle(on: State<bool>) -> impl View {
-    let update = updater();
+pub fn toggle(on: NativeProp<bool>, changed: NativeEvent<bool>) -> Native {
     native(move || {
         let switch = ToggleSwitch::new()?;
-        let update = update.clone();
+        let changed = changed.clone();
         on_event(&switch, ToggleSwitch::Toggled, move |switch, _| {
             if let Ok(value) = switch.IsOn() {
-                update.run(|| on.set(value));
+                changed.send(value);
             }
         })?;
         Ok(switch)
@@ -72,3 +70,51 @@ pub fn mark(label: Text) -> Text {
 ```
 
 Use `#[cfg]` around the imports and calls of one platform. The types come from `objc2-app-kit`, `objc2-ui-kit`, `web-sys`, `rnkit-android-sdk` and `rnkit-windows-sdk`. In the browser `rnkit-web-sdk`, which an app [takes from git](./web.md), has what `web-sys` leaves out: the checkbox of the example gets its `role` from there. On macOS and iOS `rust_native::macos::sdk` and `rust_native::ios::sdk` have what the crates of objc2 leave out. None of this example needs `unsafe` or a file in another language. Implementing an Apple delegate protocol still needs the `define_class!` macro of objc2.
+
+
+## Hot reload for a platform view
+
+Declare one factory outside the target-specific modules. The screen can call
+it on every target. The app builds the platform object and keeps all the
+closures that touch it.
+
+```rust
+use rust_native::prelude::*;
+
+#[native_view(version = 1)]
+fn toggle(on: NativeProp<bool>, changed: NativeEvent<bool>) -> Native {
+    target::toggle(on, changed)
+}
+
+#[screen]
+fn settings() -> impl View {
+    let on = state(|| false);
+    toggle(
+        NativeProp::new("power", move || on.get()),
+        NativeEvent::new(move |next| on.set(next)),
+    ).min_width(48)
+}
+```
+
+- Put the platform imports inside the target module. Use
+  `#[cfg(all(target_arch = "wasm32", not(rnkit_vm_guest)))]` for browser
+  APIs. Both the web host and the interpreter's screens compile to WebAssembly.
+- The first argument is a `NativeProp<T>`. The key must be unique for this
+  factory in the window and take 1 to 160 bytes. Use a struct for several
+  reactive fields. The value must be cloneable and support serde. Other
+  arguments travel once when the control is created.
+- Call `changed.send(value)` on the UI thread. It returns false when the
+  screen has gone away. An ordinary native build updates synchronously.
+- Use `native`, `.with_native` and `.bind_native` inside the factory. Apply
+  layout, gestures and styling to the result in the screen. Keep platform
+  object creation inside the closure passed to `native`. The kit can evaluate
+  your factory while validating a screen that never appears.
+- Updating a value reconfigures the existing control. Replacing the whole
+  screen creates a new control and a new event handler. Changing the factory
+  rebuilds the app. Raise the version when the meaning of the inputs changes.
+  An OTA update needs the matching factory in the installed app, even for a
+  screen reached later.
+
+A closure attached directly to an arbitrary kit control cannot be sent to the
+interpreter. The example applies its optional platform label marker only in
+native builds.

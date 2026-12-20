@@ -170,7 +170,7 @@ pub fn map() -> impl View {
 
 Two things to know before you choose this:
 
-- Hot reload runs your screens inside the open app, where the classes of a platform do not exist. An app with such a part builds the native app again after each save, or shows what the other platforms get. Keep parts of this kind few and small, and build what you can from views of the kit.
+- Use [`#[native_view]`](../native/index.md#hot-reload-for-a-platform-view) for a platform object that should work during hot reload. The app supplies its factory and the screen sends the values it displays.
 - A part that needs Swift, Kotlin, C# or JavaScript sources of its own ships them in the same package, see [Native packages](../tools/packages.md).
 
 ## Publish it

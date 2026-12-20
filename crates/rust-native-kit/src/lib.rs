@@ -155,8 +155,8 @@ pub use rnkit_style::{GradientDirection, LinearGradient};
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use rnkit_task::install_runtime;
 pub use rnkit_task::{
-    AsyncAction, AsyncState, Callback, ComputeError, Latest, Resource, Task, TaskOutput,
-    TaskStatus, Worker, async_action, callback, compute, latest, resource, sleep, task,
+    AsyncAction, AsyncState, Callback, ComputeError, Latest, NativeEvent, Resource, Task,
+    TaskOutput, TaskStatus, Worker, async_action, callback, compute, latest, resource, sleep, task,
     worker_cancelled,
 };
 pub use rnkit_view::GestureExt;
@@ -229,7 +229,9 @@ macro_rules! __rnkit_live_body {
     };
 }
 
-pub use rnkit_macros::{api, worker};
+mod native_view;
+pub use native_view::NativeProp;
+pub use rnkit_macros::{api, native_view, worker};
 
 /// What `#[api]` leaves of a function: the function itself in the app, or
 /// the call to it in a screen that runs in the interpreter.
@@ -254,7 +256,7 @@ macro_rules! __api_item {
 #[macro_export]
 macro_rules! __api_register {
     ($key:expr, $run:expr) => {
-        #[allow(unsafe_code, non_upper_case_globals)]
+        #[allow(non_upper_case_globals)]
         const _: () = {
             static FUNCTION: $crate::__private::api::Function =
                 $crate::__private::api::Function::new($key, $run);
@@ -289,10 +291,14 @@ pub mod vm_app;
 pub mod __private {
     /// What `#[api]` writes.
     pub mod api {
+        #[cfg(all(not(rnkit_vm_guest), any(feature = "dev-vm", feature = "ota")))]
+        pub use crate::native_view::build_view;
+        #[cfg(rnkit_vm_guest)]
+        pub use crate::native_view::request_view;
         #[cfg(rnkit_vm_guest)]
         pub use rnkit_task::calls::guest::{later, now};
         #[cfg(not(rnkit_vm_guest))]
-        pub use rnkit_task::calls::{Function, Run, add};
+        pub use rnkit_task::calls::{Function, Run, add, make_view};
         pub use rnkit_task::calls::{Owned, Wire, decode, encode};
     }
 
@@ -411,12 +417,12 @@ pub mod prelude {
     };
     pub use crate::{FontWeight, TextAlign, TextStyle};
     pub use crate::{Image, ImageFit, asset, icon, image};
+    pub use crate::{NativeEvent, NativeProp, api, native_view, worker};
     pub use crate::{
         OpenWindow, PageVisit, Route, Tabs, TabsHandle, VisitKind, WindowError, WindowHandle,
         link_path, navigation_stack, on_open_url, open_window, route, tabs,
     };
     pub use crate::{ToastMotion, Toaster, toaster};
-    pub use crate::{api, worker};
 
     /// `with_native`, for the view types of the platform being built for.
     #[cfg(target_os = "android")]

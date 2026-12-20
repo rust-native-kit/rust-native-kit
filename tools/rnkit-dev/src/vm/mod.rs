@@ -831,6 +831,7 @@ impl Embedded {
 
 /// The names of `rnkit_platform::api`, which this tool does not link.
 const API_MODULE: &str = "rnkit_api";
+const VIEW_MODULE: &str = "rnkit_view";
 const API_TAKE: &str = "$take";
 
 /// What the wrapper adds for a kit that knows its format: the format, and a
@@ -898,7 +899,9 @@ fn compile_guest(wasm: &[u8]) -> Result<rnkit_vm_engine::Module> {
 fn check_imports<'a>(imports: impl Iterator<Item = (&'a str, &'a str)>) -> Result<()> {
     let mut missing = None;
     for (from, name) in imports {
-        if from == API_MODULE || (from == "rnkit_clock" && matches!(name, "system" | "steady")) {
+        if matches!(from, API_MODULE | VIEW_MODULE)
+            || (from == "rnkit_clock" && matches!(name, "system" | "steady"))
+        {
             continue;
         }
         if name.contains("getTimezoneOffset") {
@@ -925,6 +928,8 @@ pub struct Update {
     /// `src/file.rs:name`. The app that takes the update must have each one
     /// exactly as it is in this source.
     pub apis: Vec<String>,
+    /// Required platform factories, even on pages not yet mounted.
+    pub views: Vec<String>,
 }
 
 /// Ask the screens which format they speak. They run nothing else here, so
@@ -939,6 +944,8 @@ fn format_of(module: &rnkit_vm_engine::Module) -> Option<u16> {
         .map(|(from, name)| {
             if from == "rnkit_clock" {
                 Host::new(from, name, &[], Some(I64), |_, _| Err(Trap::Import))
+            } else if from == VIEW_MODULE {
+                Host::new(from, name, &[], None, |_, _| Err(Trap::Import))
             } else if name == API_TAKE {
                 Host::new(from, name, &[I32], None, |_, _| Err(Trap::Import))
             } else {
@@ -970,21 +977,27 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
     } else {
         4
     };
-    let apis = module
-        .imports()
-        .filter(|(from, name)| *from == API_MODULE && *name != API_TAKE)
-        .map(|(_, key)| {
-            let place = key.rsplit_once('#').map_or(key, |(place, _)| place);
+    let mut apis = Vec::new();
+    let mut views = Vec::new();
+    for (from, key) in module.imports() {
+        let list = match from {
+            API_MODULE if key != API_TAKE => &mut apis,
+            VIEW_MODULE => &mut views,
+            _ => continue,
+        };
+        let place = key.rsplit_once('#').map_or(key, |(place, _)| place);
+        list.push(
             place
                 .split_once('/')
                 .map_or(place, |(_, file)| file)
-                .to_owned()
-        })
-        .collect();
+                .to_owned(),
+        );
+    }
     Ok(Update {
         image: module.image().map_err(anyhow::Error::msg)?,
         bridge,
         apis,
+        views,
     })
 }
 

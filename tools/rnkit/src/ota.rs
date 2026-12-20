@@ -205,6 +205,12 @@ impl Options {
                         update.apis.join(", ")
                     );
                 }
+                if !update.views.is_empty() {
+                    println!(
+                        "The installed app must provide matching #[native_view] factories for {}.",
+                        update.views.join(", ")
+                    );
+                }
                 fs::create_dir_all(out.join("patches"))?;
                 create(&out.join(&name), &image)?;
                 create(&out.join("latest.json"), &index)?;

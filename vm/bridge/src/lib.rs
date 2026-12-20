@@ -43,6 +43,10 @@ pub enum Op {
     PageSwitch(u64, rnkit_core::VisitKind, u64, rnkit_renderer::Transition),
     Web(u64, rnkit_core::WebProperty),
     Device(rnkit_platform::device::Call),
+    // Only emitted by guests that import the matching rnkit_view factory.
+    // Older hosts reject that import before a new operation can run.
+    Native(u64, u64, rnkit_platform::api::ViewRequest, Layout),
+    NativeValue(u64, Vec<u8>),
 }
 
 impl Op {
@@ -51,6 +55,8 @@ impl Op {
             Self::Standard(c) => c.id(),
             Self::Device(_) => 0,
             Self::Bars(id, ..)
+            | Self::Native(id, ..)
+            | Self::NativeValue(id, ..)
             | Self::History(id, ..)
             | Self::PageSwitch(id, ..)
             | Self::Web(id, ..)
@@ -68,10 +74,17 @@ impl Op {
                 if let Some(frame) = h.get::<rnkit_image::Frame>() {
                     return Ok(Self::Image(id, parent, frame.clone(), layout));
                 }
-                Err("custom native view or virtual list requires a native host")
+                if let Some(view) = h.get::<rnkit_platform::api::ViewRequest>() {
+                    return Ok(Self::Native(id, parent, view.clone(), layout));
+                }
+                Err(
+                    "custom native view or virtual list requires a native host. Wrap platform view creation in #[native_view]",
+                )
             }
             Command::Configure(id, h) => {
-                if let Some(bar) = h.get::<rnkit_platform::bars::Bars>() {
+                if let Some(value) = h.get::<rnkit_platform::api::ViewValue>() {
+                    Ok(Self::NativeValue(id, value.0.clone()))
+                } else if let Some(bar) = h.get::<rnkit_platform::bars::Bars>() {
                     Ok(Self::Bars(id, bar.clone()))
                 } else if let Some(transition) = h.get::<rnkit_renderer::PageSwitch>() {
                     Ok(Self::PageSwitch(

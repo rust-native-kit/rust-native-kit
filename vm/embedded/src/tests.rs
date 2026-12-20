@@ -161,3 +161,35 @@ fn failed_and_superseded_guests_release_only_their_own_callbacks() {
     preview.close(&mut renderer);
     assert!(newest.is_closed());
 }
+
+#[test]
+fn unmounted_native_views_must_already_match_the_host() {
+    static VIEW: Function = Function::new(
+        "demo/src/lib.rs:toggle@1#known",
+        Run::View(|_, _| panic!("linking must not construct a view")),
+    );
+    calls::add(&VIEW);
+    calls::serve();
+    let with_factory = |name: &str| {
+        let wasm = wat::parse_str(format!(
+            r#"(module
+            (import "rnkit_view" "{name}" (func $require))
+            (func (export "later") call $require)
+        )"#
+        ))
+        .unwrap();
+        Module::compile(&wasm).unwrap()
+    };
+    let module = with_factory("demo/src/lib.rs:toggle@1#known");
+    let mut instance = module.link(limits(), apis(&module).unwrap()).unwrap();
+    assert_eq!(instance.call("later", &[]).unwrap(), None);
+    for key in [
+        "demo/src/lib.rs:toggle@2#known",
+        "demo/src/lib.rs:toggle@1#changed",
+    ] {
+        let error = apis(&with_factory(key)).err().unwrap();
+        assert!(error.starts_with(rnkit_platform::api::CHANGED));
+        assert!(error.contains("src/lib.rs:toggle@"));
+    }
+    assert!(rnkit_platform::api::resolve("demo/src/lib.rs:toggle@1#known").is_none());
+}
