@@ -12,6 +12,27 @@ fn mark(text: &str) -> u64 {
     })
 }
 
+/// Each rustc invocation compiles a single crate. Read its sources once, even
+/// when many API functions share a helper or a type defined in another file.
+#[cfg(feature = "api-checks")]
+fn package() -> Result<u64, &'static str> {
+    use std::{path::PathBuf, sync::OnceLock};
+    static MARK: OnceLock<Result<u64, String>> = OnceLock::new();
+    MARK.get_or_init(|| {
+        let dir = std::env::var_os("CARGO_MANIFEST_DIR").ok_or("missing package directory")?;
+        let root = PathBuf::from(dir);
+        if !root.join("src").exists() {
+            return Ok(0);
+        }
+        rnkit_live_syntax::api_sources(&root)
+            .map(|files| rnkit_live_syntax::package_mark(&files))
+            .map_err(|e| format!("cannot read the sources for #[api]: {e}"))
+    })
+    .as_ref()
+    .copied()
+    .map_err(String::as_str)
+}
+
 /// The file of the function below the package, with `/` on every system.
 fn file(span: Span) -> String {
     let span = span.unwrap();
@@ -87,12 +108,18 @@ pub fn expand(function: ItemFn) -> Tokens {
     };
     let name = &sig.ident;
     let words = name.to_string();
+    let body = mark(&quote!(#function).to_string());
+    #[cfg(feature = "api-checks")]
+    let body = match package() {
+        Ok(shared) => mark(&format!("{body:016x}/{shared:016x}")),
+        Err(error) => return refuse(name, error),
+    };
     let key = format!(
         "{}/{}:{}#{:016x}",
         std::env::var("CARGO_PKG_NAME").unwrap_or_default(),
         file(name.span()),
         words.trim_start_matches("r#"),
-        mark(&quote!(#function).to_string())
+        body
     );
     let (vis, attrs, output) = (&function.vis, &function.attrs, &sig.output);
     let (run, stub) = if sig.asyncness.is_some() {

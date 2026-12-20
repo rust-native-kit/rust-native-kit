@@ -1,63 +1,25 @@
-//! Which saves change the app as it was built, and not only its screens.
-//!
-//! During hot reload the screens run in the interpreter and everything else
-//! stays machine code in the app. A save that changes that other part needs
-//! a new build of the app. Two things are known without compiling:
-//!
-//! - a file that holds `#[api]` functions changed outside its screens,
-//! - a file changed that the reloadable build is not compiled from at all,
-//!   such as a module that only the app itself has.
-//!
-//! The app also checks for itself: new screens that ask for an `#[api]` function
-//! it does not have are not taken, and `rnkit dev` builds the app again.
+//! A changed helper can affect both an interpreted screen and machine code.
+//! Use the same definition of screen-only edits as the API import keys.
+use rnkit_live_syntax::{ApiSource, api_sources};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::{Path, PathBuf},
 };
 
-/// The part of every source that belongs to the app itself, as it was when
-/// the app was last built.
 #[derive(Default)]
-pub(super) struct Parts(BTreeMap<PathBuf, u64>);
-
-fn sources(folder: &Path, root: &Path, found: &mut BTreeMap<PathBuf, u64>) {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            sources(&path, root, found);
-        } else if path.extension().is_some_and(|e| e == "rs")
-            && let Some(part) = part(&path)
-            && let Ok(local) = path.strip_prefix(root)
-        {
-            found.insert(local.to_owned(), part);
-        }
-    }
-}
-
-fn part(file: &Path) -> Option<u64> {
-    let text = fs::read_to_string(file).ok()?;
-    // Most files have none, and need no parsing to know it.
-    if !text.contains("api]") {
-        return None;
-    }
-    rnkit_live_syntax::api_part(&text)
+pub(super) struct Parts {
+    files: BTreeMap<PathBuf, ApiSource>,
+    has_api: bool,
 }
 
 impl Parts {
-    /// Read before the build of the app starts, so that a save during the
-    /// build is seen as a change afterwards.
     pub fn read(root: &Path) -> Self {
-        let mut found = BTreeMap::new();
-        sources(&root.join("src"), root, &mut found);
-        Self(found)
+        let files = api_sources(root).unwrap_or_default();
+        let has_api = files.values().any(|part| part.has_api);
+        Self { files, has_api }
     }
 
-    /// The first of the saved files that changes the app itself. `reloadable`
-    /// names the sources that the screens were compiled from, when known.
     pub fn changed(
         &self,
         root: &Path,
@@ -67,25 +29,67 @@ impl Parts {
         saved
             .iter()
             .find(|file| {
-                let path = root.join(file);
                 if reloadable.is_some_and(|known| !known.contains(*file)) {
                     return true;
                 }
-                // A file that does not parse right now says nothing.
-                let unreadable = fs::read_to_string(&path).is_ok_and(|text| syn_fails(&text));
-                !unreadable && part(&path) != self.0.get(*file).copied()
+                let before = self.files.get(*file).copied().unwrap_or_default();
+                let after = match fs::read_to_string(root.join(file)) {
+                    Ok(text) => match ApiSource::parse(&text) {
+                        Some(after) => after,
+                        // Let the syntax error path keep the running screen.
+                        None => return false,
+                    },
+                    Err(_) => ApiSource::default(),
+                };
+                (self.has_api || after.has_api) && before != after
             })
             .cloned()
     }
 }
 
-fn syn_fails(text: &str) -> bool {
-    rnkit_live_syntax::analyze("", text).is_err()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_code_invalidates_both_the_running_host_and_update_keys() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::create_dir(root.join("src")).unwrap();
+        let file = root.join("src/shared.rs");
+        let entry = root.join("src/lib.rs");
+        let source = |n, label: &str| {
+            format!(
+                "pub fn amount(x: u32) -> u32 {{ x + {n} }}
+             #[component] fn price() -> impl View {{ text(\"{label}\") }}"
+            )
+        };
+        let saved = BTreeSet::from([PathBuf::from("src/shared.rs")]);
+        let mark = || rnkit_live_syntax::package_mark(&api_sources(root).unwrap());
+        fs::write(&file, source(1, "first")).unwrap();
+        fs::write(&entry, "mod shared;").unwrap();
+        let no_api = Parts::read(root);
+        fs::write(&file, source(2, "first")).unwrap();
+        assert_eq!(no_api.changed(root, &saved, Some(&saved)), None);
+
+        fs::write(
+            &entry,
+            "mod shared; #[api] fn load() -> u32 { shared::amount(4) }",
+        )
+        .unwrap();
+        let parts = Parts::read(root);
+        let initial = mark();
+        fs::write(&file, source(2, "second")).unwrap();
+        assert_eq!(parts.changed(root, &saved, Some(&saved)), None);
+        assert_eq!(mark(), initial);
+
+        fs::write(&file, source(3, "second")).unwrap();
+        assert_eq!(
+            parts.changed(root, &saved, Some(&saved)),
+            Some("src/shared.rs".into())
+        );
+        assert_ne!(mark(), initial);
+    }
 
     #[test]
     fn a_save_outside_the_screens_asks_for_a_new_build_of_the_app() {

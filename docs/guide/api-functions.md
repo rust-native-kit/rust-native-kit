@@ -148,14 +148,16 @@ mod database;
 | --- | --- |
 | A screen or a component | Shows it in about a second and keeps the state |
 | An `#[api]` function | Builds the app again and starts it |
-| Other code in a file with `#[api]` functions | Builds the app again and starts it |
+| A helper shared with an `#[api]` function, even in another file | Builds the app again and starts it |
 | A module that is kept out of the screens | Builds the app again and starts it |
 
 `rnkit dev` prints `API code changed (src/api.rs). Building the app again.` when it does so.
 
-Keep `#[api]` functions in files of their own, such as `src/api.rs`. Then a save to a screen never builds the app.
-
-One case is not seen: a helper in another file that both a screen and an `#[api]` function call. A change to it reaches the screens at once and the `#[api]` function at the next build. Press `R` to build the app again.
+In a package with `#[api]`, the kit treats Rust code under `src/` outside
+`#[screen]` and `#[component]` functions as potentially shared. Changing a
+type, import or helper can trigger a rebuild even if only a screen uses it.
+The check does not follow dependencies into other packages or track generated
+files outside `src/`. Press `R` after changing those.
 
 ## Updates over the air
 
@@ -163,7 +165,10 @@ An update changes screens. It cannot change an `#[api]` function, because that i
 
 `rnkit ota pack` lists the `#[api]` functions that the update calls. An app takes the update only if it was built with each of them as they are in your source now. Otherwise it keeps what it has and writes `api functions changed` with the name of the function to its log.
 
-So when a fix needs a change in an `#[api]` function, ship a store build.
+Each function's key includes the same shared code checked by `rnkit dev`.
+Ship a new store build when that code changes. Apps built with the older
+function-only keys also need a new build to accept updates that call these
+functions.
 
 ## Rules to remember
 

@@ -55,6 +55,7 @@ rnkit-macos.workspace = true
 
 [target.'cfg(rnkit_vm_guest)'.dependencies]
 rnkit-vm-bridge.workspace = true
+rnkit-macros = { workspace = true, features = ["api-checks"] }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))'.dependencies]
 rnkit-web.workspace = true
@@ -107,9 +108,9 @@ rnkit-vm-engine.workspace = true
 rnkit-windows-sdk.workspace = true
 
 [features]
-ota = ["dep:rnkit-ota","rnkit-android/ota"]
+ota = ["dep:rnkit-ota","rnkit-android/ota","rnkit-macros/api-checks"]
 guest-live = ["dep:rnkit-live", "rnkit-macros/live", "rnkit-runtime/live"]
-dev-vm = ["live","dep:rnkit-vm-embedded","rnkit-vm-embedded/dev"]
+dev-vm = ["live","dep:rnkit-vm-embedded","rnkit-vm-embedded/dev","rnkit-macros/api-checks"]
 live = ["dep:rnkit-live", "rnkit-runtime/live", "rnkit-macros/live", "rnkit-android/live", "rnkit-windows/live"]
 canvas = ["dep:rnkit-canvas","rnkit-ios/canvas","rnkit-macos/canvas","rnkit-android/canvas","rnkit-windows/canvas","rnkit-web/canvas"]
 # `rnkit` turns these on for the permissions that Cargo.toml names.

@@ -64,52 +64,8 @@ pub fn analyze(file: &str, source: &str) -> syn::Result<Source> {
     })
 }
 
-/// A mark of everything in a file that is compiled into the app itself and
-/// is no screen: its `#[api]` functions and what stands beside them, which
-/// they may call. None for a file without an `#[api]` function, and for one
-/// that does not parse.
-///
-/// Screens and components are left out. They run in the interpreter during
-/// hot reload, so a change to one never asks for a new build of the app.
-pub fn api_part(source: &str) -> Option<u64> {
-    fn named(attrs: &[syn::Attribute], names: &[&str]) -> bool {
-        attrs.iter().any(|attr| {
-            attr.path()
-                .segments
-                .last()
-                .is_some_and(|last| names.iter().any(|name| last.ident == name))
-        })
-    }
-    fn walk(items: &[syn::Item], found: &mut bool, text: &mut String) {
-        for item in items {
-            match item {
-                syn::Item::Fn(function) if named(&function.attrs, &["screen", "component"]) => {}
-                syn::Item::Mod(module) if module.content.is_some() => {
-                    if let Some((_, inner)) = &module.content {
-                        walk(inner, found, text)
-                    }
-                }
-                other => {
-                    if let syn::Item::Fn(function) = other
-                        && named(&function.attrs, &["api"])
-                    {
-                        *found = true;
-                    }
-                    text.push_str(&other.to_token_stream().to_string());
-                    text.push('\n');
-                }
-            }
-        }
-    }
-    let tree = syn::parse_file(source).ok()?;
-    let (mut found, mut text) = (false, String::new());
-    walk(&tree.items, &mut found, &mut text);
-    found.then(|| {
-        text.bytes().fold(0xcbf29ce484222325u64, |h, b| {
-            (h ^ b as u64).wrapping_mul(0x100000001b3)
-        })
-    })
-}
+mod api;
+pub use api::{ApiSource, api_part, api_sources, package_mark};
 
 /// Rewrite a single annotated body. The macro caller selects the actual
 /// Cargo alias for the facade. No Rust source strings are evaluated at runtime.
@@ -276,10 +232,11 @@ impl VisitMut for Rewrite<'_> {
     fn visit_expr_mut(&mut self, node: &mut Expr) {
         visit_mut::visit_expr_mut(self, node);
         match node {
-            Expr::Call(call) => match (function(call).as_deref(), call.args.len()) {
-                (Some("text" | "button"), 1) => self.string(&mut call.args[0]),
-                _ => {}
-            },
+            Expr::Call(call) => {
+                if let (Some("text" | "button"), 1) = (function(call).as_deref(), call.args.len()) {
+                    self.string(&mut call.args[0]);
+                }
+            }
             Expr::MethodCall(method) if view(&method.receiver) && method.turbofish.is_none() => {
                 match (method.method.to_string().as_str(), method.args.len()) {
                     ("label", 1) => self.string(&mut method.args[0]),

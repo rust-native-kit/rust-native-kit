@@ -18,6 +18,7 @@ proc-macro = true
 
 [features]
 live = ["dep:rnkit-live-syntax"]
+api-checks = ["dep:rnkit-live-syntax"]
 
 [dependencies]
 rnkit-live-syntax = { workspace = true, optional = true }
