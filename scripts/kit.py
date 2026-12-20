@@ -268,8 +268,14 @@ def order(names, found):
         state[name] = 2
         result.append(name)
 
-    for name in sorted(names):
+    # Older CLIs discover upgrades by searching for rnkit alone. As soon
+    # as it is visible, init and upgrade request the matching app crates.
+    # The CLI does not depend on rust-native-kit, so visit it last.
+    for name in sorted(names - {"rnkit"}):
         visit(name, [])
+    if "rnkit" in names:
+        check("rnkit" not in result, "An app package depends on the CLI, which must publish last")
+        visit("rnkit", [])
     return result
 
 

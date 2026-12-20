@@ -24,7 +24,7 @@ enum Kit {
 
 impl Kit {
     /// Whether the screens can say which format they speak with the app.
-    /// The kits up to 0.1.3 cannot, and all of them speak format 4.
+    /// The facade up to 0.1.3 does not export the bridge version.
     fn names_format(&self) -> bool {
         match self {
             Self::Checkout(_) => true,
@@ -55,6 +55,18 @@ fn locked_version<'a>(lock: &'a str, package: &str) -> Option<&'a str> {
         .find(|entry| entry.lines().any(|line| line == name))?
         .lines()
         .find_map(|line| line.strip_prefix("version = \"")?.strip_suffix('"'))
+}
+
+fn legacy_format(lock: &str) -> Result<u16> {
+    // A fresh resolution of rust-native-kit 0.1.3 can pull in newer 0.1.x
+    // crates. Only the original bridge versions are known to speak format 4.
+    let version = locked_version(lock, "rnkit-vm-bridge")
+        .context("the OTA build has no locked rnkit-vm-bridge version")?;
+    ensure!(
+        matches!(version, "0.1.0" | "0.1.1" | "0.1.2" | "0.1.3"),
+        "this older kit cannot report the screen format of rnkit-vm-bridge {version}. Restore the store build's Cargo.lock or run rnkit upgrade and make a new store build"
+    );
+    Ok(4)
 }
 
 struct Source {
@@ -282,7 +294,7 @@ mod __rnkit_entry {{
         } else if original.is_file() {
             fs::remove_file(original)?;
             if lock.exists() {
-                fs::remove_file(lock)?;
+                fs::remove_file(&lock)?;
             }
         }
         let direct = if self.production {
@@ -356,6 +368,11 @@ mod __rnkit_entry {{
             direct.watch(&mut cmd, root)?;
         }
         let library = compile(&mut cmd, label, root, &self.package.borrow())?;
+        if self.production {
+            // Keep the resolved lockfile with this build before another
+            // invocation can change the shared wrapper.
+            fs::copy(&lock, self.dir.path().join("Cargo.lock"))?;
+        }
         *self.library.borrow_mut() = library;
         if let Some(direct) = &direct {
             direct.built(root, before);
@@ -998,7 +1015,7 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
     let bridge = if source.kit.names_format() {
         format_of(&module).context("the screens do not say which format they speak")?
     } else {
-        4
+        legacy_format(&fs::read_to_string(guest.dir.path().join("Cargo.lock"))?)?
     };
     let mut apis = Vec::new();
     let mut views = Vec::new();
@@ -1124,6 +1141,18 @@ mod tests {
             "`mio`, which `tokio` and `reqwest` brings in, cannot be compiled for hot reload"
         );
         assert!(inner.advice().contains("Keep `tokio` and `reqwest` out"));
+    }
+
+    #[test]
+    fn an_old_facade_does_not_imply_an_old_ota_format() {
+        let lock = |v: &str| {
+            format!(
+                "[[package]]\nname = \"rust-native-kit\"\nversion = \"0.1.3\"\n\n[[package]]\nname = \"rnkit-vm-bridge\"\nversion = \"{v}\"\n"
+            )
+        };
+        assert_eq!(legacy_format(&lock("0.1.3")).unwrap(), 4);
+        assert!(legacy_format(&lock("0.1.4")).is_err());
+        assert!(legacy_format("").is_err());
     }
 
     #[test]

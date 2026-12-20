@@ -94,10 +94,7 @@ fn main() {
                 let key = tree.button(view).unwrap();
                 let changes = screen.press(&attached, key).unwrap();
                 assert!(tree.apply(&mut renderer, changes, false));
-                assert_eq!(
-                    label.stringValue().to_string(),
-                    format!("{expected} / 12")
-                );
+                assert_eq!(label.stringValue().to_string(), format!("{expected} / 12"));
                 assert_eq!(previous.isEnabled(), expected > 1);
                 assert_eq!(next.isEnabled(), expected < 12);
             };
@@ -114,7 +111,9 @@ fn main() {
                 assert!(!send_button_action(&previous));
                 tree.clear(&mut renderer);
             }
+            assert!(!next.isEnabled() && !previous.isEnabled());
             assert!(!send_button_action(&next));
+            assert!(!send_button_action(&previous));
             assert!(event.get().is_none());
         }
         drop(renderer);

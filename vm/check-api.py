@@ -25,13 +25,15 @@ pub fn load() -> u32 {
 pub fn app() -> impl View {
     let kept = dev::state("reader:쪽", 1, || 0_u32);
     let tmp = state(|| 0_u32);
+    let reply = state(|| None::<String>);
     let start = std::time::Instant::now();
     let now = std::time::SystemTime::now();
     let host = load();
     let screen = shared::amount(4);
     assert!(now.elapsed().is_ok() && start.elapsed().as_secs() < 60);
-    button(move || format!("A kept={} tmp={} host={host} screen={screen}", kept.get(), tmp.get()))
-        .on_press(move || { kept.inc(); tmp.inc(); })
+    button(move || format!("A kept={} tmp={} host={host} screen={screen} reply={}",
+        kept.get(), tmp.get(), reply.get().as_deref().unwrap_or("-")))
+        .on_press(move || { kept.inc(); tmp.inc(); reply.set(Some("답장".into())); })
 }
 """
 
@@ -73,20 +75,20 @@ def verify(app, cli):
 
     try:
         threading.Thread(target=read, daemon=True).start()
-        first = "A kept=0 tmp=0 host=5 screen=5"
+        first = "A kept=0 tmp=0 host=5 screen=5 reply=-"
         pid = ready(1, first)
         subprocess.run([cli, "press", first, "--target", "macos"], cwd=app, check=True)
         edited = SOURCE.replace("A kept=", "B kept=").replace("kept.inc()", "kept.set(kept.get() + 2)")
         source.write_text(edited)
-        assert ready(2, "B kept=1 tmp=1 host=5 screen=5") == pid
+        assert ready(2, "B kept=1 tmp=1 host=5 screen=5 reply=답장") == pid
         shared.write_text("pub fn amount(x: u32) -> u32 { x + 2 }\n")
-        label = "B kept=1 tmp=0 host=6 screen=6"
+        label = "B kept=1 tmp=0 host=6 screen=6 reply=-"
         assert ready(1, label) != pid
         subprocess.run([cli, "press", label, "--target", "macos"], cwd=app, check=True)
         local.write_text("pub fn extra() -> u32 { 10 }\n")
-        ready(1, "B kept=3 tmp=0 host=16 screen=6")
+        ready(1, "B kept=3 tmp=0 host=16 screen=6 reply=-")
         source.write_text(edited.replace("local::extra()", "local::extra() + 1"))
-        ready(1, "B kept=3 tmp=0 host=17 screen=6")
+        ready(1, "B kept=3 tmp=0 host=17 screen=6 reply=-")
     finally:
         if dev.poll() is None:
             dev.send_signal(signal.SIGINT)

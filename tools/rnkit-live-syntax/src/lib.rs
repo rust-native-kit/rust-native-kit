@@ -41,7 +41,18 @@ impl Source {
 }
 
 pub fn analyze(file: &str, source: &str) -> syn::Result<Source> {
+    Ok(analyze_tree(file, &mut syn::parse_file(source)?))
+}
+
+/// Classify one save from a single parse. The property rewrite touches only
+/// screen and component bodies, which the API fingerprint removes in full.
+pub fn analyze_save(file: &str, source: &str) -> syn::Result<(Source, ApiSource)> {
     let mut tree = syn::parse_file(source)?;
+    let screen = analyze_tree(file, &mut tree);
+    Ok((screen, ApiSource::from_tree(tree)))
+}
+
+fn analyze_tree(file: &str, tree: &mut syn::File) -> Source {
     let mut rewrite = Rewrite {
         kit: None,
         slots: Vec::new(),
@@ -58,10 +69,10 @@ pub fn analyze(file: &str, source: &str) -> syn::Result<Source> {
             )
         })
         .collect();
-    Ok(Source {
-        shape: tree.into_token_stream().to_string(),
+    Source {
+        shape: tree.to_token_stream().to_string(),
         slots,
-    })
+    }
 }
 
 mod api;
@@ -303,6 +314,28 @@ fn page() -> impl View {
     col! {text("첫째"), row!{button("둘째").on_press(|| note("logic"))}}
         .background(Color::rgb(0, 40, 255)).radius(12)
 }"#;
+    #[test]
+    fn save_and_compiler_agree_on_api_identity_after_property_extraction() {
+        let source = r#"
+            #[api] fn send(body: String) { write(body) }
+            mod parts {
+                #[kit::component] fn reply() -> impl View { text("select") }
+                fn write(body: String) { save(body) }
+            }
+            #[screen] fn chat() -> impl View { button("send").radius(12) }
+        "#;
+        let before = analyze("chat.rs", source).unwrap();
+        let api = ApiSource::parse(source).unwrap();
+        let edit = source.replace("select", "답장").replace("12", "24");
+        let (screen, same) = analyze_save("chat.rs", &edit).unwrap();
+        assert_eq!(same, api);
+        assert_eq!(before.changes(&screen).unwrap().len(), 2);
+        let helper = edit.replace("save(body)", "store(body)");
+        let (_, changed) = analyze_save("chat.rs", &helper).unwrap();
+        assert_ne!(changed, api);
+        assert_eq!(Some(changed), ApiSource::parse(&helper));
+    }
+
     #[test]
     fn only_known_literals_may_change_and_keys_keep_original_spans() {
         let first = read(PAGE);

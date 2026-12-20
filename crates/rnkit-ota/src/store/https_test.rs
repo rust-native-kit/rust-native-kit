@@ -1,4 +1,4 @@
-//! Run with cargo test -p rnkit-ota --features https local_feed -- --ignored
+//! Run with cargo test -p rnkit-ota --features https,host local_feed -- --ignored
 use super::*;
 use std::{
     net::{TcpListener, TcpStream},
@@ -15,18 +15,11 @@ impl Drop for Server {
     }
 }
 
-#[test]
-#[ignore = "uses a local OpenSSL server with an ephemeral test certificate"]
-fn local_feed_checks_tls_and_stages_the_signed_bytes() -> Result<()> {
-    let tmp = tempfile::tempdir()?;
-    let web = tmp.path().join("public");
+fn serve(dir: &Path) -> Result<(Server, String, TlsConfig)> {
+    let web = dir.join("public");
     fs::create_dir_all(web.join("patches"))?;
-    let (meta, image) = crate::tests::bundle(11);
-    let index = crate::tests::host().index(&meta, true)?;
-    fs::write(web.join("latest.json"), &meta)?;
-    fs::write(web.join(index.release.url), &image)?;
-    let key = tmp.path().join("key.pem");
-    let cert = tmp.path().join("cert.pem");
+    let key = dir.join("key.pem");
+    let cert = dir.join("cert.pem");
     let status = Command::new("openssl")
         .args([
             "req",
@@ -79,17 +72,104 @@ fn local_feed_checks_tls_and_stages_the_signed_bytes() -> Result<()> {
         );
         thread::sleep(Duration::from_millis(20));
     }
-    let store = Store::open(tmp.path().join("private"), crate::tests::host())?;
     let feed = format!("https://{address}/");
-    assert!(store.check_https(&feed, 0).is_err());
-    assert!(store.state()?.pending.is_none());
     // Trust only this test certificate in this client. The production
     // entry point continues to use the default verifier.
     let tls = TlsConfig::builder()
         .root_certs(vec![Certificate::from_pem(&fs::read(cert)?)?].into())
         .build();
+    Ok((server, feed, tls))
+}
+
+fn publish(dir: &Path, meta: &[u8], image: &[u8]) -> Result<()> {
+    let web = dir.join("public");
+    let index = crate::tests::host().index(meta, true)?;
+    fs::write(web.join(index.release.url), image)?;
+    fs::write(web.join("latest.json"), meta)?;
+    Ok(())
+}
+
+#[test]
+#[ignore = "uses a local OpenSSL server with an ephemeral test certificate"]
+fn local_feed_checks_tls_and_stages_the_signed_bytes() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let (_server, feed, tls) = serve(tmp.path())?;
+    let store = Store::open(tmp.path().join("private"), crate::tests::host())?;
+    let (meta, image) = crate::tests::bundle(11);
+    publish(tmp.path(), &meta, &image)?;
+    assert!(store.check_https(&feed, 0).is_err());
+    assert!(store.state()?.pending.is_none());
     assert_eq!(store.check_tls(&feed, 0, tls.clone())?, Some(11));
     assert_eq!(store.load(11)?, image);
     assert_eq!(store.check_tls(&feed, 0, tls)?, None);
+    Ok(())
+}
+
+#[cfg(feature = "host")]
+#[test]
+#[ignore = "uses local OpenSSL and the full ten-second trial"]
+fn local_feed_confirms_a_screen_then_recovers_it_offline() -> Result<()> {
+    let tmp = tempfile::tempdir()?;
+    let (server, feed, tls) = serve(tmp.path())?;
+    let open = || Store::open(tmp.path().join("private"), crate::tests::host());
+    let mount = || {
+        let mut ui = rnkit_runtime::Runtime::new(rnkit_test::TestRenderer::default());
+        ui.mount(rnkit_components::text("Bundled"));
+        ui
+    };
+    let store = open()?;
+    let (meta, image) = crate::tests::button_bundle(11, "Stable", false);
+    publish(tmp.path(), &meta, &image)?;
+    {
+        let bundled = store.activate()?;
+        assert_eq!(store.check_tls(&feed, 0, tls.clone())?, Some(11));
+        assert!(!bundled.is_patch());
+    }
+    {
+        let mut launch = open()?.activate()?;
+        assert!(launch.on_trial());
+        let ui = mount();
+        assert!(ui.renderer().buttons("Stable").next().is_some());
+        launch.first_frame_presented()?;
+        assert!(launch.confirm().is_err());
+        thread::sleep(Duration::from_secs(10));
+        launch.confirm()?;
+        assert!(!launch.on_trial());
+
+        let (meta, image) = crate::tests::button_bundle(12, "Broken", true);
+        publish(tmp.path(), &meta, &image[..image.len() / 2])?;
+        assert!(store.check_tls(&feed, 0, tls.clone()).is_err());
+        assert_eq!(store.state()?.confirmed, Some(11));
+        assert!(store.state()?.pending.is_none());
+        publish(tmp.path(), &meta, &image)?;
+        assert_eq!(store.check_tls(&feed, 0, tls)?, Some(12));
+        assert_eq!(launch.code_version(), 11);
+    }
+    drop(server);
+    {
+        let mut launch = open()?.activate()?;
+        assert_eq!(launch.code_version(), 12);
+        let mut ui = mount();
+        launch.first_frame_presented()?;
+        let id = ui
+            .renderer()
+            .buttons("Broken")
+            .next()
+            .expect("trial button");
+        assert!(ui.press(id));
+        assert_eq!(ui.renderer().labels(), ["Bundled"]);
+        launch.reject_failed()?;
+    }
+    let recovered = open()?.activate()?;
+    assert_eq!(recovered.code_version(), 11);
+    assert!(!recovered.on_trial());
+    let mut ui = mount();
+    let id = ui
+        .renderer()
+        .buttons("Stable")
+        .next()
+        .expect("restored button");
+    assert!(ui.press(id));
+    assert!(ui.renderer().buttons("Stable").next().is_some());
     Ok(())
 }

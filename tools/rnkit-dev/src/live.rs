@@ -16,6 +16,7 @@ use std::{
 };
 
 type Files = BTreeMap<PathBuf, String>;
+pub(super) type Parsed = BTreeMap<PathBuf, Source>;
 
 pub(super) fn stamp() -> String {
     let nanos = SystemTime::now()
@@ -51,7 +52,7 @@ fn sources(root: &Path) -> Option<Files> {
 pub(super) struct Baseline {
     build: String,
     files: Files,
-    parsed: BTreeMap<PathBuf, Source>,
+    parsed: Parsed,
     sent: BTreeMap<PathBuf, Vec<Change>>,
     dirty: BTreeSet<PathBuf>,
     sequence: u64,
@@ -81,9 +82,18 @@ impl Baseline {
     /// plus any unresolved edits from a failed build. Never mix a new label
     /// with an older callback because it was saved in a different file.
     pub fn update(&mut self, root: &Path, paths: BTreeSet<PathBuf>) -> Update {
+        self.update_checked(root, paths, Parsed::new())
+    }
+
+    pub fn update_checked(
+        &mut self,
+        root: &Path,
+        paths: BTreeSet<PathBuf>,
+        parsed: Parsed,
+    ) -> Update {
         let recovering = !self.dirty.is_empty();
         self.dirty.extend(paths);
-        let Some(next) = self.changes(root) else {
+        let Some(next) = self.changes(root, parsed) else {
             return Update::Build;
         };
         self.dirty.clear();
@@ -106,7 +116,11 @@ impl Baseline {
         })
     }
 
-    fn changes(&mut self, root: &Path) -> Option<BTreeMap<PathBuf, Vec<Change>>> {
+    fn changes(
+        &mut self,
+        root: &Path,
+        mut parsed: Parsed,
+    ) -> Option<BTreeMap<PathBuf, Vec<Change>>> {
         let mut next = self.sent.clone();
         for path in &self.dirty {
             let before = self.files.get(path)?;
@@ -114,19 +128,29 @@ impl Baseline {
             if !full.symlink_metadata().ok()?.is_file() {
                 return None;
             }
-            let after = fs::read_to_string(&full).ok()?;
-            if &after == before {
-                next.remove(path);
-                continue;
-            }
             let name = path.to_str()?;
+            // Previously unresolved edits and saves outside a VM preview
+            // have no analysis for this event. Read those from disk as usual.
+            let after = match parsed.remove(path) {
+                Some(screen) => Some(screen),
+                None => {
+                    let text = fs::read_to_string(&full).ok()?;
+                    if &text == before {
+                        next.remove(path);
+                        continue;
+                    }
+                    analyze(name, &text).ok()
+                }
+            };
+            // Keep the mounted file's coordinates even if an unresolved
+            // edit still fails to parse and has to be revisited.
             let from = match self.parsed.entry(path.clone()) {
                 std::collections::btree_map::Entry::Occupied(e) => e.into_mut(),
                 std::collections::btree_map::Entry::Vacant(e) => {
                     e.insert(analyze(name, before).ok()?)
                 }
             };
-            let edits = from.changes(&analyze(name, &after).ok()?)?;
+            let edits = from.changes(&after?)?;
             if edits.is_empty() {
                 next.remove(path);
             } else {
@@ -376,6 +400,45 @@ mod tests {
             2
         );
         assert_eq!(base.parsed.len(), 3);
+    }
+    #[test]
+    fn checked_edits_only_apply_to_the_save_that_was_inspected() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::create_dir(root.join("src")).unwrap();
+        write(root, "a.rs", "initial");
+        write(root, "b.rs", "initial");
+        let parts = crate::api::Parts::read(root);
+        let mut base = Baseline::read(root, "app-1").unwrap();
+        let paths = BTreeSet::from([PathBuf::from("src/a.rs")]);
+        write(root, "a.rs", "checked");
+        let checked = parts.check(root, &paths, None).unwrap();
+        // A second write is already on disk. Its notification comes next.
+        fs::write(root.join("src/a.rs"), "fn unfinished(").unwrap();
+        let Update::Publish(edit) = base.update_checked(root, paths.clone(), checked.screens)
+        else {
+            panic!("lost the inspected edit")
+        };
+        assert!(edit.json.contains("checked"));
+        assert!(parts.check(root, &paths, None).unwrap().invalid.is_some());
+        base.defer(paths.clone());
+        write(root, "b.rs", "pending");
+        let other = BTreeSet::from([PathBuf::from("src/b.rs")]);
+        let checked = parts.check(root, &other, None).unwrap();
+        assert!(matches!(
+            base.update_checked(root, other, checked.screens),
+            Update::Build
+        ));
+        write(root, "a.rs", "initial");
+        let checked = parts.check(root, &paths, None).unwrap();
+        let Update::Publish(edit) = base.update_checked(root, paths, checked.screens) else {
+            panic!("lost pending changes")
+        };
+        assert_eq!(
+            Patch::decode(edit.json.as_bytes()).unwrap().changes.len(),
+            1
+        );
+        assert!(edit.json.contains("pending"));
     }
     #[test]
     fn undo_after_syntax_error_republishes_the_mounted_guest_without_a_build() {

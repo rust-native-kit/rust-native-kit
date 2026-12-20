@@ -147,12 +147,11 @@ fn signed_trap_or_runaway_guest_falls_back_before_mount() {
 }
 
 #[cfg(feature = "host")]
-#[test]
-fn a_crashing_event_discards_guest_and_mounts_the_native_root() {
+pub(crate) fn button_bundle(version: u64, label: &str, trap: bool) -> (Vec<u8>, Vec<u8>) {
     use rnkit_renderer::{Kind, Layout, commands::Command};
     let commands = rnkit_vm_bridge::encode(vec![
         Command::Create(1, 0, Kind::Button, Layout::default()),
-        Command::Text(1, "Updated button".into()),
+        Command::Text(1, label.into()),
     ]);
     let data = commands
         .iter()
@@ -165,18 +164,29 @@ fn a_crashing_event_discards_guest_and_mounts_the_native_root() {
         .collect::<String>();
     let empty_descriptor = ((empty.len() as u64) << 32) + 4096;
     let descriptor = (commands.len() as u64) << 32;
+    let on_press = if trap {
+        "(if (i32.eqz (i32.load8_u (i32.const 8192))) (then unreachable))"
+    } else {
+        ""
+    };
     let wasm = wat::parse_str(format!(
         r#"(module
         (memory 1) (data (i32.const 0) "{data}") (data (i32.const 4096) "{empty_data}")
         (func (export "run_event") (param i64) (result i64) i64.const {descriptor})
         (func (export "prepare_input") (param i32) (result i32) i32.const 8192)
         (func (export "input") (result i64)
-            (if (i32.eqz (i32.load8_u (i32.const 8192))) (then unreachable))
+            {on_press}
             i64.const {empty_descriptor})
     )"#
     ))
     .unwrap();
-    let (meta, bytes) = signed(12, Module::compile(&wasm).unwrap().image().unwrap());
+    signed(version, Module::compile(&wasm).unwrap().image().unwrap())
+}
+
+#[cfg(feature = "host")]
+#[test]
+fn a_crashing_event_discards_guest_and_mounts_the_native_root() {
+    let (meta, bytes) = button_bundle(12, "Updated button", true);
     let tmp = tempfile::tempdir().unwrap();
     let store = Store::open(tmp.path(), host()).unwrap();
     store.stage(&meta, &bytes).unwrap();

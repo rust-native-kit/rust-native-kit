@@ -7,7 +7,14 @@ release.
 
 ## Unreleased
 
+## 0.1.4 - 2026-12-20
+
 ### Added
+
+- Hot reload preserves a unique `state` holding `Option<String>`, optional
+  numbers, booleans and characters across compatible screen edits. Integer
+  state now also covers `i128` and `u128`. Clearing a selection survives a
+  reload. Automatic state still resets when the native app restarts.
 
 - OTA-enabled native releases save a local record of their linked
   `#[api]` functions and `#[native_view]` factories. `rnkit ota pack` and
@@ -73,6 +80,9 @@ release.
 
 ### Changed
 
+- During VM previews, the watcher parses a saved Rust file once for
+  API changes, syntax errors and property updates.
+
 - On compatible Rust source edits, `rnkit dev` compiles the app and VM
   entry points in a single compiler invocation. The first edit can reuse
   the recorded commands even when Cargo just created the lockfile.
@@ -115,6 +125,14 @@ release.
   as an example: `examples/rating`.
 
 ### Fixed
+
+- OTA releases the store lock when an operation ends, even if a process
+  starting at the same time still holds a copy of the file descriptor.
+- When packaging an update for a project on 0.1.3 or earlier, the CLI
+  checks the resolved bridge version before labeling the update as format 4.
+
+- On macOS, a retained button from a replaced screen is disabled on
+  removal. AppKit can no longer report a successful press on it.
 
 - On iOS, the final Xcode link could leave API and native view
   registrations in the Rust archive. OTA releases and VM previews now

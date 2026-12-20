@@ -4,6 +4,12 @@ Fix a released app without a new store build. The app downloads the update in th
 
 Updates are off until you turn them on. They are experimental, so try a full update and a failed one on every platform before you ship them.
 
+Keep the store build's `Cargo.lock` with its source. Versions through 0.1.3
+used screen format 4. Version 0.1.4 uses format 5 and requires a new store
+build before you can send format 5 updates. For an older build, restore its
+lockfile before packing a fix. Resolving dependencies again can select a
+newer bridge even if the app still names version 0.1.3.
+
 ## What an update can change
 
 | In an update | In a new store build |
@@ -216,9 +222,11 @@ cargo test -p rnkit-ota --features host --test pack -- --ignored
 ```
 
 
-To exercise the HTTPS client with a temporary local certificate and no
-system trust changes, run this test with OpenSSL on PATH.
+With OpenSSL on PATH, run the local HTTPS tests using a temporary
+certificate. The tests leave system trust unchanged. They exercise a
+full ten-second trial, a truncated download, an event failure and an
+offline relaunch of the last confirmed screen in the test renderer.
 
 ```sh
-cargo test -p rnkit-ota --features https local_feed -- --ignored
+cargo test -p rnkit-ota --features https,host local_feed -- --ignored
 ```

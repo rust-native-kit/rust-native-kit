@@ -47,14 +47,17 @@ const SEED: u64 = 0xcbf29ce484222325;
 
 impl ApiSource {
     pub fn parse(source: &str) -> Option<Self> {
-        let mut tree = syn::parse_file(source).ok()?;
+        Some(Self::from_tree(syn::parse_file(source).ok()?))
+    }
+
+    pub(super) fn from_tree(mut tree: syn::File) -> Self {
         let mut has_api = false;
         filter(&mut tree.items, &mut has_api);
         let tokens = tree.into_token_stream().to_string();
-        Some(Self {
+        Self {
             has_api,
             mark: (!tokens.is_empty()).then(|| mix(SEED, tokens.as_bytes())),
-        })
+        }
     }
 }
 

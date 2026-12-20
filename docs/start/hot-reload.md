@@ -41,7 +41,14 @@ A compile error leaves the running app as it is. If the new code panics while it
 
 ## Keep a value for sure
 
-A number, a `bool` or a `String` in `state` is kept when its line and type stay the same. Give a value a name to keep it even when the code around it moves:
+During an in-place reload, `state` can keep a number, `bool`, `char`, `String`,
+or an `Option` of one of those types. For example, a reply selected with
+`state(|| None::<String>)` stays selected when you edit the send button.
+Clearing the reply keeps it cleared, even if the initializer returns `Some`.
+The call must be unique among mounted views and keep the same source
+location, initializer path and type.
+
+Use a named value for state that moves between lines.
 
 ```rust
 use rust_native::{dev, prelude::*};
@@ -56,6 +63,8 @@ fn reader() -> impl View {
 On an automatic restart, the running screen passes small `dev::state` values
 to the next build. Use a unique key and keep the type and version the same.
 Raise the `1` when the meaning changes. Only use this for non-sensitive data.
+Named values need `Display` and `FromStr`. Automatic `Option` recovery
+only applies to in-place reloads.
 The [restart limits](run.md) are 8 KiB per value and 64 KiB in total.
 Ordinary `state` starts fresh after a restart. Press `R` to reset both.
 

@@ -50,6 +50,31 @@ impl Slot {
         }
     }
 
+    // A missing slot runs the initializer. A saved None must instead clear
+    // a selection, even when the initializer would have selected a value.
+    fn optional<T: Display + FromStr + 'static>(key: String) -> Self {
+        Self {
+            key,
+            read: |value| {
+                let value = value
+                    .downcast_ref::<RefCell<Option<T>>>()?
+                    .try_borrow()
+                    .ok()?;
+                Some(match &*value {
+                    None => "0".into(),
+                    Some(inner) => format!("1{inner}"),
+                })
+            },
+            parse: |text| {
+                let value = match text {
+                    "0" => None,
+                    _ => Some(text.strip_prefix('1')?.parse::<T>().ok()?),
+                };
+                Some(Box::new(value))
+            },
+        }
+    }
+
     pub(super) fn restore<T: 'static>(&self) -> Option<T> {
         let saved = PENDING.with_borrow_mut(|values| values.remove(&self.key))?;
         Some(*(self.parse)(&saved)?.downcast::<T>().ok()?)
@@ -81,15 +106,21 @@ pub fn keyed<T: Display + FromStr + 'static>(
 // Keep ordinary state<T> usable without adding trait bounds on the user's T.
 #[track_caller]
 pub(super) fn automatic<T: 'static>(initializer: &str) -> Option<Slot> {
+    let caller = std::panic::Location::caller();
+    let key = || format!("{}:auto:{initializer}@{caller}", type_name::<T>());
     macro_rules! scalar {
         ($($ty:ty),+) => {$(
             if TypeId::of::<T>() == TypeId::of::<$ty>() {
-                return Some(Slot::new::<$ty>(format!("{}:auto:{initializer}@{}",type_name::<$ty>(),std::panic::Location::caller())));
+                return Some(Slot::new::<$ty>(key()));
+            }
+            if TypeId::of::<T>() == TypeId::of::<Option<$ty>>() {
+                return Some(Slot::optional::<$ty>(key()));
             }
         )+};
     }
     scalar!(
-        bool, char, String, u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f32, f64
+        bool, char, String, u8, u16, u32, u64, u128, usize, i8, i16, i32, i64, i128, isize, f32,
+        f64
     );
     None
 }
@@ -125,4 +156,47 @@ pub fn snapshot() -> Vec<u8> {
         }
     }
     postcard::to_allocvec(&values).expect("serialize VM state")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{StateScope, state};
+
+    fn restored<T: Clone + 'static>(saved: T, initial: T) -> T {
+        let mount = || state(|| initial.clone());
+        let scope = StateScope::default();
+        scope.build(mount).set(saved);
+        let bytes = snapshot();
+        drop(scope);
+        begin(&bytes);
+        let value = StateScope::default().build(|| mount().get());
+        finish();
+        value
+    }
+
+    #[test]
+    fn optional_state_keeps_cleared_and_empty_values_distinct() {
+        for value in ["", "0", "1", "답장 🦀\0\n"] {
+            let selected = Some(value.to_owned());
+            assert_eq!(restored(selected.clone(), None), selected);
+        }
+        assert_eq!(restored(None, Some(String::from("default"))), None);
+        assert_eq!(restored(Some(false), None), Some(false));
+        assert_eq!(restored(Some(i64::MIN), None), Some(i64::MIN));
+        assert_eq!(restored(u128::MAX, 0), u128::MAX);
+    }
+
+    #[test]
+    fn ambiguous_optional_state_does_not_move_between_rows() {
+        let mount = || state(|| None::<u64>);
+        let scope = StateScope::default();
+        scope.build(mount).set(Some(1));
+        scope.build(mount).set(Some(2));
+        let bytes = snapshot();
+        drop(scope);
+        begin(&bytes);
+        assert_eq!(StateScope::default().build(|| mount().get()), None);
+        finish();
+    }
 }

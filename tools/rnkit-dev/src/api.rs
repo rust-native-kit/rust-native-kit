@@ -1,6 +1,6 @@
 //! A changed helper can affect both an interpreted screen and machine code.
 //! Use the same definition of screen-only edits as the API import keys.
-use rnkit_live_syntax::{ApiSource, api_sources};
+use rnkit_live_syntax::{ApiSource, analyze_save, api_sources};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -13,6 +13,13 @@ pub(super) struct Parts {
     has_api: bool,
 }
 
+/// Shared by API detection, syntax diagnostics and the property diff for one save.
+#[derive(Default)]
+pub(super) struct Checked {
+    pub screens: super::live::Parsed,
+    pub invalid: Option<(PathBuf, String)>,
+}
+
 impl Parts {
     pub fn read(root: &Path) -> Self {
         let files = api_sources(root).unwrap_or_default();
@@ -20,36 +27,56 @@ impl Parts {
         Self { files, has_api }
     }
 
-    pub fn changed(
+    /// A changed host file takes precedence over diagnostics in other files.
+    pub fn check(
         &self,
         root: &Path,
         saved: &BTreeSet<PathBuf>,
         reloadable: Option<&BTreeSet<PathBuf>>,
-    ) -> Option<PathBuf> {
-        saved
-            .iter()
-            .find(|file| {
-                if reloadable.is_some_and(|known| !known.contains(*file)) {
-                    return true;
-                }
-                let before = self.files.get(*file).copied().unwrap_or_default();
-                let after = match fs::read_to_string(root.join(file)) {
-                    Ok(text) => match ApiSource::parse(&text) {
-                        Some(after) => after,
-                        // Let the syntax error path keep the running screen.
-                        None => return false,
-                    },
-                    Err(_) => ApiSource::default(),
-                };
-                (self.has_api || after.has_api) && before != after
-            })
-            .cloned()
+    ) -> Result<Checked, PathBuf> {
+        let mut checked = Checked::default();
+        for file in saved {
+            if reloadable.is_some_and(|known| !known.contains(file)) {
+                return Err(file.clone());
+            }
+            let before = self.files.get(file).copied().unwrap_or_default();
+            let after = match fs::read_to_string(root.join(file)) {
+                Ok(text) => match analyze_save(&file.to_string_lossy(), &text) {
+                    Ok((screen, api)) => {
+                        checked.screens.insert(file.clone(), screen);
+                        api
+                    }
+                    Err(error) => {
+                        checked
+                            .invalid
+                            .get_or_insert_with(|| (file.clone(), error.to_string()));
+                        continue;
+                    }
+                },
+                Err(_) => ApiSource::default(),
+            };
+            if (self.has_api || after.has_api) && before != after {
+                return Err(file.clone());
+            }
+        }
+        Ok(checked)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Parts {
+        fn changed(
+            &self,
+            root: &Path,
+            saved: &BTreeSet<PathBuf>,
+            reloadable: Option<&BTreeSet<PathBuf>>,
+        ) -> Option<PathBuf> {
+            self.check(root, saved, reloadable).err()
+        }
+    }
 
     #[test]
     fn a_view_without_api_functions_still_tracks_platform_helpers() {
@@ -169,6 +196,11 @@ mod tests {
             parts.changed(root, &saved(&["src/api.rs"]), Some(&known)),
             None
         );
+        let checked = parts
+            .check(root, &saved(&["src/api.rs"]), Some(&known))
+            .unwrap();
+        assert_eq!(checked.invalid.unwrap().0, Path::new("src/api.rs"));
+        assert!(checked.screens.is_empty());
         // A file gets its first `#[api]` function.
         write("src/screens/home.rs", "#[api]\npub fn now() -> u32 { 1 }\n");
         assert!(

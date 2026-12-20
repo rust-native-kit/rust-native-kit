@@ -329,18 +329,22 @@ impl Launch {
             };
             // The screens reload in place. A save that changes the app itself,
             // such as an `#[api]` function, needs the app built again.
+            let mut checked = api::Checked::default();
             let event = match event {
                 watch::EventReason::Sources(saved) if embedded.is_some() => {
                     let reloadable = embedded.as_ref().and_then(|driver| driver.sources(root));
-                    match apis.changed(root, &saved, reloadable.as_ref()) {
-                        Some(file) => {
+                    match apis.check(root, &saved, reloadable.as_ref()) {
+                        Err(file) => {
                             note!(
                                 "API code changed ({}). Building the app again.",
                                 file.display().to_string().replace('\\', "/")
                             );
                             watch::EventReason::Rebuild
                         }
-                        None => watch::EventReason::Sources(saved),
+                        Ok(save) => {
+                            checked = save;
+                            watch::EventReason::Sources(saved)
+                        }
                     }
                 }
                 other => other,
@@ -374,14 +378,7 @@ impl Launch {
                     true
                 }
                 watch::EventReason::Sources(paths) => {
-                    if embedded.is_some()
-                        && let Some((file, error)) = paths.iter().find_map(|file| {
-                            let source = std::fs::read_to_string(root.join(file)).ok()?;
-                            rnkit_live_syntax::analyze(&file.to_string_lossy(), &source)
-                                .err()
-                                .map(|error| (file, error))
-                        })
-                    {
+                    if let Some((file, error)) = checked.invalid {
                         host.failed();
                         problem!(
                             "Could not update preview: {}: {error}. Waiting for the next edit.",
@@ -400,7 +397,7 @@ impl Launch {
                         // A patch is cumulative relative to the mounted guest. A new
                         // structure or callback always gets a fresh coordinate map.
                         if let Some(base) = baseline.as_mut() {
-                            match base.update(root, paths.clone()) {
+                            match base.update_checked(root, paths.clone(), checked.screens) {
                                 live::Update::Publish(edit) => match host.apply(edit) {
                                     Ok(_) => {
                                         note!(

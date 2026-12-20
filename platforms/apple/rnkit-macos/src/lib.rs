@@ -1125,6 +1125,11 @@ impl AppKit {
         #[cfg(debug_assertions)]
         self.tools.removed(id);
         let mut control = self.controls.remove(&id).expect("missing native view");
+        // A retained ActionSurface still targets itself after removal. Stop
+        // activation before its Rust listener is dropped during a reload.
+        if let Control::Pressable { view, .. } = &control {
+            view.setEnabled(false);
+        }
         if !reuse && let Control::Native(mount) = &mut control {
             mount.detach();
         }

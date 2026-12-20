@@ -78,7 +78,20 @@ fn read(reader: impl Read, limit: usize) -> Result<Vec<u8>> {
     ensure!(bytes.len() <= limit, "oversized OTA response");
     Ok(bytes)
 }
-fn lock(dir: &Path, file: &str) -> Result<File> {
+struct StoreLock(File);
+
+impl Drop for StoreLock {
+    fn drop(&mut self) {
+        // A concurrent process launch can temporarily duplicate the descriptor.
+        // End the lock here even when this is not the last close.
+        #[cfg(target_os = "android")]
+        let _ = rustix::fs::flock(&self.0, rustix::fs::FlockOperation::Unlock);
+        #[cfg(not(target_os = "android"))]
+        let _ = self.0.unlock();
+    }
+}
+
+fn lock(dir: &Path, file: &str) -> Result<StoreLock> {
     let f = File::options()
         .create(true)
         .write(true)
@@ -90,7 +103,7 @@ fn lock(dir: &Path, file: &str) -> Result<File> {
         .context("OTA store busy")?;
     #[cfg(not(target_os = "android"))]
     f.try_lock().context("OTA store busy")?;
-    Ok(f)
+    Ok(StoreLock(f))
 }
 impl Store {
     pub fn open(dir: impl Into<PathBuf>, host: Host) -> Result<Self> {
@@ -339,7 +352,7 @@ pub struct Launch {
     health: Option<Health>,
     trial: bool,
     frame: Option<Instant>,
-    _owner: std::sync::Arc<File>,
+    _owner: std::sync::Arc<StoreLock>,
 }
 impl Launch {
     pub fn code_version(&self) -> u64 {
@@ -408,6 +421,23 @@ impl Launch {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn an_inherited_descriptor_does_not_extend_a_store_lock() {
+        let tmp = tempfile::tempdir().unwrap();
+        for name in ["update.lock", "launch.lock"] {
+            let guard = lock(tmp.path(), name).unwrap();
+            let inherited = guard.0.try_clone().unwrap();
+            assert!(lock(tmp.path(), name).is_err());
+            drop(guard);
+            let next = lock(tmp.path(), name).unwrap();
+            drop(inherited);
+            assert!(lock(tmp.path(), name).is_err());
+            drop(next);
+        }
+    }
+
     #[test]
     fn crash_marker_is_durable_before_entry_and_new_store_binary_wins() {
         let tmp = tempfile::tempdir().unwrap();

@@ -9,7 +9,29 @@ import tarfile
 import tempfile
 import unittest
 
+import kit
 import release
+
+
+class PublicationOrder(unittest.TestCase):
+    def test_cli_announces_the_release_only_after_the_app_crates(self):
+        def package(*deps):
+            return {"dependencies": [{"name": name, "path": name} for name in deps]}
+
+        found = {"rnkit": package("rnkit-dev"), "rnkit-dev": package(),
+                 "rust-native-kit": package("rnkit-view"), "rnkit-view": package()}
+        order = kit.order(found, found)
+        self.assertEqual(order[-1], "rnkit")
+        self.assertLess(order.index("rnkit-view"), order.index("rust-native-kit"))
+        self.assertEqual(kit.order({"rust-native-kit", "rnkit"}, found),
+                         ["rust-native-kit", "rnkit"])
+        self.assertEqual(kit.order({"rnkit-view"}, found), ["rnkit-view"])
+
+    def test_dependency_on_cli_stops_publication_before_the_first_upload(self):
+        found = {"rnkit": {"dependencies": []},
+                 "rnkit-dev": {"dependencies": [{"name": "rnkit", "path": "cli"}]}}
+        with self.assertRaisesRegex(ValueError, "must publish last"):
+            kit.order(found, found)
 
 
 class InstalledExamples(unittest.TestCase):
