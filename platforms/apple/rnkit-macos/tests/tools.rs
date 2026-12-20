@@ -7,6 +7,7 @@ fn main() {}
 fn main() {
     use rnkit_components::{button, text};
     use rnkit_macos::AppKit;
+    #[cfg(debug_assertions)]
     use rnkit_platform::screen;
     use rnkit_renderer::Color;
     use rnkit_runtime::Host;
@@ -21,27 +22,33 @@ fn main() {
         .gap(12)
         .padding(20),
     );
-    let window = host.with_runtime(|ui| ui.window().number());
-    let seen = screen::find(window).expect("a window for the tools");
-    assert_eq!(seen.size(), [400., 280.]);
-    let frames: Vec<_> = (1..20).filter_map(|id| seen.frame(id)).collect();
-    let save = frames
-        .iter()
-        .find(|frame| frame[2] == 160. && frame[3] == 44.)
-        .unwrap_or_else(|| panic!("no button in {frames:?}"));
-    // The column is in the middle, and the button is below the title.
-    assert_eq!(save[0], 120.);
-    assert!(save[1] > 130. && save[1] < 170., "{save:?}");
+    // The inspection registry only exists in debug builds. The native
+    // surface lifetime checks below apply to both build profiles.
+    #[cfg(debug_assertions)]
+    let (window, seen) = {
+        let window = host.with_runtime(|ui| ui.window().number());
+        let seen = screen::find(window).expect("a window for the tools");
+        assert_eq!(seen.size(), [400., 280.]);
+        let frames: Vec<_> = (1..20).filter_map(|id| seen.frame(id)).collect();
+        let save = frames
+            .iter()
+            .find(|frame| frame[2] == 160. && frame[3] == 44.)
+            .unwrap_or_else(|| panic!("no button in {frames:?}"));
+        // The column is in the middle, and the button is below the title.
+        assert_eq!(save[0], 120.);
+        assert!(save[1] > 130. && save[1] < 170., "{save:?}");
 
-    let picture = std::rc::Rc::new(std::cell::RefCell::new(None));
-    let taken = picture.clone();
-    seen.picture(Box::new(move |image| *taken.borrow_mut() = image));
-    let image = picture.borrow_mut().take().expect("a picture at once");
-    assert_eq!(image.format, "jpeg");
-    assert!(image.bytes.starts_with(&[0xff, 0xd8, 0xff]));
-    if let Some(path) = std::env::var_os("RNKIT_PICTURE") {
-        std::fs::write(path, &image.bytes).unwrap();
-    }
+        let picture = std::rc::Rc::new(std::cell::RefCell::new(None));
+        let taken = picture.clone();
+        seen.picture(Box::new(move |image| *taken.borrow_mut() = image));
+        let image = picture.borrow_mut().take().expect("a picture at once");
+        assert_eq!(image.format, "jpeg");
+        assert!(image.bytes.starts_with(&[0xff, 0xd8, 0xff]));
+        if let Some(path) = std::env::var_os("RNKIT_PICTURE") {
+            std::fs::write(path, &image.bytes).unwrap();
+        }
+        (window, seen)
+    };
     // Hold both OS objects past their unmount. Releasing a surface must not
     // wait for AppKit's last reference to disappear.
     let retained = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
@@ -58,11 +65,15 @@ fn main() {
         }));
         assert_eq!(detached.get(), mount);
     }
+    #[cfg(debug_assertions)]
     drop(seen);
     host.close();
     drop(host);
     assert_eq!(retained.borrow().len(), 2);
     assert_eq!(detached.get(), 2);
-    assert!(screen::find(window).is_none());
-    println!("the tools see the window");
+    #[cfg(debug_assertions)]
+    {
+        assert!(screen::find(window).is_none());
+        println!("the tools see the window");
+    }
 }
