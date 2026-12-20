@@ -142,6 +142,30 @@ A whole module can stay out as well. Only `#[api]` functions may call it:
 mod database;
 ```
 
+## Show the device's local time
+
+Use `SystemTime::now()` for a timestamp and `Instant::now()` for elapsed
+time. To display the device's local time, let the app look up the offset for
+the date you are showing. This also accounts for daylight saving time.
+
+```toml
+[target.'cfg(not(rnkit_vm_guest))'.dependencies]
+chrono = "0.4"
+```
+
+```rust
+#[api]
+pub fn local_label(seconds: i64) -> Option<String> {
+    use chrono::{Local, TimeZone};
+    Local.timestamp_opt(seconds, 0).single()
+        .map(|date| date.format("%Y-%m-%d %H:%M %:z").to_string())
+}
+```
+
+Pass Unix seconds to `local_label` from the screen. A direct call to
+`chrono::Local` in the interpreter can require browser functions such as
+`getTimezoneOffset`. Disabling those features can silently give you UTC.
+
 ## What a save does
 
 | You change | `rnkit dev` |

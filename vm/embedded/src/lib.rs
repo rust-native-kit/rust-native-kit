@@ -94,8 +94,8 @@ fn limits() -> Limits {
 }
 
 /// The screens have no clock of their own, so `SystemTime::now()` and
-/// `Instant::now()` in them ask the app: for nanoseconds since 1970, and for
-/// nanoseconds since the first such question.
+/// `Instant::now()` in them ask the app for Unix time and monotonic time in
+/// nanoseconds. Adjusting the device clock must leave elapsed time alone.
 fn clock(from: &str, name: &str) -> Option<Host> {
     #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     fn now() -> u64 {
@@ -108,20 +108,22 @@ fn clock(from: &str, name: &str) -> Option<Host> {
     fn now() -> u64 {
         (web_sys::js_sys::Date::now() * 1_000_000.0) as u64
     }
-    thread_local! {
-        static FIRST: Cell<Option<u64>> = const { Cell::new(None) };
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+    fn steady() -> Result<u64, Trap> {
+        use std::{sync::OnceLock, time::Instant};
+        static FIRST: OnceLock<Instant> = OnceLock::new();
+        Ok(FIRST.get_or_init(Instant::now).elapsed().as_nanos() as u64)
     }
-    let steady = || {
-        let now = now();
-        let first = FIRST.get().unwrap_or(now);
-        FIRST.set(Some(first));
-        now.saturating_sub(first)
-    };
+    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+    fn steady() -> Result<u64, Trap> {
+        let performance = web_sys::window()
+            .and_then(|w| w.performance())
+            .ok_or(Trap::Host)?;
+        Ok((performance.now() * 1_000_000.0) as u64)
+    }
     match (from, name) {
         ("rnkit_clock", "system") => Some(Host::new(from, name, &[], Some(I64), |_, _| Ok(now()))),
-        ("rnkit_clock", "steady") => Some(Host::new(from, name, &[], Some(I64), move |_, _| {
-            Ok(steady())
-        })),
+        ("rnkit_clock", "steady") => Some(Host::new(from, name, &[], Some(I64), |_, _| steady())),
         _ => None,
     }
 }

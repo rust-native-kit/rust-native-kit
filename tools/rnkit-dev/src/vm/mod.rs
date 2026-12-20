@@ -757,11 +757,9 @@ impl Embedded {
     }
     pub fn build(&self, root: &Path, edited: bool) -> Result<Vec<u8>> {
         let started = std::time::Instant::now();
-        let wasm = with_clock(self.guest.build(root, edited)?);
+        let wasm = self.guest.build(root, edited)?;
         let built = started.elapsed();
-        let image = rnkit_vm_engine::Module::compile(&wasm)
-            .and_then(|module| module.image())
-            .map_err(anyhow::Error::msg)?;
+        let image = compile_guest(&wasm)?.image().map_err(anyhow::Error::msg)?;
         if std::env::var_os("RNKIT_TRACE_WATCH").is_some() {
             eprintln!(
                 "VM guest {}ms, translation {}ms, {} bytes",
@@ -837,7 +835,7 @@ const API_TAKE: &str = "$take";
 
 /// What the wrapper adds for a kit that knows its format: the format, and a
 /// clock. The standard library has no clock on this target, so the two
-/// functions here ask the app for the time, and [`with_clock`] sends the
+/// functions here ask the app for the time, and [`compile_guest`] sends the
 /// `now` of the library to them.
 const FORMAT: &str = "
 #[unsafe(no_mangle)]
@@ -878,17 +876,44 @@ mod clock {
 /// `SystemTime::now()` and `Instant::now()` of the standard library stop a
 /// program on this target. Send them to the clock of the wrapper, which asks
 /// the app. A module without that clock, from an older kit, stays as it is.
-fn with_clock(wasm: Vec<u8>) -> Vec<u8> {
-    let sent = rnkit_vm_engine::redirect(
-        &wasm,
+fn compile_guest(wasm: &[u8]) -> Result<rnkit_vm_engine::Module> {
+    let wasm = rnkit_vm_engine::redirect(
+        wasm,
         &[
             ("4time10SystemTime3now17h", "__rnkit_system_now"),
             ("4time7Instant3now17h", "__rnkit_instant_now"),
             ("3std4time10SystemTime7elapsed17h", "__rnkit_system_elapsed"),
             ("3std4time7Instant7elapsed17h", "__rnkit_instant_elapsed"),
         ],
-    );
-    sent.unwrap_or(wasm)
+    )
+    .map_err(anyhow::Error::msg)
+    .context("connecting the screen clocks")?;
+    let module = rnkit_vm_engine::Module::compile(&wasm).map_err(anyhow::Error::msg)?;
+    check_imports(module.imports())?;
+    Ok(module)
+}
+
+/// Report dependencies the app cannot supply before probing the bridge
+/// version. Otherwise a link error looks like a missing format number.
+fn check_imports<'a>(imports: impl Iterator<Item = (&'a str, &'a str)>) -> Result<()> {
+    let mut missing = None;
+    for (from, name) in imports {
+        if from == API_MODULE || (from == "rnkit_clock" && matches!(name, "system" | "steady")) {
+            continue;
+        }
+        if name.contains("getTimezoneOffset") {
+            anyhow::bail!(
+                "screens cannot call {from}::{name}. Read the device time zone (for example, chrono::Local) inside an #[api] function and return the local time to the screen"
+            );
+        }
+        missing.get_or_insert((from, name));
+    }
+    if let Some((from, name)) = missing {
+        anyhow::bail!(
+            "screens cannot call {from}::{name}. Move the code that needs it into an #[api] function"
+        );
+    }
+    Ok(())
 }
 
 /// The screens of an app, ready to be signed as an update.
@@ -939,8 +964,7 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
     guest.production = true;
     guest.cache = root.join("target/rnkit/ota/build");
     guest.configure(root, &source, features)?;
-    let wasm = with_clock(guest.build(root, false)?);
-    let module = rnkit_vm_engine::Module::compile(&wasm).map_err(anyhow::Error::msg)?;
+    let module = compile_guest(&guest.build(root, false)?)?;
     let bridge = if source.kit.names_format() {
         format_of(&module).context("the screens do not say which format they speak")?
     } else {
@@ -967,6 +991,41 @@ pub fn release_image(manifest: &Path, features: &[String]) -> Result<Update> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn import_errors_identify_local_time_before_the_bridge_probe() {
+        check_imports(
+            [
+                ("rnkit_clock", "system"),
+                ("rnkit_clock", "steady"),
+                (API_MODULE, API_TAKE),
+                (API_MODULE, "app/src/lib.rs:label#123"),
+            ]
+            .into_iter(),
+        )
+        .unwrap();
+        let error = check_imports(
+            [
+                (
+                    "__wbindgen_externref_xform__",
+                    "__wbindgen_externref_statics_end",
+                ),
+                ("__wbindgen_placeholder__", "__wbg_getTimezoneOffset_123"),
+            ]
+            .into_iter(),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(
+            error.contains("getTimezoneOffset_123")
+                && error.contains("chrono::Local")
+                && error.contains("#[api]")
+        );
+        for key in [("env", "other"), ("rnkit_clock", "unknown")] {
+            let msg = check_imports(std::iter::once(key)).unwrap_err().to_string();
+            assert!(msg.contains(&format!("{}::{}", key.0, key.1)));
+        }
+    }
 
     #[test]
     fn cargo_names_the_package_that_cannot_be_reloaded() {

@@ -9,6 +9,40 @@ use rnkit_task::{
     calls::{self, Function, Run},
 };
 
+#[test]
+fn guest_clocks_report_unix_and_monotonic_nanoseconds() {
+    use rnkit_vm_engine::Value;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+    let wasm = wat::parse_str(
+        r#"(module
+        (import "rnkit_clock" "system" (func $wall (result i64)))
+        (import "rnkit_clock" "steady" (func $tick (result i64)))
+        (func (export "wall") (result i64) call $wall)
+        (func (export "tick") (result i64) call $tick)
+    )"#,
+    )
+    .unwrap();
+    let module = Module::compile(&wasm).unwrap();
+    let mut guest = module.link(limits(), apis(&module).unwrap()).unwrap();
+    let mut read = |name| match guest.call(name, &[]).unwrap() {
+        Some(Value::I64(value)) => value as u64,
+        other => panic!("unexpected clock response {other:?}"),
+    };
+    let wall = || {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos() as u64
+    };
+    let start = wall();
+    let system = read("wall");
+    assert!((start..=wall()).contains(&system));
+    let tick = read("tick");
+    assert!(tick < system);
+    std::thread::sleep(Duration::from_millis(2));
+    assert!(read("tick") >= tick + 1_000_000);
+}
+
 thread_local! {
     static SENT: RefCell<Option<Callback<u32>>> = const { RefCell::new(None) };
 }

@@ -58,7 +58,7 @@ Raise the `1` when the meaning of the value changes. Running tasks, the focus of
 
 The code of your screens runs inside the open app after a save. It can use the views of the kit, state, navigation, `device`, and `task`, `sleep`, `resource` and `async_action`. During a dev session `compute` and a `#[worker]` run at once on the UI thread; the finished app gives that work to another thread.
 
-The clock works as everywhere: `SystemTime::now()` and `Instant::now()` ask the app for the time.
+`SystemTime::now()` asks the app for the current time. `Instant::now()` uses a monotonic clock so changing the device time leaves timers alone. See [local time](/guide/api-functions#show-the-devices-local-time) for a `chrono::Local` example.
 
 A library that opens sockets or files, or a database, does not run there. Put the code that uses it into a function marked [`#[api]`](/guide/api-functions). The function stays in the app as it was built, and your screens call it and still reload. A change to such a function builds the app again, and `rnkit dev` says so.
 
