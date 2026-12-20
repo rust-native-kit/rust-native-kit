@@ -46,6 +46,9 @@ fn fit_content(root: &FrameLayout, window: &AndroidWindow) {
         #[allow(deprecated)]
         window.set_decor_fits_system_windows(false);
     }
+    // Insets guide layout. An explicitly offset child or a shadow can still
+    // draw into that padding, up to the edge of the Activity window.
+    crate::views::show_outside(root.upcast());
     let mask = Insets::ime(env) | Insets::system_bars(env) | Insets::display_cutout(env);
     // Capture only a bit mask. The listener owns no Activity or view.
     let listener = ApplyInsets::from_fn(env, move |_, view, insets| {

@@ -76,6 +76,70 @@ private final class Destination: NSObject, NSWindowDelegate {
 private final class Destination: UIViewController, UIAdaptivePresentationControllerDelegate {
     let container = UIView()
     private let header = UILabel()
+    private var headerTop: NSLayoutConstraint!
+    private var viewport: UIScrollView?
+    private var measuredHeight: CGFloat = 0
+    private var sizes: (height: Int32, limit: Int32)?
+    private weak var sheetContent: UIView?
+
+    // Positive values are points, negative values are percentages. Int32.max
+    // follows measured content. Zero leaves the corresponding option unset.
+    func configureSheet(_ height: Int32, _ limit: Int32, _ color: Int64, _ radius: Int32, _ grabber: Int32) {
+        if color >= 0 {
+            let byte: (Int) -> CGFloat = { CGFloat((color >> $0) & 255) / 255 }
+            let fill = UIView(frame: container.bounds)
+            fill.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            fill.isUserInteractionEnabled = false
+            fill.backgroundColor = UIColor(red: byte(16), green: byte(8), blue: byte(0), alpha: byte(24))
+            container.backgroundColor = .clear
+            container.insertSubview(fill, at: 0)
+        }
+        guard #available(iOS 15.0, *), let sheet = sheetPresentationController else { return }
+        if radius >= 0 { sheet.preferredCornerRadius = CGFloat(radius) }
+        if grabber >= 0 { sheet.prefersGrabberVisible = grabber != 0 }
+        headerTop.constant = sheet.prefersGrabberVisible ? 30 : 0
+        guard height != 0 || limit != 0 else { return }
+        sizes = (height == 0 ? .max : height, limit)
+        if #available(iOS 16.0, *) {
+            sheet.detents = [.custom { [weak self] context in
+                self?.resolvedHeight(context.maximumDetentValue)
+            }]
+        } else {
+            sheet.detents = [.medium(), .large()]
+        }
+    }
+
+    private func resolvedHeight(_ maximum: CGFloat) -> CGFloat {
+        guard let sizes else { return maximum }
+        func resolve(_ value: Int32) -> CGFloat {
+            switch value {
+            case 0: return maximum
+            case .max: return measuredHeight > 0 ? measuredHeight : maximum
+            case ..<0: return maximum * CGFloat(-value) / 100
+            default: return CGFloat(value)
+            }
+        }
+        return min(maximum, resolve(sizes.limit), resolve(sizes.height))
+    }
+
+    private func measureSheet(width: CGFloat) {
+        guard let sizes, sizes.height == .max || sizes.limit == .max,
+              let content = sheetContent, width > 0 else { return }
+        let extent = content.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: UILayoutPriority(999), verticalFittingPriority: .fittingSizeLevel)
+        let titleHeight = header.sizeThatFits(CGSize(width: max(1, width - 32), height: .greatestFiniteMagnitude)).height
+        let height = ceil(headerTop.constant + titleHeight + extent.height)
+        guard height > 0, measuredHeight != height else { return }
+        measuredHeight = height
+        if #available(iOS 16.0, *) { sheetPresentationController?.invalidateDetents() }
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        if let viewport { measureSheet(width: viewport.bounds.width) }
+    }
+
     let dismissible: Bool
     let token: UInt64
     var report: PresentationReport?
@@ -102,8 +166,9 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
         header.translatesAutoresizingMaskIntoConstraints = false
         container.addSubview(header)
         let safe = container.safeAreaLayoutGuide
+        headerTop = header.topAnchor.constraint(equalTo: safe.topAnchor, constant: 24)
         NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: safe.topAnchor, constant: 24),
+            headerTop,
             header.leadingAnchor.constraint(equalTo: safe.leadingAnchor, constant: 16),
             header.trailingAnchor.constraint(equalTo: safe.trailingAnchor, constant: -16)
         ])
@@ -112,6 +177,36 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
     override func loadView() { view = container }
     func title(_ value: String) { header.text = value; title = value }
     func mount(_ child: UIView) {
+        if sizes != nil {
+            let scroll = UIScrollView()
+            scroll.translatesAutoresizingMaskIntoConstraints = false
+            scroll.contentInsetAdjustmentBehavior = .never
+            scroll.keyboardDismissMode = .interactive
+            container.addSubview(scroll)
+            scroll.addSubview(child)
+            viewport = scroll
+            sheetContent = child
+            let guide = scroll.contentLayoutGuide
+            let frame = scroll.frameLayoutGuide
+            let width = child.widthAnchor.constraint(equalTo: frame.widthAnchor)
+            // Resolve the viewport before UIKit computes multiline intrinsic
+            // heights. Only an explicit width can override this constraint.
+            width.priority = UILayoutPriority(999)
+            let bottom: NSLayoutYAxisAnchor
+            if #available(iOS 15.0, *) { bottom = container.keyboardLayoutGuide.topAnchor }
+            else { bottom = container.safeAreaLayoutGuide.bottomAnchor }
+            NSLayoutConstraint.activate([
+                scroll.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor),
+                scroll.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor),
+                scroll.topAnchor.constraint(equalTo: header.bottomAnchor),
+                scroll.bottomAnchor.constraint(equalTo: bottom),
+                guide.widthAnchor.constraint(equalTo: frame.widthAnchor),
+                child.centerXAnchor.constraint(equalTo: guide.centerXAnchor),
+                child.topAnchor.constraint(equalTo: guide.topAnchor),
+                child.bottomAnchor.constraint(equalTo: guide.bottomAnchor), width
+            ])
+            return
+        }
         container.addSubview(child)
         let guide = UILayoutGuide()
         container.addLayoutGuide(guide)
@@ -142,6 +237,7 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
            transition.animate(alongsideTransition: nil, completion: { [weak self, weak root] _ in
                DispatchQueue.main.async { if let root { self?.show(root) } }
            }) { return }
+        measureSheet(width: root.bounds.width)
         host.present(self, animated: true)
         presentationController?.delegate = self
     }
@@ -198,3 +294,11 @@ public func destinationShow(_ ptr: UnsafeMutableRawPointer, _ root: UnsafeMutabl
 public func destinationRelease(_ ptr: UnsafeMutableRawPointer) {
     Unmanaged<Destination>.fromOpaque(ptr).takeRetainedValue().close()
 }
+
+#if os(iOS)
+@_cdecl("rnkit_destination_sheet")
+public func destinationSheet(_ ptr: UnsafeMutableRawPointer, _ height: Int32, _ limit: Int32,
+                             _ color: Int64, _ radius: Int32, _ grabber: Int32) {
+    owner(ptr).configureSheet(height, limit, color, radius, grabber)
+}
+#endif

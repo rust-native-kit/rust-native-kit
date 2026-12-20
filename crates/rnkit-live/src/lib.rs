@@ -11,7 +11,7 @@ use rnkit_reactive::{State, state};
 use rnkit_style::Color;
 pub use snapshot::restorable;
 use std::{
-    cell::RefCell,
+    cell::{OnceCell, RefCell},
     collections::HashMap,
     rc::{Rc, Weak},
 };
@@ -143,7 +143,9 @@ struct Listener {
 }
 #[derive(Default)]
 struct Client {
-    build: RefCell<Option<String>>,
+    // An inspector action can mount another component while reading this stamp.
+    // Only the first registration consumes the previous build's snapshot.
+    build: OnceCell<&'static str>,
     registry: RefCell<Registry>,
     book: RefCell<snapshot::Book>,
     generation: std::cell::Cell<u64>,
@@ -153,6 +155,10 @@ struct Client {
     transport: RefCell<Option<channel::Channel>>,
 }
 impl Client {
+    fn build(&self) -> Option<&'static str> {
+        self.build.get().copied()
+    }
+
     #[cfg(not(target_family = "wasm"))]
     fn retry(&self, request: rnkit_live_protocol::module::Retry) -> rnkit_live_protocol::Receipt {
         let pending = self.deferred.borrow_mut().take_if(|edit| {
@@ -188,7 +194,7 @@ impl Client {
             api: String::new(),
             accepted: false,
         };
-        if self.build.borrow().as_ref() != Some(&receipt.build)
+        if self.build() != Some(receipt.build.as_str())
             || edit.sequence <= self.generation.get()
             || self
                 .deferred
@@ -237,7 +243,7 @@ impl Client {
     fn accept(&self, patch: Patch) -> bool {
         if self.generation.get() != 0 {
             // A property coordinate is only meaningful for its exact guest.
-            let Some(build) = self.build.borrow().clone() else {
+            let Some(build) = self.build() else {
                 return false;
             };
             if patch.build != format!("{build}-{}", self.generation.get()) {
@@ -266,9 +272,7 @@ impl Client {
             return false;
         }
         let accepted = self
-            .build
-            .borrow()
-            .as_deref()
+            .build()
             .is_some_and(|id| self.registry.borrow_mut().apply(id, patch));
         if accepted && self.registry.borrow().updated > 0 {
             let mut calls = Vec::new();
@@ -345,11 +349,9 @@ pub fn host_build(stamp: Option<&'static str>) {
 pub fn begin(stamp: Option<&'static str>) {
     if let Some(id) = stamp
         && let Some(client) = CURRENT.with_borrow(Weak::upgrade)
+        && client.build.set(id).is_ok()
     {
-        client.build.borrow_mut().get_or_insert_with(|| {
-            client.book.borrow_mut().previous = channel::take(id);
-            id.to_owned()
-        });
+        client.book.borrow_mut().previous = channel::take(id);
     }
 }
 /// Cargo can report the same source with a project-relative path or
@@ -432,7 +434,7 @@ mod tests {
         let wake: Rc<dyn Fn()> = Rc::new(move || installed.set(installed.get() + 1));
         let root = register(None, Rc::downgrade(&wake));
         let client = &root._client;
-        client.build.replace(Some("kit".into()));
+        client.build.set("kit").unwrap();
         root.on_module(move |image| {
             if blocked.get() {
                 return Err(Refused::Deferred);
@@ -553,9 +555,13 @@ mod tests {
         host_build(Some("plain"));
         let root = register(None, Rc::downgrade(&wake));
         let client = CURRENT.with_borrow(Weak::upgrade).unwrap();
-        assert_eq!(client.build.borrow().as_deref(), Some("plain"));
+        assert_eq!(client.build(), Some("plain"));
+        // The inspector still holds the stamp during an action that mounts a screen.
+        let inspected = client.build.get().unwrap();
+        begin(Some("plain"));
         begin(Some("foreign"));
-        assert_eq!(client.build.borrow().as_deref(), Some("plain"));
+        assert_eq!(*inspected, "plain");
+        assert_eq!(client.build(), Some("plain"));
         drop(root);
         host_build(None);
     }

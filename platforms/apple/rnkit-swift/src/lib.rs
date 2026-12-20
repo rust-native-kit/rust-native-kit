@@ -72,6 +72,25 @@ pub unsafe fn typography(view: *mut std::ffi::c_void, word: u64) {
     unsafe { rnkit_label_type(view, word) }
 }
 
+/// Apply a font to an editor without changing its selection or marked text.
+///
+/// # Safety
+/// The pointer must borrow a live text field or text area root on the main thread.
+#[cfg(feature = "typography")]
+pub unsafe fn editor_font(view: *mut std::ffi::c_void, word: u64, family: Option<&str>) {
+    unsafe extern "C" {
+        fn rnkit_editor_font(
+            view: *mut std::ffi::c_void,
+            word: u64,
+            family: *const std::ffi::c_char,
+        );
+    }
+    let name = family.and_then(|f| std::ffi::CString::new(f).ok());
+    let pointer = name.as_ref().map_or(std::ptr::null(), |name| name.as_ptr());
+    // SAFETY: The editor and optional family live through this synchronous call.
+    unsafe { rnkit_editor_font(view, word, pointer) }
+}
+
 /// Give a label a family, a line height and the space between its letters.
 /// Call it again after the text, style or color of the label changed.
 ///
@@ -107,6 +126,8 @@ pub mod canvas;
 pub mod destination;
 #[cfg(feature = "device")]
 pub mod device;
+#[cfg(feature = "pointer")]
+pub mod drawer;
 #[cfg(feature = "environment")]
 pub mod environment;
 #[cfg(feature = "level")]

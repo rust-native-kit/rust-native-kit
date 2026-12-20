@@ -747,6 +747,17 @@ impl<R: Renderer> Runtime<R> {
             let done = vm.session.borrow_mut().back(&mut self.renderer);
             return self.finish_preview_input(done);
         }
+        if let Some(id) = self
+            .buttons
+            .iter()
+            .filter(|(id, target)| {
+                target.drawer_close && target.enabled && self.routes.accepts(**id)
+            })
+            .map(|(&id, _)| id)
+            .max_by_key(|id| id.generation())
+        {
+            return self.press(id);
+        }
         let layer = self.active_presentation();
         if let Some(&id) = self.routes.pages.as_ref().and_then(|p| p.back.get(&layer)) {
             if self.pages().roots[&id].dismissible {

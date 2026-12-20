@@ -12,6 +12,35 @@ pub use rnkit_gesture::{
 };
 use std::rc::Rc;
 
+/// Extra mobile input handling for an ordinary overlay and its close button.
+#[doc(hidden)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub enum DrawerInput {
+    Sidebar {
+        open: bool,
+        width: Option<u16>,
+    },
+    Surface {
+        overlay: bool,
+        scrim: u32,
+        width: u16,
+        radius: u16,
+        edge: u16,
+        duration: u32,
+        open: bool,
+        swipe: bool,
+        haptics: bool,
+        shadow: Option<u32>,
+    },
+    Dismiss,
+}
+
+/// Registered only with the local runtime. Native hosts report one activation
+/// when the released pan changes the current state.
+#[doc(hidden)]
+pub struct DrawerAction(pub Rc<dyn Fn()>);
+
 /// Native marked text never leaves the platform. Send the final buffer
 /// once the IME finishes, including the restored buffer on cancellation.
 #[derive(Debug, Clone, PartialEq, Eq)]

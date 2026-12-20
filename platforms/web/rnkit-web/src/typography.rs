@@ -3,9 +3,8 @@ use rnkit_renderer::{Position, TextAlign, TextStyle};
 use wasm_bindgen::JsValue;
 use web_sys::HtmlElement;
 
-pub(super) fn apply(
+pub(super) fn face(
     label: &HtmlElement,
-    inner: &HtmlElement,
     style: TextStyle,
     previous: Option<TextStyle>,
 ) -> Result<(), JsValue> {
@@ -19,6 +18,17 @@ pub(super) fn apply(
     if previous.is_none_or(|old| old.weight != style.weight) {
         css.set_property("font-weight", &(style.weight as u16).to_string())?;
     }
+    Ok(())
+}
+
+pub(super) fn apply(
+    label: &HtmlElement,
+    inner: &HtmlElement,
+    style: TextStyle,
+    previous: Option<TextStyle>,
+) -> Result<(), JsValue> {
+    face(label, style, previous)?;
+    let css = label.style();
     if previous.is_none_or(|old| old.alignment != style.alignment) {
         css.set_property(
             "text-align",

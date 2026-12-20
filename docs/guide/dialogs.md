@@ -32,4 +32,71 @@ fn editor() -> impl View {
 - Use `modal(picker())` for a dialog and `sheet(picker())` for a sheet. Passing the screen directly requests the platform default. `.dismissible(false)` blocks outside taps, system cancellation and equivalent user gestures. A button inside can still call `back()` or `finish(value)`.
 - Return a request from an action, explicitly call `.send()` or use `nav.present(picker()).await` in a local future. Awaiting returns `Result<Option<T>, NavigationError>`. Cancellation returns `Ok(None)`. An invalid origin or an already pending request returns `Err(NavigationError::Unavailable)`. Attach a single result consumer. Calling `.on_result(...).await` is a compile error.
 - UIKit uses a page or form sheet. AppKit attaches a panel to the parent window. WinUI uses the window's ContentDialog and retains the previous content during nested presentations. On the web, the browser handles the focus boundary with a native dialog.
-- Android uses a platform Dialog by default, bottom aligned for sheets. Enable the Kit feature `android-material` and include `com.google.android.material:material:1.13.0` in the APK for a native, draggable Material sheet. Retain the Material theme and JNI-referenced classes when shrinking the APK. The comparison Kotlin host can supply `bottomSheet` and `dragHandle`. See the [debug example](../../examples/counter/hosts/android/src/debug/java/dev/rnkit/CounterSheets.kt). The release sample uses the platform version.
+- Android uses a platform Dialog by default, bottom aligned for sheets. Enable the Kit feature `android-material` for a native, draggable Material sheet. RNKit adds `com.google.android.material:material:1.13.0` through the Android extension. Standalone hosts must include that dependency. Retain the Material theme and JNI-referenced classes when shrinking the APK. The comparison Kotlin host can supply `bottomSheet` and `dragHandle`. See the [debug example](../../examples/counter/hosts/android/src/debug/java/dev/rnkit/CounterSheets.kt). The release sample uses the platform version.
+
+## Choose the mobile sheet size and surface
+
+Set the values on the placement before presenting it. This example opens a
+320-point sheet on iOS or a 320-dp sheet on Android. On small screens the
+height is capped at 80% of the available space. Taller content can scroll.
+
+```rust
+let presentation = sheet(picker())
+    .height(320)
+    .max_height(SheetHeight::Percent(80))
+    .background(Color::rgb(246, 245, 242))
+    .grabber(true)
+    .dismissible(true);
+nav.present(presentation).send();
+```
+
+| Option | Effect |
+| --- | --- |
+| `.height(320)` or `.height(SheetHeight::Points(320))` | Requests a fixed logical height, including the title and handle. |
+| `.height(SheetHeight::Percent(60))` | Requests 60% of the available height. Percentages are clamped to 1–100. |
+| `.height(SheetHeight::Content)` | Measures the children as they change. |
+| `.max_height(420)` | Caps any requested size. Setting only a cap measures content first. |
+| `.background(color)` | Colors the native surface, including the area behind the handle. |
+| `.radius(26)` | Requests a corner radius in logical units. Omit this on iOS to keep UIKit’s device-matched bottom corners. |
+| `.grabber(false)` | Hides the handle. Use `.dismissible(false)` separately to block interactive dismissal. |
+
+Plain `sheet(picker())` preserves each platform’s native presentation defaults.
+Custom iOS heights require iOS 16 or newer. On iOS 15 the sheet retains the
+system medium and large sizes. The Android platform dialog can show a handle,
+and Material supplies drag gestures. Desktop hosts retain their native modal
+behavior. Applications can also use an in-window overlay on desktop.
+
+Rebuild the native host before using configured sheets or editor fonts.
+For an OTA deployment, raise the app's host API requirement and target the
+new store build. Earlier hosts cannot interpret the new sheet settings.
+
+## Drawer
+
+Bind the menu and the page to one boolean. Both stay mounted when the menu
+closes, so the page keeps its scroll position and local state.
+
+```rust
+#[screen]
+fn home() -> impl View {
+    let open = state(|| false);
+    let menu = button("Home").on_press(move || open.set(false));
+    let page = button("Menu").on_press(move || open.set(true));
+    drawer(open, menu, page).dismiss_label("Close menu")
+}
+```
+
+The default desktop containers are AppKit’s `NSSplitViewController` and
+WinUI’s `SplitView`. They choose the pane width unless you set `.width(300)`.
+On iOS the page slides aside to reveal the menu. A full-screen drawer extends
+solid backgrounds under the system bars while keeping controls inside the
+safe area. On Android the menu slides over the page and Back closes it.
+
+Use `.mode(DrawerMode::Reveal)` or `.mode(DrawerMode::Overlay)` to choose a
+layout across platforms. Reveal supports a persistent strip with
+`.rail_width(64)`. Overlay accepts a dimming color with `.scrim(color)`.
+Use `.edge_width(24)` to limit opening swipes or `.swipe_enabled(false)` to
+disable dragging. `.on_open_change(...)` reports user changes from the drawer.
+Writing to the bound state does not invoke it.
+
+Rebuild the native host and raise the app’s host API requirement before
+distributing a drawer through OTA.

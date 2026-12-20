@@ -34,10 +34,17 @@ Press the button a few times before you save. The count is still there afterward
 | --- | --- | --- |
 | A written color, text, size or padding | The property changes in place, without compiling | Kept |
 | A handler or the body of a screen or component | The new Rust code replaces the old code in the open app | Simple values, the open tab and screen, and scroll positions are kept |
+| A [test-only module](/guide/api-functions#what-a-save-does) in the standard Rust layout | The watcher skips the test edit | Kept |
 | An `#[api]` function or [potentially shared code](/guide/api-functions#what-a-save-does) | The native app is built again and started | Compatible `dev::state` values can be restored |
 | A dependency, an image, `Cargo.toml` or the native project | The native app is built again and started | Compatible `dev::state` values can be restored |
 
 A compile error leaves the running app as it is. If the new code panics while it starts, the app keeps the last working screen. Fix the code and save again.
+
+Look for `Patched` when a property changes and `Updated` when the screen
+code is replaced. Both keep the process running. Screen construction and
+`on_appear` can run again after an `Updated` message. To play a splash
+animation only once, keep a flag in the root screen and check it before
+starting the animation.
 
 ## Keep a value for sure
 

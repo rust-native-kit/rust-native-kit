@@ -637,7 +637,11 @@ impl Dom {
             None
         };
         let input = if let Kind::Presentation(spec) = kind {
-            let sheet = matches!(spec.style, rnkit_renderer::PresentationStyle::Sheet);
+            let sheet = matches!(
+                spec.style,
+                rnkit_renderer::PresentationStyle::Sheet
+                    | rnkit_renderer::PresentationStyle::ConfiguredSheet(_)
+            );
             element.set_attribute(
                 "data-rnkit-presentation",
                 if sheet { "sheet" } else { "modal" },
@@ -1074,6 +1078,10 @@ impl Renderer for Dom {
         if let Some(style) = hook.get::<rnkit_renderer::TextStyle>() {
             let control = self.controls.get_mut(&id).expect("mounted label");
             let label = control.element.unchecked_ref::<HtmlElement>();
+            if matches!(label.tag_name().as_str(), "INPUT" | "TEXTAREA") {
+                typography::face(label, *style, None).expect("editor font");
+                return;
+            }
             let Semantics::Text {
                 bounded,
                 style: previous,

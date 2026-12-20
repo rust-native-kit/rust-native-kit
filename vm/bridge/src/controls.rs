@@ -235,6 +235,16 @@ impl Controls {
                     unique && matches!(kind, Kind::Overlay) && msg.valid()
                 }
                 Op::Bars(_, msg) => matches!(find(&key), Some((0, Kind::Overlay))) && msg.valid(),
+                Op::Drawer(
+                    _,
+                    rnkit_platform::DrawerInput::Surface { .. }
+                    | rnkit_platform::DrawerInput::Sidebar { .. },
+                ) => {
+                    matches!(kind, Kind::Overlay)
+                }
+                Op::Drawer(_, rnkit_platform::DrawerInput::Dismiss) => {
+                    matches!(kind, Kind::Pressable { .. })
+                }
                 Op::Motion(..) => {
                     added.contains_key(&key) || (!full && self.animated.contains(&key))
                 }
@@ -468,6 +478,19 @@ impl Controls {
                     r.configure(id(), 0, &Hook::new(crate::ImageSource(source, watch)))
                 }
                 Op::Motion(_, value) => r.configure(id(), 0, &Hook::new(value)),
+                Op::Drawer(_, input) => {
+                    use rnkit_platform::DrawerInput;
+                    let supported = match input {
+                        DrawerInput::Sidebar { .. } => cfg!(any(target_os = "macos", windows)),
+                        DrawerInput::Surface { .. } => {
+                            cfg!(any(target_os = "ios", target_os = "android"))
+                        }
+                        DrawerInput::Dismiss => cfg!(target_os = "android"),
+                    };
+                    if supported {
+                        r.configure(id(), 0, &Hook::new(input));
+                    }
+                }
                 Op::Pointer(_, value) => r.configure(id(), 0, &Hook::new(value)),
                 Op::Timer(_, value) => r.configure(id(), 0, &Hook::new(value)),
                 Op::Page {

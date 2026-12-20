@@ -404,6 +404,40 @@ impl<S: Screen> IntoDestination for Placement<S> {
     }
 }
 impl<S: Screen> Placement<S> {
+    fn configure_sheet(mut self, configure: impl FnOnce(&mut rnkit_core::SheetOptions)) -> Self {
+        if self.spec.style != PresentationStyle::Modal {
+            let mut options = self.spec.sheet_options().unwrap_or_default();
+            configure(&mut options);
+            self.spec.style = PresentationStyle::ConfiguredSheet(options);
+        }
+        self
+    }
+
+    /// Choose a native sheet height in logical units, by percentage, or from content.
+    pub fn height(self, height: impl Into<crate::SheetHeight>) -> Self {
+        self.configure_sheet(|o| o.height = Some(height.into()))
+    }
+
+    /// Limit the visible height. Taller content can scroll inside the sheet.
+    pub fn max_height(self, height: impl Into<crate::SheetHeight>) -> Self {
+        self.configure_sheet(|o| o.max_height = Some(height.into()))
+    }
+
+    /// Set the entire sheet surface, including the grabber area.
+    pub fn background(self, color: rnkit_style::Color) -> Self {
+        self.configure_sheet(|o| o.background = Some(color.argb()))
+    }
+
+    /// Request rounded upper corners in logical units.
+    pub fn radius(self, radius: u16) -> Self {
+        self.configure_sheet(|o| o.radius = Some(radius))
+    }
+
+    /// Change grabber visibility independently of interactive dismissal.
+    pub fn grabber(self, visible: bool) -> Self {
+        self.configure_sheet(|o| o.grabber = Some(visible))
+    }
+
     pub fn title(mut self, title: impl Into<String>) -> Self {
         self.title = title.into();
         self

@@ -17,7 +17,7 @@ pub use present::{
     Back, IntoDestination, NavigationError, Navigator, Open, Placement, Response, modal,
     navigation, on_open_url, sheet,
 };
-pub use rnkit_core::{PresentationSpec, PresentationStyle};
+pub use rnkit_core::{PresentationSpec, PresentationStyle, SheetHeight};
 use rnkit_lifecycle::{Dismiss, on_dispose};
 use rnkit_view::{Action, Boundary, Node, Screen, View};
 use std::{

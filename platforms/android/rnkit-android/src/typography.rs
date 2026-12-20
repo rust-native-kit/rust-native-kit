@@ -4,7 +4,7 @@ use rnkit_android_sdk::{
     android::{
         R_style,
         content::Context,
-        graphics::Typeface,
+        graphics::{Paint, Typeface},
         os::Build_VERSION,
         text::TextUtils_TruncateAt,
         util::TypedValue,
@@ -47,7 +47,14 @@ pub(super) fn font(env: Env<'_>, text: &TextView, font: &Font) {
                 .map(|file| format!("{}/{file}", rnkit_asset::FONT_FOLDER))
         });
         match (file, assets) {
-            (Some(path), Some(assets)) => Typeface::create_from_asset(env, assets, &*path),
+            (Some(path), Some(assets)) => {
+                // Keep fractional advances for bundled faces. Rounding each
+                // glyph separately compounds the error across a long line.
+                text.set_paint_flags(
+                    text.get_paint_flags() | Paint::LINEAR_TEXT_FLAG | Paint::SUBPIXEL_TEXT_FLAG,
+                );
+                Typeface::create_from_asset(env, assets, &*path)
+            }
             // A family of the system, such as "serif".
             _ => Typeface::create_string_int(env, family, Typeface::NORMAL),
         }
@@ -64,7 +71,20 @@ pub(super) fn font(env: Env<'_>, text: &TextView, font: &Font) {
         TypedValue::apply_dimension(env, TypedValue::COMPLEX_UNIT_SP, 1.0, metrics)
     });
     if font.line_height > 0 {
-        text.set_line_height((f32::from(font.line_height) * scale).round() as i32);
+        let height = (f32::from(font.line_height) * scale).round() as i32;
+        text.set_line_height(height);
+        // Android adds leading only between baselines. Complete the first
+        // and last half-lines so an N-line label occupies N line boxes.
+        if let Some(paint) = text.get_paint() {
+            let natural = paint.get_font_metrics_int_font_metrics_int(Null);
+            let leading = (height - natural).max(0);
+            text.set_padding_relative(
+                text.get_padding_start(),
+                leading / 2,
+                text.get_padding_end(),
+                leading - leading / 2,
+            );
+        }
     }
     // Android counts the space in parts of the font size.
     let size = (text.get_text_size() / scale).max(1.0);
@@ -111,7 +131,7 @@ pub(super) fn plain(text: &TextView) {
     text.set_text_color_int(if light { -1 } else { 0xff00_0000_u32 as i32 });
 }
 
-pub(super) fn apply(env: Env<'_>, text: &TextView, style: TextStyle) {
+pub(super) fn face(env: Env<'_>, text: &TextView, style: TextStyle) {
     text.set_text_size_float(f32::from(style.size.max(1)));
     let weight = style.weight as i32;
     if Build_VERSION::sdk_int(env) >= 28 {
@@ -129,6 +149,10 @@ pub(super) fn apply(env: Env<'_>, text: &TextView, style: TextStyle) {
             },
         );
     }
+}
+
+pub(super) fn apply(env: Env<'_>, text: &TextView, style: TextStyle) {
+    face(env, text, style);
     let gravity = match style.alignment {
         TextAlign::Start => Gravity::START,
         TextAlign::Center => Gravity::CENTER_HORIZONTAL,

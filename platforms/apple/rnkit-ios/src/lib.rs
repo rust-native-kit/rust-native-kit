@@ -367,6 +367,22 @@ impl Control {
                         Box::new(move || sink.press(id)),
                     )
                 };
+                if let Some(options) = spec.sheet_options() {
+                    use rnkit_renderer::SheetHeight;
+                    let encode = |height| match height {
+                        None => 0,
+                        Some(SheetHeight::Content) => i32::MAX,
+                        Some(SheetHeight::Points(value)) => i32::from(value.max(1)),
+                        Some(SheetHeight::Percent(value)) => -i32::from(value.clamp(1, 100)),
+                    };
+                    binding.sheet(
+                        encode(options.height),
+                        encode(options.max_height),
+                        options.background,
+                        options.radius,
+                        options.grabber,
+                    );
+                }
                 // SAFETY: The Swift constructor returns a retained platform view.
                 let view = unsafe { Retained::from_raw(raw.cast()) }.unwrap();
                 Self::Presentation { binding, view }
@@ -554,6 +570,7 @@ pub struct UIKit {
     covers: bool,
     tab_bar: Option<tabs::Binding>,
     root: Retained<UIView>,
+    drawers: HashMap<ViewId, rnkit_swift::drawer::Binding>,
     pointers: HashMap<ViewId, rnkit_swift::pointer::Binding>,
     motions: HashMap<ViewId, rnkit_swift::motion::Surface>,
     /// Labels with a face of their own. It is given again after the text,
@@ -605,6 +622,7 @@ impl UIKit {
             covers: false,
             tab_bar: None,
             controls: HashMap::new(),
+            drawers: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
             swap: None,
@@ -638,6 +656,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             tab_bar: None,
             events,
             controls: HashMap::new(),
+            drawers: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
             swap: None,
@@ -835,6 +854,10 @@ impl Renderer for UIKit {
                     layout.fill_height,
                 ),
                 _ => unreachable!("expected a container"),
+            }
+            if let Some(drawer) = self.drawers.get(&parent) {
+                // SAFETY: The overlay owns its two mounted child views.
+                unsafe { drawer.mount(std::ptr::from_ref(view).cast_mut().cast()) };
             }
         } else if self.row.is_some() {
             self.root.addSubview(view);
@@ -1042,6 +1065,24 @@ impl Renderer for UIKit {
             unsafe { rnkit_swift::decoration(view, layers.wire()) }
             return;
         }
+        if let Control::Field(_) | Control::Area { .. } = &self.controls[&id] {
+            let style = hook.get::<rnkit_renderer::TextStyle>();
+            let font = hook.get::<rnkit_renderer::Font>();
+            if style.is_some() || font.is_some() {
+                let view = std::ptr::from_ref(self.controls[&id].view())
+                    .cast_mut()
+                    .cast();
+                // SAFETY: This is a retained editor root on the main thread.
+                unsafe {
+                    rnkit_swift::editor_font(
+                        view,
+                        style.map_or(0, |style| style.wire()),
+                        font.and_then(|f| f.family.as_deref()),
+                    )
+                }
+                return;
+            }
+        }
         if let Some(style) = hook.get::<rnkit_renderer::TextStyle>() {
             if let Some(change) = self.row.as_mut().and_then(|r| r.changes(id))
                 && change.unchanged(reuse::Format::Label(*style))
@@ -1155,6 +1196,25 @@ impl Renderer for UIKit {
                 // SAFETY: The page was just placed in its live container.
                 unsafe { swap.play(view(id)) };
             }
+            return;
+        }
+        if let Some(&input) = hook.get::<rnkit_platform::DrawerInput>() {
+            if matches!(input, rnkit_platform::DrawerInput::Dismiss) {
+                return;
+            }
+            let native = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            let sink = self.events.clone();
+            self.drawers
+                .entry(id)
+                .or_insert_with(|| {
+                    // SAFETY: This overlay is live on the main thread until removal.
+                    unsafe {
+                        rnkit_swift::drawer::Binding::new(native, Box::new(move || sink.press(id)))
+                    }
+                })
+                .apply(input);
             return;
         }
         if let Some(target) = hook.get::<rnkit_platform::PointerTarget>() {
@@ -1359,6 +1419,7 @@ impl UIKit {
         self.motions.remove(&id);
         self.pages.remove(&id);
         self.timers.remove(&id);
+        self.drawers.remove(&id);
         self.pointers.remove(&id);
         self.groups.remove(id);
         #[cfg(all(debug_assertions, not(doctest)))]

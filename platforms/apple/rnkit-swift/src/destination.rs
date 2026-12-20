@@ -10,6 +10,15 @@ unsafe extern "C" {
         report: Report,
         out: *mut *mut c_void,
     ) -> *mut c_void;
+    #[cfg(target_os = "ios")]
+    fn rnkit_destination_sheet(
+        owner: *mut c_void,
+        height: i32,
+        limit: i32,
+        color: i64,
+        radius: i32,
+        grabber: i32,
+    );
     fn rnkit_destination_title(owner: *mut c_void, ptr: *const u8, len: usize);
     fn rnkit_destination_mount(owner: *mut c_void, child: *mut c_void);
     fn rnkit_destination_show(owner: *mut c_void, root: *mut c_void);
@@ -33,6 +42,27 @@ impl Binding {
         // SAFETY: The private constructor fills the owner and retains it until release.
         let view = unsafe { rnkit_destination_create(flags, token, cancelled, &mut owner) };
         (view, Self { owner, token })
+    }
+    #[cfg(target_os = "ios")]
+    pub fn sheet(
+        &self,
+        height: i32,
+        limit: i32,
+        color: Option<u32>,
+        radius: Option<u16>,
+        grabber: Option<bool>,
+    ) {
+        // SAFETY: The binding owns a live UIKit destination on the main thread.
+        unsafe {
+            rnkit_destination_sheet(
+                self.owner,
+                height,
+                limit,
+                color.map_or(-1, i64::from),
+                radius.map_or(-1, i32::from),
+                grabber.map_or(-1, i32::from),
+            )
+        }
     }
     pub fn title(&self, title: &str) {
         // SAFETY: Swift copies the borrowed UTF-8 bytes before returning.

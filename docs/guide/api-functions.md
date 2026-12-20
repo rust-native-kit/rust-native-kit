@@ -171,11 +171,13 @@ Pass Unix seconds to `local_label` from the screen. A direct call to
 | You change | `rnkit dev` |
 | --- | --- |
 | A screen or a component | Shows it in about a second and keeps the state |
+| Tests in a file declared only by `#[cfg(test)] mod tests;` | Leaves the running app alone for the standard Rust module layout |
 | An `#[api]` function | Builds the app again and starts it |
 | A helper shared with an `#[api]` function, even in another file | Builds the app again and starts it |
 | A module that is kept out of the screens | Builds the app again and starts it |
 
-`rnkit dev` prints `API code changed (src/api.rs). Building the app again.` when it does so.
+`rnkit dev` prints `API code changed (src/api.rs). Building the app again.`
+when the changed file may affect the native app.
 
 Use [`dev::state`](/start/hot-reload#keep-a-value-for-sure) to keep a
 small, non-sensitive value across these automatic restarts.
@@ -183,6 +185,15 @@ small, non-sensitive value across these automatic restarts.
 In a package with `#[api]`, the kit treats Rust code under `src/` outside
 `#[screen]` and `#[component]` functions as potentially shared. Changing a
 type, import or helper can trigger a rebuild even if only a screen uses it.
+For a reusable section of a screen, use `#[component]` and return `impl View`.
+This lets you edit its layout and handlers without restarting the app.
+
+For tests the kit checks the parent module declaration. A file named
+`tests.rs` can still contain production code. The kit keeps the conservative
+check when a package uses `#[path]` or Rust's `include!`, `include_str!` or
+`include_bytes!` macros, since another module may use the same file.
+Changes to the declaration itself can still require a build.
+
 The check does not follow dependencies into other packages or track generated
 files outside `src/`. Press `R` after changing those.
 
@@ -197,6 +208,8 @@ If a function is missing or changed, the app keeps the previous screen
 and logs `api functions changed` with the name of the function.
 
 Each function's key includes the same shared code checked by `rnkit dev`.
+If an older store build included test code in its keys, compare the new
+update with the store build record before publishing it.
 Ship a new store build when that code changes. Apps built with the older
 function-only keys also need a new build to accept updates that call these
 functions.

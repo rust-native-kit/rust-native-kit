@@ -27,6 +27,10 @@ impl Parts {
         Self { files, has_api }
     }
 
+    pub fn retain_runtime_sources(&self, saved: &mut BTreeSet<PathBuf>) {
+        saved.retain(|file| !self.files.get(file).is_some_and(|part| part.test_only));
+    }
+
     /// A changed host file takes precedence over diagnostics in other files.
     pub fn check(
         &self,
@@ -75,6 +79,81 @@ mod tests {
             reloadable: Option<&BTreeSet<PathBuf>>,
         ) -> Option<PathBuf> {
             self.check(root, saved, reloadable).err()
+        }
+    }
+
+    #[test]
+    fn test_only_files_do_not_restart_or_change_an_api_even_in_a_mixed_save() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::create_dir_all(root.join("src/auth")).unwrap();
+        fs::create_dir_all(root.join("src/cover/spec")).unwrap();
+        let write = |name: &str, body: &str| fs::write(root.join(name), body).unwrap();
+        write(
+            "src/lib.rs",
+            "mod auth; mod cover; #[api] fn year() -> u32 { 2026 }",
+        );
+        write("src/cover.rs", "#[cfg(test)] mod spec;");
+        write("src/cover/spec/mod.rs", "fn check() {}");
+        write(
+            "src/auth/mod.rs",
+            "#[cfg(test)] mod tests; #[component] fn form() -> impl View { text(\"old\") }",
+        );
+        write("src/auth/tests.rs", "fn helper() -> bool { true }");
+        let mark = || rnkit_live_syntax::package_mark(&api_sources(root).unwrap());
+        let before = mark();
+        let parts = Parts::read(root);
+        write("src/auth/tests.rs", "fn helper(");
+        write("src/cover/spec/mod.rs", "fn different() {}");
+        let mut saved = BTreeSet::from([
+            PathBuf::from("src/auth/tests.rs"),
+            PathBuf::from("src/cover/spec/mod.rs"),
+        ]);
+        parts.retain_runtime_sources(&mut saved);
+        assert!(saved.is_empty());
+        assert_eq!(before, mark());
+
+        write(
+            "src/auth/mod.rs",
+            "#[cfg(test)] mod tests; #[component] fn form() -> impl View { text(\"new\") }",
+        );
+        saved.extend([
+            PathBuf::from("src/auth/mod.rs"),
+            PathBuf::from("src/auth/tests.rs"),
+        ]);
+        parts.retain_runtime_sources(&mut saved);
+        assert_eq!(saved, BTreeSet::from([PathBuf::from("src/auth/mod.rs")]));
+        assert_eq!(parts.changed(root, &saved, Some(&saved)), None);
+        assert_eq!(before, mark());
+
+        write("src/auth/mod.rs", "mod tests;");
+        assert!(parts.changed(root, &saved, Some(&saved)).is_some());
+        assert_ne!(before, mark());
+    }
+
+    #[test]
+    fn a_production_module_called_tests_still_affects_the_native_host() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::create_dir(root.join("src")).unwrap();
+        for decl in [
+            "mod tests;",
+            "#[cfg(test)] mod tests; #[cfg(not(test))] mod tests;",
+            "#[cfg(test)] mod tests; #[path = \"tests.rs\"] mod shared;",
+            "#[cfg(test)] mod tests; include!(\"tests.rs\");",
+        ] {
+            fs::write(
+                root.join("src/lib.rs"),
+                format!("#[api] fn run() {{}} {decl}"),
+            )
+            .unwrap();
+            let file = PathBuf::from("src/tests.rs");
+            fs::write(root.join(&file), "fn initial() {}").unwrap();
+            let parts = Parts::read(root);
+            fs::write(root.join(&file), "fn updated() {}").unwrap();
+            let mut saved = BTreeSet::from([file.clone()]);
+            parts.retain_runtime_sources(&mut saved);
+            assert_eq!(parts.changed(root, &saved, None), Some(file), "{decl}");
         }
     }
 

@@ -132,6 +132,7 @@ struct LevelTarget {
 }
 
 struct ButtonTarget {
+    drawer_close: bool,
     owner: Updater,
     level: Option<Box<LevelTarget>>,
     interaction: Option<Box<Interaction>>,
@@ -656,6 +657,7 @@ impl<R: Renderer> Runtime<R> {
                     self.buttons.insert(
                         id,
                         ButtonTarget {
+                            drawer_close: false,
                             owner: self.scopes[&owner].lifecycle.updater(),
                             interaction: None,
                             press: None,
@@ -741,6 +743,7 @@ impl<R: Renderer> Runtime<R> {
                 self.buttons.insert(
                     id,
                     ButtonTarget {
+                        drawer_close: false,
                         owner: self.scopes[&owner].lifecycle.updater(),
                         level: None,
                         enabled: true,
@@ -846,6 +849,33 @@ impl<R: Renderer> Runtime<R> {
                     continue;
                 }
                 NativeHook::Once(hook) => {
+                    if let Some(action) = hook.get::<rnkit_platform::DrawerAction>() {
+                        let toggle = action.0.clone();
+                        self.buttons.insert(
+                            view,
+                            ButtonTarget {
+                                drawer_close: false,
+                                owner: self.scopes[&owner].lifecycle.updater(),
+                                level: None,
+                                enabled: true,
+                                interaction: None,
+                                press: Some(Box::new(move || toggle())),
+                            },
+                        );
+                        continue;
+                    }
+                    if matches!(
+                        hook.get::<rnkit_platform::DrawerInput>(),
+                        Some(rnkit_platform::DrawerInput::Dismiss)
+                    ) {
+                        self.buttons
+                            .get_mut(&view)
+                            .expect("drawer close button")
+                            .drawer_close = true;
+                        if !cfg!(any(target_os = "android", rnkit_vm_guest)) {
+                            continue;
+                        }
+                    }
                     self.renderer.configure(view, slot, &hook);
                     #[cfg(all(feature = "live", debug_assertions))]
                     look::configure(view, &hook);

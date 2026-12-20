@@ -331,19 +331,26 @@ impl Launch {
             // such as an `#[api]` function, needs the app built again.
             let mut checked = api::Checked::default();
             let event = match event {
-                watch::EventReason::Sources(saved) if embedded.is_some() => {
-                    let reloadable = embedded.as_ref().and_then(|driver| driver.sources(root));
-                    match apis.check(root, &saved, reloadable.as_ref()) {
-                        Err(file) => {
-                            note!(
-                                "API code changed ({}). Building the app again.",
-                                file.display().to_string().replace('\\', "/")
-                            );
-                            watch::EventReason::Rebuild
-                        }
-                        Ok(save) => {
-                            checked = save;
-                            watch::EventReason::Sources(saved)
+                watch::EventReason::Sources(mut saved) if !saved.is_empty() => {
+                    apis.retain_runtime_sources(&mut saved);
+                    if saved.is_empty() {
+                        watch::EventReason::Idle
+                    } else if embedded.is_none() {
+                        watch::EventReason::Sources(saved)
+                    } else {
+                        let reloadable = embedded.as_ref().and_then(|driver| driver.sources(root));
+                        match apis.check(root, &saved, reloadable.as_ref()) {
+                            Err(file) => {
+                                note!(
+                                    "API code changed ({}). Building the app again.",
+                                    file.display().to_string().replace('\\', "/")
+                                );
+                                watch::EventReason::Rebuild
+                            }
+                            Ok(save) => {
+                                checked = save;
+                                watch::EventReason::Sources(saved)
+                            }
                         }
                     }
                 }

@@ -60,3 +60,48 @@ fn a_status_bar_asks_the_device_for_its_letters() {
         ]
     );
 }
+
+#[test]
+fn font_and_weight_target_the_native_editor_inside_its_surface() {
+    use rust_native::Kind;
+    for editor in [text_field(), text_area()] {
+        let ports = Connections::default();
+        let (_, tree) = ports.open(
+            editor
+                .font("Pretendard")
+                .font_size(15)
+                .font_weight(FontWeight::Bold)
+                .padding(12)
+                .background(Color::WHITE),
+        );
+        let field = tree
+            .iter()
+            .find(|op| {
+                matches!(
+                    op,
+                    Command::Create(_, _, Kind::TextField(_) | Kind::TextArea(_), _)
+                )
+            })
+            .unwrap()
+            .id();
+        let style = tree
+            .iter()
+            .position(|op| {
+                matches!(
+                    op, Command::Typography(id, face)
+                        if *id == field && face.size == 15 && face.weight == FontWeight::Bold
+                )
+            })
+            .unwrap();
+        let family = tree
+            .iter()
+            .position(|op| {
+                matches!(
+                    op, Command::Font(id, font)
+                        if *id == field && font.family.as_deref() == Some("Pretendard")
+                )
+            })
+            .unwrap();
+        assert!(style < family);
+    }
+}

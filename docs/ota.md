@@ -4,11 +4,13 @@ Fix a released app without a new store build. The app downloads the update in th
 
 Updates are off until you turn them on. They are experimental, so try a full update and a failed one on every platform before you ship them.
 
-Keep the store build's `Cargo.lock` with its source. Versions through 0.1.3
-used screen format 4. Version 0.1.4 uses format 5 and requires a new store
-build before you can send format 5 updates. For an older build, restore its
-lockfile before packing a fix. Resolving dependencies again can select a
-newer bridge even if the app still names version 0.1.3.
+Keep the store build's `Cargo.lock` with its source. The original releases
+through 0.1.3 used screen format 4. Versions 0.1.4 and 0.1.5 shipped with
+format 5. Version 0.1.6 uses format 6 for drawers, configured sheets and
+editor fonts. Ship a new store build before sending format 6 updates.
+For an older build, restore its lockfile before packing a fix. Resolving
+dependencies again can select a newer bridge even if the app names an older
+kit. Check the actual format against the store build record.
 
 ## What an update can change
 

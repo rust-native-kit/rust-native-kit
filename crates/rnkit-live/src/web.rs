@@ -58,9 +58,7 @@ impl Channel {
                 return false;
             };
             let Some(request) = client
-                .build
-                .borrow()
-                .as_ref()
+                .build()
                 .and_then(|current| Capture::new(current, &next))
             else {
                 return false;
@@ -76,9 +74,9 @@ impl Channel {
             Closure::wrap(Box::new(move |json: String| {
                 let result = || {
                     let client = root.upgrade()?;
-                    let build = client.build.borrow();
+                    let build = client.build()?;
                     let request = rnkit_inspect_protocol::Probe::decode(json.as_bytes())?;
-                    Some(rnkit_inspect::handle(request, build.as_deref()?).encode())
+                    Some(rnkit_inspect::handle(request, build).encode())
                 };
                 result().unwrap_or_default()
             }) as Box<dyn Fn(String) -> String>)

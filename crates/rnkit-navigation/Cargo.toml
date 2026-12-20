@@ -16,6 +16,7 @@ workspace = true
 [dependencies]
 rnkit-layout.workspace = true
 rnkit-core.workspace = true
+rnkit-style.workspace = true
 rnkit-animation.workspace = true
 rnkit-lifecycle.workspace = true
 rnkit-view.workspace = true

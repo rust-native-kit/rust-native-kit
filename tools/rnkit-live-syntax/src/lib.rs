@@ -53,6 +53,7 @@ pub fn analyze_save(file: &str, source: &str) -> syn::Result<(Source, ApiSource)
 }
 
 fn analyze_tree(file: &str, tree: &mut syn::File) -> Source {
+    api::strip_tests(&mut tree.items);
     let mut rewrite = Rewrite {
         kit: None,
         slots: Vec::new(),
@@ -334,6 +335,17 @@ fn page() -> impl View {
         let (_, changed) = analyze_save("chat.rs", &helper).unwrap();
         assert_ne!(changed, api);
         assert_eq!(Some(changed), ApiSource::parse(&helper));
+    }
+
+    #[test]
+    fn inline_tests_change_neither_the_screen_shape_nor_the_host_key() {
+        let before = "#[api] fn run() {} #[screen] fn page() -> impl View { text(\"ok\") }";
+        let next = format!(
+            "{before} #[test] fn test_it() {{}} #[cfg(test)] mod checks {{ fn helper() {{}} }}"
+        );
+        let (screen, api) = analyze_save("src/lib.rs", &next).unwrap();
+        assert_eq!(Some(api), ApiSource::parse(before));
+        assert_eq!(read(before).changes(&screen).unwrap().len(), 0);
     }
 
     #[test]

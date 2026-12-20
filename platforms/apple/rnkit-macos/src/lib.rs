@@ -391,6 +391,7 @@ pub struct AppKit {
     content: Retained<NSView>,
     _delegate: Option<Retained<WindowDelegate>>,
     events: EventSink,
+    drawers: HashMap<ViewId, rnkit_swift::drawer::Binding>,
     pointers: HashMap<ViewId, rnkit_swift::pointer::Binding>,
     motions: HashMap<ViewId, rnkit_swift::motion::Surface>,
     /// Labels with a face of their own. It is given again after the text,
@@ -469,6 +470,7 @@ impl AppKit {
             _delegate: Some(delegate),
             events,
             controls: HashMap::new(),
+            drawers: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
             swap: None,
@@ -505,6 +507,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             content: root,
             events,
             controls: HashMap::new(),
+            drawers: HashMap::new(),
             pointers: HashMap::new(),
             pages: HashMap::new(),
             swap: None,
@@ -665,6 +668,12 @@ impl AppKit {
                             .attach(parent, view, layout.grow, stack.orientation(), false);
                     }
                 }
+                Control::Overlay(_) if self.drawers.contains_key(&parent) => {
+                    // SAFETY: The child is a retained AppKit view on this thread.
+                    unsafe {
+                        self.drawers[&parent].mount(std::ptr::from_ref(view).cast_mut().cast())
+                    };
+                }
                 Control::Overlay(overlay) => {
                     let anchors = overlay.add_sized(
                         view,
@@ -754,6 +763,24 @@ impl Renderer for AppKit {
     }
 
     fn configure(&mut self, id: ViewId, _slot: usize, hook: &Hook) {
+        if let Some(&input @ rnkit_platform::DrawerInput::Sidebar { .. }) =
+            hook.get::<rnkit_platform::DrawerInput>()
+        {
+            let view = std::ptr::from_ref(self.controls[&id].view())
+                .cast_mut()
+                .cast();
+            let sink = self.events.clone();
+            self.drawers
+                .entry(id)
+                .or_insert_with(|| {
+                    // SAFETY: This overlay belongs to the current main-thread renderer.
+                    unsafe {
+                        rnkit_swift::drawer::Binding::new(view, Box::new(move || sink.press(id)))
+                    }
+                })
+                .apply(input);
+            return;
+        }
         if let Some(size) = hook.get::<rnkit_layout::BoundSize>() {
             if let Some(Control::Image { binding, .. }) = self.controls.get_mut(&id) {
                 binding.resize(size.width, size.height);
@@ -841,6 +868,24 @@ impl Renderer for AppKit {
             // SAFETY: This container belongs to the renderer on the UI thread.
             unsafe { rnkit_swift::decoration(view, layers.wire()) }
             return;
+        }
+        if let Control::Field(_) | Control::Area { .. } = &self.controls[&id] {
+            let style = hook.get::<rnkit_renderer::TextStyle>();
+            let font = hook.get::<rnkit_renderer::Font>();
+            if style.is_some() || font.is_some() {
+                let view = std::ptr::from_ref(self.controls[&id].view())
+                    .cast_mut()
+                    .cast();
+                // SAFETY: This is a retained editor root on the main thread.
+                unsafe {
+                    rnkit_swift::editor_font(
+                        view,
+                        style.map_or(0, |style| style.wire()),
+                        font.and_then(|f| f.family.as_deref()),
+                    )
+                }
+                return;
+            }
         }
         if let Some(style) = hook.get::<rnkit_renderer::TextStyle>() {
             let Control::Label(label) = &self.controls[&id] else {
@@ -1117,6 +1162,7 @@ impl AppKit {
         self.motions.remove(&id);
         self.pages.remove(&id);
         self.timers.remove(&id);
+        self.drawers.remove(&id);
         self.pointers.remove(&id);
         self.anchors.remove(&id);
         self.sizes.remove(&id);

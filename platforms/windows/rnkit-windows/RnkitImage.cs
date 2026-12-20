@@ -151,6 +151,8 @@ internal static class RnkitImage
             double ratio=Math.Min(1,Math.Min(cover ? Math.Max(sx,sy) : Math.Min(sx,sy),
                 4096.0/Math.Max(decoder.PixelWidth,decoder.PixelHeight)));
             var transform=new BitmapTransform {
+                // Average the covered source pixels when shrinking high-DPI artwork.
+                InterpolationMode=BitmapInterpolationMode.Fant,
                 ScaledWidth=Math.Max(1,(uint)Math.Ceiling(decoder.PixelWidth*ratio)),
                 ScaledHeight=Math.Max(1,(uint)Math.Ceiling(decoder.PixelHeight*ratio))
             };

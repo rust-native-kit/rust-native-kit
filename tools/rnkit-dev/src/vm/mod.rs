@@ -26,6 +26,15 @@ impl Kit {
     /// Whether the screens can say which format they speak with the app.
     /// The facade up to 0.1.3 does not export the bridge version.
     fn names_format(&self) -> bool {
+        self.at_least((0, 1, 4))
+    }
+    fn has_drawer(&self) -> bool {
+        match self {
+            Self::Checkout(root) => root.join("crates/rust-native-kit/src/drawer.rs").is_file(),
+            Self::Registry(_) => self.at_least((0, 1, 6)),
+        }
+    }
+    fn at_least(&self, minimum: (u32, u32, u32)) -> bool {
         match self {
             Self::Checkout(_) => true,
             Self::Registry(version) => {
@@ -33,7 +42,7 @@ impl Kit {
                     .split(['.', '-', '+'])
                     .map(|n| n.parse::<u32>().unwrap_or(0));
                 let mut next = || parts.next().unwrap_or(0);
-                (next(), next(), next()) > (0, 1, 3)
+                (next(), next(), next()) >= minimum
             }
         }
     }
@@ -236,7 +245,8 @@ overflow-checks = true
         } else {
             ""
         };
-        let entry = format!("{}{format}", include_str!("guest.rs"));
+        let drawer = if source.kit.has_drawer() { DRAWER } else { "" };
+        let entry = format!("{}{format}{drawer}", include_str!("guest.rs"));
         let src = self.dir.path().join("src");
         fs::write(src.join("lib.rs"), format!("{CAPTURE}\n{entry}"))?;
         if !self.production && self.output {
@@ -873,6 +883,14 @@ impl Embedded {
 const API_MODULE: &str = "rnkit_api";
 const VIEW_MODULE: &str = "rnkit_view";
 const API_TAKE: &str = "$take";
+
+// Identify the mobile drawer host before mounting the guest tree.
+const DRAWER: &str = r#"
+#[unsafe(no_mangle)]
+pub extern "C" fn __rnkit_mobile_drawer(android: i32) {
+    rust_native::__private::enable_mobile_drawer(android != 0);
+}
+"#;
 
 /// What the wrapper adds for a kit that knows its format: the format, and a
 /// clock. The standard library has no clock on this target, so the two

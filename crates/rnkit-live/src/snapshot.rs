@@ -128,7 +128,7 @@ impl super::Root {
 
 impl Client {
     pub(super) fn capture(&self, request: &Capture) -> Option<String> {
-        if self.build.borrow().as_deref() != Some(request.current.as_str()) {
+        if self.build() != Some(request.current.as_str()) {
             return None;
         }
         #[cfg(not(rnkit_vm_guest))]
@@ -161,10 +161,10 @@ pub fn restorable<T: Display + FromStr + 'static>(
     let Some(client) = CURRENT.with_borrow(Weak::upgrade) else {
         return state(init);
     };
-    let Some(stamp) = client.build.borrow().clone() else {
+    let Some(stamp) = client.build() else {
         return state(init);
     };
-    let saved = client.book.borrow_mut().take(&stamp, key, version);
+    let saved = client.book.borrow_mut().take(stamp, key, version);
     let value = state(|| saved.unwrap_or_else(init));
     client.book.borrow_mut().record(key, version, value);
     value
@@ -182,7 +182,7 @@ mod tests {
         let wake: Rc<dyn Fn()> = Rc::new(|| {});
         let root = crate::register(None, Rc::downgrade(&wake));
         let client = &root._client;
-        client.build.replace(Some("old".into()));
+        client.build.set("old").unwrap();
         client.generation.set(1);
         let key = slot("u32", 2, "reader:쪽");
         let slots = BTreeMap::from([

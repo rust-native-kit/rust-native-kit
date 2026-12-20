@@ -1,9 +1,11 @@
 #if os(macOS)
 import AppKit
+private typealias NativeFont = NSFont
 private typealias Label = NSTextField
 private typealias Weight = NSFont.Weight
 #else
 import UIKit
+private typealias NativeFont = UIFont
 private typealias Label = UILabel
 private typealias Weight = UIFont.Weight
 #endif
@@ -87,15 +89,8 @@ private final class Asked: NSObject {
 }
 private nonisolated(unsafe) var askedKey: UInt8 = 0
 
-/// Give a label a family of the app or the system, a line height and the
-/// space between its letters. Call it again after the text, the style or the
-/// color of the label changed: a line height and letter space live in an
-/// attributed string, which those replace.
-@MainActor @_cdecl("rnkit_label_font")
-public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CChar>?,
-                      _ lineHeight: UInt16, _ spacing: Int16) {
-    let view = Unmanaged<Label>.fromOpaque(raw).takeUnretainedValue()
-    let asked = objc_getAssociatedObject(view, &askedKey) as? Asked
+@MainActor
+private func face(_ asked: Asked?, _ family: UnsafePointer<CChar>?) -> NativeFont {
     let size = asked?.size ?? 17
     let numeric = asked?.weight ?? 400
     #if os(macOS)
@@ -110,8 +105,7 @@ public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CC
             font = made
         }
     }
-    view.font = font
-    let scale: CGFloat = 1
+    return font
     #else
     var plain = UIFont.systemFont(ofSize: size, weight: weight(numeric))
     if let family {
@@ -121,11 +115,56 @@ public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CC
         let made = UIFont(descriptor: wanted, size: size)
         if made.familyName.caseInsensitiveCompare(name) == .orderedSame { plain = made }
     }
+    return plain
+    #endif
+}
+
+/// Assign only the font. Rewriting attributed text would reset composition,
+/// selection and undo history in an active editor.
+@MainActor @_cdecl("rnkit_editor_font")
+public func editorFont(_ raw: UnsafeMutableRawPointer, _ word: UInt64, _ family: UnsafePointer<CChar>?) {
+    #if os(macOS)
+    let root = Unmanaged<NSView>.fromOpaque(raw).takeUnretainedValue()
+    #else
+    let root = Unmanaged<UIView>.fromOpaque(raw).takeUnretainedValue()
+    #endif
+    if word != 0 {
+        let style = Asked(CGFloat(word & 0xffff), Int((word >> 16) & 0xffff))
+        objc_setAssociatedObject(root, &askedKey, style, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+    let plain = face(objc_getAssociatedObject(root, &askedKey) as? Asked, family)
+    #if os(macOS)
+    if let field = root as? NSTextField {
+        field.font = plain
+    } else if let area = (root as? NSScrollView)?.documentView as? NSTextView {
+        area.font = plain
+    }
+    #else
+    let font = UIFontMetrics(forTextStyle: .body).scaledFont(for: plain, compatibleWith: root.traitCollection)
+    if let field = root as? UITextField { field.font = font }
+    else if let area = root as? UITextView { area.font = font }
+    #endif
+}
+
+/// Give a label a family of the app or the system, a line height and the
+/// space between its letters. Call it again after the text, the style or the
+/// color of the label changed: a line height and letter space live in an
+/// attributed string, which those replace.
+@MainActor @_cdecl("rnkit_label_font")
+public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CChar>?,
+                      _ lineHeight: UInt16, _ spacing: Int16) {
+    let view = Unmanaged<Label>.fromOpaque(raw).takeUnretainedValue()
+    let asked = objc_getAssociatedObject(view, &askedKey) as? Asked
+    let plain = face(asked, family)
+    #if os(macOS)
+    let font = plain
+    let scale: CGFloat = 1
+    #else
     let metrics = UIFontMetrics(forTextStyle: .body)
     let font = metrics.scaledFont(for: plain, compatibleWith: view.traitCollection)
-    view.font = font
     let scale = metrics.scaledValue(for: 1, compatibleWith: view.traitCollection)
     #endif
+    view.font = font
     guard lineHeight > 0 || spacing != 0 else {
         view.invalidateIntrinsicContentSize()
         return
@@ -174,7 +213,9 @@ public func labelType(_ raw: UnsafeMutableRawPointer, _ word: UInt64) {
     let rtl = view.userInterfaceLayoutDirection == .rightToLeft
     view.font = NSFont.systemFont(ofSize: size, weight: face)
     view.alignment = logical == 2 ? .center : ((logical == 1) != rtl ? .left : .right)
-    view.usesSingleLineMode = lines == 1
+    // Single-line cells shift the baseline as the font size changes, even
+    // when the field has the correct height. Limit wrapping and line count
+    // without switching the cell to a different text layout mode.
     view.cell?.wraps = lines != 1
     // Tail truncation as the line break mode disables wrapping in AppKit.
     // For multiline labels let the cell truncate just its last visible line.

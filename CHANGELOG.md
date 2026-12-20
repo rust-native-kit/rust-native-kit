@@ -5,7 +5,40 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## Unreleased
+## 0.1.6 - 2026-12-21
+
+### Added
+
+- `drawer(open, menu, content)` keeps both children mounted. Its platform
+  defaults use an AppKit sidebar, a WinUI SplitView, an iOS reveal and an
+  Android overlay. [Drawer configuration](docs/guide/dialogs.md#drawer)
+- Mobile sheets accept fixed, percentage and content heights, a height limit,
+  a surface color, a corner radius and a separate grabber setting.
+  [Sheet configuration](docs/guide/dialogs.md#choose-the-mobile-sheet-size-and-surface)
+- Native text fields and text areas accept a font family, size and weight.
+
+### Changed
+
+- The screen format is now 6. Apps built with format 5 or earlier reject
+  these updates. Ship a new store build before distributing format 6 updates.
+  To patch an existing store build, use its source and original lockfile.
+
+### Fixed
+
+- An inspector action that mounts a screen can safely read the current
+  build identifier again. Opening a login sheet with `rnkit press` on
+  Android could previously stop the development app.
+- Hot reload skips edits to ordinary test modules gated by `#[cfg(test)]`
+  and excludes those tests from the shared API keys. Apps with affected
+  keys should check OTA compatibility against their store build record.
+- The Android activity keeps safe area padding for layout and allows
+  explicitly offset decorations and shadows to draw into those insets.
+- Android preserves fractional glyph advances for bundled fonts. Explicit
+  line heights include the first and last line even on single-line labels.
+- macOS keeps the same text baseline when a label is limited to one line.
+  Large titles and small captions now use the same layout as wrapping labels.
+- Windows filters images when decoding them at smaller sizes, smoothing
+  diagonal edges on high-resolution artwork and small logos.
 
 ## 0.1.5 - 2026-12-20
 

@@ -2,7 +2,7 @@
 use rnkit_core::ViewId;
 pub use rnkit_core::{
     Accessibility, FIRST_DAY, FieldCommand, Hook, ITEM_SEPARATOR, LevelSpec, PageState,
-    PresentationSpec, PresentationStyle, VisitKind,
+    PresentationSpec, PresentationStyle, SheetHeight, SheetOptions, VisitKind,
 };
 pub use rnkit_layout::Axis;
 pub use rnkit_layout::{

@@ -16,7 +16,7 @@ use rnkit_windows_sdk::{
             Panel,
             Primitives::{ButtonBase, ToggleButton},
             ProgressBar, ProgressRing, RadioButton, ScrollBarVisibility, ScrollMode, ScrollViewer,
-            Slider, StackPanel, TextBlock, TextBox, TimePicker, ToggleSwitch,
+            Slider, SplitView, StackPanel, TextBlock, TextBox, TimePicker, ToggleSwitch,
         },
         CornerRadius, DependencyObject, DependencyProperty, DependencyPropertyChangedCallback,
         FocusState, FrameworkElement, HorizontalAlignment,
@@ -570,6 +570,49 @@ impl Entry {
     }
 }
 
+// Keep the WinUI template, default pane length, keyboard handling, light
+// dismissal and animation. Applications supply the pane and content views.
+struct Sidebar {
+    split: SplitView,
+    open: Rc<Cell<bool>>,
+    pane: Option<u64>,
+    _closed: EventRevoker,
+}
+
+impl Sidebar {
+    fn new(grid: &Grid, id: u64, notify: Rc<dyn Fn(u64)>, width: Option<u16>) -> Result<Self> {
+        let split = SplitView::new()?;
+        if let Some(width) = width {
+            split.SetOpenPaneLength(width.into())?;
+        }
+        let open = Rc::new(Cell::new(false));
+        let callback = Local::new((open.clone(), notify));
+        let closed = split.PaneClosed(move |sender, _| {
+            if let Some(pair) = callback.try_get()
+                && sender.as_ref().is_some_and(|s| s.IsPaneOpen() == Ok(false))
+                && pair.0.replace(false)
+            {
+                (pair.1)(id)
+            }
+        })?;
+        grid.Children()?.Append(&split)?;
+        Ok(Self {
+            split,
+            open,
+            pane: None,
+            _closed: closed,
+        })
+    }
+
+    fn set(&self, open: bool) -> Result<()> {
+        self.open.set(open);
+        if self.split.IsPaneOpen()? != open {
+            self.split.SetIsPaneOpen(open)?;
+        }
+        Ok(())
+    }
+}
+
 /// The controls of one window. Lives on the thread of that window.
 pub struct Views {
     root: Panel,
@@ -580,6 +623,7 @@ pub struct Views {
     adjust: Adjust,
     interaction: Interaction,
     pointer: crate::pointer::Input,
+    drawers: HashMap<u64, Sidebar>,
     pointers: HashMap<u64, Vec<EventRevoker>>,
     motions: HashMap<u64, crate::motion::Surface>,
     timers: HashMap<u64, crate::pointer::Timer>,
@@ -601,6 +645,7 @@ impl Views {
             pressed: Rc::new(pressed),
             adjust: Rc::new(|_, _| {}),
             interaction: Rc::new(|_, _| {}),
+            drawers: HashMap::new(),
             pointers: HashMap::new(),
             motions: HashMap::new(),
             timers: HashMap::new(),
@@ -644,6 +689,23 @@ impl Views {
             match command {
                 Command::Create(id, parent, kind, layout) => {
                     self.create(*id, *parent, kind, *layout)?;
+                }
+                Command::Configure(id, hook)
+                    if hook.get::<rnkit_platform::DrawerInput>().is_some() =>
+                {
+                    if let Some(&rnkit_platform::DrawerInput::Sidebar { open, width }) =
+                        hook.get::<rnkit_platform::DrawerInput>()
+                    {
+                        let Native::Overlay(grid) = &self.controls[id].native else {
+                            unreachable!()
+                        };
+                        if let std::collections::hash_map::Entry::Vacant(slot) =
+                            self.drawers.entry(*id)
+                        {
+                            slot.insert(Sidebar::new(grid, *id, self.pressed.clone(), width)?);
+                        }
+                        self.drawers[id].set(open)?;
+                    }
                 }
                 Command::Configure(id, hook)
                     if hook.get::<rnkit_renderer::MotionProbe>().is_some() =>
@@ -840,6 +902,13 @@ impl Views {
                         Microsoft::UI::Xaml::{TextTrimming, TextWrapping},
                         Windows::UI::Text::FontWeight,
                     };
+                    if let Native::Field { view, .. } = &self.control(*id).native {
+                        view.SetFontSize(f64::from(style.size.max(1)))?;
+                        view.SetFontWeight(FontWeight {
+                            Weight: style.weight as u16,
+                        })?;
+                        continue;
+                    }
                     let Native::Text(text, inner) = &self.control(*id).native else {
                         unreachable!()
                     };
@@ -877,7 +946,13 @@ impl Views {
                     use rnkit_windows_sdk::Microsoft::UI::Xaml::{
                         LineStackingStrategy, Media::FontFamily,
                     };
-                    // Only a label has a face of its own.
+                    if let Native::Field { view, .. } = &self.control(*id).native
+                        && let Some(family) = &font.family
+                    {
+                        let source =
+                            HSTRING::from(crate::fonts::source(family, view.FontWeight()?.Weight));
+                        view.SetFontFamily(&FontFamily::CreateInstanceWithName(&source)?)?;
+                    }
                     if let Native::Text(text, _) = &self.control(*id).native {
                         match &font.family {
                             Some(family) => {
@@ -1521,6 +1596,23 @@ impl Views {
             );
             return Ok(());
         }
+        if let Some(sidebar) = self.drawers.get_mut(&parent) {
+            if sidebar.pane.is_none() {
+                sidebar.split.SetPane(&element)?;
+                sidebar.pane = Some(id);
+            } else {
+                sidebar.split.SetContent(&element)?;
+            }
+            self.controls.insert(
+                id,
+                Entry {
+                    native,
+                    element,
+                    parent,
+                },
+            );
+            return Ok(());
+        }
         let children = if parent == 0 {
             self.root.Children()?
         } else {
@@ -1641,7 +1733,16 @@ impl Views {
         self.timers.remove(&id);
         self.motions.remove(&id);
         self.pointers.remove(&id);
+        self.drawers.remove(&id);
         let control = self.controls.remove(&id).expect("missing view");
+        if let Some(sidebar) = self.drawers.get_mut(&control.parent) {
+            return if sidebar.pane == Some(id) {
+                sidebar.pane = None;
+                sidebar.split.SetPane(None::<&UIElement>)
+            } else {
+                sidebar.split.SetContent(None::<&UIElement>)
+            };
+        }
         if matches!(control.native, Native::Presentation(_)) {
             if let Some(dialogs) = self.dialogs.as_mut() {
                 dialogs.pop(id)?;

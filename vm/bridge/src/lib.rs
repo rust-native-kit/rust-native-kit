@@ -15,7 +15,9 @@ use std::rc::Rc;
 // 5: the source of an image carries the number of its answer, the window
 // says whether the app is in front and which language it speaks, a text has
 // a font, a scroll view can be pulled, and an answer can carry bytes.
-pub const VERSION: u16 = 5;
+// 6: native drawers, configured sheets and typography on editable controls.
+// Older hosts cannot apply those commands, even on a later screen.
+pub const VERSION: u16 = 6;
 #[derive(Serialize, Deserialize)]
 pub enum Op {
     Standard(Command),
@@ -47,6 +49,7 @@ pub enum Op {
     // Older hosts reject that import before a new operation can run.
     Native(u64, u64, rnkit_platform::api::ViewRequest, Layout),
     NativeValue(u64, Vec<u8>),
+    Drawer(u64, rnkit_platform::DrawerInput),
 }
 
 impl Op {
@@ -56,6 +59,7 @@ impl Op {
             Self::Device(_) => 0,
             Self::Bars(id, ..)
             | Self::Native(id, ..)
+            | Self::Drawer(id, _)
             | Self::NativeValue(id, ..)
             | Self::History(id, ..)
             | Self::PageSwitch(id, ..)
@@ -99,6 +103,8 @@ impl Op {
                     Ok(Self::Device(call.clone()))
                 } else if let Some(property) = h.get::<rnkit_core::WebProperty>() {
                     Ok(Self::Web(id, property.clone()))
+                } else if let Some(input) = h.get::<rnkit_platform::DrawerInput>() {
+                    Ok(Self::Drawer(id, *input))
                 } else if let Some(m) = h.get::<Motion>() {
                     Ok(Self::Motion(id, *m))
                 } else if let Some(p) = h.get::<PointerTarget>() {
@@ -291,6 +297,62 @@ pub use rnkit_image::Source as ImageSource;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn drawer_commands_round_trip_and_format_five_is_rejected() {
+        use rnkit_platform::DrawerInput;
+        let inputs = [
+            DrawerInput::Sidebar {
+                open: true,
+                width: None,
+            },
+            DrawerInput::Surface {
+                overlay: false,
+                scrim: 0x44000000,
+                width: 310,
+                radius: 32,
+                edge: 24,
+                duration: 420,
+                open: true,
+                swipe: true,
+                haptics: true,
+                shadow: Some(0x66000000),
+            },
+            DrawerInput::Dismiss,
+        ];
+        for input in inputs {
+            let message = Command::Configure(7, rnkit_core::Hook::new(input));
+            let ops = decode(&encode(vec![message])).unwrap();
+            assert!(matches!(&ops[..], [Op::Drawer(7, value)] if *value == input));
+        }
+        let old = postcard::to_allocvec(&Batch {
+            version: 5,
+            commands: Ok(vec![]),
+        })
+        .unwrap();
+        assert!(decode(&old).is_err());
+    }
+
+    #[test]
+    fn sheet_options_round_trip_and_plain_sheet_keeps_its_encoding() {
+        use rnkit_core::{PresentationSpec, PresentationStyle, SheetHeight, SheetOptions};
+        let mut spec = PresentationSpec {
+            style: PresentationStyle::Sheet,
+            dismissible: true,
+        };
+        assert_eq!(postcard::to_allocvec(&spec).unwrap(), [2, 1]);
+        spec.style = PresentationStyle::ConfiguredSheet(SheetOptions {
+            height: Some(SheetHeight::Content),
+            max_height: Some(SheetHeight::Percent(72)),
+            background: Some(0xfff6f5f2),
+            radius: Some(26),
+            grabber: Some(false),
+        });
+        let create = Command::Create(1, 0, Kind::Presentation(spec), Layout::default());
+        let ops = decode(&encode(vec![create.clone()])).unwrap();
+        assert!(matches!(&ops[..], [Op::Standard(cmd)] if *cmd == create));
+    }
+
     #[test]
     fn a_declined_input_is_never_taken_for_commands() {
         assert!(decode(DECLINED).is_err());

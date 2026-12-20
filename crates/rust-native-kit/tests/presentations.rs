@@ -246,3 +246,59 @@ fn pending_destination_is_cancelled_if_its_owner_leaves_in_the_same_batch() {
     );
     assert_eq!(ui.live_counts(), LiveCounts::default());
 }
+
+#[screen]
+fn configured_dialog() -> impl View {
+    let nav = navigation();
+    button("open").on_press(move || {
+        nav.present(
+            sheet(choose())
+                .height(320)
+                .max_height(SheetHeight::Percent(80))
+                .background(Color::rgb(23, 23, 26))
+                .radius(26)
+                .grabber(true)
+                .title("Login")
+                .dismissible(false),
+        )
+    })
+}
+
+#[test]
+fn sheet_settings_survive_a_reconnect_and_do_not_change_dismissal() {
+    let ports = Connections::default();
+    let (key, initial) = ports.open(configured_dialog());
+    let open = initial
+        .iter()
+        .find(|op| matches!(op, Command::Create(_, _, Kind::Button, _)))
+        .unwrap()
+        .id();
+    let commands = ports.press(key, open).unwrap();
+    let Command::Create(id, 0, Kind::Presentation(spec), _) = commands[0] else {
+        panic!()
+    };
+    assert_eq!(spec.flags(), 2);
+    let sheet = spec.sheet_options().unwrap();
+    assert_eq!(sheet.height, Some(SheetHeight::Points(320)));
+    assert_eq!(sheet.max_height, Some(SheetHeight::Percent(80)));
+    assert_eq!(sheet.background, Some(0xff17171a));
+    assert_eq!(sheet.radius, Some(26));
+    assert_eq!(sheet.grabber, Some(true));
+    let (next, snapshot) = ports.reconnect(key).unwrap();
+    assert!(snapshot.contains(&commands[0]));
+    assert!(ports.press(next, id).is_none());
+    assert!(ports.close(next));
+}
+
+#[test]
+fn sheet_heights_stay_in_the_available_viewport() {
+    use SheetHeight::*;
+    assert_eq!(Content.resolve(300, 201), 201);
+    assert_eq!(Content.resolve(300, 421), 300);
+    assert_eq!(Points(320).resolve(400, 50), 320);
+    assert_eq!(Points(320).resolve(200, 500), 200);
+    assert_eq!(Percent(60).resolve(501, 360), 301);
+    assert_eq!(Percent(120).resolve(500, 200), 500);
+    assert_eq!(Percent(0).resolve(500, 200), 5);
+    assert_eq!(Points(0).resolve(0, 0), 0);
+}

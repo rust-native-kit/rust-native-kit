@@ -17,6 +17,8 @@ Name a font by its family. The weight of the text picks the file.
 ```rust
 text("Regular").font("Pretendard")
 text("Bold").font("Pretendard").bold()
+text_field().font("Pretendard").font_size(15).font_weight(FontWeight::Regular)
+text_area().font("Pretendard").font_size(16)
 ```
 
 The build reads the family and the weight from each file and prints them:

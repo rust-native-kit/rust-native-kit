@@ -44,6 +44,8 @@ impl TextFieldHandle {
 #[must_use]
 pub struct TextField {
     multiline: bool,
+    style: Option<rnkit_view::TextStyle>,
+    family: Option<String>,
     handle: OnceCell<(TextFieldHandle, CommandReceiver)>,
     placeholder: Rc<str>,
     value: Option<State<String>>,
@@ -81,6 +83,21 @@ pub fn text_area() -> TextField {
 }
 
 impl TextField {
+    /// Use a bundled or system font for the editor and its native placeholder.
+    pub fn font(mut self, family: impl Into<String>) -> Self {
+        self.family = Some(family.into());
+        self
+    }
+    /// Logical font size before the user's text scale.
+    pub fn font_size(mut self, size: u16) -> Self {
+        self.style.get_or_insert_default().size = size.max(1);
+        self
+    }
+    pub fn font_weight(mut self, weight: rnkit_view::FontWeight) -> Self {
+        self.style.get_or_insert_default().weight = weight;
+        self
+    }
+
     /// Obtain a handle before moving the declaration into a view hierarchy.
     /// Multiple calls address the same mounted control.
     pub fn handle(&self) -> TextFieldHandle {
@@ -145,6 +162,23 @@ impl View for TextField {
                 .push(NativeHook::Once(Hook::new(FieldCommand::EnableSubmit)));
         }
         let frame = self.attributes.surface();
+        // The editor, not its padding surface, owns the typeface. Install
+        // size and weight first so hosts can select a bundled face by weight.
+        if let Some(style) = self.style {
+            self.attributes
+                .native
+                .insert(0, NativeHook::Once(Hook::new(style)));
+        }
+        if self.family.is_some() {
+            let font = rnkit_view::Font {
+                family: self.family,
+                ..Default::default()
+            };
+            self.attributes.native.insert(
+                usize::from(self.style.is_some()),
+                NativeHook::Once(Hook::new(font)),
+            );
+        }
         let editor = Node::TextField {
             multiline: self.multiline,
             placeholder: self.placeholder,

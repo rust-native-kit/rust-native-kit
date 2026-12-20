@@ -190,6 +190,13 @@ fn main() {
     if pointer {
         println!("cargo:rerun-if-changed=src/Pointer.swift");
         command.arg("src/Pointer.swift");
+        if os == "ios" {
+            println!("cargo:rerun-if-changed=src/Drawer.swift");
+            command.arg("src/Drawer.swift");
+        } else {
+            println!("cargo:rerun-if-changed=src/Sidebar.swift");
+            command.arg("src/Sidebar.swift");
+        }
     }
     if canvas {
         println!("cargo:rerun-if-changed=src/Canvas.swift");

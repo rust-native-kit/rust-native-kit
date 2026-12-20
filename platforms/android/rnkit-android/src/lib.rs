@@ -22,6 +22,7 @@ mod activity;
 mod canvas;
 mod device;
 mod dialog;
+mod drawer;
 mod environment;
 #[cfg(feature = "folds")]
 mod folds;

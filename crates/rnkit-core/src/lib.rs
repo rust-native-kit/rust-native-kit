@@ -284,6 +284,49 @@ impl LevelSpec {
     }
 }
 
+/// The height of a native sheet, including its title and grabber.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub enum SheetHeight {
+    /// Follow the measured content as it changes.
+    Content,
+    /// Logical points or dp. The result cannot exceed the available space.
+    Points(u16),
+    /// Percentage of the available height, clamped to 1..=100.
+    Percent(u8),
+}
+
+impl From<u16> for SheetHeight {
+    fn from(value: u16) -> Self {
+        Self::Points(value)
+    }
+}
+
+impl SheetHeight {
+    #[doc(hidden)]
+    pub fn resolve(self, available: u16, content: u16) -> u16 {
+        let requested = match self {
+            Self::Content => content,
+            Self::Points(value) => value,
+            Self::Percent(value) => {
+                ((u32::from(available) * u32::from(value.clamp(1, 100)) + 50) / 100) as u16
+            }
+        };
+        requested.max(1).min(available)
+    }
+}
+
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub struct SheetOptions {
+    pub height: Option<SheetHeight>,
+    pub max_height: Option<SheetHeight>,
+    pub background: Option<u32>,
+    pub radius: Option<u16>,
+    pub grabber: Option<bool>,
+}
+
 /// A transient destination. Adaptive uses a sheet on mobile and a modal on desktop.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
@@ -293,6 +336,9 @@ pub enum PresentationStyle {
     Adaptive,
     Modal,
     Sheet,
+    // Append only. Unconfigured presentations keep their original wire form.
+    #[doc(hidden)]
+    ConfiguredSheet(SheetOptions),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -312,7 +358,21 @@ impl Default for PresentationSpec {
 }
 impl PresentationSpec {
     pub fn flags(self) -> u16 {
-        self.style as u16 | (u16::from(self.dismissible) << 2)
+        let style = match self.style {
+            PresentationStyle::Adaptive => 0,
+            PresentationStyle::Modal => 1,
+            PresentationStyle::Sheet | PresentationStyle::ConfiguredSheet(_) => 2,
+        };
+        style | (u16::from(self.dismissible) << 2)
+    }
+
+    #[doc(hidden)]
+    pub fn sheet_options(self) -> Option<SheetOptions> {
+        if let PresentationStyle::ConfiguredSheet(options) = self.style {
+            Some(options)
+        } else {
+            None
+        }
     }
 }
 

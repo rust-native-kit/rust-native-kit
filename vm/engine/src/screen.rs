@@ -106,6 +106,13 @@ impl<'a> Screen<'a> {
     ) -> Result<Self, Error> {
         let run = module.unary("run_event")?;
         let mut vm = module.link(limits, hosts)?;
+        #[cfg(any(target_os = "ios", target_os = "android"))]
+        if module.0.exports.contains_key("__rnkit_mobile_drawer") {
+            vm.call(
+                "__rnkit_mobile_drawer",
+                &[Value::I32(i32::from(cfg!(target_os = "android")))],
+            )?;
+        }
         #[cfg(target_os = "ios")]
         if module.0.exports.contains_key("__rnkit_system_tabs") {
             vm.call("__rnkit_system_tabs", &[])?;

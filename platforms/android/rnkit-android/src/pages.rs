@@ -59,6 +59,22 @@ impl Binding {
         if !page.system_back || sdk < 33 {
             return None;
         }
+        Self::back(view, previous, dialog, id, clicked, page.dismissible)
+    }
+
+    pub(super) fn back(
+        view: &View,
+        previous: Option<&View>,
+        dialog: Option<&Dialog>,
+        id: u64,
+        clicked: &super::views::Clicked,
+        enabled: bool,
+    ) -> Option<Self> {
+        let env = view.env();
+        let sdk = Build_VERSION::sdk_int(env);
+        if sdk < 33 {
+            return None;
+        }
         // During Activity recreation the root is not attached to a window
         // yet. Obtain its dispatcher from its owning Activity in that case.
         let dispatcher = match dialog {
@@ -69,7 +85,6 @@ impl Binding {
                 Some(activity.get_on_back_invoked_dispatcher())
             })?,
         };
-        let enabled = page.dismissible;
         let signal = Rc::downgrade(clicked);
         let owner = ListenerScope::default();
         let preview = previous

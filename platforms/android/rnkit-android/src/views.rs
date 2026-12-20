@@ -326,6 +326,7 @@ struct Inner {
     motions: HashMap<u64, crate::motion::Surface>,
     timers: HashMap<u64, crate::pointer::Timer>,
     pages: HashMap<u64, crate::pages::Binding>,
+    drawers: HashMap<u64, crate::drawer::Binding>,
     departing: Option<u64>,
     page_transition: Option<PageTransition>,
     scrolled: Scrolled,
@@ -355,6 +356,7 @@ impl Views {
             motions: HashMap::new(),
             timers: HashMap::new(),
             pages: HashMap::new(),
+            drawers: HashMap::new(),
             page_transition: None,
             departing: None,
             pointer: Rc::new(|_, _, _| {}),
@@ -432,6 +434,7 @@ impl Views {
         self.0.page_transition = None;
         self.0.departing = None;
         self.0.pages.clear();
+        self.0.drawers.clear();
         self.0.accessibility.clear();
         for (_, m) in self.0.motions.drain() {
             m.detach(env)
@@ -464,7 +467,7 @@ impl Views {
 
 /// Android cuts each view at its own bounds. That leaves only the corners of a
 /// shadow and hides a child that moves out, unlike every other platform.
-fn show_outside(group: &ViewGroup) {
+pub(super) fn show_outside(group: &ViewGroup) {
     group.set_clip_children(false);
     group.set_clip_to_padding(false);
 }
@@ -580,6 +583,37 @@ impl Inner {
                     crate::pages::Binding::set(page, view, previous, dialog, id, &self.clicked)
                 {
                     self.pages.insert(id, binding);
+                }
+            }
+            Command::Configure(id, ref hook)
+                if hook.get::<rnkit_platform::DrawerInput>().is_some() =>
+            {
+                use rnkit_platform::DrawerInput;
+                match *hook.get::<DrawerInput>().unwrap() {
+                    input @ DrawerInput::Surface { open, duration, .. } => {
+                        if let Native::Overlay(outer) = &self.controls[&id].native {
+                            let binding = self.drawers.entry(id).or_insert_with(|| {
+                                crate::drawer::Binding::attach(
+                                    env,
+                                    outer.get(env),
+                                    id,
+                                    self.density,
+                                    input,
+                                    &self.clicked,
+                                )
+                            });
+                            binding.update(env, open, duration);
+                        }
+                    }
+                    DrawerInput::Sidebar { .. } => {}
+                    DrawerInput::Dismiss => {
+                        let view = self.controls[&id].view(env);
+                        if let Some(binding) =
+                            crate::pages::Binding::back(view, None, None, id, &self.clicked, true)
+                        {
+                            self.pages.insert(id, binding);
+                        }
+                    }
                 }
             }
             Command::Configure(id, ref hook)
@@ -727,16 +761,14 @@ impl Inner {
                 }
             }
             Command::Decoration(id, layers) => self.decorate(env, id, layers),
-            Command::Typography(id, style) => {
-                let Native::Text(text) = &self.controls[&id].native else {
-                    unreachable!()
-                };
-                crate::typography::apply(env, text.get(env), style);
-            }
+            Command::Typography(id, style) => match &self.controls[&id].native {
+                Native::Text(text) => crate::typography::apply(env, text.get(env), style),
+                Native::Field(field) => crate::typography::face(env, field.view.get(env), style),
+                _ => unreachable!(),
+            },
             Command::Font(id, font) => {
-                // Only a label has a face of its own.
-                if let Native::Text(text) = &self.controls[&id].native {
-                    crate::typography::font(env, text.get(env), &font);
+                if let Some(text) = self.controls[&id].text(env) {
+                    crate::typography::font(env, text, &font);
                 }
             }
             Command::Refreshing(id, on) => {
@@ -817,15 +849,19 @@ impl Inner {
         let native = match kind {
             Kind::Presentation(spec) => {
                 use rnkit_android_sdk::android::content::DialogInterface_OnCancelListener;
+                let owner = ListenerScope::default();
                 let crate::dialog::Content {
                     dialog,
                     frame,
                     heading,
-                } = crate::dialog::create(env, context.expect("activity context"), spec, |value| {
-                    self.dp(value)
-                });
+                } = crate::dialog::create(
+                    env,
+                    context.expect("activity context"),
+                    spec,
+                    &owner,
+                    |value| self.dp(value),
+                );
                 let clicked = self.clicked.clone();
-                let owner = ListenerScope::default();
                 let cancel = owner.install(|| {
                     DialogInterface_OnCancelListener::from_fn_local(env, move |this, _| {
                         clicked(this.env(), id)
@@ -1207,7 +1243,12 @@ impl Inner {
                 params.set_top_margin(top);
                 params.set_bottom_margin(bottom);
             }
-            frame.get(env).add_view(view, params);
+            if let Some(drawer) = self.drawers.get(&parent) {
+                drawer.frame.get(env).add_view(view, params);
+                drawer.mounted(env);
+            } else {
+                frame.get(env).add_view(view, params);
+            }
         } else {
             let Native::Stack {
                 view: stack,
@@ -1399,6 +1440,7 @@ impl Inner {
     }
 
     fn remove(&mut self, env: Env<'_>, id: u64) {
+        self.drawers.remove(&id);
         self.pages.remove(&id);
         if let Some(m) = self.motions.remove(&id) {
             m.detach(env)

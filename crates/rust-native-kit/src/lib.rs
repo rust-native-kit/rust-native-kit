@@ -140,9 +140,9 @@ pub use rnkit_lifecycle::{Updater, effect, on_appear, on_dispose, updater};
 pub use rnkit_macros::{component, model, screen};
 pub use rnkit_navigation::{
     Back, Finish, Navigation, NavigationError, Navigator, Open, OpenWindow, PageVisit, Placement,
-    PresentationSpec, PresentationStyle, Response, Route, Tabs, TabsHandle, VisitKind, WindowError,
-    WindowHandle, WindowLease, WindowRequest, link_path, modal, navigation, navigation_stack,
-    on_open_url, open_window, route, sheet, tabs,
+    PresentationSpec, PresentationStyle, Response, Route, SheetHeight, Tabs, TabsHandle, VisitKind,
+    WindowError, WindowHandle, WindowLease, WindowRequest, link_path, modal, navigation,
+    navigation_stack, on_open_url, open_window, route, sheet, tabs,
 };
 #[allow(deprecated)]
 #[doc(hidden)]
@@ -375,6 +375,8 @@ pub mod __private {
     }
 
     #[cfg(rnkit_vm_guest)]
+    pub use super::drawer::enable_mobile_drawer;
+    #[cfg(rnkit_vm_guest)]
     pub use super::vm_app;
     #[cfg(any(
         all(feature = "live", debug_assertions),
@@ -409,6 +411,8 @@ pub use browser::BrowserHistoryExt;
 pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserHistory};
 pub use rnkit_view::Attributes;
 pub use toast::{ToastMotion, Toaster, toaster};
+mod drawer;
+pub use drawer::{Drawer, DrawerMode, drawer};
 mod bars;
 mod haptic;
 mod status_bar;
@@ -427,11 +431,11 @@ pub mod prelude {
         Action, Alignment, Button, ButtonColors, ButtonStyle, Color, Follow, Grid, GridHandle,
         List, ListError, ListHandle, Model, Native, Navigation, NavigationError, Navigator,
         OverScrollMode, Overlay, Point, PointerEvent, PointerKind, PointerPhase, PressState,
-        Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SizeExt, Slider, Spinner,
-        Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle, Updater, View, button,
-        col, component, grid, list, modal, model, model_by, navigation, on_appear, on_dispose,
-        progress, row, scoped_model_by, screen, scroll_view, sheet, slider, spacer, spinner, stack,
-        state, switch, text, text_area, text_field, updater, view,
+        Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SheetHeight, SizeExt,
+        Slider, Spinner, Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle,
+        Updater, View, button, col, component, grid, list, modal, model, model_by, navigation,
+        on_appear, on_dispose, progress, row, scoped_model_by, screen, scroll_view, sheet, slider,
+        spacer, spinner, stack, state, switch, text, text_area, text_field, updater, view,
     };
     pub use crate::{
         Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer, Transition,
@@ -461,6 +465,7 @@ pub mod prelude {
         GestureSignal, IntoGesture, Recognition, Recognizer, double_tap, drag, long_press, pinch,
         prefer, race, rotation, sequence, swipe, tap, together,
     };
+    pub use crate::{Drawer, DrawerMode, drawer};
     pub use crate::{FontWeight, TextAlign, TextStyle};
     pub use crate::{Image, ImageFit, asset, icon, image};
     pub use crate::{Memo, effect, memo, untracked};

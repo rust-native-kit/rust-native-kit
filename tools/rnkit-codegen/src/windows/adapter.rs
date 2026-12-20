@@ -47,6 +47,7 @@ const HOST_CLASSES: &[&str] = &[
     "ScrollViewer",
     "Selector",
     "Slider",
+    "SplitView",
     "StackPanel",
     "TextBlock",
     "TextBox",

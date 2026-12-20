@@ -120,10 +120,9 @@ impl Incoming {
         match self {
             #[cfg(all(debug_assertions, not(doctest)))]
             Self::Probe(request) => {
-                let build = owner.build.borrow();
+                let build = owner.build()?;
                 Some(Outgoing::Probe(Box::new(rnkit_inspect::handle(
-                    *request,
-                    build.as_deref()?,
+                    *request, build,
                 ))))
             }
             Self::Module(edit) => Some(Outgoing::Text(

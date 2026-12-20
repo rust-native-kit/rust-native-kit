@@ -68,6 +68,18 @@ Korean lines at the top, middle and bottom. Review each image at the
 original device scale. The label's requested frame should stay the same as
 the text moves. Native shaping, font metrics and DPI rounding can differ.
 
+On macOS, compare the rendered baselines of a one-line field and a wrapping
+field with the same short string. Run these commands from the repository root.
+
+```sh
+swiftc platforms/apple/rnkit-swift/src/Typography.swift scripts/layout/label_metrics.swift -o /tmp/rnkit-type
+/tmp/rnkit-type
+```
+
+The check exercises intrinsic and fixed heights, clipping and tail truncation,
+and font sizes from 11 to 34 points. A difference of more than one physical
+pixel at either edge of the text fails the check.
+
 ## Fill and fixed bounds
 
 In a fresh disposable project prepared above, copy `fill.rs` to `src/lib.rs`
