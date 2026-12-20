@@ -15,7 +15,10 @@ use rnkit_android_sdk::{
     },
 };
 use rnkit_layout::{Axis, Position};
-use rnkit_renderer::{Hook, Kind, Layout, Paint, commands::Command};
+use rnkit_renderer::{
+    Hook, Kind, Layout, Paint,
+    commands::{AttachNative, Command, DetachNative, MovableNative},
+};
 use rnkit_view::{Native as NativeView, NativeHook, SizeExt};
 use std::{collections::HashMap, rc::Rc};
 
@@ -69,13 +72,14 @@ where
     T: Extends<View> + Reference,
     F: FnOnce() + 'static,
 {
-    NativeView::new(Hook::new(Create(Box::new(move |env, context| {
+    let make = Create(Box::new(move |env, context| {
         let (view, cleanup) = create(env, context);
         MountedView {
             view: view.upcast().global(),
             cleanup: Some(Box::new(cleanup)),
         }
-    }))))
+    }));
+    NativeView::new(Hook::new(MovableNative(Hook::new(make))))
 }
 
 /// Reach the Android view behind a view of the kit.
@@ -483,6 +487,14 @@ impl Inner {
     fn apply(&mut self, env: Env<'_>, command: Command) {
         match command {
             Command::Create(id, parent, kind, layout) => self.create(env, id, parent, kind, layout),
+            Command::Configure(id, ref hook) if hook.get::<DetachNative>().is_some() => {
+                // Detach before removing the parent. Keep the view, listener
+                // scope and cleanup together until the new parent is ready.
+                let view = self.controls[&id].view(env);
+                if let Some(group) = view.get_parent().and_then(|p| p.cast::<ViewGroup>()) {
+                    group.remove_view(view);
+                }
+            }
             Command::Configure(id, ref hook)
                 if hook.get::<rnkit_renderer::MotionProbe>().is_some() =>
             {
@@ -1068,8 +1080,19 @@ impl Inner {
                     refresh,
                 }
             }
+            Kind::Native(hook) if hook.get::<AttachNative>().is_some() => {
+                let previous = hook.get::<AttachNative>().unwrap().0;
+                let kept = self
+                    .controls
+                    .remove(&previous)
+                    .expect("detached native view");
+                listeners = kept.listeners;
+                kept.native
+            }
             Kind::Native(create) => {
-                let create = create.get::<Create>();
+                let create = create
+                    .get::<MovableNative>()
+                    .and_then(|make| make.0.get::<Create>());
                 let create = create.expect("a view declared for Android");
                 let context = context.expect("a view of an Activity has a context");
                 let owner = ListenerScope::default();

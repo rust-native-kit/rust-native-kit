@@ -552,7 +552,13 @@ impl AppKit {
         kind: Kind,
         layout: Layout,
     ) {
-        let control = Control::new(kind, self.content.mtm(), &self.events, id, layout);
+        let mount = match &kind {
+            Kind::Native(hook) => rnkit_renderer::NativeMount::<Control>::take(hook),
+            _ => None,
+        };
+        let reused = mount.is_some();
+        let control = mount
+            .unwrap_or_else(|| Control::new(kind, self.content.mtm(), &self.events, id, layout));
         if matches!(control, Control::Presentation { .. }) {
             self.controls.insert(id, control);
             return;
@@ -583,29 +589,36 @@ impl AppKit {
                 });
             }
         }
-        // Swift already owns exact dimensions for the image itself.
-        let image = !animated && matches!(control, Control::Image { .. });
-        let width = if image { 0 } else { layout.min_width };
-        let height = if image { 0 } else { layout.min_height };
-        let viewport = matches!(control, Control::Scroll { .. });
-        if (viewport && layout.grow == 0 && !layout.fill_width) || (layout.fixed_width && !image) {
-            view.widthAnchor()
-                .constraintEqualToConstant(width.into())
-                .setActive(true);
-        } else if width > 0 {
-            view.widthAnchor()
-                .constraintGreaterThanOrEqualToConstant(width.into())
-                .setActive(true);
-        }
-        if (viewport && layout.grow == 0 && !layout.fill_height) || (layout.fixed_height && !image)
-        {
-            view.heightAnchor()
-                .constraintEqualToConstant(height.into())
-                .setActive(true);
-        } else if height > 0 {
-            view.heightAnchor()
-                .constraintGreaterThanOrEqualToConstant(height.into())
-                .setActive(true);
+        // The original size constraints still belong to this view. Only
+        // constraints to the old parent disappeared with its removal.
+        if !reused {
+            // Swift already owns exact dimensions for the image itself.
+            let image = !animated && matches!(control, Control::Image { .. });
+            let width = if image { 0 } else { layout.min_width };
+            let height = if image { 0 } else { layout.min_height };
+            let viewport = matches!(control, Control::Scroll { .. });
+            if (viewport && layout.grow == 0 && !layout.fill_width)
+                || (layout.fixed_width && !image)
+            {
+                view.widthAnchor()
+                    .constraintEqualToConstant(width.into())
+                    .setActive(true);
+            } else if width > 0 {
+                view.widthAnchor()
+                    .constraintGreaterThanOrEqualToConstant(width.into())
+                    .setActive(true);
+            }
+            if (viewport && layout.grow == 0 && !layout.fill_height)
+                || (layout.fixed_height && !image)
+            {
+                view.heightAnchor()
+                    .constraintEqualToConstant(height.into())
+                    .setActive(true);
+            } else if height > 0 {
+                view.heightAnchor()
+                    .constraintGreaterThanOrEqualToConstant(height.into())
+                    .setActive(true);
+            }
         }
         if let Some(parent) = parent {
             match &self.controls[&parent] {
@@ -1086,7 +1099,20 @@ impl Renderer for AppKit {
         unreachable!("expected a button")
     }
 
+    fn take_native(&mut self, id: ViewId) -> Option<Hook> {
+        if !matches!(self.controls.get(&id), Some(Control::Native(_))) {
+            return None;
+        }
+        self.unmount(id, true)
+    }
+
     fn remove(&mut self, id: ViewId) {
+        self.unmount(id, false);
+    }
+}
+
+impl AppKit {
+    fn unmount(&mut self, id: ViewId, reuse: bool) -> Option<Hook> {
         self.fonts.remove(&id);
         self.motions.remove(&id);
         self.pages.remove(&id);
@@ -1099,10 +1125,11 @@ impl Renderer for AppKit {
         #[cfg(debug_assertions)]
         self.tools.removed(id);
         let mut control = self.controls.remove(&id).expect("missing native view");
-        if let Control::Native(mount) = &mut control {
+        if !reuse && let Control::Native(mount) = &mut control {
             mount.detach();
         }
         control.view().removeFromSuperview();
+        reuse.then(|| rnkit_renderer::NativeMount::store(control))
     }
 }
 

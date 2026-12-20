@@ -34,6 +34,21 @@ pub enum Kind {
     Native(#[cfg_attr(feature = "vm-wire", serde(with = "crate::opaque"))] Hook),
 }
 
+/// A one-use handoff inside a single renderer. Dropping an unconsumed hook
+/// still drops the control and runs its cleanup. No OS object is serialized.
+#[doc(hidden)]
+pub struct NativeMount<T>(std::cell::Cell<Option<T>>);
+
+impl<T: 'static> NativeMount<T> {
+    pub fn store(control: T) -> Hook {
+        Hook::new(Self(std::cell::Cell::new(Some(control))))
+    }
+    pub fn take(hook: &Hook) -> Option<T> {
+        let mount = hook.get::<Self>()?;
+        Some(mount.0.take().expect("native leaf already attached"))
+    }
+}
+
 /// Controls are created parent first, in child order. Hosts initialize buttons
 /// enabled and receive their initial title and enabled flag before display.
 /// Removal is child first. Scope boundaries are invisible to the host.
@@ -92,6 +107,13 @@ pub trait Renderer {
     fn set_level(&mut self, id: ViewId, value: u16);
     fn received_level(&mut self, _id: ViewId, _value: u16) {}
     fn set_enabled(&mut self, id: ViewId, enabled: bool);
+    /// Remove a registered native leaf for immediate reattachment to this
+    /// renderer with an identical layout. On success the one-use hook owns
+    /// the mount and its cleanup. On failure the leaf must remain intact
+    /// for normal removal. Deferred renderers can always decline.
+    fn take_native(&mut self, _id: ViewId) -> Option<Hook> {
+        None
+    }
     fn remove(&mut self, id: ViewId);
 }
 

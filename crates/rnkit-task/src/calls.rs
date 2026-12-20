@@ -177,7 +177,15 @@ mod host {
     pub fn make_view(
         make: impl FnOnce() -> Result<rnkit_platform::api::NativeView, String>,
     ) -> Result<rnkit_platform::api::NativeView, String> {
-        guarded(|| calling(make))
+        guarded(|| {
+            calling(|| {
+                let view = make()?;
+                if crate::callback::host::plain_arguments() {
+                    view.session.allow_reuse();
+                }
+                Ok(view)
+            })
+        })
     }
 
     fn guarded<T>(run: impl FnOnce() -> Result<T, String>) -> Result<T, String> {

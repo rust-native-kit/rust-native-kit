@@ -1,39 +1,82 @@
 //! Construct platform hooks and decode each property before committing any
 //! part of the batch. OS objects are only created by the renderer at install.
 use crate::Op;
-use rnkit_platform::api::{self, ApplyValue, NativeView, ViewRequest};
+use rnkit_core::{Hook, ViewId};
+use rnkit_platform::api::{self, ApplyValue, NativeView};
+use rnkit_renderer::{Layout, Renderer};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 pub(super) struct Instance {
     pub factory: String,
     pub key: String,
     pub view: NativeView,
+    signature: Option<Signature>,
+}
+
+// No hashes or guest IDs in the equality check. Keep only the last input.
+#[derive(PartialEq)]
+struct Signature {
+    layout: Layout,
+    args: Vec<u8>,
+    value: Vec<u8>,
+}
+
+impl Instance {
+    pub fn updated(&mut self, value: Vec<u8>) {
+        if let Some(signature) = &mut self.signature {
+            signature.value = value;
+        }
+    }
+
+    pub fn modified(&mut self) {
+        // A platform may retain paint, gestures, timers or other modifiers
+        // absent from the next batch. Recreate such a view from scratch.
+        self.signature = None;
+    }
 }
 
 #[derive(Default)]
 pub(super) struct Plan {
     pub new: HashMap<u64, Instance>,
     pub values: VecDeque<Option<ApplyValue>>,
+    pub mounts: HashMap<u64, Hook>,
 }
 
 impl Plan {
-    /// Never share a handle with a candidate during preflight. Guest view
-    /// numbers can move when a sibling is inserted before a native view.
-    pub fn transfer_sessions(&self, active: &HashMap<u64, Instance>) {
+    /// Guest IDs may move when siblings change. Match within this window
+    /// only, after the complete replacement has passed validation.
+    pub fn matches(&self, active: &HashMap<u64, Instance>) -> HashMap<u64, u64> {
         if self.new.is_empty() || active.is_empty() {
-            return;
+            return HashMap::new();
         }
         let previous: HashMap<_, _> = active
-            .values()
-            .filter(|old| !old.view.session.is_empty())
-            .map(|old| ((&old.factory, &old.key), &old.view.session))
+            .iter()
+            .map(|(&id, old)| ((&old.factory, &old.key), id))
             .collect();
-        for new in self.new.values() {
-            if let Some(old) = previous.get(&(&new.factory, &new.key)) {
-                new.view.session.take_from(old);
-            }
-        }
+        self.new
+            .iter()
+            .filter_map(|(&id, next)| Some((*previous.get(&(&next.factory, &next.key))?, id)))
+            .collect()
     }
+
+    /// A mount, its property reader and its session must move together.
+    /// A fresh renderer ID still isolates events of the previous tree.
+    pub fn transfer(&mut self, old: Instance, next: u64, id: ViewId, r: &mut dyn Renderer) -> bool {
+        let new = self.new.get_mut(&next).expect("matched native view");
+        if old.signature.is_some()
+            && old.signature == new.signature
+            && old.view.session.reusable()
+            && new.view.session.reusable()
+            && let Some(mount) = r.take_native(id)
+        {
+            *new = old;
+            self.mounts.insert(next, mount);
+            return true;
+        }
+        new.view.session.take_from(&old.view.session);
+        false
+    }
+
     pub fn prepare(
         ops: &[Op],
         active: &HashMap<u64, Instance>,
@@ -54,10 +97,10 @@ impl Plan {
                     .map(|v| (v.factory.as_str(), v.key.as_str())),
             );
         }
-        let mut pending: HashMap<u64, &ViewRequest> = HashMap::new();
+        let mut pending = HashMap::new();
         for op in ops {
             match op {
-                Op::Native(id, _, request, _) => {
+                Op::Native(id, _, request, layout) => {
                     if request.key.is_empty()
                         || request.key.len() > 160
                         || !keys.insert((&request.factory, &request.key))
@@ -67,10 +110,10 @@ impl Plan {
                             request.key
                         ));
                     }
-                    pending.insert(*id, request);
+                    pending.insert(*id, (request, *layout));
                 }
                 Op::NativeValue(id, value) => {
-                    if let Some(request) = pending.remove(id) {
+                    if let Some((request, layout)) = pending.remove(id) {
                         let make = api::view(&request.factory).ok_or_else(|| {
                             format!("unregistered native view {}", request.factory)
                         })?;
@@ -81,16 +124,26 @@ impl Plan {
                             Instance {
                                 factory: request.factory.clone(),
                                 key: request.key.clone(),
+                                signature: view.session.reusable().then(|| Signature {
+                                    layout,
+                                    args: request.args.clone(),
+                                    value: value.clone(),
+                                }),
                                 view,
                             },
                         );
                         plan.values.push_back(None);
                     } else {
-                        let instance = plan
-                            .new
-                            .get(id)
-                            .or_else(|| (!full).then(|| active.get(id)).flatten())
-                            .ok_or("native property needs a registered native view")?;
+                        let instance = if let Some(created) = plan.new.get_mut(id) {
+                            // Additional writes were decoded against the new reader.
+                            created.modified();
+                            &*created
+                        } else {
+                            active
+                                .get(id)
+                                .filter(|_| !full)
+                                .ok_or("native property needs a registered native view")?
+                        };
                         let apply = (instance.view.change)(value)
                             .map_err(|e| format!("native view {}: {e}", instance.key))?;
                         plan.values.push_back(Some(apply));
@@ -107,6 +160,15 @@ impl Plan {
         if !pending.is_empty() {
             return Err("missing initial native view value".into());
         }
+        if !plan.new.is_empty() {
+            for op in ops {
+                if !matches!(op, Op::Native(..) | Op::NativeValue(..))
+                    && let Some(view) = plan.new.get_mut(&op.id())
+                {
+                    view.modified();
+                }
+            }
+        }
         Ok(plan)
     }
 }
@@ -117,8 +179,8 @@ mod tests {
     use rnkit_core::Hook;
     use rnkit_platform::api::{self, NativeView, ViewRequest, ViewValue};
     use rnkit_renderer::{
-        Kind, Layout,
-        commands::{Command, Commands},
+        Kind, Layout, Paint,
+        commands::{AttachNative, Command, Commands, DetachNative, MovableNative},
     };
 
     fn toggle(bytes: &[u8]) -> Result<bool, String> {
@@ -142,10 +204,16 @@ mod tests {
     }
     fn register() {
         api::install_views(|name| match name {
-            "toggle@1" => Some(|_, bytes| {
+            "toggle@1" | "movable@1" => Some(|request, bytes| {
+                let session = api::ViewSession::default();
+                session.allow_reuse();
                 Ok(NativeView {
-                    create: Hook::new("switch"),
-                    session: Default::default(),
+                    create: if request.factory == "movable@1" {
+                        Hook::new(MovableNative(Hook::new("switch")))
+                    } else {
+                        Hook::new("switch")
+                    },
+                    session,
                     initial: vec![Hook::new(toggle(bytes)?)],
                     change: Box::new(|bytes| {
                         let next = toggle(bytes)?;
@@ -155,6 +223,90 @@ mod tests {
             }),
             _ => None,
         });
+    }
+
+    #[test]
+    fn moving_a_leaf_preserves_bindings_and_reconnects_from_the_original_factory() {
+        register();
+        let mut controls = Controls::default();
+        let mut ui = Commands::default();
+        let batch = |id, value| encode(vec![create(id, "movable@1", "power"), set(id, value)]);
+        controls.apply(&mut ui, &batch(1, 0), true).unwrap();
+        let old = controls.native(1).unwrap();
+        let session = controls.registered[&1].view.session.clone();
+        drop(controls.prepare(&batch(5, 0)).unwrap());
+        assert!(controls.prepare(&batch(5, 8)).is_err());
+        assert_eq!(controls.native(1), Some(old));
+        controls
+            .apply(&mut ui, &encode(vec![set(1, 1)]), false)
+            .unwrap();
+        ui.take();
+        controls.apply(&mut ui, &batch(7, 1), true).unwrap();
+        let current = controls.native(7).unwrap();
+        assert_ne!(current, old);
+        assert!(controls.input(rnkit_platform::Event::Press(old)).is_none());
+        assert!(matches!(&ui.take()[..],
+            [Command::Configure(from, detach), Command::Create(to, _, Kind::Native(attach), _)]
+            if *from == old.generation() && *to == current.generation()
+                && detach.get::<DetachNative>().is_some()
+                && attach.get::<AttachNative>().unwrap().0 == *from
+        ));
+        let held = session.hold_reload();
+        assert!(controls.reload_held());
+        drop(held);
+        let restored = |ui: &Commands, value| {
+            assert!(matches!(&ui.snapshot()[..],
+                [Command::Create(_, _, Kind::Native(make), _), Command::Configure(_, v)]
+                if make.get::<MovableNative>().unwrap().0.get::<&str>() == Some(&"switch")
+                    && v.get::<bool>() == Some(&value)
+            ));
+        };
+        restored(&ui, true);
+        controls
+            .apply(&mut ui, &encode(vec![set(7, 0)]), false)
+            .unwrap();
+        controls.apply(&mut ui, &batch(1, 0), true).unwrap();
+        restored(&ui, false);
+        controls.clear(&mut ui);
+        assert!(ui.snapshot().is_empty());
+    }
+
+    #[test]
+    fn changed_inputs_or_extra_effects_require_a_fresh_mount() {
+        register();
+        let start = || vec![create(1, "movable@1", "power"), set(1, 0)];
+        let mut resized = start();
+        let Command::Create(_, _, _, layout) = &mut resized[0] else {
+            unreachable!()
+        };
+        layout.min_width = 100;
+        let mut changed = start();
+        changed[1] = set(1, 1);
+        let mut styled = start();
+        styled.push(Command::Paint(1, Paint::default()));
+        let mut consecutive = start();
+        consecutive.push(set(1, 1));
+        for batch in [resized, changed, styled, consecutive] {
+            let mut controls = Controls::default();
+            let mut ui = Commands::default();
+            controls.apply(&mut ui, &encode(start()), true).unwrap();
+            ui.take();
+            controls.apply(&mut ui, &encode(batch), true).unwrap();
+            assert!(matches!(ui.take().first(), Some(Command::Remove(_))));
+        }
+        let mut controls = Controls::default();
+        let mut ui = Commands::default();
+        controls.apply(&mut ui, &encode(start()), true).unwrap();
+        controls
+            .apply(
+                &mut ui,
+                &encode(vec![Command::Paint(1, Paint::default())]),
+                false,
+            )
+            .unwrap();
+        ui.take();
+        controls.apply(&mut ui, &encode(start()), true).unwrap();
+        assert!(matches!(ui.take().first(), Some(Command::Remove(_))));
     }
 
     #[test]

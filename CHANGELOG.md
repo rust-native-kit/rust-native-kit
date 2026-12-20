@@ -9,6 +9,11 @@ release.
 
 ### Added
 
+- On macOS, iOS and Android, hot reload can keep an unchanged
+  `#[native_view]` alive when a sibling changes. The host checks the
+  factory, key, arguments, value and layout. Views with screen callbacks
+  receive new handlers on a fresh mount.
+
 - On a native VM preview, `NativeProp::hold_reload()` keeps the current
   platform view attached during a stroke. The latest screen can take over
   when the last interaction ends. On macOS, iOS and Android, `watch_pointer`

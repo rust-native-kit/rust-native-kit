@@ -48,9 +48,10 @@ temporary app on the simulator and removes it after the check.
 The [drawing pad](fixtures/gpu/metal.rs) starts with a 320 × 192 Metal
 drawable. The check draws two strokes, zooms, pans and undoes a stroke.
 It tries a duplicate key, verifies that the old editor still takes input,
-then adds a toolbar button. The fresh surface must present the same pixels
-on its first binding. The test compares the complete readback, exercises
-redo and undo, and switches documents under the same view key.
+then adds a toolbar button. The same view and Metal surface must still
+present the same pixels with one mount and zero cleanups. The test compares
+the complete readback, exercises redo and undo, and switches documents
+under the same view key. The new document must get a fresh view.
 
 The check then sends a four-point stroke across two structural edits.
 On macOS it delivers mouse events to the attached AppKit recognizer. On
@@ -75,10 +76,12 @@ The [MapKit fixture](fixtures/native/map.rs) changes the region and adds a
 pin through MapKit. It reads back the center, longitude span and pin
 coordinates. The test uses fixed locations and does not check downloaded tiles.
 
-Both checks hold a reload during an interaction, validate the restored
-content after adding a control, reject a duplicate key and switch documents.
-They also check cancellation, process identity and one cleanup per retired
-mount. The cleanup count starts at the first inspection of the running guest.
+Both checks hold a reload during an interaction, keep the view when adding
+a control, reject a duplicate key and switch documents. The new toolbar
+button changes a property of the retained map. Recreating an Android Activity
+must restore the document in a fresh view. Both checks also verify
+cancellation, process identity and one cleanup per retired mount. The cleanup
+count starts at the first inspection of the running guest.
 
 Run `python3 vm/check-native-view.py --gpu --ota` on macOS to exercise the
 same pad in an offscreen AppKit window. The first signed update changes

@@ -290,6 +290,17 @@ pub fn encode(commands: &[Command]) -> Vec<u8> {
     out
 }
 
+/// A factory whose local command consumer supports detaching and moving a
+/// native leaf. Other command consumers continue to receive remove/create.
+#[doc(hidden)]
+pub struct MovableNative(pub Hook);
+
+/// Host-only operations, never serialized or written to a reconnect snapshot.
+#[doc(hidden)]
+pub struct DetachNative;
+#[doc(hidden)]
+pub struct AttachNative(pub u64);
+
 struct Control {
     id: ViewId,
     parent: u64,
@@ -411,6 +422,23 @@ impl Renderer for Commands {
     }
     fn create(&mut self, id: ViewId, parent: Option<ViewId>, kind: Kind, layout: Layout) {
         let parent = parent.map_or(0, ViewId::generation);
+        if let Kind::Native(hook) = &kind
+            && let Some(mut control) = crate::NativeMount::<Control>::take(hook)
+        {
+            // Keep the original factory and latest bound hooks in the logical
+            // tree. Only the currently attached Activity can move the view.
+            let previous = control.id.generation();
+            control.id = id;
+            control.parent = parent;
+            self.controls.insert(id.generation(), control);
+            self.changes.push(Command::Create(
+                id.generation(),
+                parent,
+                Kind::Native(Hook::new(AttachNative(previous))),
+                layout,
+            ));
+            return;
+        }
         self.controls.insert(
             id.generation(),
             Control {
@@ -487,6 +515,18 @@ impl Renderer for Commands {
         self.controls.get_mut(&key).expect("missing button").enabled = Some(enabled);
         self.changes.push(Command::Enabled(key, enabled));
     }
+    fn take_native(&mut self, id: ViewId) -> Option<Hook> {
+        let key = id.generation();
+        let control = self.controls.get(&key)?;
+        if !matches!(&control.kind, Kind::Native(h) if h.get::<MovableNative>().is_some()) {
+            return None;
+        }
+        let previous = self.controls.remove(&key)?;
+        self.changes
+            .push(Command::Configure(key, Hook::new(DetachNative)));
+        Some(crate::NativeMount::store(previous))
+    }
+
     fn remove(&mut self, id: ViewId) {
         self.controls.remove(&id.generation());
         self.offsets.remove(&id.generation());

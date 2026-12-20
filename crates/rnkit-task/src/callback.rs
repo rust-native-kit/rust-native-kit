@@ -214,23 +214,36 @@ pub(crate) mod host {
     use rnkit_platform::device::{Response, host};
     use std::{cell::Cell, collections::HashMap};
 
+    #[derive(Clone, Copy, PartialEq)]
+    enum Decoding {
+        Outside,
+        Plain,
+        WithCallback,
+    }
     thread_local! {
-        /// Whether the arguments of a call from the interpreter are read now.
-        static CALLING: Cell<bool> = const { Cell::new(false) };
+        static CALLING: Cell<Decoding> = const { Cell::new(Decoding::Outside) };
         /// Each callback of a guest, until the guest stops listening.
         static HELD: RefCell<HashMap<(u64, u64), Box<dyn Any>>> = RefCell::default();
     }
 
     /// Read the arguments of a call that comes from the interpreter.
     pub(crate) fn calling<R>(read: impl FnOnce() -> R) -> R {
-        struct Restore(bool);
+        struct Restore(Decoding);
         impl Drop for Restore {
             fn drop(&mut self) {
-                CALLING.set(self.0);
+                if self.0 == Decoding::Outside || CALLING.get() != Decoding::WithCallback {
+                    CALLING.set(self.0);
+                }
             }
         }
-        let _restore = Restore(CALLING.replace(true));
+        let _restore = Restore(CALLING.replace(Decoding::Plain));
         read()
+    }
+
+    /// Listener numbers can be identical in two unrelated guests. Even a
+    /// callback nested inside a wire value binds the view to this guest.
+    pub(crate) fn plain_arguments() -> bool {
+        CALLING.get() == Decoding::Plain
     }
 
     pub(crate) fn retire(guest: u64) {
@@ -246,9 +259,10 @@ pub(crate) mod host {
     }
 
     pub(super) fn across<T: Serialize + Send + 'static>(listener: u64) -> Option<Callback<T>> {
-        if !CALLING.get() || listener == 0 {
+        if CALLING.get() == Decoding::Outside || listener == 0 {
             return None;
         }
+        CALLING.set(Decoding::WithCallback);
         let guest = host::asking();
         // Two calls can carry clones of one listener. They must share a queue
         // and a lifetime. A different wire type cannot take over the number.
@@ -308,6 +322,25 @@ mod tests {
 
     fn listener(id: u64) -> Callback<u32> {
         host::calling(|| decode(&encode(&id).unwrap())).unwrap()
+    }
+
+    #[test]
+    fn a_nested_event_marks_only_its_own_factory_as_guest_bound() {
+        crate::calls::serve();
+        guests::replaced();
+        let arguments = encode(&(vec![7_u64], "switch")).unwrap();
+        for _ in 0..2 {
+            host::calling(|| {
+                assert!(host::plain_arguments());
+                host::calling(|| {
+                    let _: (Vec<crate::NativeEvent<bool>>, String) = decode(&arguments).unwrap();
+                    assert!(!host::plain_arguments());
+                });
+                assert!(!host::plain_arguments());
+            });
+            assert!(!host::plain_arguments());
+        }
+        guests::replaced();
     }
 
     #[test]

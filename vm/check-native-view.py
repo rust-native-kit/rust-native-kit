@@ -206,28 +206,28 @@ def verify_gpu(app, ready, press, expect):
     updated = ready()
     assert updated == pid
     press("Read")
-    expect(f"B {expected} mounts=2 cleanups=1")
+    expect(f"B {expected} mounts=1 cleanups=0")
     press("Redo")
     expect("B lines=2 redo=0 zoom=2 ink=4608 first=12844")
     press("Undo")
-    expect(f"B {expected} mounts=2 cleanups=1")
+    expect(f"B {expected} mounts=1 cleanups=0")
     # The same key in another document must start with no ink or history.
     source.write_text(original.replace('"A {}"', '"C {}"').replace('"first"', '"second"'))
     changed = ready()
     assert changed == pid
     press("Read")
-    expect("C lines=0 redo=0 zoom=1 ink=0 first=0 brush=8 mounts=1 cleanups=2")
+    expect("C lines=0 redo=0 zoom=1 ink=0 first=0 brush=8 mounts=1 cleanups=1")
 
     # Keep the contact on its original view. A second save supersedes the
     # first before either guest can snapshot state or install any controls.
     current = source.read_text()
     press("Down")
-    expect("C lines=0 redo=0 zoom=1 ink=8 first=5136 brush=8 mounts=1 cleanups=2 pending=1")
+    expect("C lines=0 redo=0 zoom=1 ink=8 first=5136 brush=8 mounts=1 cleanups=1 pending=1")
     toolbar = current.replace("sheet(NativeProp::new", 'button("Tools"), sheet(NativeProp::new')
     source.write_text(toolbar.replace('"C {}"', '"D {}"'))
     ready(waiting=True)
     press("Move")
-    expect("C lines=0 redo=0 zoom=1 ink=512 first=5136 brush=8 mounts=1 cleanups=2 pending=3")
+    expect("C lines=0 redo=0 zoom=1 ink=512 first=5136 brush=8 mounts=1 cleanups=1 pending=3")
     source.write_text(toolbar.replace('"C {}"', '"E {}"').replace(
         'button("Tools")', 'button("Extra"), button("Tools")'))
     ready(waiting=True)
@@ -236,7 +236,7 @@ def verify_gpu(app, ready, press, expect):
     assert updated == pid
     press("Read")
     drawn = "lines=1 redo=0 zoom=1 ink=768"
-    expect(f"E {drawn} first=5136 brush=8 mounts=2 cleanups=3 pending=0 points=4 size=320x192")
+    expect(f"E {drawn} first=5136 brush=8 mounts=1 cleanups=1 pending=0 points=4 size=320x192")
     press("Undo")
     expect("E lines=0 redo=1 zoom=1 ink=0")
     press("Redo")
@@ -258,7 +258,7 @@ def verify_gpu(app, ready, press, expect):
     def width(tree, active=False):
         expected = partial if active else drawn
         contact = "pending=3 points=0" if active else "pending=0 points=4"
-        match = re.search(rf"F {expected} first=(\d+) brush=8 mounts=3 cleanups=4 {contact} size=(\d+)x192", tree)
+        match = re.search(rf"F {expected} first=(\d+) brush=8 mounts=2 cleanups=2 {contact} size=(\d+)x192", tree)
         assert match, tree
         assert int(match[1]) == int(match[2]) * 16 + 16
         return int(match[2])
@@ -316,7 +316,7 @@ def verify_panel(app, ready, press, expect, android):
     press("Down")
     read("A", active, 1, 0)
     extra = ('button("Recreate").on_press(move || report.set(inspect(4)))'
-             if android else 'button("Tools")')
+             if android else 'button("Tools").on_press(move || tool.set(3))')
     edited = original.replace('"A {}"', '"B {}"').replace(
         "panel(NativeProp::new", f"{extra}, panel(NativeProp::new")
     source.write_text(edited)
@@ -325,15 +325,21 @@ def verify_panel(app, ready, press, expect, android):
     press("Up")
     updated = ready()
     assert updated == pid
-    read("B", saved, 2, 1)
+    read("B", saved, 1, 0)
+    if not android:
+        # The new screen writes through the retained mount's original reader.
+        press("Tools")
+        read("B", saved, 1, 0, tool=3)
+        press("Change")
+        read("B", saved, 1, 0)
     source.write_text(edited.replace(extra,
         'panel(NativeProp::new("main", || 1_u32), "other".into())'))
     ready(reject=True)
-    read("B", saved, 2, 1)
+    read("B", saved, 1, 0)
     if android:
         # Recreate just this Activity, leaving the emulator settings untouched.
         press("Recreate")
-        read("B", saved, 3, 2)
+        read("B", saved, 2, 1)
 
     # Reuse the same key with a different owner. Cancel a second interaction
     # and verify that no provisional state escaped through the pending reload.
@@ -341,7 +347,7 @@ def verify_panel(app, ready, press, expect, android):
     source.write_text(changed)
     updated = ready()
     assert updated == pid
-    cleanups = 3 if android else 2
+    cleanups = 2 if android else 1
     read("C", empty, 1, cleanups)
     press("Down")
     read("C", active, 1, cleanups)
@@ -350,7 +356,7 @@ def verify_panel(app, ready, press, expect, android):
     press("Cancel")
     updated = ready()
     assert updated == pid
-    read("D", empty, 2, cleanups + 1)
+    read("D", empty, 1, cleanups)
 
 
 def verify(app, cli, gpu=False, simulator=None, emulator=None, map_view=False):

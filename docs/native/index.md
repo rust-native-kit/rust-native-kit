@@ -97,9 +97,9 @@ stable key.
 
 The host keeps the platform objects and their callbacks. A supported
 property edit updates the existing view. A structural edit replaces the
-screen and creates fresh views. A component with its own editing state can
-use `NativeProp::session` to restore that state. Editing the platform
-implementation itself requires a native build.
+screen. On macOS, iOS and Android, the host can move an unchanged native
+view into the new tree, even when inserting a sibling changes the view's
+position. Editing the platform implementation itself requires a native build.
 
 ```rust
 use rust_native::prelude::*;
@@ -137,15 +137,35 @@ fn settings() -> impl View {
   layout, gestures and styling to the result in the screen. Keep platform
   object creation inside the closure passed to `native`. The kit can evaluate
   your factory while validating a screen that never appears.
-- Updating a value reconfigures the existing control. Replacing the whole
-  screen creates a new control and a new event handler. Changing the factory
-  rebuilds the app. Raise the version when the meaning of the inputs changes.
+- Updating a value reconfigures the existing control. The switch above takes
+  a `NativeEvent`, so replacing this screen creates a new switch and handler.
+  Changing the factory rebuilds the app. Raise the version when the meaning
+  of the inputs changes.
   An OTA update needs the matching factory in the installed app, even for a
   screen reached later.
 
 A closure attached directly to an arbitrary kit control cannot be sent to the
 interpreter. The example applies its optional platform label marker only in
 native builds.
+
+## When the same view can stay alive
+
+For example, adding a toolbar button above a map can keep the original map
+and its camera. The host compares the window, factory (including version),
+key, serialized arguments, current property value and layout. Give each
+document a distinct key or pass its identifier as an argument. The host
+cannot detect a change of document hidden in a global variable.
+
+The creation and initial configuration closures stay attached to a reused
+view. New property changes still reach its bindings. The view can briefly
+leave its parent, so a platform surface may still need to handle a resize
+or a new drawable.
+
+The host creates a fresh view if a callback such as `NativeEvent` belongs to
+the previous screen, if the screen adds effects such as paint or gestures
+directly to the view, or if the renderer cannot move it. A new Android
+Activity always creates its own view. Use `NativeProp::session` for editing
+state that should also survive a fresh mount.
 
 ## Keep editing state across a screen replacement
 
@@ -165,9 +185,9 @@ the session. This mechanism does not persist data across an OTA restart.
 Use `native_with_cleanup` from `macos`, `ios` or `android` when the view owns
 a drawing surface or an observation. Return a pair containing the view
 and a closure that releases the attachment. The renderer calls it once on
-the UI thread while it still holds the view. A full screen replacement runs
-cleanup before mounting the new view, even if the OS keeps the old one alive.
-An update to a bound property keeps the attachment.
+the UI thread while it still holds the view. Moving the same view keeps the
+attachment alive. When the host needs a new view, it runs cleanup before
+mounting the replacement, even if the OS keeps the old object alive.
 
 For example, an editor can own the document, zoom, history and GPU device.
 Each call to `attach` returns a surface that belongs to just one view.

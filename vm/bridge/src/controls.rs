@@ -53,8 +53,18 @@ impl Controls {
         self.prepare(batch).is_ok()
     }
     pub fn clear(&mut self, r: &mut dyn Renderer) {
-        for &id in self.native.values().rev() {
-            r.remove(id);
+        self.clear_for(r, &mut native::Plan::default());
+    }
+
+    fn clear_for(&mut self, r: &mut dyn Renderer, next: &mut native::Plan) {
+        let matches = next.matches(&self.registered);
+        for (&key, &id) in self.native.iter().rev() {
+            let moved = matches.get(&key).is_some_and(|&new| {
+                next.transfer(self.registered.remove(&key).unwrap(), new, id, r)
+            });
+            if !moved {
+                r.remove(id);
+            }
             #[cfg(all(feature = "inspect", debug_assertions))]
             if self.scope.is_some() {
                 rnkit_inspect::removed(id);
@@ -349,8 +359,7 @@ impl Controls {
             Vec::new()
         };
         if full {
-            views.transfer_sessions(&self.registered);
-            self.clear(r);
+            self.clear_for(r, &mut views);
             #[cfg(all(feature = "inspect", debug_assertions))]
             {
                 let scope = self.ids.scope();
@@ -366,6 +375,13 @@ impl Controls {
         use Command as C;
         for op in ops {
             let key = op.id();
+            if !full
+                && !self.registered.is_empty()
+                && !matches!(op, Op::NativeValue(..))
+                && let Some(view) = self.registered.get_mut(&key)
+            {
+                view.modified();
+            }
             let id = || self.native[&key];
             match op {
                 Op::Device(call) => rnkit_platform::device::host::perform(call),
@@ -385,17 +401,24 @@ impl Controls {
                         r,
                         key,
                         parent,
-                        Kind::Native(instance.view.create.clone()),
+                        Kind::Native(
+                            views
+                                .mounts
+                                .get(&key)
+                                .unwrap_or(&instance.view.create)
+                                .clone(),
+                        ),
                         layout,
                     );
                     self.registered.insert(key, instance);
                 }
-                Op::NativeValue(..) => {
+                Op::NativeValue(_, value) => {
                     if let Some(change) = views.values.pop_front().expect("prepared native value") {
+                        self.registered.get_mut(&key).unwrap().updated(value);
                         for (slot, hook) in change() {
                             r.configure(id(), slot, &hook);
                         }
-                    } else {
+                    } else if !views.mounts.contains_key(&key) {
                         for (slot, hook) in self.registered[&key].view.initial.iter().enumerate() {
                             r.configure(id(), slot, hook);
                         }

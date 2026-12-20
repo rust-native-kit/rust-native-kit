@@ -728,7 +728,13 @@ impl Renderer for UIKit {
                 return;
             }
         }
-        let control = Control::new(self.root.mtm(), id, kind, layout, &self.events);
+        let mount = match &kind {
+            Kind::Native(hook) => rnkit_renderer::NativeMount::<Control>::take(hook),
+            _ => None,
+        };
+        let reused = mount.is_some();
+        let control =
+            mount.unwrap_or_else(|| Control::new(self.root.mtm(), id, kind, layout, &self.events));
         if matches!(control, Control::Presentation { .. }) {
             self.controls.insert(id, control);
             return;
@@ -748,26 +754,30 @@ impl Renderer for UIKit {
                 stack.setLayoutMarginsRelativeArrangement(true);
             }
         }
-        let width = layout.min_width;
-        let height = layout.min_height;
-        let viewport = matches!(control, Control::Scroll { .. });
-        if (viewport && layout.grow == 0 && !layout.fill_width) || layout.fixed_width {
-            view.widthAnchor()
-                .constraintEqualToConstant(width.into())
-                .setActive(true);
-        } else if width > 0 {
-            view.widthAnchor()
-                .constraintGreaterThanOrEqualToConstant(width.into())
-                .setActive(true);
-        }
-        if (viewport && layout.grow == 0 && !layout.fill_height) || layout.fixed_height {
-            view.heightAnchor()
-                .constraintEqualToConstant(height.into())
-                .setActive(true);
-        } else if height > 0 {
-            view.heightAnchor()
-                .constraintGreaterThanOrEqualToConstant(height.into())
-                .setActive(true);
+        // The original size constraints still belong to this view. Only
+        // constraints to the old parent disappeared with its removal.
+        if !reused {
+            let width = layout.min_width;
+            let height = layout.min_height;
+            let viewport = matches!(control, Control::Scroll { .. });
+            if (viewport && layout.grow == 0 && !layout.fill_width) || layout.fixed_width {
+                view.widthAnchor()
+                    .constraintEqualToConstant(width.into())
+                    .setActive(true);
+            } else if width > 0 {
+                view.widthAnchor()
+                    .constraintGreaterThanOrEqualToConstant(width.into())
+                    .setActive(true);
+            }
+            if (viewport && layout.grow == 0 && !layout.fill_height) || layout.fixed_height {
+                view.heightAnchor()
+                    .constraintEqualToConstant(height.into())
+                    .setActive(true);
+            } else if height > 0 {
+                view.heightAnchor()
+                    .constraintGreaterThanOrEqualToConstant(height.into())
+                    .setActive(true);
+            }
         }
         if let Some(parent) = parent {
             match &self.controls[&parent] {
@@ -1331,7 +1341,20 @@ impl Renderer for UIKit {
         };
         button.setEnabled(enabled);
     }
+    fn take_native(&mut self, id: ViewId) -> Option<Hook> {
+        if self.row.is_some() || !matches!(self.controls.get(&id), Some(Control::Native(_))) {
+            return None;
+        }
+        self.unmount(id, true)
+    }
+
     fn remove(&mut self, id: ViewId) {
+        self.unmount(id, false);
+    }
+}
+
+impl UIKit {
+    fn unmount(&mut self, id: ViewId, reuse: bool) -> Option<Hook> {
         self.fonts.remove(&id);
         self.motions.remove(&id);
         self.pages.remove(&id);
@@ -1341,12 +1364,12 @@ impl Renderer for UIKit {
         #[cfg(debug_assertions)]
         self.tools.removed(id);
         let mut control = self.controls.remove(&id).expect("missing UIKit view");
-        if let Control::Native(mount) = &mut control {
+        if !reuse && let Control::Native(mount) = &mut control {
             mount.detach();
         }
         if let Some(row) = &mut self.row {
             row.release(id, control);
-            return;
+            return None;
         }
         control.view().removeFromSuperview();
         if self.top == Some(id) {
@@ -1356,5 +1379,6 @@ impl Renderer for UIKit {
                 self.root.removeLayoutGuide(&area);
             }
         }
+        reuse.then(|| rnkit_renderer::NativeMount::store(control))
     }
 }

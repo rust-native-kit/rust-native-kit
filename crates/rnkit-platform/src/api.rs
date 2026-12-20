@@ -93,6 +93,7 @@ type Resource = (String, rnkit_core::Hook);
 struct Slot {
     resource: std::cell::RefCell<Option<Resource>>,
     holds: Cell<usize>,
+    reusable: Cell<bool>,
 }
 
 /// Keeps a development screen in place for the duration of a native gesture.
@@ -114,6 +115,16 @@ impl Drop for ReloadGuard {
 pub struct ViewSession(std::rc::Rc<Slot>);
 
 impl ViewSession {
+    /// Only the factory decoder can tell whether the mount captured a
+    /// callback owned by the current guest. Unknown factories stay isolated.
+    #[doc(hidden)]
+    pub fn allow_reuse(&self) {
+        self.0.reusable.set(true);
+    }
+    #[doc(hidden)]
+    pub fn reusable(&self) -> bool {
+        self.0.reusable.get() && !self.held()
+    }
     pub fn hold_reload(&self) -> ReloadGuard {
         self.0.holds.set(self.0.holds.get() + 1);
         ReloadGuard(std::rc::Rc::downgrade(&self.0))
