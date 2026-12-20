@@ -40,7 +40,10 @@ pub fn verify(view: impl View, health: &Cell<Option<bool>>) {
     });
     assert_eq!(
         labels,
-        ["A lines=1 redo=0 zoom=1 ink=768 first=5136 brush=8 mounts=1 cleanups=0"]
+        [
+            "A lines=1 redo=0 zoom=1 ink=768 first=5136 brush=8 mounts=1 cleanups=0",
+            "pending=0 points=2 size=320x192"
+        ]
     );
     assert_eq!(health.get(), Some(true));
     println!("Mounted the update and read the Metal frame: {}", labels[0]);

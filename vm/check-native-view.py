@@ -72,6 +72,15 @@ def project(app, cli, ota=False, gpu=False, target="macos"):
     subprocess.run([cli, "init", app, "--targets", target, "--kit-path", KIT, "--no-ai"],
                    check=True)
     if gpu:
+        if target == "ios":
+            # An iPad multitasking scene can decline rotation. Limit this
+            # setting to the disposable integration app.
+            project_file, = (app / "hosts/ios").glob("*.xcodeproj/project.pbxproj")
+            setting = "INFOPLIST_KEY_UISupportedInterfaceOrientations = "
+            contents = project_file.read_text()
+            assert setting in contents
+            project_file.write_text(contents.replace(setting,
+                "INFOPLIST_KEY_UIRequiresFullScreen = YES;\n\t\t\t\t" + setting))
         with (app / "Cargo.toml").open("a") as manifest:
             manifest.write("""
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
@@ -81,10 +90,19 @@ wgpu = { version = "30", default-features = false, features = ["std", "metal", "
 pollster = "0.4"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSView", "NSResponder", "NSWindow", "objc2-quartz-core"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "NSView", "NSResponder", "NSWindow", "objc2-quartz-core",
+    "NSApplication", "NSGestureRecognizer", "NSEvent", "NSGraphicsContext"
+] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
-objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std", "UIView", "UIResponder", "UIWindow", "objc2-quartz-core", "objc2-core-foundation"] }
+block2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError"] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "UIView", "UIResponder", "UIWindow", "objc2-quartz-core", "objc2-core-foundation",
+    "UIScene", "UIWindowScene", "UIOrientation", "UIWindowSceneGeometryPreferences",
+    "UIWindowSceneGeometryPreferencesIOS", "block2"
+] }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
@@ -182,6 +200,81 @@ def verify_gpu(app, ready, press, expect):
     press("Read")
     expect("C lines=0 redo=0 zoom=1 ink=0 first=0 brush=8 mounts=1 cleanups=2")
 
+    # Keep the contact on its original view. A second save supersedes the
+    # first before either guest can snapshot state or install any controls.
+    current = source.read_text()
+    press("Down")
+    expect("C lines=0 redo=0 zoom=1 ink=8 first=5136 brush=8 mounts=1 cleanups=2 pending=1")
+    toolbar = current.replace("sheet(NativeProp::new", 'button("Tools"), sheet(NativeProp::new')
+    source.write_text(toolbar.replace('"C {}"', '"D {}"'))
+    ready(waiting=True)
+    press("Move")
+    expect("C lines=0 redo=0 zoom=1 ink=512 first=5136 brush=8 mounts=1 cleanups=2 pending=3")
+    source.write_text(toolbar.replace('"C {}"', '"E {}"').replace(
+        'button("Tools")', 'button("Extra"), button("Tools")'))
+    ready(waiting=True)
+    press("Up")
+    updated = ready()
+    assert updated == pid
+    press("Read")
+    drawn = "lines=1 redo=0 zoom=1 ink=768"
+    expect(f"E {drawn} first=5136 brush=8 mounts=2 cleanups=3 pending=0 points=4 size=320x192")
+    press("Undo")
+    expect("E lines=0 redo=1 zoom=1 ink=0")
+    press("Redo")
+    expect(f"E {drawn} first=5136")
+
+    # Cancellation drops the partial line and releases the wait too.
+    press("Down")
+    resized = current.replace('"C {}"', '"F {}"').replace(".width(320)", ".fill_width()")
+    source.write_text(resized.replace("\n    }\n}", "\n    }.fill_width()\n}"))
+    ready(waiting=True)
+    press("Cancel")
+    updated = ready()
+    assert updated == pid
+    press("Read")
+    tree = expect(f"F {drawn}")
+
+    partial = "lines=0 redo=1 zoom=1 ink=512"
+
+    def width(tree, active=False):
+        expected = partial if active else drawn
+        contact = "pending=3 points=0" if active else "pending=0 points=4"
+        match = re.search(rf"F {expected} first=(\d+) brush=8 mounts=3 cleanups=4 {contact} size=(\d+)x192", tree)
+        assert match, tree
+        assert int(match[1]) == int(match[2]) * 16 + 16
+        return int(match[2])
+
+    def turn(before, active=False):
+        press("Turn")
+        deadline = time.monotonic() + 8
+        while True:
+            time.sleep(.35)
+            press("Read")
+            after = width(expect(f"F {partial if active else drawn}"), active)
+            if after != before:
+                print(f"Resized Metal frame from {before} to {after} points", flush=True)
+                return after
+            if time.monotonic() > deadline:
+                raise AssertionError(f"surface stayed at {before} points")
+    # Reshape mid-stroke. The existing view must redraw the pending samples
+    # and keep the undo/redo stacks separate from the unfinished line.
+    before = width(tree)
+    press("Undo")
+    press("Down")
+    press("Move")
+    assert width(expect(f"F {partial}"), active=True) == before
+    after = turn(before, active=True)
+    press("Cancel")
+    expect("F lines=0 redo=1 zoom=1 ink=0")
+    press("Redo")
+    assert width(expect(f"F {drawn}")) == after
+    turn(after)
+    press("Undo")
+    expect("F lines=0 redo=1 zoom=1 ink=0")
+    press("Redo")
+    width(expect(f"F {drawn}"))
+
 
 def verify(app, cli, gpu=False, simulator=None):
     target = "ios" if simulator else "macos"
@@ -197,9 +290,9 @@ def verify(app, cli, gpu=False, simulator=None):
             lines.put(line)
         lines.put(None)
 
-    def ready(*, reject=False):
+    def ready(*, reject=False, waiting=False):
         nonlocal launched_pid
-        deadline = time.monotonic() + (45 if reject else 420 if gpu else 180)
+        deadline = time.monotonic() + (45 if reject or waiting else 420 if gpu else 180)
         kept = duplicate = False
         while True:
             try:
@@ -213,6 +306,8 @@ def verify(app, cli, gpu=False, simulator=None):
                 "VM unavailable", "VM update failed", "VM mount failed",
             )):
                 raise RuntimeError(line)
+            if waiting and "Waiting for the native interaction to finish" in line:
+                return
             if reject:
                 kept |= "Keeping the last working screen" in line
                 duplicate |= "duplicate native view key" in line
@@ -224,6 +319,7 @@ def verify(app, cli, gpu=False, simulator=None):
             found = re.search(rf"VM ready #\d+ \({target}(?:, pid (\d+))?\)", line, re.I)
             if found:
                 assert not reject, "invalid view was installed"
+                assert not waiting, "the current view was detached during a stroke"
                 pid = found[1] or launched_pid
                 assert pid, "missing process ID"
                 return pid
@@ -235,9 +331,12 @@ def verify(app, cli, gpu=False, simulator=None):
         deadline = time.monotonic() + 5
         while True:
             tree = subprocess.check_output([cli, "look", "--target", target], cwd=app, text=True)
-            if label in tree and "native #" in tree:
-                print(label, flush=True)
-                return
+            # The human-readable tree abbreviates long labels. Keep the
+            # document summary and contact data in separate text views.
+            labels = " ".join(re.findall(r'text #\d+ "([^"]*)"', tree)) if gpu else tree
+            if label in labels and "native #" in tree:
+                print(labels if gpu else label, flush=True)
+                return labels
             if time.monotonic() > deadline:
                 raise AssertionError(tree)
             time.sleep(.05)

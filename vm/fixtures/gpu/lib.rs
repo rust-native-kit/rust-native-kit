@@ -20,7 +20,13 @@ pub fn app() -> impl View {
     let brush = state(|| 4_u32);
     let report = state(String::new);
     col! {
-        text(move || format!("A {}", report.get())),
+        text(move || {
+            let info = report.get();
+            let main = info.split_once(" pending=").map_or(info.as_str(), |(main, _)| main);
+            format!("A {}", main)
+        }),
+        text(move || report.get().split_once(" pending=")
+            .map_or_else(String::new, |(_, rest)| format!("pending={rest}"))),
         sheet(NativeProp::new("paper", move || brush.get()), "first".into())
             .width(320).height(192),
         row! {
@@ -30,6 +36,13 @@ pub fn app() -> impl View {
             button("Undo").on_press(move || report.set(inspect(3))),
             button("Redo").on_press(move || report.set(inspect(4))),
             button("Thick").on_press(move || brush.set(8)),
+        },
+        row! {
+            button("Down").on_press(move || report.set(inspect(5))),
+            button("Move").on_press(move || report.set(inspect(6))),
+            button("Up").on_press(move || report.set(inspect(7))),
+            button("Cancel").on_press(move || report.set(inspect(8))),
+            button("Turn").on_press(move || report.set(inspect(9))),
         },
     }
 }

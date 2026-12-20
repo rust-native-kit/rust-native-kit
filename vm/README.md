@@ -45,13 +45,21 @@ Add `--simulator <UDID>` to use a booted iOS simulator with Metal support.
 Choose a simulator with no other development session. This installs a
 temporary app on the simulator and removes it after the check.
 
-The [drawing pad](fixtures/gpu/metal.rs) uses wgpu and a 320 × 192 Metal
+The [drawing pad](fixtures/gpu/metal.rs) starts with a 320 × 192 Metal
 drawable. The check draws two strokes, zooms, pans and undoes a stroke.
 It tries a duplicate key, verifies that the old editor still takes input,
 then adds a toolbar button. The fresh surface must present the same pixels
 on its first binding. The test compares the complete readback, exercises
-redo and undo, and switches documents under the same view key. Only the test
-waits for GPU readback on the UI thread.
+redo and undo, and switches documents under the same view key.
+
+The check then sends a four-point stroke across two structural edits.
+On macOS it delivers mouse events to the attached AppKit recognizer. On
+iOS it injects pen samples into the same Rust handler used for UIKit input.
+Only the latest edit should mount, after the stroke ends. Cancellation must
+also release a waiting edit and discard only the unfinished stroke. Finally
+the pad fills the window width. The test changes the window size on macOS or
+requests a scene rotation on iOS, then checks the actual drawable pixels and
+undo history again. Only the test waits for GPU readback on the UI thread.
 
 Run `python3 vm/check-native-view.py --gpu --ota` on macOS to exercise the
 same pad in an offscreen AppKit window. The first signed update changes
