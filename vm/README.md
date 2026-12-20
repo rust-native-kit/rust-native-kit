@@ -40,6 +40,19 @@ two signed updates. The new button works with the existing switch. The
 second update requires a new switch version and fails before mounting.
 The test uses the in-memory renderer and does not upload either update.
 
+Run `python3 vm/check-native-view.py --gpu` in a macOS graphical session.
+Add `--simulator <UDID>` to use a booted iOS simulator with Metal support.
+Choose a simulator with no other development session. This installs a
+temporary app on the simulator and removes it after the check.
+
+The [drawing pad](fixtures/gpu/metal.rs) uses wgpu and a 320 × 192 Metal
+drawable. The check draws two strokes, zooms, pans and undoes a stroke.
+It tries a duplicate key, verifies that the old editor still takes input,
+then adds a toolbar button. The fresh surface must present the same pixels
+on its first binding. The test compares the complete readback, exercises
+redo and undo, and switches documents under the same view key. Only the test
+waits for GPU readback on the UI thread.
+
 ## Run the checks
 
 Run `rustup target add wasm32-unknown-unknown` once. From the kit root, run the following.

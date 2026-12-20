@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Exercise an AppKit switch during hot reload or in a signed OTA update."""
+"""Exercise an AppKit switch, a Metal surface or a signed OTA update."""
 import argparse
+import json
 import os
 from pathlib import Path
 import queue
@@ -64,9 +65,33 @@ pub fn app() -> impl View {
 """
 
 
-def project(app, cli, ota=False):
-    subprocess.run([cli, "init", app, "--targets", "macos", "--kit-path", KIT, "--no-ai"],
+GPU = KIT / "vm/fixtures/gpu"
+
+
+def project(app, cli, ota=False, gpu=False, target="macos"):
+    subprocess.run([cli, "init", app, "--targets", target, "--kit-path", KIT, "--no-ai"],
                    check=True)
+    if gpu:
+        with (app / "Cargo.toml").open("a") as manifest:
+            manifest.write("""
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2 = "0.6"
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CALayer", "CAMetalLayer"] }
+wgpu = { version = "30", default-features = false, features = ["std", "metal", "wgsl"] }
+pollster = "0.4"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSView", "NSResponder", "NSWindow", "objc2-quartz-core"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std", "UIView", "UIResponder", "UIWindow", "objc2-quartz-core", "objc2-core-foundation"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+""")
+        for file in GPU.glob("*.rs"):
+            (app / "src" / file.name).write_text(file.read_text())
+        return
     with (app / "Cargo.toml").open("a") as manifest:
         manifest.write("""
 [target.'cfg(target_os = "macos")'.dependencies]
@@ -115,9 +140,55 @@ pub fn app() -> impl View {
     (app / "src/lib.rs").write_text(SOURCE)
 
 
-def verify(app, cli):
+def verify_gpu(app, ready, press, expect):
+    pid = ready()
+    press("Read")
+    expect("A lines=0 redo=0 zoom=1 ink=0 first=0 brush=4 mounts=1 cleanups=0")
+    press("Draw")
+    expect("A lines=1 redo=0 zoom=1 ink=384 first=5136")
+    press("Thick")
+    press("Draw")
+    expect("A lines=2 redo=0 zoom=1 ink=1152 first=5136 brush=8 mounts=1 cleanups=0")
+    press("Zoom")
+    expect("A lines=2 redo=0 zoom=2 ink=4608 first=12844")
+    press("Undo")
+    expected = "lines=1 redo=1 zoom=2 ink=1536 first=12844 brush=8"
+    expect(f"A {expected} mounts=1 cleanups=0")
+    source = app / "src/lib.rs"
+    original = source.read_text()
+    edited = original.replace('"A {}"', '"B {}"').replace(
+        "sheet(NativeProp::new", 'button("Tools"), sheet(NativeProp::new')
+    # A duplicate instance must never displace the working editor.
+    source.write_text(edited.replace('button("Tools")',
+        'sheet(NativeProp::new("paper", || 4_u32), "other".into())'))
+    ready(reject=True)
+    press("Redo")
+    expect("A lines=2 redo=0 zoom=2 ink=4608 first=12844 brush=8 mounts=1 cleanups=0")
+    press("Undo")
+    expect(f"A {expected} mounts=1 cleanups=0")
+    source.write_text(edited)
+    updated = ready()
+    assert updated == pid
+    press("Read")
+    expect(f"B {expected} mounts=2 cleanups=1")
+    press("Redo")
+    expect("B lines=2 redo=0 zoom=2 ink=4608 first=12844")
+    press("Undo")
+    expect(f"B {expected} mounts=2 cleanups=1")
+    # The same key in another document must start with no ink or history.
+    source.write_text(original.replace('"A {}"', '"C {}"').replace('"first"', '"second"'))
+    changed = ready()
+    assert changed == pid
+    press("Read")
+    expect("C lines=0 redo=0 zoom=1 ink=0 first=0 brush=8 mounts=1 cleanups=2")
+
+
+def verify(app, cli, gpu=False, simulator=None):
+    target = "ios" if simulator else "macos"
+    device = ["--device", simulator] if simulator else []
+    launched_pid = None
     lines = queue.Queue()
-    dev = subprocess.Popen([cli, "dev", "macos"], cwd=app, text=True,
+    dev = subprocess.Popen([cli, "dev", target, *device], cwd=app, text=True,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
     def read():
@@ -126,26 +197,44 @@ def verify(app, cli):
             lines.put(line)
         lines.put(None)
 
-    def ready():
-        deadline = time.monotonic() + 180
+    def ready(*, reject=False):
+        nonlocal launched_pid
+        deadline = time.monotonic() + (45 if reject else 420 if gpu else 180)
+        kept = duplicate = False
         while True:
-            line = lines.get(timeout=max(0, deadline - time.monotonic()))
+            try:
+                line = lines.get(timeout=max(0, deadline - time.monotonic()))
+            except queue.Empty as e:
+                event = "duplicate key rejection" if reject else "VM startup"
+                raise TimeoutError(f"Timed out waiting for {event} on {target}") from e
             if line is None or any(msg in line for msg in (
                 "Hot reload is off", "Using native dev", "Hot reload did not start",
-                "Could not update preview", "VM update rejected", "error[E"
+                "Could not update preview", "VM update rejected", "error[E", "panicked at",
+                "VM unavailable", "VM update failed", "VM mount failed",
             )):
                 raise RuntimeError(line)
-            found = re.search(r"VM ready #\d+ \(macos, pid (\d+)\)", line)
+            if reject:
+                kept |= "Keeping the last working screen" in line
+                duplicate |= "duplicate native view key" in line
+                if kept and duplicate:
+                    return
+            launched = re.search(r"Launched [\w.-]+: (\d+) on ", line)
+            if launched:
+                launched_pid = launched[1]
+            found = re.search(rf"VM ready #\d+ \({target}(?:, pid (\d+))?\)", line, re.I)
             if found:
-                return found[1]
+                assert not reject, "invalid view was installed"
+                pid = found[1] or launched_pid
+                assert pid, "missing process ID"
+                return pid
 
     def press(button):
-        subprocess.run([cli, "press", button, "--target", "macos"], cwd=app, check=True)
+        subprocess.run([cli, "press", button, "--target", target], cwd=app, check=True)
 
     def expect(label):
         deadline = time.monotonic() + 5
         while True:
-            tree = subprocess.check_output([cli, "look", "--target", "macos"], cwd=app, text=True)
+            tree = subprocess.check_output([cli, "look", "--target", target], cwd=app, text=True)
             if label in tree and "native #" in tree:
                 print(label, flush=True)
                 return
@@ -155,6 +244,8 @@ def verify(app, cli):
 
     try:
         threading.Thread(target=read, daemon=True).start()
+        if gpu:
+            return verify_gpu(app, ready, press, expect)
         pid = ready()
         expect("A on=false count=0 read=false")
         press("Read")
@@ -279,18 +370,45 @@ fn main() {
     check("102", "reject")
 
 
+def simulator_check(directory, binary, udid):
+    devices = json.loads(subprocess.check_output(["xcrun", "simctl", "list", "devices", "booted", "-j"]))
+    if not any(device["udid"] == udid for group in devices["devices"].values() for device in group):
+        sys.exit("Choose the UDID of a booted iOS simulator.")
+    app = directory / ("metal-" + secrets.token_hex(6))
+    project(app, binary, gpu=True, target="ios")
+    # Each run owns a disposable simulator app. Never replace the developer's app.
+    bundle = "dev.rnkit." + app.name
+    container = ["xcrun", "simctl", "get_app_container", udid, bundle, "app"]
+    if subprocess.run(container, capture_output=True).returncode == 0:
+        sys.exit("Temporary app identifier is already installed.")
+    try:
+        verify(app, binary, gpu=True, simulator=udid)
+    finally:
+        if subprocess.run(container, capture_output=True).returncode == 0:
+            subprocess.run(["xcrun", "simctl", "uninstall", udid, bundle], check=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, nargs="?", default=KIT / "target/debug/rnkit")
-    parser.add_argument("--ota", action="store_true", help="use a headless OTA host on macOS")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--ota", action="store_true", help="use a headless OTA host on macOS")
+    modes.add_argument("--gpu", action="store_true", help="read back actual Metal frames across replacements")
+    parser.add_argument("--simulator", metavar="UDID", help="run --gpu on a booted iOS simulator")
     args = parser.parse_args()
+    if args.simulator and not args.gpu:
+        parser.error("--simulator requires --gpu")
     if sys.platform != "darwin":
         sys.exit("This check requires a Mac.")
     binary = args.cli.resolve()
     with tempfile.TemporaryDirectory(prefix="rnkit-native-view-") as directory:
-        app = Path(directory).resolve() / "native-check"
-        project(app, binary, args.ota)
+        root = Path(directory).resolve()
+        if args.simulator:
+            simulator_check(root, binary, args.simulator)
+            sys.exit(0)
+        app = root / "native-check"
+        project(app, binary, args.ota, args.gpu)
         if args.ota:
             verify_ota(app, binary)
         else:
-            verify(app, binary)
+            verify(app, binary, args.gpu)
