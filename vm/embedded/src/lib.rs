@@ -1,5 +1,7 @@
 //! Preview a local RNKit app in its real platform host. One owned module and
 //! one borrowed screen per generation, including single-threaded browsers.
+mod clock;
+
 use rnkit_platform::{Event, device::host};
 use rnkit_renderer::Renderer;
 use rnkit_runtime::preview::{self, Session};
@@ -98,41 +100,6 @@ fn limits() -> Limits {
     }
 }
 
-/// The screens have no clock of their own, so `SystemTime::now()` and
-/// `Instant::now()` in them ask the app for Unix time and monotonic time in
-/// nanoseconds. Adjusting the device clock must leave elapsed time alone.
-fn clock(from: &str, name: &str) -> Option<Host> {
-    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-    fn now() -> u64 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |since| since.as_nanos() as u64)
-    }
-    // A browser keeps the time in milliseconds.
-    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-    fn now() -> u64 {
-        (web_sys::js_sys::Date::now() * 1_000_000.0) as u64
-    }
-    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
-    fn steady() -> Result<u64, Trap> {
-        use std::{sync::OnceLock, time::Instant};
-        static FIRST: OnceLock<Instant> = OnceLock::new();
-        Ok(FIRST.get_or_init(Instant::now).elapsed().as_nanos() as u64)
-    }
-    #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
-    fn steady() -> Result<u64, Trap> {
-        let performance = web_sys::window()
-            .and_then(|w| w.performance())
-            .ok_or(Trap::Host)?;
-        Ok((performance.now() * 1_000_000.0) as u64)
-    }
-    match (from, name) {
-        ("rnkit_clock", "system") => Some(Host::new(from, name, &[], Some(I64), |_, _| Ok(now()))),
-        ("rnkit_clock", "steady") => Some(Host::new(from, name, &[], Some(I64), |_, _| steady())),
-        _ => None,
-    }
-}
-
 /// `src/api.rs:load_user` of the key `app/src/api.rs:load_user#0123456789abcdef`.
 fn place(key: &str) -> &str {
     let known = key.rsplit_once('#').map_or(key, |(place, _)| place);
@@ -150,7 +117,7 @@ fn apis(module: &Module) -> Result<Vec<Host>, String> {
     let mut missing = Vec::new();
     let mut hosts = Vec::new();
     for (from, name) in module.imports() {
-        if let Some(clock) = clock(from, name) {
+        if let Some(clock) = clock::resolve(from, name) {
             hosts.push(clock);
             continue;
         }

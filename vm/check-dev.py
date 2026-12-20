@@ -36,14 +36,18 @@ def verify(work, cli):
         while time.monotonic() < until:
             line = lines.get(timeout=max(0, until-time.monotonic()))
             assert line is not None, f"preview closed while waiting for {marker}"
-            if "Using native dev" in line or "VM update rejected" in line or ("Could not update preview" in line and marker != "Could not update preview"):
+            if (any(error in line for error in ("Using native dev", "VM update rejected",
+                                                 "VM update failed", "Build or launch failed"))
+                    or ("Could not update preview" in line and marker != "Could not update preview")):
                 raise RuntimeError(line)
             if marker in line:
                 return line
         raise TimeoutError(marker)
 
     def capture(name):
-        wasm, = (app / "target/rnkit/vm/build/wasm32-unknown-unknown/release").glob("*.wasm")
+        # Direct rustc builds replace the file in deps. Cargo's top-level
+        # copy can still point to an older generation.
+        wasm = app / "target/rnkit/vm/build/wasm32-unknown-unknown/release/deps/rnkit_vm_guest.wasm"
         shutil.copyfile(wasm, work / (name + ".wasm"))
 
     try:
@@ -89,7 +93,7 @@ pub fn reader() -> impl View {
     let end = state(|| false);
     let env = environment();
     scroll_view(col! {
-        pressable("Width", text(move || format!("Width {}",env.width() as u32))),
+        button(text(move || format!("Width {}",env.width() as u32))).label("Width"),
         text(move || format!("{} {} {} {}",draft.get(),enabled.get(),level.get(),end.get()))
             .font_size(17).bold().test_id("summary"),
         text_field().placeholder("Title").value(draft),

@@ -1,5 +1,9 @@
 //! One window, with an isolated VM for each candidate. No shared guest memory.
 //! A worker owns its module for exactly as long as the screen borrows it.
+// Replay the same clock imports as the embedded app. The lab has no app APIs.
+#[path = "../../../embedded/src/clock.rs"]
+mod clock;
+
 use rnkit_platform::Event;
 use rnkit_renderer::Renderer;
 use rnkit_vm::{
@@ -26,8 +30,19 @@ impl Guest {
         std::thread::Builder::new()
             .name("rnkit-vm-screen".into())
             .spawn(move || {
-                let mut screen = match Screen::resume(&module, Limits::default(), &state, |_| true)
-                {
+                // The linker rejects any other imports and verifies the clock signatures.
+                let hosts = module
+                    .imports()
+                    .filter_map(|(from, name)| clock::resolve(from, name))
+                    .collect();
+                let mut screen = match Screen::resume_linked(
+                    &module,
+                    Limits::default(),
+                    &state,
+                    |_| true,
+                    |_| {},
+                    hosts,
+                ) {
                     Ok(screen) => screen,
                     Err(error) => {
                         let _ = tx.send(Err(error));
