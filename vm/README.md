@@ -61,6 +61,25 @@ the pad fills the window width. The test changes the window size on macOS or
 requests a scene rotation on iOS, then checks the actual drawable pixels and
 undo history again. Only the test waits for GPU readback on the UI thread.
 
+Run `python3 vm/check-native-view.py --gpu --emulator emulator-5554` with
+`adb` on PATH and the serial of a booted arm64 Android emulator. The check
+installs a temporary app and uninstalls it when finished. It dispatches
+synthetic Android motion events to a [TextureView](fixtures/native/android.rs),
+checks that the canvas reports hardware acceleration, then samples the
+background and center pixels of the displayed bitmap. It recreates the test
+Activity and checks the restored pixels again. An emulator can use a software
+graphics driver. Run on hardware separately for device performance.
+
+Run `python3 vm/check-native-view.py --map` in a macOS graphical session.
+The [MapKit fixture](fixtures/native/map.rs) changes the region and adds a
+pin through MapKit. It reads back the center, longitude span and pin
+coordinates. The test uses fixed locations and does not check downloaded tiles.
+
+Both checks hold a reload during an interaction, validate the restored
+content after adding a control, reject a duplicate key and switch documents.
+They also check cancellation, process identity and one cleanup per retired
+mount. The cleanup count starts at the first inspection of the running guest.
+
 Run `python3 vm/check-native-view.py --gpu --ota` on macOS to exercise the
 same pad in an offscreen AppKit window. The first signed update changes
 the button and doubles the brush width. Pressing the new button must draw

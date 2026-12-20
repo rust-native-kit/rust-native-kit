@@ -151,10 +151,10 @@ alone. Keep platform objects and event handlers out of the session so the new
 control can attach its own. Removing the control or restarting the app ends
 the session. This mechanism does not persist data across an OTA restart.
 
-## Detach a surface on macOS and iOS
+## Detach a surface on macOS, iOS and Android
 
-Use `macos::native_with_cleanup` or `ios::native_with_cleanup` when the view
-owns a drawing surface or an observation. Return a pair containing the view
+Use `native_with_cleanup` from `macos`, `ios` or `android` when the view owns
+a drawing surface or an observation. Return a pair containing the view
 and a closure that releases the attachment. The renderer calls it once on
 the UI thread while it still holds the view. A full screen replacement runs
 cleanup before mounting the new view, even if the OS keeps the old one alive.
@@ -175,6 +175,19 @@ macos::native_with_cleanup(move |mtm| {
 Draw the current document as soon as the surface is ready and redraw it
 when the drawable size changes. Stop frame callbacks in the cleanup action.
 Keep the platform view, its surface and its callbacks out of the session.
+
+On Android the creation closure takes `env` and `context`. A JNI local
+reference expires when that call returns. Capture a global reference in
+the cleanup closure and use `android::sdk::attach` to access it. A
+`TextureView` can lose its surface while the view remains mounted. Release
+the surface in both the destruction callback and cleanup, taking it from
+an `Option` so the second call is harmless. Disconnect listeners before
+the Activity goes away. See the [Android example](../../vm/fixtures/native/android.rs).
+
+For a map, read the camera and annotation coordinates from the outgoing
+view in cleanup. Store those values in the document session and apply
+them when the next view mounts. The [MapKit example](../../vm/fixtures/native/map.rs)
+uses a fixed initial frame so the region has a known aspect ratio.
 
 ## Finish a stroke before hot reload
 
@@ -213,3 +226,10 @@ zero bounds during layout. When the size or scale changes, update the layer,
 configure the drawable in pixels and repaint the current document. See the
 [Metal integration test](../../vm/fixtures/gpu/metal.rs) for a complete
 example using one texel per point for reproducible pixel counts.
+
+On Android, `android::watch_pointer(view, true, receive)` delivers Android
+motion events in density-independent units, including historical positions.
+Passing `true` asks the parent to leave the gesture with this view. The
+binding owns the touch and hover listener slots. Keep it until cleanup and
+drop it before releasing the surface. Listen for drawable size changes
+through the platform surface callbacks.

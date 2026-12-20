@@ -148,7 +148,7 @@ fn class(env: Env<'_>) -> Subclass<Activity, Window> {
 /// A new Activity that shows `screen`.
 ///
 /// The object is for Android to take, as the answer of
-/// [`components!`](rnkit_android_sdk::components) to a name of the manifest:
+/// [`components!`](rnkit_android_sdk::components!) to a name of the manifest:
 ///
 /// ```ignore
 /// rust_native::android::sdk::components! {

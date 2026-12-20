@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise an AppKit switch, a Metal surface or a signed OTA update."""
+"""Exercise native controls, drawing surfaces, MapKit or a signed OTA update."""
 import argparse
 import json
 import os
@@ -66,11 +66,29 @@ pub fn app() -> impl View {
 
 
 GPU = KIT / "vm/fixtures/gpu"
+NATIVE = KIT / "vm/fixtures/native"
 
 
-def project(app, cli, ota=False, gpu=False, target="macos"):
+def project(app, cli, ota=False, gpu=False, target="macos", map_view=False):
     subprocess.run([cli, "init", app, "--targets", target, "--kit-path", KIT, "--no-ai"],
                    check=True)
+    if map_view or target == "android":
+        if map_view:
+            with (app / "Cargo.toml").open("a") as manifest:
+                manifest.write("""
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSGeometry"] }
+objc2-core-location = { version = "0.3.2", default-features = false, features = ["std", "CLLocation"] }
+objc2-map-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-app-kit", "objc2-core-location", "MKMapView", "MKGeometry",
+    "MKAnnotation", "MKPointAnnotation", "MKShape"
+] }
+""")
+        platform = "map.rs" if map_view else "android.rs"
+        (app / "src/lib.rs").write_text((NATIVE / "lib.rs").read_text())
+        (app / "src/platform.rs").write_text((NATIVE / platform).read_text())
+        return
     if gpu:
         if target == "ios":
             # An iPad multitasking scene can decline rotation. Limit this
@@ -276,9 +294,68 @@ def verify_gpu(app, ready, press, expect):
     width(expect(f"F {drawn}"))
 
 
-def verify(app, cli, gpu=False, simulator=None):
-    target = "ios" if simulator else "macos"
-    device = ["--device", simulator] if simulator else []
+def verify_panel(app, ready, press, expect, android):
+    if android:
+        base = "pixels=ffffffff/"
+        empty, active, saved = [base + color for color in ("ffffffff", "ff00ff00", "ff0000ff")]
+    else:
+        empty = "37.57,126.98/0.200 pin=none"
+        active = "35.16,129.06/0.040 pin=none"
+        saved = "35.16,129.06/0.040 pin=35.16,129.06"
+
+    def read(version, content, mounts, cleanups, tool=2):
+        # Read from the platform each time. Android posts new frames asynchronously.
+        expect(f"{version} {content} tool={tool} mounts={mounts} cleanups={cleanups}", refresh=True)
+
+    source = app / "src/lib.rs"
+    original = source.read_text()
+    pid = ready()
+    read("A", empty, 1, 0, tool=1)
+    press("Change")
+    read("A", empty, 1, 0)
+    press("Down")
+    read("A", active, 1, 0)
+    extra = ('button("Recreate").on_press(move || report.set(inspect(4)))'
+             if android else 'button("Tools")')
+    edited = original.replace('"A {}"', '"B {}"').replace(
+        "panel(NativeProp::new", f"{extra}, panel(NativeProp::new")
+    source.write_text(edited)
+    ready(waiting=True)
+    read("A", active, 1, 0)
+    press("Up")
+    updated = ready()
+    assert updated == pid
+    read("B", saved, 2, 1)
+    source.write_text(edited.replace(extra,
+        'panel(NativeProp::new("main", || 1_u32), "other".into())'))
+    ready(reject=True)
+    read("B", saved, 2, 1)
+    if android:
+        # Recreate just this Activity, leaving the emulator settings untouched.
+        press("Recreate")
+        read("B", saved, 3, 2)
+
+    # Reuse the same key with a different owner. Cancel a second interaction
+    # and verify that no provisional state escaped through the pending reload.
+    changed = original.replace('"first"', '"second"').replace('"A {}"', '"C {}"')
+    source.write_text(changed)
+    updated = ready()
+    assert updated == pid
+    cleanups = 3 if android else 2
+    read("C", empty, 1, cleanups)
+    press("Down")
+    read("C", active, 1, cleanups)
+    source.write_text(changed.replace('"C {}"', '"D {}"'))
+    ready(waiting=True)
+    press("Cancel")
+    updated = ready()
+    assert updated == pid
+    read("D", empty, 2, cleanups + 1)
+
+
+def verify(app, cli, gpu=False, simulator=None, emulator=None, map_view=False):
+    target = "android" if emulator else "ios" if simulator else "macos"
+    device = ["--device", emulator or simulator] if emulator or simulator else []
     launched_pid = None
     lines = queue.Queue()
     dev = subprocess.Popen([cli, "dev", target, *device], cwd=app, text=True,
@@ -321,19 +398,27 @@ def verify(app, cli, gpu=False, simulator=None):
                 assert not reject, "invalid view was installed"
                 assert not waiting, "the current view was detached during a stroke"
                 pid = found[1] or launched_pid
+                if emulator:
+                    pid = subprocess.check_output(
+                        ["adb", "-s", emulator, "shell", "pidof", "dev.rnkit.app_" + app.name],
+                        text=True).strip()
+                    assert pid.isdigit(), f"unexpected Android process ID {pid!r}"
+                    print(f"Android process {pid}", flush=True)
                 assert pid, "missing process ID"
                 return pid
 
     def press(button):
         subprocess.run([cli, "press", button, "--target", target], cwd=app, check=True)
 
-    def expect(label):
+    def expect(label, *, refresh=False):
         deadline = time.monotonic() + 5
         while True:
+            if refresh:
+                press("Read")
             tree = subprocess.check_output([cli, "look", "--target", target], cwd=app, text=True)
             # The human-readable tree abbreviates long labels. Keep the
             # document summary and contact data in separate text views.
-            labels = " ".join(re.findall(r'text #\d+ "([^"]*)"', tree)) if gpu else tree
+            labels = " ".join(re.findall(r'text #\d+ "([^"]*)"', tree)) if gpu or map_view else tree
             if label in labels and "native #" in tree:
                 print(labels if gpu else label, flush=True)
                 return labels
@@ -343,6 +428,8 @@ def verify(app, cli, gpu=False, simulator=None):
 
     try:
         threading.Thread(target=read, daemon=True).start()
+        if emulator or map_view:
+            return verify_panel(app, ready, press, expect, bool(emulator))
         if gpu:
             return verify_gpu(app, ready, press, expect)
         pid = ready()
@@ -511,26 +598,60 @@ def simulator_check(directory, binary, udid):
             subprocess.run(["xcrun", "simctl", "uninstall", udid, bundle], check=True)
 
 
+def emulator_check(directory, binary, serial):
+    adb = ["adb", "-s", serial]
+    if (not re.fullmatch(r"emulator-\d+", serial) or
+            subprocess.check_output([*adb, "shell", "getprop", "ro.kernel.qemu"], text=True).strip() != "1"):
+        sys.exit("Choose the serial of a running Android emulator.")
+    app = directory / ("pad" + secrets.token_hex(6))
+    project(app, binary, gpu=True, target="android")
+    package = "dev.rnkit.app_" + app.name
+    gradle = (app / "hosts/android/build.gradle").read_text()
+    if f"applicationId '{package}'" not in gradle:
+        sys.exit("Unexpected Android application ID.")
+
+    def installed():
+        packages = subprocess.check_output([*adb, "shell", "pm", "list", "packages", package], text=True)
+        return f"package:{package}" in packages.splitlines()
+
+    if installed():
+        sys.exit("Temporary app identifier is already installed.")
+    try:
+        verify(app, binary, gpu=True, emulator=serial)
+    finally:
+        if installed():
+            subprocess.run([*adb, "uninstall", package], check=True)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, nargs="?", default=KIT / "target/debug/rnkit")
     parser.add_argument("--ota", action="store_true", help="verify signed updates on a fixed macOS host")
-    parser.add_argument("--gpu", action="store_true", help="use a Metal drawing pad and read back the frames")
-    parser.add_argument("--simulator", metavar="UDID", help="run --gpu on a booted iOS simulator")
+    fixture = parser.add_mutually_exclusive_group()
+    fixture.add_argument("--gpu", action="store_true", help="read frames from Metal or an Android TextureView")
+    fixture.add_argument("--map", action="store_true", help="test a macOS MKMapView")
+    device = parser.add_mutually_exclusive_group()
+    device.add_argument("--simulator", metavar="UDID", help="run --gpu on a booted iOS simulator")
+    device.add_argument("--emulator", metavar="SERIAL", help="run --gpu on a booted Android emulator")
     args = parser.parse_args()
-    if args.simulator and (not args.gpu or args.ota):
-        parser.error("--simulator requires --gpu without --ota")
-    if sys.platform != "darwin":
+    if (args.simulator or args.emulator) and (not args.gpu or args.ota):
+        parser.error("a mobile device requires --gpu without --ota")
+    if args.map and args.ota:
+        parser.error("--map requires a live preview")
+    if not args.emulator and sys.platform != "darwin":
         sys.exit("This check requires a Mac.")
     binary = args.cli.resolve()
     with tempfile.TemporaryDirectory(prefix="rnkit-native-view-") as directory:
         root = Path(directory).resolve()
+        if args.emulator:
+            emulator_check(root, binary, args.emulator)
+            sys.exit(0)
         if args.simulator:
             simulator_check(root, binary, args.simulator)
             sys.exit(0)
         app = root / "native-check"
-        project(app, binary, args.ota, args.gpu)
+        project(app, binary, args.ota, args.gpu, map_view=args.map)
         if args.ota:
             verify_ota(app, binary, args.gpu)
         else:
-            verify(app, binary, args.gpu)
+            verify(app, binary, args.gpu, map_view=args.map)

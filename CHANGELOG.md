@@ -11,10 +11,11 @@ release.
 
 - On a native VM preview, `NativeProp::hold_reload()` keeps the current
   platform view attached during a stroke. The latest screen can take over
-  when the last interaction ends. On macOS and iOS, `watch_pointer` and
-  `watch_size` report input samples and view size changes to the host.
+  when the last interaction ends. On macOS, iOS and Android, `watch_pointer`
+  reports input samples to the host. On macOS and iOS, `watch_size` also
+  reports view size changes.
 
-- On macOS and iOS, `native_with_cleanup` runs a cleanup action for each
+- On macOS, iOS and Android, `native_with_cleanup` runs a cleanup action for each
   mounted platform view. A GPU editor can detach the old surface before
   hot reload connects its document to a new one.
 
@@ -95,6 +96,10 @@ release.
   as an example: `examples/rating`.
 
 ### Fixed
+
+- If an input finishes a gesture and releases a waiting hot reload,
+  `rnkit press`, `rnkit type` and `rnkit set` can read the replacement
+  screen without sending the input twice.
 
 - A duplicate native view key in a replacement screen could cause
   `rnkit dev` to restart the app and lose an editing session. It now reports
