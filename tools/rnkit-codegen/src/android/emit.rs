@@ -387,6 +387,17 @@ impl<'a> Emitter<'a> {
         tests.push_str(&erased_tests);
         signatures.extend(erased_names);
 
+        // Android dispatches this hidden default no-op during in-place
+        // rotation. Public android.jar omits it, but Proxy still sees it.
+        // ComponentCallbacks delivers the public configuration change.
+        const CONFIG_CHANGED: &str = "onActivityConfigurationChanged(Landroid/app/Activity;)";
+        if found.name == "android/app/Application$ActivityLifecycleCallbacks"
+            && !callbacks.iter().any(|c| c.signature == CONFIG_CHANGED)
+        {
+            let _ = writeln!(arms, "            {} => Ok(None),", signatures.len());
+            signatures.push(format!("{CONFIG_CHANGED:?}"));
+        }
+
         let _ = writeln!(
             out,
             "/// Implements `{dotted}` in Rust.\n///\n\

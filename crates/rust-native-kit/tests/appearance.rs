@@ -33,6 +33,8 @@ fn paint_only_preserves_layout_and_identity() {
         Layout {
             gap: 11,
             padding: 7,
+            fill_width: true,
+            fill_height: true,
             ..Default::default()
         }
     );

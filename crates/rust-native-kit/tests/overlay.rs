@@ -79,7 +79,7 @@ fn reconnect_preserves_order_and_placement_including_nested_containers() {
         .filter(|c| matches!(c, Command::Create(..)))
         .map(Command::wire_tag)
         .collect();
-    assert_eq!(tags, [10, 0x71, 0x53, 0x32, 4, 0x6a, 0x53]);
+    assert_eq!(tags, [0xfa, 0x71, 0x53, 0x32, 4, 0x6a, 0x53]);
     assert!(hosts.close(second));
 }
 

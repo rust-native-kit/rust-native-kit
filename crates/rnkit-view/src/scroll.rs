@@ -121,7 +121,6 @@ pub fn scroll_view(content: impl View) -> ScrollView {
         events: ScrollEvents::default(),
         attributes: Attributes::at_caller(),
     }
-    .viewport(300, 192)
 }
 
 impl super::SurfaceExt for ScrollView {}
@@ -192,6 +191,7 @@ impl ScrollView {
     /// Bounded viewport in logical units. The platform measures the content.
     pub fn viewport(mut self, width: u16, height: u16) -> Self {
         assert!(width > 0 && height > 0, "scroll viewport cannot be empty");
+        self.attributes.intrinsic = true;
         self.attributes.layout.fill_width = false;
         self.attributes.layout.fill_height = false;
         self.attributes.layout.min_width = width;
@@ -267,10 +267,7 @@ impl SizeExt for ScrollView {
     }
 }
 impl View for ScrollView {
-    fn into_node(mut self) -> Node {
-        let layout = &mut self.attributes.layout;
-        layout.min_width = layout.min_width.max(1);
-        layout.min_height = layout.min_height.max(1);
+    fn into_node(self) -> Node {
         Node::Scroll {
             content: self.content,
             spec: ScrollSpec {

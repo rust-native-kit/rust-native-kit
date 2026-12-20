@@ -49,6 +49,7 @@ impl Stroke {
 #[derive(Default)]
 pub(crate) struct Layers {
     padding: Option<Padding>,
+    safe: Option<SafePadding>,
     /// The app chose the horizontal and vertical padding itself.
     padded: [bool; 2],
     gap: Option<Box<dyn Fn() -> u16>>,
@@ -96,8 +97,71 @@ impl Stack {
     }
 }
 
+// Resolve once per container, in logical start/end order. A safe edge is
+// a minimum, so padding(16).safe_bottom() does not add 16 to a 34pt inset.
+struct SafePadding {
+    window: crate::Environment,
+    top: bool,
+    bottom: bool,
+    horizontal: bool,
+}
+
+impl SafePadding {
+    fn of(attrs: &mut Attributes) -> &mut Self {
+        attrs
+            .layers
+            .get_or_insert_with(Default::default)
+            .safe
+            .get_or_insert_with(|| Self {
+                window: crate::environment(),
+                top: false,
+                bottom: false,
+                horizontal: false,
+            })
+    }
+
+    fn apply(&self, p: &mut Insets) {
+        let safe = self.window.safe_area();
+        if self.top {
+            p.top = p.top.max(safe.top.ceil() as u16);
+        }
+        if self.bottom {
+            p.bottom = p.bottom.max(safe.bottom.ceil() as u16);
+        }
+        if self.horizontal {
+            let (start, end) = if self.window.right_to_left() {
+                (safe.right, safe.left)
+            } else {
+                (safe.left, safe.right)
+            };
+            p.start = p.start.max(start.ceil() as u16);
+            p.end = p.end.max(end.ceil() as u16);
+        }
+    }
+}
+
 /// Internal spacing in logical units. The last setting on each edge wins.
 pub trait PaddingExt: SurfaceExt {
+    /// Keep content inside the window's safe area on all edges. Use on
+    /// the outer container, once per edge. Backgrounds stay edge to edge.
+    fn safe_area(self) -> Self {
+        self.safe_top().safe_bottom().safe_horizontal()
+    }
+    /// Use at least the status bar / cutout inset as top padding.
+    fn safe_top(mut self) -> Self {
+        SafePadding::of(self.attributes()).top = true;
+        self
+    }
+    /// Use at least the home indicator inset as bottom padding.
+    fn safe_bottom(mut self) -> Self {
+        SafePadding::of(self.attributes()).bottom = true;
+        self
+    }
+    /// Keep both sides clear of cutouts, including in landscape.
+    fn safe_horizontal(mut self) -> Self {
+        SafePadding::of(self.attributes()).horizontal = true;
+        self
+    }
     fn padding_x(mut self, amount: impl IntoLength) -> Self {
         self.attributes().set_axis(0, amount.into_length());
         self
@@ -399,23 +463,29 @@ impl Attributes {
             padding,
             gap,
             align,
+            safe,
             padded: _,
             clip,
         } = *layers;
         let stroke = border
             .as_ref()
             .map_or(Stroke::Fixed(0), |(width, _)| width.clone());
-        let tracked =
-            gap.is_some() || stroke.dynamic() || padding.as_ref().is_some_and(Padding::dynamic);
+        let tracked = safe.is_some()
+            || gap.is_some()
+            || stroke.dynamic()
+            || padding.as_ref().is_some_and(Padding::dynamic);
         let initial_gap = self.layout.gap;
         let base = Insets::all(self.layout.padding);
         let content = move || ContentLayout {
             align,
             gap: gap.as_ref().map_or(initial_gap, |read| read()),
-            padding: padding
-                .as_ref()
-                .map_or(base, Padding::read)
-                .inset(stroke.read()),
+            padding: {
+                let mut padding = padding.as_ref().map_or(base, Padding::read);
+                if let Some(safe) = &safe {
+                    safe.apply(&mut padding);
+                }
+                padding.inset(stroke.read())
+            },
         };
         let custom = if tracked {
             self.layout.padding = 0;

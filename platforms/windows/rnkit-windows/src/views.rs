@@ -1572,6 +1572,16 @@ impl Views {
                 Native::Scroll {
                     view, horizontal, ..
                 } => {
+                    view.SetHorizontalContentAlignment(if layout.fill_width {
+                        HorizontalAlignment::Stretch
+                    } else {
+                        HorizontalAlignment::Left
+                    })?;
+                    view.SetVerticalContentAlignment(if layout.fill_height {
+                        VerticalAlignment::Stretch
+                    } else {
+                        VerticalAlignment::Top
+                    })?;
                     // Content shorter than the viewport starts where the
                     // scrolling starts, as on every other platform. Its own
                     // alignment would otherwise center it in the viewport.

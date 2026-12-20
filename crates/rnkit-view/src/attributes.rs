@@ -62,6 +62,8 @@ pub struct Attributes {
     pub caller: Option<&'static std::panic::Location<'static>>,
     pub(crate) layers: Option<Box<crate::decoration::Layers>>,
     pub layout: Layout,
+    #[doc(hidden)]
+    pub intrinsic: bool,
     pub foreground: Option<Prop<Color>>,
     pub(crate) background: Option<Prop<Color>>,
     pub(crate) radius: Option<Prop<u16>>,
@@ -238,6 +240,14 @@ pub trait SizeExt: View + Sized {
     #[must_use]
     fn fill_height(mut self) -> Self {
         self.attributes().layout.stretch_height();
+        self
+    }
+
+    /// Keep intrinsic container sizing even at a window or page boundary.
+    /// Explicit widths, heights and fill modifiers still apply.
+    #[must_use]
+    fn intrinsic(mut self) -> Self {
+        self.attributes().intrinsic = true;
         self
     }
 

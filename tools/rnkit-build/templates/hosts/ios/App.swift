@@ -21,7 +21,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         let controller = UIViewController()
         key = rnkit_open()
         guard let root = rnkit_view(key) else { fatalError("Missing native root") }
-        root.backgroundColor = .systemBackground
+        if root.backgroundColor == nil { root.backgroundColor = .systemBackground }
         controller.view = root
         window.rootViewController = controller
         self.window = window

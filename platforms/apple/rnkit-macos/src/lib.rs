@@ -641,7 +641,13 @@ impl AppKit {
                 }
                 Control::Scroll { binding, .. } => {
                     // SAFETY: Both views belong to this main-thread renderer.
-                    unsafe { binding.attach(std::ptr::from_ref(view).cast_mut().cast()) };
+                    unsafe {
+                        binding.attach_sized(
+                            std::ptr::from_ref(view).cast_mut().cast(),
+                            layout.fill_width,
+                            layout.fill_height,
+                        )
+                    };
                 }
                 Control::Stack(stack) => {
                     stack.addArrangedSubview(view);

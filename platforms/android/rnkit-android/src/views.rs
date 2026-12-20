@@ -1200,11 +1200,28 @@ impl Inner {
             frame, horizontal, ..
         } = &self.controls[&parent].native
         {
+            use rnkit_android_sdk::android::widget::{HorizontalScrollView, ScrollView};
+            // Measure freely along the scroll axis, then grow short content
+            // to the viewport. Reuse Android's second measure pass on resize.
+            let container = frame.get(env);
+            if *horizontal {
+                if let Some(scroll) = container.as_any().cast::<HorizontalScrollView>() {
+                    scroll.set_fill_viewport(layout.fill_width);
+                }
+            } else if let Some(scroll) = container.as_any().cast::<ScrollView>() {
+                scroll.set_fill_viewport(layout.fill_height);
+            }
             let fill = ViewGroup_LayoutParams::MATCH_PARENT;
             let (w, h) = if *horizontal {
-                (w, if h == wrap { fill } else { h })
+                (
+                    if layout.fill_width { wrap } else { w },
+                    if h == wrap { fill } else { h },
+                )
             } else {
-                (if w == wrap { fill } else { w }, h)
+                (
+                    if w == wrap { fill } else { w },
+                    if layout.fill_height { wrap } else { h },
+                )
             };
             let params =
                 FrameLayout_LayoutParams::new_int_int_int(env, w, h, Gravity::TOP | Gravity::START);

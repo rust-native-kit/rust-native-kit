@@ -30,8 +30,8 @@ struct Window {
     key: Cell<u64>,
 }
 
-/// Android owns the padded viewport. Keep the window metrics in window
-/// coordinates for fold locations and let FrameLayout place its children.
+/// FrameLayout places the page edge to edge. Only the IME occludes the
+/// whole page. Controls can opt into system bars and cutout insets.
 /// An embedded host that calls open() manages its own insets instead.
 fn fit_content(root: &FrameLayout, window: &AndroidWindow) {
     let env = root.env();
@@ -46,10 +46,8 @@ fn fit_content(root: &FrameLayout, window: &AndroidWindow) {
         #[allow(deprecated)]
         window.set_decor_fits_system_windows(false);
     }
-    // Insets guide layout. An explicitly offset child or a shadow can still
-    // draw into that padding, up to the edge of the Activity window.
     crate::views::show_outside(root.upcast());
-    let mask = Insets::ime(env) | Insets::system_bars(env) | Insets::display_cutout(env);
+    let mask = Insets::ime(env);
     // Capture only a bit mask. The listener owns no Activity or view.
     let listener = ApplyInsets::from_fn(env, move |_, view, insets| {
         let visible = insets.get_insets(mask);

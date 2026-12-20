@@ -65,7 +65,7 @@ fn diary() -> impl View {
 }
 ```
 
-- Use `pages.fill()` in an overlay or `pages.fill_width().grow(1)` in a column with a bounded height. Inside the selected screen, call `.fill()` on its root view to occupy the available space. A screen without a size request keeps its natural size and stays centered. See the [resizable pages example](../../scripts/layout/README.md#fill-the-active-page-after-a-resize).
+- Use `pages.fill()` in an overlay or `pages.fill_width().grow(1)` in a column with a bounded height. Root stacks, overlays and scroll views fill the page by default. Use `.intrinsic()` to center a container at its fitting size. A single label or button keeps its natural size. See the [resizable pages example](../../scripts/layout/README.md#fill-the-active-page-after-a-resize).
 - Use `navigation_stack(home())` for a single stack, or `tabs().tab(key, screen).initial(key)` for independent stacks. Declare the tabs before calling `.handle()`. The handle is copyable. `.selected()` and `.is_selected(key)` are reactive.
 - Page changes animate by default. Use `.animated(false)` on `navigation_stack`, `tabs` or `tab_scaffold` to turn every transition off. A change also skips its motion when the system asks for reduced motion.
 - The iOS tab scaffold uses UIKit navigation controllers. Embedded iOS stacks use a Core Animation transition scoped to their own bounds. Android uses native slide and fade transitions inside the current Activity. First mount, restoring history and reconnecting a host do not replay transitions. The host's reduced-motion setting takes precedence.

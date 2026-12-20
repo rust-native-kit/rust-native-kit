@@ -39,9 +39,14 @@ private final class Viewport: NSScrollView {
                 name: NSView.boundsDidChangeNotification, object: contentView)
         }
     }
-    func attach(_ child: NSView) {
+    func attach(_ child: NSView, fill: Bool) {
         guard let doc = documentView else { return }
         doc.addSubview(child)
+        if fill {
+            let axis = horizontal ? child.widthAnchor : child.heightAnchor
+            let viewport = horizontal ? contentView.widthAnchor : contentView.heightAnchor
+            axis.constraint(greaterThanOrEqualTo: viewport).isActive = true
+        }
         NSLayoutConstraint.activate([
             child.topAnchor.constraint(equalTo: doc.topAnchor),
             child.bottomAnchor.constraint(equalTo: doc.bottomAnchor),
@@ -93,10 +98,15 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
         // A slider keeps its drag.
         (view is UIControl && !(view is UISlider)) || super.touchesShouldCancel(in: view)
     }
-    func attach(_ child: UIView) {
+    func attach(_ child: UIView, fill: Bool) {
         addSubview(child)
         let doc = contentLayoutGuide
         let frame = frameLayoutGuide
+        if fill {
+            let axis = horizontal ? child.widthAnchor : child.heightAnchor
+            let viewport = horizontal ? frame.widthAnchor : frame.heightAnchor
+            axis.constraint(greaterThanOrEqualTo: viewport).isActive = true
+        }
         let cross = horizontal ? child.heightAnchor : child.widthAnchor
         NSLayoutConstraint.activate([
             child.topAnchor.constraint(equalTo: doc.topAnchor),
@@ -163,9 +173,9 @@ public func makeViewport(_ horizontal: Bool, _ indicators: Bool, _ bounce: Bool,
 }
 
 @_cdecl("rnkit_scroll_attach")
-public func attachViewport(_ raw: UnsafeMutableRawPointer, _ child: UnsafeMutableRawPointer) {
+public func attachViewport(_ raw: UnsafeMutableRawPointer, _ child: UnsafeMutableRawPointer, _ fillWidth: Bool, _ fillHeight: Bool) {
     let view = Unmanaged<Viewport>.fromOpaque(raw).takeUnretainedValue()
-    view.attach(Unmanaged<ScrollChild>.fromOpaque(child).takeUnretainedValue())
+    view.attach(Unmanaged<ScrollChild>.fromOpaque(child).takeUnretainedValue(), fill: view.horizontal ? fillWidth : fillHeight)
 }
 
 @_cdecl("rnkit_scroll_refreshing")

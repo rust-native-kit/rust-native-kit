@@ -15,7 +15,12 @@ unsafe extern "C" {
         token: u64,
         report: Option<Report>,
     ) -> *mut c_void;
-    fn rnkit_scroll_attach(view: *mut c_void, child: *mut c_void);
+    fn rnkit_scroll_attach(
+        view: *mut c_void,
+        child: *mut c_void,
+        fill_width: bool,
+        fill_height: bool,
+    );
     fn rnkit_scroll_to(view: *mut c_void, target: i64);
     fn rnkit_scroll_refreshing(view: *mut c_void, on: bool);
 }
@@ -57,8 +62,14 @@ impl Binding {
     /// # Safety
     /// Supply a live native view from the same toolkit on its UI thread.
     pub unsafe fn attach(&self, child: *mut c_void) {
+        // SAFETY: Same attachment requirements, no minimum viewport.
+        unsafe { self.attach_sized(child, false, false) }
+    }
+    /// # Safety
+    /// Supply a live native view from the same toolkit on its UI thread.
+    pub unsafe fn attach_sized(&self, child: *mut c_void, fill_width: bool, fill_height: bool) {
         // SAFETY: Both objects are live and the parent retains the child.
-        unsafe { rnkit_scroll_attach(self.view, child) }
+        unsafe { rnkit_scroll_attach(self.view, child, fill_width, fill_height) }
     }
     pub fn jump(&self, target: i64) {
         // SAFETY: Creation requires the view to outlive the binding.

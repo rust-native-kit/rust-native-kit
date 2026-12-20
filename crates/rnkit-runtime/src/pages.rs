@@ -454,7 +454,7 @@ impl<R: Renderer> Runtime<R> {
         self.pages_mut().opening = Some((id, location));
         let mounted = catch_unwind(AssertUnwindSafe(|| {
             self.attach(
-                node,
+                super::viewport(node),
                 super::Owner::Scope(owner),
                 Some(deck),
                 None,

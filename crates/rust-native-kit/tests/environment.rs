@@ -464,3 +464,106 @@ fn a_locale_takes_the_names_that_systems_give() {
     }
     assert_eq!(Locale::default().to_string(), "en");
 }
+
+#[component]
+fn safe_controls() -> impl View {
+    col! { button("Save"), row! {text("Nested")} }
+        .padding_edges(12, 8, 12, 16)
+        .safe_area()
+}
+
+#[screen]
+fn edge_to_edge() -> impl View {
+    keyed(|| 0, |_| safe_controls())
+}
+
+#[test]
+fn rotating_a_page_updates_only_its_safe_padding() {
+    let mock = Mock::default();
+    let mut ui = ui();
+    let mut initial = metrics(402., false);
+    initial.safe_area.top = 61.5;
+    initial.safe_area.bottom = 34.;
+    ui.mount_in(edge_to_edge(), Some(mock.source(initial)));
+    let controls = ui.renderer().controls();
+    assert_eq!(controls[0].kind, rust_native::Kind::Overlay);
+    for c in &controls[..2] {
+        assert!(c.layout.fill_width && c.layout.fill_height);
+    }
+    for c in &controls[2..] {
+        assert!(!c.layout.fill_width && !c.layout.fill_height);
+    }
+    let ids = |ui: &Runtime<TestRenderer>| {
+        ui.renderer()
+            .controls()
+            .iter()
+            .map(|c| c.id)
+            .collect::<Vec<_>>()
+    };
+    let padding = |ui: &Runtime<TestRenderer>| {
+        ui.renderer().controls()[1]
+            .hooks
+            .iter()
+            .find_map(|h| h.get::<rnkit_renderer::ContentLayout>())
+            .unwrap()
+            .padding
+    };
+    let before = ids(&ui);
+    assert_eq!(
+        padding(&ui),
+        rust_native::Insets {
+            start: 12,
+            top: 62,
+            end: 12,
+            bottom: 34
+        }
+    );
+    let mut landscape = metrics(874., false);
+    landscape.size.height = 402.;
+    landscape.safe_area.left = 60.;
+    landscape.safe_area.right = 18.;
+    landscape.right_to_left = true;
+    ui.take_stats();
+    mock.send(0, landscape);
+    ui.flush();
+    assert_eq!(
+        padding(&ui),
+        rust_native::Insets {
+            start: 18,
+            top: 8,
+            end: 60,
+            bottom: 16
+        }
+    );
+    assert_eq!(ids(&ui), before);
+    assert_eq!(ui.take_stats().created, 0);
+    let mut resized = metrics(912., false);
+    resized.safe_area = landscape.safe_area;
+    resized.right_to_left = true;
+    mock.send(0, resized);
+    ui.flush();
+    assert_eq!(ui.take_stats(), Stats::default());
+}
+
+#[test]
+fn root_sizing_keeps_explicit_axes_and_nested_scroll_bounds() {
+    let mut ui = ui();
+    ui.mount(col! {scroll_view(text("inner"))}.height(96));
+    let nodes = ui.renderer().controls();
+    let root = nodes[0].layout;
+    assert!(root.fill_width && root.fixed_height && !root.fill_height);
+    assert_eq!(root.min_height, 96);
+    let nested = nodes[1].layout;
+    assert_eq!((nested.min_width, nested.min_height), (300, 192));
+    ui.mount(stack! {button("Fit")}.intrinsic());
+    let root = ui.renderer().controls()[0].layout;
+    assert!(!root.fill_width && !root.fill_height);
+    ui.mount(scroll_view(text("root")).min_height(130));
+    let root = ui.renderer().controls()[0].layout;
+    assert!(root.fill_width && root.fill_height);
+    assert_eq!((root.min_width, root.min_height), (1, 130));
+    ui.mount(scroll_view(text("bounded")).viewport(260, 120));
+    let root = ui.renderer().controls()[0].layout;
+    assert!(!root.fill_width && !root.fill_height);
+    assert_eq!((root.min_width, root.min_height), (260, 120));
+}

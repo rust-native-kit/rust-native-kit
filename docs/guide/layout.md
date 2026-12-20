@@ -6,7 +6,33 @@ The first two rows use the system button appearance. The third sets a solid fill
 
 Use `.gap()` for sibling spacing, `.padding()` for uniform internal spacing on a stack and `.min_width()` or `.min_height()` for lower bounds. Lengths are whole logical units (pt, dp, DIP or CSS px). Text measurement and final placement stay with each host. Unspecified sizes use the host's intrinsic sizing and mobile buttons keep minimum touch targets. Stacks center children across the secondary axis by default. Use weighted children for extra main-axis space.
 
-Use `.fill()`, `.fill_width()` and `.fill_height()` to stretch within a bounded parent. A screen can use `stack! { content }.fill()` for the available window area. A layer fills the space inside the parent's padding and its own insets. In a column use `.fill_width()` and in a row use `.fill_height()`. Use `.grow(1)` to share the main axis with siblings. A later explicit width, height or minimum resets filling on that axis. A previously specified minimum is retained when adding fill. See [fill and fixed bounds](../../scripts/layout/README.md#fill-and-fixed-bounds).
+## Window and page bounds
+
+The host gives a root row, column, overlay or scroll view the available window or page bounds. Fixed dimensions and an explicit scroll `.viewport(width, height)` take precedence. Use `.intrinsic()` to keep a root container at its fitting size. Nested stacks and individual controls keep their normal sizing.
+
+```rust
+#[screen]
+fn welcome() -> impl View {
+    col! {
+        text("Welcome"),
+        view().grow(1),
+        button("Continue").fill_width(),
+    }
+    .padding(16)
+    .safe_area()
+    .background(Color::WHITE)
+}
+```
+
+On an edge-to-edge host the background reaches the edges. The content above keeps at least 16 logical units on each side. A 34-point bottom inset produces 34 points of bottom padding. Apply `.safe_area()` to a row, column or overlay, or choose edges with `.safe_top()`, `.safe_bottom()` and `.safe_horizontal()`. Apply each edge once along a path through the view tree. Embedded hosts and native presentations can already reserve space. Android before API 30 retains system window fitting.
+
+During resizing the host measures and positions the same views. For a vertical scroll with a footer, use `scroll_view(col! { body, view().grow(1), footer }.fill())`. The column fills a short viewport and scrolls when the content needs more space. Use a reactive property for spacing, and reserve `keyed` for a change of structure. Keying a form by the window dimensions discards its native fields on every resize.
+
+For projects generated before 0.1.7, merge the [Android activity configuration](../../tools/rnkit-build/templates/hosts/android/src/main/AndroidManifest.xml) to keep the activity alive during rotation. Keep the [iOS root background](../../tools/rnkit-build/templates/hosts/ios/App.swift) when it is already set. A custom [web host](../../tools/rnkit-build/templates/hosts/web/index.html) needs a bounded root and `viewport-fit=cover` for full-bleed content.
+
+## Children
+
+Use `.fill()`, `.fill_width()` and `.fill_height()` to stretch within a bounded parent. A layer fills the space inside the parent's padding and its own insets. In a column use `.fill_width()` and in a row use `.fill_height()`. Use `.grow(1)` to share the main axis with siblings. A later explicit width, height or minimum resets filling on that axis. A previously specified minimum is retained when adding fill. See [fill and fixed bounds](../../scripts/layout/README.md#fill-and-fixed-bounds).
 
 The [color selector](../../examples/counter/src/swatches.rs) uses `.align(Align::End)` on a row for bottom alignment. On a column, start and end follow the reading direction. `.padding_x(8)`, `.padding_y(12)` and `.padding_edges(start, top, end, bottom)` work on stacks and overlays. The last assignment to each edge wins. Padding is measured inside the border.
 

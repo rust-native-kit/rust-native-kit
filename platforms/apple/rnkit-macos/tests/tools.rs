@@ -35,9 +35,11 @@ fn main() {
             .iter()
             .find(|frame| frame[2] == 160. && frame[3] == 44.)
             .unwrap_or_else(|| panic!("no button in {frames:?}"));
-        // The column is in the middle, and the button is below the title.
+        // The page fills the client area. Only its children are centered
+        // horizontally, with the button below the title and the top padding.
+        assert!(frames.contains(&[0., 0., 400., 280.]), "{frames:?}");
         assert_eq!(save[0], 120.);
-        assert!(save[1] > 130. && save[1] < 170., "{save:?}");
+        assert!(save[1] > 40. && save[1] < 80., "{save:?}");
 
         let picture = std::rc::Rc::new(std::cell::RefCell::new(None));
         let taken = picture.clone();
@@ -48,6 +50,13 @@ fn main() {
         if let Some(path) = std::env::var_os("RNKIT_PICTURE") {
             std::fs::write(path, &image.bytes).unwrap();
         }
+        host.mount(col! { button("Fit").width(160).height(44) }.intrinsic());
+        let centered = screen::find(window).unwrap();
+        assert!(
+            (1..30)
+                .filter_map(|id| centered.frame(id))
+                .any(|frame| frame == [120., 118., 160., 44.])
+        );
         (window, seen)
     };
     // Hold both OS objects past their unmount. Releasing a surface must not

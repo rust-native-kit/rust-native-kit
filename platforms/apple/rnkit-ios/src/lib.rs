@@ -816,7 +816,13 @@ impl Renderer for UIKit {
                 }
                 Control::Scroll { binding, .. } => {
                     // SAFETY: Both views belong to this main-thread renderer.
-                    unsafe { binding.attach(std::ptr::from_ref(view).cast_mut().cast()) };
+                    unsafe {
+                        binding.attach_sized(
+                            std::ptr::from_ref(view).cast_mut().cast(),
+                            layout.fill_width,
+                            layout.fill_height,
+                        )
+                    };
                 }
                 Control::Stack(stack) => {
                     stack.addArrangedSubview(view);
@@ -881,31 +887,36 @@ impl Renderer for UIKit {
             self.top = Some(id);
             self.covers = layout.fill_width && layout.fill_height && self.row.is_none();
             self.root.addSubview(view);
-            let guide = self.root.safeAreaLayoutGuide();
+            // UIKit resizes the same view during rotation. Keep the full window
+            // as the coordinate space, including the status and home bars.
             if layout.fill_width {
                 view.widthAnchor()
-                    .constraintEqualToAnchor(&guide.widthAnchor())
+                    .constraintEqualToAnchor(&self.root.widthAnchor())
                     .setActive(true);
             }
             view.centerXAnchor()
-                .constraintEqualToAnchor(&guide.centerXAnchor())
+                .constraintEqualToAnchor(&self.root.centerXAnchor())
                 .setActive(true);
-            // UIKit animates the docked keyboard guide with the IME.
-            // Center in the visible region without a Rust layout pass.
-            let vertical = if objc2::available!(ios = 15.0) {
-                let area = objc2_ui_kit::UILayoutGuide::new(self.root.mtm());
-                self.root.addLayoutGuide(&area);
-                area.topAnchor()
-                    .constraintEqualToAnchor(&guide.topAnchor())
-                    .setActive(true);
-                area.bottomAnchor()
-                    .constraintEqualToAnchor(&self.root.keyboardLayoutGuide().topAnchor())
-                    .setActive(true);
-                self.visible = Some(area.clone());
-                area
+            let vertical = objc2_ui_kit::UILayoutGuide::new(self.root.mtm());
+            self.root.addLayoutGuide(&vertical);
+            vertical
+                .topAnchor()
+                .constraintEqualToAnchor(&self.root.topAnchor())
+                .setActive(true);
+            // Before iOS 17 a hidden keyboard guide includes the bottom
+            // safe area. Keep the root full size on those systems too.
+            let bottom = if objc2::available!(ios = 17.0) {
+                let keyboard = self.root.keyboardLayoutGuide();
+                keyboard.setUsesBottomSafeArea(false);
+                keyboard.topAnchor()
             } else {
-                guide
+                self.root.bottomAnchor()
             };
+            vertical
+                .bottomAnchor()
+                .constraintEqualToAnchor(&bottom)
+                .setActive(true);
+            self.visible = Some(vertical.clone());
             if layout.fill_height {
                 view.heightAnchor()
                     .constraintEqualToAnchor(&vertical.heightAnchor())

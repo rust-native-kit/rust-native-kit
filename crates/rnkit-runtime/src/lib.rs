@@ -75,6 +75,30 @@ enum Owner {
     Region(ScopeId, BindingId),
 }
 
+// Only page containers fill by default. Follow deferred components without
+// evaluating their builders before the owning state and lifetime scope exists.
+fn viewport(mut node: Node) -> Node {
+    if let Node::Scope { kind, name, build } = node {
+        return Node::Scope {
+            kind,
+            name,
+            build: Box::new(move |dismiss| viewport(build(dismiss))),
+        };
+    }
+    if let Node::Stack { attributes, .. }
+    | Node::Overlay { attributes, .. }
+    | Node::Scroll { attributes, .. } = &mut node
+    {
+        if attributes.intrinsic {
+            return node;
+        }
+        let layout = &mut attributes.layout;
+        layout.fill_width |= !layout.fixed_width;
+        layout.fill_height |= !layout.fixed_height;
+    }
+    node
+}
+
 struct Instance {
     info: ScopeInfo,
     // Dispose hooks may still read this instance's state.
@@ -298,7 +322,6 @@ impl<R: Renderer> Runtime<R> {
         self.unmount();
         self.routes.router.set_window_parent(view.parent_updater());
         let models = view.model_scope();
-        #[cfg(feature = "embedded")]
         let top_level = models.is_none();
         #[cfg(all(feature = "live", debug_assertions))]
         rnkit_inspect::opened(self.window(), models.is_some());
@@ -333,6 +356,8 @@ impl<R: Renderer> Runtime<R> {
                 build: Box::new(|_| other),
             },
         };
+        // A list row shares the parent's models and has its own intrinsic size.
+        let node = if top_level { viewport(node) } else { node };
         #[cfg(feature = "embedded")]
         if top_level && self.preview.is_none() {
             let clock = self.renderer.animation_clock();
@@ -526,6 +551,33 @@ impl<R: Renderer> Runtime<R> {
             Node::Scope { .. } => unreachable!(),
         };
         let mut layout = attributes.layout;
+        // Choose fallback bounds after page and component modifiers. A
+        // scroll view with a stretched axis needs no default minimum there.
+        if matches!(kind, Kind::Scroll(_)) {
+            if layout.min_width == 0 {
+                layout.min_width = if layout.fill_width || layout.fixed_width {
+                    1
+                } else {
+                    300
+                };
+            }
+            if layout.min_height == 0 {
+                layout.min_height = if layout.fill_height || layout.fixed_height {
+                    1
+                } else {
+                    192
+                };
+            }
+        }
+        // A filled region has a single active layer. Using the native overlay
+        // keeps that child attached to all edges without a fitting stack.
+        let slot = (layout.fill_height || layout.grow > 0)
+            && layout.fill_width
+            && attributes
+                .native
+                .iter()
+                .any(|h| matches!(h, NativeHook::Region(_)));
+        let kind = if slot { Kind::Overlay } else { kind };
         if let Some((alignment, insets, _)) = &placement {
             layout.placement = Some(*alignment);
             layout.insets = *insets;
@@ -626,7 +678,7 @@ impl<R: Renderer> Runtime<R> {
                     .map(|i| attributes.native.remove(i));
                 self.attributes(owner, id, attributes);
                 if let Some(NativeHook::Region(selector)) = selector {
-                    self.mount_region(owner, id, selector, in_action, appeared);
+                    self.mount_region(owner, id, selector, in_action, slot, appeared);
                 }
                 for child in children {
                     self.attach(

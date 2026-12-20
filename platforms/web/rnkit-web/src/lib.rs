@@ -961,6 +961,7 @@ impl Renderer for Dom {
             // A grid cell stretches inside its margins, including asymmetric
             // overlay insets. Linear containers use their content box.
             let grid = parent.is_none() || layout.placement.is_some();
+            let scroll = parent.and_then(|id| self.controls[&id].scroll_axis);
             for (fill, size, align, min) in [
                 (
                     layout.fill_width,
@@ -976,6 +977,15 @@ impl Renderer for Dom {
                 ),
             ] {
                 if fill {
+                    if scroll
+                        .is_some_and(|axis| (axis == Axis::Horizontal) == (size == "inline-size"))
+                    {
+                        // The single child fills a short viewport and retains its
+                        // intrinsic size when the document needs to scroll.
+                        css.set_property("flex", "1 0 auto")
+                            .expect("fill scroll viewport");
+                        continue;
+                    }
                     if min == 0 {
                         css.set_property(&format!("min-{size}"), "0")
                             .expect("allow stretch");

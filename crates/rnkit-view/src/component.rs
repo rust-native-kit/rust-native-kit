@@ -28,6 +28,7 @@ impl Overrides {
             inner.layout.fixed_height = layout.fixed_height;
             inner.layout.min_height = layout.min_height;
         }
+        inner.intrinsic |= self.properties.intrinsic;
         inner.native.extend(self.properties.native);
     }
 }

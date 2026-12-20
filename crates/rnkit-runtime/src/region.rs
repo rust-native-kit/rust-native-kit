@@ -7,6 +7,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 pub(super) struct Region {
     owner: ScopeId,
     in_action: bool,
+    viewport: bool,
     selector: Selector,
     child: Option<ScopeId>,
 }
@@ -18,6 +19,7 @@ impl<R: Renderer> Runtime<R> {
         view: ViewId,
         selector: Selector,
         in_action: bool,
+        viewport: bool,
         appeared: &mut Vec<ScopeId>,
     ) {
         let id = self.ids.binding();
@@ -36,6 +38,7 @@ impl<R: Renderer> Runtime<R> {
                 property: Property::Region(Box::new(Region {
                     owner,
                     selector,
+                    viewport,
                     in_action,
                     child: None,
                 })),
@@ -58,7 +61,10 @@ impl<R: Renderer> Runtime<R> {
         }
         let parent = binding.view;
         let Region {
-            owner, in_action, ..
+            owner,
+            in_action,
+            viewport,
+            ..
         } = **slot;
         if let Some(old) = slot.child.take()
             && self.scopes.contains_key(&old)
@@ -76,14 +82,21 @@ impl<R: Renderer> Runtime<R> {
         let node = Node::Scope {
             name: "<region>",
             kind: Boundary::Component,
-            build: Box::new(move |_| build()),
+            build: Box::new(move |_| {
+                let child = build();
+                if viewport {
+                    super::viewport(child)
+                } else {
+                    child
+                }
+            }),
         };
         let result = catch_unwind(AssertUnwindSafe(|| {
             self.attach(
                 node,
                 super::Owner::Region(owner, id),
                 Some(parent),
-                None,
+                viewport.then(|| (rnkit_view::Alignment::Center, Default::default(), None)),
                 in_action,
                 appeared,
             )
