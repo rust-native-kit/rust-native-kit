@@ -12,6 +12,7 @@ fn compare(src: &str, tests: &[(i32, Limits)], expect_batch: bool) {
     single.rolls.clear();
     single.entries.fill(recursion::Entry::General);
     for s in &mut single.steps {
+        s.b = 0; // Disable prelinked direct calls too.
         s.run = Kind::slow.handler()
     }
     reference.0.linked.set(single).unwrap();
@@ -945,4 +946,75 @@ fn table_payloads_and_signed_loads_keep_their_width() {
             .replace("i32.xor", "i64.xor");
         compare(&s, &tests, false);
     }
+}
+
+#[test]
+fn direct_calls_cache_only_representable_guest_frames() {
+    let source = format!(
+        r#"(module
+        (import "host" "id" (func $id (param i32) (result i32)))
+        (func $small (param i32) (result i32) (local {}) local.get 0)
+        (func $wide (param i32) (result i32) (local {}) local.get 0)
+        (func (export "run") (param i32) (result i32)
+          local.get 0 call $small call $wide call $id))"#,
+        // Each frame also holds one parameter and a return slot.
+        "i32 ".repeat(253),
+        "i32 ".repeat(254)
+    );
+    let module = Module::compile(&wat::parse_str(source).unwrap()).unwrap();
+    let linked = link(&module.0);
+    assert_eq!(module.0.functions[1].registers, 255);
+    assert_eq!(module.0.functions[2].registers, 256);
+    let mut checked = vec![];
+    for (pc, op) in module.0.code.iter().enumerate() {
+        if let Op::Call(i, _) = *op {
+            let target = linked.direct(pc);
+            checked.push((i, target.is_some()));
+            if let Some((entry, layout)) = target {
+                assert_eq!(entry, module.0.functions[i as usize].entry as usize);
+                assert_eq!(
+                    (layout.params, layout.locals, layout.registers),
+                    (1, 254, 255)
+                );
+            }
+        }
+    }
+    assert_eq!(checked, [(1, true), (2, false), (0, false)]);
+}
+
+#[test]
+fn direct_calls_zero_reused_locals_and_honor_frame_and_fuel_limits() {
+    // Both calls use the same argument window. A stale local would change
+    // the second result. Nine extra locals also incur an extra fuel charge.
+    let source = r#"(module
+        (func $f (param i32 i32) (result i32) (local i32 i32 i32 i32 i32 i32 i32 i32 i32)
+          local.get 0 local.get 1 i32.add local.get 10 i32.add
+          local.get 0 local.set 10)
+        (func (export "run") (param i32) (result i32)
+          local.get 0 i32.const 5 call $f i32.const 7 call $f))"#;
+    let module = Module::compile(&wat::parse_str(source).unwrap()).unwrap();
+    let mut vm = module.instantiate(Limits::default()).unwrap();
+    for x in [41, 0, -1] {
+        assert_eq!(
+            vm.call("run", &[Value::I32(x)]),
+            Ok(Some(Value::I32(x + 12)))
+        );
+    }
+    let mut tests = vec![];
+    for fuel in 0..32 {
+        for frames in 1..=2 {
+            for registers in 10..=17 {
+                tests.push((
+                    41,
+                    Limits {
+                        fuel,
+                        frames,
+                        registers,
+                        ..Limits::default()
+                    },
+                ));
+            }
+        }
+    }
+    compare(source, &tests, false);
 }

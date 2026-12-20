@@ -50,6 +50,12 @@ fn output(vm: &mut Instance<'_>) -> Vec<u8> {
 }
 
 impl<'a> Screen<'a> {
+    /// Observe this instance from another thread without borrowing guest memory.
+    #[cfg(feature = "sampling")]
+    pub fn sampler(&self) -> crate::sampling::Sampler<'a> {
+        self.vm.sampler.clone()
+    }
+
     #[cfg(feature = "hybrid")]
     pub fn native_blocks(&self) -> u64 {
         self.vm.native_blocks()

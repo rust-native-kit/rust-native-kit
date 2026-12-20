@@ -702,9 +702,12 @@ dependencies = [
 name = "rnkit-vm-hybrid"
 version = "0.1.0"
 dependencies = [
+ "rnkit-platform",
  "rnkit-renderer",
  "rnkit-vm-bridge",
  "rnkit-vm-engine",
+ "rustc-demangle",
+ "wasmparser 0.245.1",
  "wat",
 ]
 
@@ -720,6 +723,12 @@ dependencies = [
  "rnkit-runtime",
  "rnkit-view",
 ]
+
+[[package]]
+name = "rustc-demangle"
+version = "0.1.28"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb"
 
 [[package]]
 name = "rustversion"

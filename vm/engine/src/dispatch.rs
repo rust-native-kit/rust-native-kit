@@ -685,6 +685,9 @@ pub(super) fn link(m: &Program) -> Linked {
     // so the native path only carries the resolved handler and operands.
     let mut steps = vec![fallback; m.code.len()];
     let mut kinds = vec![Kind::slow; m.code.len()];
+    let entries: Vec<_> = (0..m.functions.len())
+        .map(|i| recursion::entry(m, i as u32))
+        .collect();
     let mut narrow = false;
     let mut funcs = m.functions.iter().skip(m.imports.len()).peekable();
     for (pc, (&op, dest)) in m.code.iter().zip(&mut steps).enumerate() {
@@ -697,6 +700,27 @@ pub(super) fn link(m: &Program) -> Linked {
         use Kind::*;
         use Op::*;
         let (run, d, a, b, c, n): (Kind, Reg, Reg, Reg, Reg, u32) = match op {
+            // A direct call already owns a slow dispatch slot. Cache
+            // ordinary callee layouts in its spare operands. Verification
+            // ensures params <= locals <= registers and registers >= 1.
+            Call(index, _)
+                if index as usize >= m.imports.len()
+                    && matches!(entries[index as usize], recursion::Entry::General) =>
+            {
+                let f = m.functions[index as usize];
+                if f.registers > u8::MAX as usize {
+                    continue;
+                }
+                let params = m.signatures[f.signature as usize].params.len();
+                (
+                    slow,
+                    params as Reg,
+                    f.locals as Reg,
+                    f.registers as Reg,
+                    0,
+                    f.entry,
+                )
+            }
             Const(d, v) if v <= u32::MAX as u64 => (constant, d, 0, 0, 0, v as u32),
             Const(d, v) if v & 255 == 0 => {
                 let bytes = v.to_le_bytes();
@@ -895,9 +919,6 @@ pub(super) fn link(m: &Program) -> Linked {
             ..fallback
         };
     }
-    let entries = (0..m.functions.len())
-        .map(|i| recursion::entry(m, i as u32))
-        .collect();
     Linked {
         steps,
         batches,
@@ -907,6 +928,20 @@ pub(super) fn link(m: &Program) -> Linked {
 }
 
 impl Linked {
+    /// Valid only at an Op::Call instruction in this module.
+    #[inline(always)]
+    pub(super) fn direct(&self, pc: usize) -> Option<(usize, FrameLayout)> {
+        let s = &self.steps[pc];
+        (s.b != 0).then_some((
+            s.n as usize,
+            FrameLayout {
+                registers: s.b as usize,
+                locals: s.a as usize,
+                params: s.d as usize,
+            },
+        ))
+    }
+
     #[inline]
     pub(super) fn rolling(&self, pc: usize) -> Option<&rolling::Rolling> {
         self.rolls

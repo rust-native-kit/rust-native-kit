@@ -19,6 +19,8 @@ default = []
 compiler = ["dep:wasmparser"]
 # Opt-in VM lab only. No generated code is shipped by the SDK.
 hybrid = []
+# Diagnostic builds only. Keep instrumentation out of timed runs.
+sampling = []
 
 [dependencies]
 serde = {version="1",features=["derive"]}

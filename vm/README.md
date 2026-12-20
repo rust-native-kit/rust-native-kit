@@ -204,6 +204,29 @@ module. Timings exclude Cargo, guest translation and native rendering.
 Matched function counts describe eligibility. Block counts record execution.
 Short blocks can cost more than interpreting the same operations.
 
+## Sampling Reader input
+
+Run `python3 vm/check-dev.py --profile` on a Mac to sample the VM while it
+changes pages, commits alternating Unicode strings and scrolls between both
+ends of an 80-row list. Each scenario checks the expected visible text first.
+Add `--hybrid` to run the paired timings in a separate build with sampling
+disabled. Those timings also cover adding and removing the Reader button.
+
+The observer reads one atomic cursor at jittered intervals for a second per
+scenario. It reports the fraction of active samples by interpreter phase
+and by Wasm function, using the optional name section for Rust labels.
+Linked instructions count towards the start of a group. Calls include frame
+setup, inline specializations and synchronous host work. Sampling itself
+adds overhead. Use these shares to choose what to investigate and the
+separate timing run to measure an improvement.
+
+The default engine caches the entry and frame layout for ordinary direct
+calls when both sides fit the compact dispatch representation. It uses
+existing instruction slots. Loading a replacement resolves these fields
+again against its own functions. Imports, indirect calls, wide frames and
+special recursion handlers retain their usual resolution paths. Both
+paths charge the same fuel and check the same frame and register limits.
+
 ## Optional reader timings
 
 Only explicit `--runs N` or `--require-faster` requests enable timing in the Python runner. Schema 2 reports functional checks. The timing reports use schema 1 and have a separate gate.

@@ -8,7 +8,12 @@ license = "MIT OR Apache-2.0"
 [lints.rust]
 unsafe_code = "forbid"
 
+[features]
+sampling = ["rnkit-vm-engine/sampling", "dep:rustc-demangle", "dep:wasmparser"]
+
 [dependencies]
+rustc-demangle = { version = "0.1", optional = true }
+wasmparser = { version = "0.245.1", default-features = false, features = ["std"], optional = true }
 rnkit-vm-engine = { path = "../engine", features = ["hybrid"] }
 
 [build-dependencies]
@@ -18,5 +23,10 @@ wat = "=1.264.0"
 [dev-dependencies]
 rnkit-vm-engine = { path = "../engine", features = ["compiler", "hybrid"] }
 rnkit-vm-bridge = { path = "../bridge" }
+rnkit-platform = { path = "../../crates/rnkit-platform" }
 rnkit-renderer = { path = "../../crates/rnkit-renderer" }
 wat = "=1.264.0"
+
+[[example]]
+name = "profile"
+required-features = ["sampling"]

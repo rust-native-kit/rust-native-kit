@@ -28,6 +28,8 @@ pub use unary::Unary;
 mod numeric;
 mod recursion;
 mod rolling;
+#[cfg(feature = "sampling")]
+pub mod sampling;
 pub mod screen;
 mod smoothing;
 pub use execute::{Host, Instance};
@@ -210,6 +212,23 @@ struct Function {
     entry: u32,
     locals: usize,
     registers: usize,
+}
+
+#[derive(Clone, Copy)]
+struct FrameLayout {
+    registers: usize,
+    locals: usize,
+    params: usize,
+}
+
+impl Function {
+    fn layout(self, params: usize) -> FrameLayout {
+        FrameLayout {
+            registers: self.registers,
+            locals: self.locals,
+            params,
+        }
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]

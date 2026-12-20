@@ -16,7 +16,7 @@ import time
 KIT = Path(__file__).resolve().parents[1]
 
 
-def verify(work, cli, hybrid=False):
+def verify(work, cli, hybrid=False, profile=False):
     app = work / "reader app"
     subprocess.run([cli, "init", app, "--name", "reader-preview", "--example", "reader", "--targets", "macos",
                     "--kit-path", KIT], check=True)
@@ -188,6 +188,11 @@ pub fn app() -> impl View {{
                         "--release", "-p", "rnkit-vm-hybrid", "--example", "measure", "--", work],
                        cwd=KIT, env=env, check=True)
 
+    if profile:
+        subprocess.run(["cargo", "run", "--manifest-path", KIT / "vm/Cargo.toml", "--locked",
+                        "--release", "-p", "rnkit-vm-hybrid", "--features", "sampling",
+                        "--example", "profile", "--", work], cwd=KIT, check=True)
+
 
 if __name__ == "__main__":
     if sys.platform != "darwin":
@@ -196,6 +201,8 @@ if __name__ == "__main__":
     parser.add_argument("cli", type=Path, nargs="?", default=KIT / "target/debug/rnkit")
     parser.add_argument("--hybrid", action="store_true",
                         help="replay with the first generation's native functions and compare input timings")
+    parser.add_argument("--profile", action="store_true",
+                        help="sample the guest functions handling page changes, text edits and scrolling")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="rnkit-vm-check-") as directory:
-        verify(Path(directory), args.cli.resolve(), args.hybrid)
+        verify(Path(directory), args.cli.resolve(), args.hybrid, args.profile)

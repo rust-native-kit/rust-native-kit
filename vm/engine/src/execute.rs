@@ -74,6 +74,8 @@ pub struct Instance<'a> {
     frames: Vec<Frame>,
     #[cfg(feature = "hybrid")]
     native_blocks: u64,
+    #[cfg(feature = "sampling")]
+    pub(super) sampler: sampling::Sampler<'a>,
     limits: Limits,
 }
 
@@ -154,6 +156,8 @@ impl Module {
             frames: vec![],
             #[cfg(feature = "hybrid")]
             native_blocks: 0,
+            #[cfg(feature = "sampling")]
+            sampler: sampling::Sampler::new(&self.0),
             scratch: vec![],
         };
         if let Some(i) = self.0.start {
@@ -186,7 +190,7 @@ impl Instance<'_> {
         // may return its parameter (or a zero local) immediately. Preserve
         // the logical frame and fuel checks without materializing the frame.
         if let Some(Op::Return(r)) = self.module.code.get(f.entry as usize) {
-            self.check_frame(0, 0, f, 1, &mut fuel)?;
+            self.check_frame(0, 0, f.layout(1), &mut fuel)?;
             charge(&mut fuel, 1)?;
             return Ok(if *r == 0 { bits } else { 0 });
         }
@@ -271,22 +275,26 @@ impl Instance<'_> {
         &self,
         base: usize,
         depth: usize,
-        f: Function,
-        n: usize,
+        f: FrameLayout,
         fuel: &mut u64,
     ) -> Result<usize, Trap> {
         let end = base.checked_add(f.registers).ok_or(Trap::Stack)?;
         if end > self.limits.registers || depth >= self.limits.frames {
             return Err(Trap::Stack);
         }
-        charge(fuel, 1 + ((f.locals - n) / 8) as u64)?;
+        charge(fuel, 1 + ((f.locals - f.params) / 8) as u64)?;
         Ok(end)
     }
 
     #[inline(always)]
     fn enter(&mut self, base: usize, f: Function, fuel: &mut u64) -> Result<(), Trap> {
         let n = self.module.signatures[f.signature as usize].params().len();
-        let end = self.check_frame(base, self.frames.len(), f, n, fuel)?;
+        self.enter_frame(base, f.layout(n), fuel)
+    }
+
+    #[inline(always)]
+    fn enter_frame(&mut self, base: usize, f: FrameLayout, fuel: &mut u64) -> Result<(), Trap> {
+        let end = self.check_frame(base, self.frames.len(), f, fuel)?;
         // Up to WINDOW - 1 physical padding slots are inaccessible to the
         // guest. Logical register/stack limits are enforced above.
         let end = end.max(base.checked_add(dispatch::WINDOW).ok_or(Trap::Stack)?);
@@ -295,7 +303,7 @@ impl Instance<'_> {
         }
         // Most guest helpers have only a handful of locals. Avoid calling
         // memset for empty and very short slices on every nested call.
-        match &mut self.registers[base + n..base + f.locals] {
+        match &mut self.registers[base + f.params..base + f.locals] {
             [] => {}
             [a] => *a = 0,
             [a, b] => {
@@ -343,7 +351,11 @@ impl Instance<'_> {
         let mut memo = None::<recursion::Memo>;
         let mut pc = entry as usize;
         let mut base = 0;
+        #[cfg(feature = "sampling")]
+        let position = self.sampler.enter();
         loop {
+            #[cfg(feature = "sampling")]
+            position.dispatch(pc);
             if dispatch::execute(
                 &self.linked.steps,
                 &mut self.registers[base..],
@@ -359,6 +371,8 @@ impl Instance<'_> {
             ) {
                 continue;
             }
+            #[cfg(feature = "sampling")]
+            position.single(pc);
             charge(&mut fuel, 1)?;
             let op = m.code[pc];
             pc += 1;
@@ -397,6 +411,15 @@ impl Instance<'_> {
                     base = parent.base;
                 }
                 Op::Call(_, offset) | Op::Indirect(_, offset, ..) => {
+                    if let Op::Call(..) = op
+                        && let Some((entry, layout)) = self.linked.direct(pc - 1)
+                    {
+                        self.frames.push(Frame { pc, base });
+                        base += offset as usize;
+                        self.enter_frame(base, layout, &mut fuel)?;
+                        pc = entry;
+                        continue;
+                    }
                     let index = match op {
                         Op::Call(index, _) => index,
                         Op::Indirect(sig, _, selector, table) => self.tables.resolve(
@@ -424,8 +447,7 @@ impl Instance<'_> {
                                 self.check_frame(
                                     next,
                                     self.frames.len() + 1,
-                                    f,
-                                    3,
+                                    f.layout(3),
                                     &mut remaining,
                                 )?;
                                 if let Some(value) = cmp.run(
@@ -485,8 +507,7 @@ impl Instance<'_> {
                                     self.check_frame(
                                         next,
                                         self.frames.len() + 1,
-                                        f,
-                                        params as usize,
+                                        f.layout(params as usize),
                                         &mut fuel,
                                     )?;
                                     charge(&mut fuel, 2)?;

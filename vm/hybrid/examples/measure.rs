@@ -1,13 +1,10 @@
 //! Compare identical images on the same VM build. Only the attached
 //! precompiled table differs. All timings exclude compilation and rendering.
-use rnkit_renderer::commands::Command;
-use rnkit_vm_bridge::{Input, Op, decode};
-use rnkit_vm_engine::{Limits, Module, screen::Screen};
+mod reader;
+use reader::start;
+use rnkit_vm_engine::{Limits, Module};
 use rnkit_vm_hybrid::{BASELINE, READER};
 use std::{hint::black_box, path::Path, time::Instant};
-
-#[path = "../../embedded/src/clock.rs"]
-mod clock;
 
 fn stats(label: &str, mut ns: Vec<u128>, divisor: f64) {
     ns.sort_unstable();
@@ -64,14 +61,6 @@ fn math(name: &str, source: &str) {
     stats("hybrid ns/call", b, REPEATS as f64);
 }
 
-fn start(module: &Module) -> Screen<'_> {
-    let hosts = module
-        .imports()
-        .filter_map(|(from, name)| clock::resolve(from, name))
-        .collect();
-    Screen::resume_linked(module, Limits::default(), &[], |_| true, |_| {}, hosts).unwrap()
-}
-
 fn reader(folder: &Path, name: &str) {
     let wasm = std::fs::read(folder.join(format!("{name}.wasm"))).unwrap();
     let bytes = Module::compile(&wasm).unwrap().image().unwrap();
@@ -94,21 +83,7 @@ fn reader(folder: &Path, name: &str) {
     stats("bind us", bind, 1000.);
     let mut screens = [start(&plain), start(&mixed)];
     assert_eq!(screens[0].commands(), screens[1].commands());
-    let commands = decode(screens[0].commands().unwrap()).unwrap();
-    let press = |label: &str| {
-        let id = commands
-            .iter()
-            .find_map(|op| match op {
-                Op::Standard(Command::Text(id, title)) if &**title == label => Some(*id),
-                _ => None,
-            })
-            .unwrap();
-        Input::Press(id).bytes()
-    };
-    let mut events = vec![press("Next page"), press("Previous page")];
-    if name == "added" {
-        events.push(press("Previous page"));
-    }
+    let events = reader::events(&screens[0], name);
     let ids = [screens[0].attachment(), screens[1].attachment()];
     let mut times = [vec![], vec![]];
     let before = screens[1].native_blocks();
@@ -116,16 +91,13 @@ fn reader(folder: &Path, name: &str) {
         let input = &events[i % events.len()];
         for j in [i % 2, 1 - i % 2] {
             let start = Instant::now();
-            let commands = screens[j].input(&ids[j], input).unwrap();
+            let commands = screens[j].input(&ids[j], &input.bytes).unwrap();
             let elapsed = start.elapsed().as_nanos();
             if i >= 24 {
                 times[j].push(elapsed);
             }
-            if i == 0 {
-                let expected = if name == "added" { "3 / 12" } else { "2 / 12" };
-                assert!(decode(commands).unwrap().iter().any(|op| {
-                    matches!(op, Op::Standard(Command::Text(_, s)) if &**s == expected)
-                }));
+            if i < events.len() {
+                input.check(commands);
             }
         }
         assert_eq!(screens[0].commands(), screens[1].commands(), "input {i}");
@@ -155,7 +127,7 @@ fn main() {
         &source.replace("i32.const 7 i32.add", "i32.const 9 i32.add"),
     );
     if let Some(folder) = std::env::args_os().nth(1) {
-        for name in ["initial", "added", "removed"] {
+        for name in ["initial", "added", "removed", "rich", "collection"] {
             reader(Path::new(&folder), name);
         }
     }
