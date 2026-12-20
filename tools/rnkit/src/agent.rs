@@ -198,11 +198,16 @@ impl App {
             sequence: 0,
             files: HashMap::new(),
         };
-        let Report::Session { run, .. } = app.ask("session.open", Params::default())? else {
+        app.open_run()?;
+        Ok(app)
+    }
+    fn open_run(&mut self) -> Result<()> {
+        let Report::Session { run, .. } = self.ask("session.open", Params::default())? else {
             bail!("unexpected answer");
         };
-        app.run = run;
-        Ok(app)
+        self.run = run;
+        self.files.clear();
+        Ok(())
     }
     fn ask(&mut self, method: &str, mut params: Params) -> Result<Report> {
         self.sequence += 1;
@@ -246,7 +251,13 @@ impl App {
         // The app can change between two pages of an answer.
         for attempt in 0.. {
             match self.read() {
-                Err(error) if attempt < 5 && error.to_string().starts_with("STALE") => {
+                Err(error)
+                    if attempt < 5
+                        && matches!(
+                            error.to_string().as_str(),
+                            "STALE_SNAPSHOT" | "STALE_WINDOW" | "STALE_VIEW"
+                        ) =>
+                {
                     std::thread::sleep(Duration::from_millis(120));
                 }
                 other => return other,
@@ -531,8 +542,19 @@ impl App {
             ..Params::default()
         });
         self.ask(method, params)?;
-        let after = self.settle()?;
         let mut out = format!("{}{} {name}.\n", verb[..1].to_uppercase(), &verb[1..]);
+        let after = match self.settle() {
+            Err(error) if error.to_string() == "STALE_RUN" => {
+                // The input was acknowledged. It can release a pending screen
+                // replacement. Read the new run without replaying the input or
+                // comparing view IDs and trace cursors across runs.
+                self.open_run()?;
+                out.push_str("The app reloaded after the input.\n");
+                out.push_str(&self.outline(false)?);
+                return Ok(out);
+            }
+            result => result?,
+        };
         if let Some(cursor) = cursor
             && let Ok(Report::Trace { events, .. }) = self.ask(
                 "trace.since",
@@ -625,7 +647,7 @@ fn is_wrapper(part: &Part, look: &Look, visible: usize) -> bool {
     }
     match part.node.kind.as_str() {
         "page" => true,
-        "col" | "row" | "stack" => !drawn && !(spaced && visible > 1),
+        "col" | "row" | "stack" => !(drawn || spaced && visible > 1),
         _ => false,
     }
 }
