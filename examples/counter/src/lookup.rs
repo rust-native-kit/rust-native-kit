@@ -24,7 +24,7 @@ pub fn lookup() -> impl View {
         count.inc();
         Ok::<_, &'static str>(title)
     });
-    let title = derived(move || match book.get() {
+    let title = memo(move || match book.get() {
         AsyncState::Ready(name) => Some(name),
         _ => None,
     });

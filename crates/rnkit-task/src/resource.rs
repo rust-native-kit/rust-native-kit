@@ -2,7 +2,7 @@
 //! the UI executor. Neither requires Send. Only compute inputs cross threads.
 use super::{Task, spawn};
 use rnkit_lifecycle::{Updater, effect, updater};
-use rnkit_reactive::{State, derived, state, untracked};
+use rnkit_reactive::{State, memo, state, untracked};
 use std::{
     cell::{Cell, RefCell},
     future::Future,
@@ -247,7 +247,7 @@ where
     E: 'static,
     F: Future<Output = Result<T, E>> + 'static,
 {
-    let selected = derived(key);
+    let selected = memo(key);
     let action = action(AsyncState::Pending, load);
     let version = state(|| 0u64);
     effect(move || {

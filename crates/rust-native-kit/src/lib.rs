@@ -144,8 +144,11 @@ pub use rnkit_navigation::{
     WindowHandle, WindowLease, WindowRequest, link_path, modal, navigation, navigation_stack,
     on_open_url, open_window, route, sheet, tabs,
 };
+#[allow(deprecated)]
+#[doc(hidden)]
+pub use rnkit_reactive::{Derived, derived};
 pub use rnkit_reactive::{
-    Derived, Model, State, derived, model, model_by, scoped_model_by, state, untracked,
+    Memo, Model, State, memo, model, model_by, scoped_model_by, state, untracked,
 };
 pub use rnkit_renderer::{Kind, Renderer, ScrollSpec, ScrollTarget};
 pub use rnkit_runtime::{EventSink, Host, LiveCounts, Runtime, ScopeInfo, Stats};
@@ -450,7 +453,9 @@ pub mod prelude {
     #[cfg(feature = "canvas")]
     pub use crate::{Canvas, Drawing, canvas};
     pub use crate::{Checkbox, Picker, checkbox, date_picker, radio, select, time_picker};
-    pub use crate::{Derived, derived, effect, untracked};
+    #[allow(deprecated)]
+    #[doc(hidden)]
+    pub use crate::{Derived, derived};
     pub use crate::{
         Direction, Gesture, GestureEvent, GestureExt, GestureInput, GesturePhase, GestureSet,
         GestureSignal, IntoGesture, Recognition, Recognizer, double_tap, drag, long_press, pinch,
@@ -458,6 +463,7 @@ pub mod prelude {
     };
     pub use crate::{FontWeight, TextAlign, TextStyle};
     pub use crate::{Image, ImageFit, asset, icon, image};
+    pub use crate::{Memo, effect, memo, untracked};
     pub use crate::{NativeEvent, NativeProp, api, native_view, worker};
     pub use crate::{
         OpenWindow, PageVisit, Route, Tabs, TabsHandle, VisitKind, WindowError, WindowHandle,

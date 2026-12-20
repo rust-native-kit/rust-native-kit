@@ -66,7 +66,7 @@ impl IntoTextStyle for rnkit_reactive::State<TextStyle> {
         Prop::Dynamic(Box::new(move || self.get()))
     }
 }
-impl IntoTextStyle for rnkit_reactive::Derived<TextStyle> {
+impl IntoTextStyle for rnkit_reactive::Memo<TextStyle> {
     fn into_text_style(self) -> Prop<TextStyle> {
         Prop::Dynamic(Box::new(move || self.get()))
     }

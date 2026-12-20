@@ -94,7 +94,7 @@ impl<R: Renderer> Runtime<R> {
         w.runs += 1;
         assert!(
             w.runs <= 64,
-            "reactive cycle at {} in {} (effect {}): more than 64 runs in one update. Check state read and written by the same chain, or use derived()",
+            "reactive cycle at {} in {} (effect {}): more than 64 runs in one update. Check state read and written by the same chain, or use memo()",
             w.effect.caller,
             self.scopes[&w.owner].info.name,
             id.generation()

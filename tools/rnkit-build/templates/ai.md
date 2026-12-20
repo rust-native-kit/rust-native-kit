@@ -55,7 +55,8 @@ pub fn counter() -> impl View {
 | --- | --- |
 | Local value | `let n = state(\|\| 0);` then `n.get()`, `n.set(1)`, `n.update(\|v\| *v += 1)` |
 | Read a large value | `items.with(\|list\| list.len())` |
-| Value made from others | `let total = derived(move \|\| a.get() + b.get());` |
+| Project one value | `let length = draft.map(\|s\| s.chars().count());` |
+| Combine values | `let total = memo(move \|\| a.get() + b.get());` |
 | Run code on a change | `effect(move \|\| { let id = selected.get(); ... });` |
 | Shared by several screens | `#[model] struct Cart { items: Vec<Item> }`, then `let cart = model::<Cart>();` and `cart.items.get()` |
 | Keep it after a restart | `device::storage::save(key, text)` and `device::storage::load(key, move \|text\| ...)` |

@@ -11,7 +11,7 @@ type Input = Rc<Cell<Option<State<u32>>>>;
 fn projection(n: usize, shared: bool, change: Input) -> impl View {
     let source = state(|| 0u32);
     change.set(Some(source));
-    let parity = derived(move || source.get() & 1);
+    let parity = source.map(|n| n & 1);
     (0..n).fold(view(), |stack, _| {
         if shared {
             stack.child(text(move || parity.get().to_string()))
@@ -24,9 +24,9 @@ fn projection(n: usize, shared: bool, change: Input) -> impl View {
 fn unrelated(n: usize, change: Input) -> impl View {
     let frame = state(|| 0u32);
     change.set(Some(frame));
-    let tick = derived(move || frame.get() * 2);
+    let tick = frame.map(|n| n * 2);
     let items = (0..n).map(|_| state(|| 1u32)).collect::<Vec<_>>();
-    let total = derived(move || items.iter().map(|s| s.get()).sum::<u32>());
+    let total = memo(move || items.iter().map(|s| s.get()).sum::<u32>());
     text(move || format!("{} / {}", tick.get(), total.get()))
 }
 fn main() {

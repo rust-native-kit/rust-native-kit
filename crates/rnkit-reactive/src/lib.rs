@@ -20,8 +20,20 @@ pub mod restart {
     }
 }
 
-mod derived;
-pub use derived::{Derived, derived};
+mod memo;
+pub use memo::{Memo, memo};
+
+#[doc(hidden)]
+#[deprecated(since = "0.1.5", note = "use Memo<T> instead")]
+pub type Derived<T> = Memo<T>;
+
+#[doc(hidden)]
+#[deprecated(since = "0.1.5", note = "use memo() or .map() instead")]
+#[track_caller]
+pub fn derived<T: PartialEq + 'static>(compute: impl Fn() -> T + 'static) -> Memo<T> {
+    memo(compute)
+}
+
 mod models;
 pub use models::{Model, ModelScope, model, model_by, scoped_model_by};
 
@@ -211,6 +223,14 @@ impl Entry {
 }
 
 impl<T: 'static> State<T> {
+    /// Cache a projection of this state, borrowing the input even when it
+    /// cannot be cloned. Equal results do not wake downstream observers.
+    /// Create the projection once in a screen, component or model builder.
+    #[track_caller]
+    pub fn map<U: PartialEq + 'static>(self, project: impl Fn(&T) -> U + 'static) -> Memo<U> {
+        memo(move || self.with(&project))
+    }
+
     /// True when two handles refer to the same allocation and generation.
     pub fn same(self, other: Self) -> bool {
         self.key == other.key

@@ -7,6 +7,23 @@ release.
 
 ## Unreleased
 
+## 0.1.5 - 2026-12-20
+
+### Added
+
+- `State::map` and `Memo::map` borrow a value and cache a projection. Chain
+  them or use `memo(move || ...)` to combine inputs. All three return a
+  read-only `Memo<T>` that updates subscribers only when its result changes.
+
+### Deprecated
+
+- `derived()` and `Derived<T>` still work. Use `memo()` and `Memo<T>` in new code.
+
+### Fixed
+
+- Apple overlays read the layer background as a Core Graphics color. This
+  fixes a debug crash when the pointer hits the background of a macOS stack.
+
 ## 0.1.4 - 2026-12-20
 
 ### Added

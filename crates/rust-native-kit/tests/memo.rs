@@ -17,7 +17,7 @@ fn a_shared_projection_runs_once_per_batch_and_equal_results_stop_at_the_project
     #[screen]
     fn sample(calls: Rc<Cell<u32>>, notices: Rc<Cell<u32>>) -> impl View {
         let count = state(|| 0u32);
-        let parity = derived(move || {
+        let parity = memo(move || {
             calls.set(calls.get() + 1);
             count.get() % 2
         });
@@ -63,10 +63,10 @@ fn a_diamond_is_glitch_free_when_inputs_are_written_in_either_order() {
     fn diamond(rows: Rc<RefCell<Vec<PathValues>>>) -> impl View {
         let a = state(|| 1);
         let b = state(|| 10);
-        let left = derived(move || a.get() * 2);
-        let right = derived(move || a.get() * 3);
-        let pair = derived(move || (left.get(), right.get()));
-        let combined = derived(move || {
+        let left = memo(move || a.get() * 2);
+        let right = memo(move || a.get() * 3);
+        let pair = memo(move || (left.get(), right.get()));
+        let combined = memo(move || {
             let base = b.get();
             let (l, r) = pair.get();
             (base, l, r, left.get() + r)
@@ -106,12 +106,12 @@ fn a_diamond_is_glitch_free_when_inputs_are_written_in_either_order() {
 #[test]
 fn identical_values_still_rewire_the_inputs_and_inactive_memos_stay_lazy() {
     #[screen]
-    fn branch(calls: Rc<Cell<usize>>, saved: Rc<Cell<Option<Derived<String>>>>) -> impl View {
+    fn branch(calls: Rc<Cell<usize>>, saved: Rc<Cell<Option<Memo<String>>>>) -> impl View {
         let left = state(|| "same");
         let right = state(|| "same");
         let show = state(|| true);
         let select = state(|| true);
-        let label = derived(move || {
+        let label = memo(move || {
             calls.set(calls.get() + 1);
             let name = if select.get() {
                 left.get()
@@ -121,7 +121,7 @@ fn identical_values_still_rewire_the_inputs_and_inactive_memos_stay_lazy() {
             name.to_owned()
         });
         saved.set(Some(label));
-        let _unused = derived(move || -> usize { panic!("unobserved selector ran") });
+        let _unused = memo(move || -> usize { panic!("unobserved selector ran") });
         col! {
             button("swap").on_press(move||select.set(false)),
             button("old").on_press(move||left.set("old")),
@@ -152,16 +152,16 @@ fn identical_values_still_rewire_the_inputs_and_inactive_memos_stay_lazy() {
 }
 
 #[test]
-fn derived_fields_follow_a_leased_model_across_sibling_components() {
+fn memo_fields_follow_a_leased_model_across_sibling_components() {
     #[derive(Copy, Clone)]
     struct Plan {
         value: State<i32>,
-        total: Derived<i32>,
+        total: Memo<i32>,
     }
     impl Model for Plan {
         fn create() -> Self {
             let value = state(|| 10);
-            let total = derived(move || value.get() * 7);
+            let total = memo(move || value.get() * 7);
             Self { value, total }
         }
     }
@@ -200,9 +200,9 @@ fn derived_fields_follow_a_leased_model_across_sibling_components() {
 #[test]
 fn failed_calculation_does_not_poison_the_next_attempt_or_keep_a_subscription() {
     #[screen]
-    fn sample(saved: Rc<Cell<Option<Derived<i32>>>>, ready: Rc<Cell<bool>>) -> impl View {
+    fn sample(saved: Rc<Cell<Option<Memo<i32>>>>, ready: Rc<Cell<bool>>) -> impl View {
         let source = state(|| 3);
-        let result = derived(move || {
+        let result = memo(move || {
             assert!(ready.get(), "not yet");
             source.get() * 2
         });
@@ -231,14 +231,14 @@ fn handle_properties_track_only_their_own_reads_and_keep_native_identity() {
         let done = state(|| false);
         let color = state(|| Color::rgb(12, 40, 91));
         let gap = state(|| 8_u16);
-        let tint = derived(move || {
+        let tint = memo(move || {
             done.get()
                 .then(|| LinearGradient::new(color.get(), Color::rgb(12, 60, 180)))
         });
-        let count = derived(move || title.get().len() as u16);
-        let summary = derived(move || format!("{} characters", count.get()));
-        let editable = derived(move || !done.get());
-        let font = derived(move || TextStyle::new().font_size(12 + gap.get()));
+        let count = title.map(|s| s.len() as u16);
+        let summary = count.map(|n| format!("{n} characters"));
+        let editable = memo(move || !done.get());
+        let font = memo(move || TextStyle::new().font_size(12 + gap.get()));
         let alpha = state(|| 1.0_f32);
         col! {
             text(title).foreground(color).text_style(font),
@@ -313,4 +313,66 @@ fn handle_properties_track_only_their_own_reads_and_keep_native_identity() {
     assert_eq!(ids(&ui), initial);
     ui.unmount();
     assert_eq!(ui.live_counts(), Default::default());
+}
+
+#[test]
+fn projections_borrow_non_clone_values_and_filter_equal_results() {
+    struct Draft(String);
+    #[derive(PartialEq)]
+    struct Length(usize);
+
+    #[screen]
+    fn compose(calls: Rc<Cell<usize>>, saved: Rc<Cell<Option<Memo<String>>>>) -> impl View {
+        let input = state(|| Draft("애".into()));
+        let len = input.map(|draft| Length(draft.0.chars().count()));
+        let label = len.map(move |len| {
+            calls.set(calls.get() + 1);
+            format!("{}자", len.0)
+        });
+        saved.set(Some(label));
+        let busy = state(|| false);
+        let enabled = memo(move || !busy.get() && len.with(|len| len.0 > 0));
+        col! {
+            text(label), text(label),
+            button("replace").on_press(move || input.set(Draft("랑".into()))),
+            button("append").on_press(move || input.update(|s| s.0.push('이'))),
+            button("lock").on_press(move || busy.set(true)),
+            button("send").enabled(enabled).test_id("send"),
+        }
+    }
+    let calls = Rc::new(Cell::new(0));
+    let saved = Rc::new(Cell::new(None));
+    let mut ui = Ui::new(TestRenderer::default());
+    ui.mount(compose(calls.clone(), saved.clone()));
+    assert_eq!(ui.renderer().labels(), ["1자", "1자"]);
+    tap(&mut ui, "replace");
+    assert_eq!(calls.get(), 1);
+    tap(&mut ui, "append");
+    assert_eq!(ui.renderer().labels(), ["2자", "2자"]);
+    assert_eq!(calls.get(), 2);
+    assert!(ui.renderer().with_test_id("send").next().unwrap().enabled);
+    tap(&mut ui, "lock");
+    assert!(!ui.renderer().with_test_id("send").next().unwrap().enabled);
+    assert_eq!(calls.get(), 2);
+    ui.unmount();
+    assert!(saved.get().unwrap().try_with(String::len).is_none());
+    assert_eq!(ui.live_counts(), Default::default());
+}
+
+#[test]
+#[allow(deprecated)]
+fn old_prelude_names_interoperate_with_memos() {
+    #[screen]
+    fn sample() -> impl View {
+        let input = state(|| 1u32);
+        let old: Derived<u32> = derived(move || input.get() + 1);
+        let new: Memo<u32> = old;
+        let label: rust_native::Derived<String> = new.map(u32::to_string);
+        col! { text(label), button("+").on_press(move || input.inc()) }
+    }
+    let mut ui = Ui::new(TestRenderer::default());
+    ui.mount(sample());
+    assert_eq!(ui.renderer().labels(), ["2"]);
+    tap(&mut ui, "+");
+    assert_eq!(ui.renderer().labels(), ["3"]);
 }

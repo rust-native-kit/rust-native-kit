@@ -6,7 +6,7 @@ copyable, thread-local and non-owning. `.get()` clones the value. Use
 `.set_if_changed(v)` to suppress equal writes and `.update(|v| ...)` to edit in
 place. End all borrows before writing. A late reply can use `.try_set(v)`.
 
-Pass a state or derived handle directly when it already contains the
+Pass a state or memo handle directly when it already contains the
 value a property needs. Examples include `text(title)`, `.enabled(can_save)`,
 `.gap(spacing)`, `.foreground(accent)`, `.gradient(fill)`, `.text_style(font)`,
 `.opacity(alpha)` and `progress("Pages").value(count)`. The renderer tracks
@@ -31,19 +31,30 @@ struct Draft {
 #[screen]
 fn compose(room: u64) -> impl View {
     let draft = scoped_model_by::<Draft>(room);
-    let length = derived(move || draft.message.with(|s| s.trim().chars().count()));
+    let length = draft.message.map(|s| s.trim().chars().count());
+    let label = length.map(|n| format!("{n} characters"));
+    let locked = state(|| false);
+    let can_clear = memo(move || !locked.get() && length.get() > 0);
     col! {
         text_field().value(draft.message),
-        text(move || format!("{} characters", length.get())),
-        button("Clear").enabled(move || length.get() > 0)
+        text(label),
+        switch("Lock").value(locked),
+        button("Clear").enabled(can_clear)
             .on_press(move || draft.message.set(String::new())),
     }
 }
 let _ = compose(7);
 ```
 
-A single cheap expression can live in the property closure. Use
-`derived(move || ...)` for a shared, read-only calculation. A read before
+A single cheap expression can live in the property closure. To cache a
+read-only calculation, use `state.map(|value| ...)` for one input and
+`memo(move || ...)` to combine inputs. Both return a `Memo<T>` and track
+the values read during each calculation. You can chain `.map()` on a memo.
+The closure receives a reference, so even large inputs need no clone.
+The result must be owned and implement `PartialEq`.
+
+Create each memo once in a screen, component or model builder. It runs on
+first use and shares the result until an input changes. A read before
 the end of an input handler sees the latest values. An unchanged result
 can change its own subscriptions without waking its consumers.
 
@@ -70,7 +81,7 @@ let _ = room_view();
 
 A cycle that runs an effect more than 64 times in one update fails with its
 declaration site. Avoid writing back to a dependency in an effect. Use
-`derived` for computed values. Asynchronous boundaries start another update.
+`memo` for computed values. Asynchronous boundaries start another update.
 
 ### Keyed reads and explicit actions
 
@@ -120,10 +131,10 @@ let _ = search();
 - The UI executor constructs and polls the loader. Keep synchronous work short
   and offload heavy computation with `compute`.
 
-A derived handle, like a state handle, stays on its UI thread.
+A memo handle, like a state handle, stays on its UI thread.
 
 ```compile_fail,E0277
-use rust_native::Derived;
+use rust_native::Memo;
 fn sendable<T: Send>() {}
-sendable::<Derived<String>>();
+sendable::<Memo<String>>();
 ```

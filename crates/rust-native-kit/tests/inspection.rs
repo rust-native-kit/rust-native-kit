@@ -298,12 +298,12 @@ fn a_component_explains_derived_edges_cleanup_and_the_real_native_write_count() 
     #[derive(Clone, Copy)]
     struct ReportModel {
         value: State<i32>,
-        doubled: Derived<i32>,
+        doubled: Memo<i32>,
     }
     impl Model for ReportModel {
         fn create() -> Self {
             let value = state(|| 0);
-            let doubled = derived(move || value.get() * 2);
+            let doubled = memo(move || value.get() * 2);
             Self { value, doubled }
         }
     }

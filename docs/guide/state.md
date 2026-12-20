@@ -1,6 +1,6 @@
 # State
 
-State, derived values, effects and shared models. A change updates only the properties that read it.
+State, memos, effects and shared models. A change updates only the properties that read it.
 
 <!--@include: ../../crates/rust-native-kit/src/state.md-->
 
@@ -8,7 +8,7 @@ State, derived values, effects and shared models. A change updates only the prop
 
 Bind the value a property needs with `text(title)` or
 `button("Save").enabled(can_save)` when it already lives in state or a
-derived value. The [note example](../../scripts/fields/README.md) also exercises
+memo. The [note example](../../scripts/fields/README.md) also exercises
 native text editing through a shared Rust test.
 
 Read the [state and async guide](../../crates/rust-native-kit/src/state.md) for
@@ -19,7 +19,7 @@ The [seasonal bookshelf](../../examples/counter/src/lookup.rs) uses
 Open `#lookup` on the Web or use `--lookup` in the macOS example.
 The catalog and its deliberate response delays run locally.
 
-Use `cargo run --release -p rust-native-kit --example derived_cost` to compare
+Use `cargo run --release -p rust-native-kit --example memo_cost` to compare
 subscriptions and unrelated changes with 1, 256 and 4,096 items. This measures
 Rust with a test renderer. The timing excludes system layout and display.
 

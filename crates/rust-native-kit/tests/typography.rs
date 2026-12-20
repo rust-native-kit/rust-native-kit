@@ -98,7 +98,7 @@ fn only_dynamic_labels_subscribe() {
 #[screen]
 fn alignment() -> impl View {
     let edge = state(|| Align::Start);
-    let style = derived(move || TextStyle::new().vertical_align(edge.get()));
+    let style = memo(move || TextStyle::new().vertical_align(edge.get()));
     col! {
         text("one").text_style(style).dimensions(80, 50),
         text("two").text_style(style).lines(2).ellipsis().dimensions(80, 64),

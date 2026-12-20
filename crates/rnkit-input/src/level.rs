@@ -207,7 +207,7 @@ impl IntoLevel for State<u16> {
         Prop::Dynamic(Box::new(move || self.get()))
     }
 }
-impl IntoLevel for rnkit_reactive::Derived<u16> {
+impl IntoLevel for rnkit_reactive::Memo<u16> {
     fn into_level(self) -> Prop<u16> {
         Prop::Dynamic(Box::new(move || self.get()))
     }

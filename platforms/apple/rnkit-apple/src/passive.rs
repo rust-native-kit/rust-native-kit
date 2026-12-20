@@ -3,7 +3,8 @@
 use objc2::{define_class, msg_send, rc::Retained, runtime::AnyObject, sel};
 #[cfg(target_os = "macos")]
 use objc2_app_kit::NSView as View;
-use objc2_foundation::{MainThreadMarker, NSArray, NSPoint};
+use objc2_foundation::{MainThreadMarker, NSArray, NSObjectProtocol, NSPoint};
+use objc2_quartz_core::CALayer;
 #[cfg(target_os = "ios")]
 use objc2_ui_kit::UIView as View;
 
@@ -49,18 +50,16 @@ impl Passive {
             if gestures.is_some_and(|all| all.count() > 0) {
                 return false;
             }
-            let layer: Option<Retained<AnyObject>> = msg_send![me, layer];
+            let layer: Option<Retained<CALayer>> = msg_send![me, layer];
             let Some(layer) = layer else { return true };
-            let fill: *const AnyObject = msg_send![&*layer, backgroundColor];
-            let edge: f64 = msg_send![&*layer, borderWidth];
-            if !fill.is_null() || edge > 0. {
+            if layer.backgroundColor().is_some() || layer.borderWidth() > 0. {
                 return false;
             }
             // A gradient is the first layer, below the children.
-            let inside: Option<Retained<NSArray<AnyObject>>> = msg_send![&*layer, sublayers];
-            let gradient = inside
+            let gradient = layer
+                .sublayers()
                 .and_then(|all| all.firstObject())
-                .is_some_and(|first| msg_send![&*first, respondsToSelector: sel!(startPoint)]);
+                .is_some_and(|first| first.respondsToSelector(sel!(startPoint)));
             !gradient
         }
     }

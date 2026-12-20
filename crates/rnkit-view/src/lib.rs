@@ -179,7 +179,7 @@ macro_rules! bind_value {
                 Prop::Dynamic(Box::new(move || self.get().into()))
             }
         }
-        impl<T: Clone + Into<$output> + 'static> $conversion for rnkit_reactive::Derived<T> {
+        impl<T: Clone + Into<$output> + 'static> $conversion for rnkit_reactive::Memo<T> {
             fn $method(self) -> Prop<$output> {
                 Prop::Dynamic(Box::new(move || self.get().into()))
             }

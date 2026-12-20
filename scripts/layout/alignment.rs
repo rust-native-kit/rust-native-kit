@@ -3,7 +3,7 @@ use rust_native::prelude::*;
 #[screen]
 pub fn app() -> impl View {
     let edge = state(|| Align::Start);
-    let style = derived(move || TextStyle::new().vertical_align(edge.get()));
+    let style = memo(move || TextStyle::new().vertical_align(edge.get()));
     col! {
         text("Alignment").test_id("sample.default").dimensions(192, 64),
         text("Alignment").text_style(style).test_id("sample.moving").dimensions(192, 64),

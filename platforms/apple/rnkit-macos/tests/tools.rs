@@ -14,6 +14,7 @@ fn main() {
     use rnkit_view::{SizeExt, SurfaceExt, col};
 
     let host = Host::new(|events| AppKit::new("Tools", events));
+    overlay_hit_test();
     host.mount(
         col! {
             text("Title"),
@@ -76,4 +77,26 @@ fn main() {
         assert!(screen::find(window).is_none());
         println!("the tools see the window");
     }
+}
+
+#[cfg(target_os = "macos")]
+fn overlay_hit_test() {
+    use objc2_app_kit::{NSColor, NSView};
+    use objc2_foundation::{MainThreadMarker, NSPoint, NSSize};
+
+    let mtm = MainThreadMarker::new().unwrap();
+    let parent = NSView::new(mtm);
+    let overlay = rnkit_apple::overlay::Overlay::new(mtm, 0).view;
+    parent.setFrameSize(NSSize::new(80., 60.));
+    overlay.setFrame(parent.bounds());
+    parent.addSubview(&overlay);
+    overlay.setWantsLayer(true);
+    let layer = overlay.layer().unwrap();
+    let point = NSPoint::new(20., 20.);
+    // Blank areas pass through until the overlay itself paints them.
+    assert!(overlay.hitTest(point).is_none());
+    layer.setBackgroundColor(Some(&NSColor::blueColor().CGColor()));
+    assert_eq!(overlay.hitTest(point).as_deref(), Some(&*overlay));
+    layer.setBackgroundColor(None);
+    assert!(overlay.hitTest(point).is_none());
 }

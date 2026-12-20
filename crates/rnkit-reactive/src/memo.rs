@@ -41,7 +41,7 @@ impl Pending {
                 break;
             };
             let Some(entry) = lookup(key) else { continue };
-            let memo = selector(&entry).expect("derived slot");
+            let memo = selector(&entry).expect("memo slot");
             memo.dequeued();
             if !entry.subscribers.borrow().is_empty() {
                 memo.ensure(&entry);
@@ -66,7 +66,7 @@ fn selector(entry: &Entry) -> Option<&dyn Selector> {
         .map(Rc::as_ref)
 }
 
-struct Memo<T> {
+struct MemoNode<T> {
     key: Key,
     queue: Rc<Pending>,
     compute: Box<dyn Fn() -> T>,
@@ -79,7 +79,7 @@ struct Memo<T> {
     checked: Cell<u64>,
 }
 
-impl<T> Memo<T> {
+impl<T> MemoNode<T> {
     fn invalidate(&self, _id: BindingId) {
         if !self.dirty.replace(true) {
             self.queue.stamp.set(self.queue.stamp.get().wrapping_add(1));
@@ -93,7 +93,7 @@ impl<T> Memo<T> {
     }
 }
 
-impl<T: PartialEq + 'static> Selector for Memo<T> {
+impl<T: PartialEq + 'static> Selector for MemoNode<T> {
     fn dequeued(&self) {
         self.pending.set(false);
     }
@@ -108,10 +108,7 @@ impl<T: PartialEq + 'static> Selector for Memo<T> {
         {
             return;
         }
-        assert!(
-            !self.active.replace(true),
-            "cycle in derived() calculations"
-        );
+        assert!(!self.active.replace(true), "cycle in memo() calculations");
         struct Guard<'a>(&'a Cell<bool>);
         impl Drop for Guard<'_> {
             fn drop(&mut self) {
@@ -165,7 +162,7 @@ impl<T: PartialEq + 'static> Selector for Memo<T> {
     }
 }
 
-impl<T> Drop for Memo<T> {
+impl<T> Drop for MemoNode<T> {
     fn drop(&mut self) {
         #[cfg(all(feature = "live", debug_assertions))]
         rnkit_inspect::unbound(self.tracker.get_mut().id);
@@ -178,37 +175,44 @@ impl<T> Drop for Memo<T> {
 
 /// A read-only, scope-owned computation. Copying this handle never copies
 /// the result. Use `with` when a large result should stay borrowed locally.
-pub struct Derived<T> {
+pub struct Memo<T> {
     key: Key,
     _type: PhantomData<fn(T) -> T>,
     _local: PhantomData<Rc<()>>,
 }
-impl<T> Copy for Derived<T> {}
-impl<T> Clone for Derived<T> {
+impl<T> Copy for Memo<T> {}
+impl<T> Clone for Memo<T> {
     fn clone(&self) -> Self {
         *self
     }
 }
 
-impl<T: 'static> Derived<T> {
+impl<T: 'static> Memo<T> {
+    /// Project this cached value into another memo without cloning the input.
+    /// Create the projection once in a screen, component or model builder.
+    #[track_caller]
+    pub fn map<U: PartialEq + 'static>(self, project: impl Fn(&T) -> U + 'static) -> Memo<U> {
+        memo(move || self.with(&project))
+    }
+
     pub fn is_alive(self) -> bool {
         STORE.with_borrow(|store| store.contains_key(self.key))
     }
     pub fn try_with<R>(self, read: impl FnOnce(&T) -> R) -> Option<R> {
         let entry = lookup(self.key)?;
-        let memo = selector(&entry).expect("derived slot");
+        let memo = selector(&entry).expect("memo slot");
         memo.ensure(&entry);
         track(self.key, true);
         let typed = (memo as &dyn Any)
-            .downcast_ref::<Memo<T>>()
-            .expect("derived type mismatch");
+            .downcast_ref::<MemoNode<T>>()
+            .expect("memo type mismatch");
         Some(while_borrowed(|| {
-            read(typed.value.borrow().as_ref().expect("derived cache"))
+            read(typed.value.borrow().as_ref().expect("memo cache"))
         }))
     }
     #[track_caller]
     pub fn with<R>(self, read: impl FnOnce(&T) -> R) -> R {
-        self.try_with(read).expect("derived owner was disposed")
+        self.try_with(read).expect("memo owner was disposed")
     }
     #[track_caller]
     pub fn get(self) -> T
@@ -224,19 +228,19 @@ impl<T: 'static> Derived<T> {
 /// Computations begin on first use, and are shared across event handlers,
 /// other computations and native properties for the life of their owner.
 #[track_caller]
-pub fn derived<T: PartialEq + 'static>(compute: impl Fn() -> T + 'static) -> Derived<T> {
+pub fn memo<T: PartialEq + 'static>(compute: impl Fn() -> T + 'static) -> Memo<T> {
     let owner = OWNER
         .with_borrow(Clone::clone)
-        .expect("derived() requires a screen, component or model builder");
+        .expect("memo() requires a screen, component or model builder");
     let (id, _scope) = BUILD.with_borrow(|slot| {
-        let (ids, scope) = slot.as_ref().expect("derived() requires a mounted scope");
+        let (ids, scope) = slot.as_ref().expect("memo() requires a mounted scope");
         (ids.binding(), *scope)
     });
     let queue = super::models::computations();
     queue.count.set(queue.count.get() + 1);
     let key = STORE.with_borrow_mut(|store| {
         store.insert_with_key(|key| {
-            let memo: Rc<dyn Selector> = Rc::new_cyclic(|weak: &Weak<Memo<T>>| {
+            let memo: Rc<dyn Selector> = Rc::new_cyclic(|weak: &Weak<MemoNode<T>>| {
                 let watch = weak.clone();
                 let tracker = Tracker::new(
                     id,
@@ -246,7 +250,7 @@ pub fn derived<T: PartialEq + 'static>(compute: impl Fn() -> T + 'static) -> Der
                         }
                     }),
                 );
-                Memo {
+                MemoNode {
                     key,
                     queue,
                     compute: Box::new(compute),
@@ -274,12 +278,13 @@ pub fn derived<T: PartialEq + 'static>(compute: impl Fn() -> T + 'static) -> Der
         rnkit_inspect::reaction(
             id,
             _scope,
+            // Keep the inspector property stable for existing DevTools.
             "derived",
             Some(super::state_number(key)),
             std::panic::Location::caller(),
         );
     }
-    Derived {
+    Memo {
         key,
         _type: PhantomData,
         _local: PhantomData,

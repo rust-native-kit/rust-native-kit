@@ -30,7 +30,7 @@ type PendingHost = (WindowId, std::rc::Weak<dyn Fn()>);
 struct Store {
     groups: RefCell<HashMap<TypeId, Box<dyn Any>>>,
     count: Cell<usize>,
-    computations: OnceCell<Rc<super::derived::Pending>>,
+    computations: OnceCell<Rc<super::memo::Pending>>,
     #[cfg(all(feature = "live", debug_assertions))]
     root: OnceCell<(Rc<rnkit_core::Ids>, rnkit_core::ScopeId)>,
     shared: Cell<bool>,
@@ -49,7 +49,7 @@ pub struct ModelScope(Rc<Store>);
 // A separate type prevents a host provider from colliding with a model key.
 struct Provider<T>(T);
 
-pub(super) fn computations() -> Rc<super::derived::Pending> {
+pub(super) fn computations() -> Rc<super::memo::Pending> {
     ACTIVE.with_borrow(|s| {
         s.as_ref()
             .expect("current model scope")
@@ -206,7 +206,7 @@ fn resolve<T: Model, K: Eq + Hash + 'static>(scope: &Rc<Store>, key: K, lease: O
         // requested by an ephemeral component or recycled row.
         #[cfg(all(feature = "live", debug_assertions))]
         let handles = if let Some(root) = scope.root.get() {
-            with_context(&super::derived::BUILD, root.clone(), create)
+            with_context(&super::memo::BUILD, root.clone(), create)
         } else {
             create()
         };
