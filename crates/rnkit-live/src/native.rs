@@ -71,14 +71,14 @@ pub(super) fn take(stamp: &str) -> Option<Snapshot> {
 
 enum Outgoing {
     Text(String, String),
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     Probe(Box<rnkit_inspect_protocol::Answer>),
 }
 impl Outgoing {
     fn encode(self) -> (String, String) {
         match self {
             Self::Text(name, body) => (name, body),
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             Self::Probe(answer) => (
                 rnkit_inspect_protocol::Probe::FILE.to_owned(),
                 answer.encode(),
@@ -88,7 +88,7 @@ impl Outgoing {
 }
 
 enum Incoming {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     Probe(Box<rnkit_inspect_protocol::Probe>),
     Module(ModuleEdit),
     Retry(rnkit_live_protocol::module::Retry),
@@ -110,7 +110,7 @@ impl Incoming {
         if let Some(patch) = Patch::decode(bytes) {
             return Some(Self::Patch(patch));
         }
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         if let Some(request) = rnkit_inspect_protocol::Probe::decode(bytes) {
             return Some(Self::Probe(Box::new(request)));
         }
@@ -118,7 +118,7 @@ impl Incoming {
     }
     fn handle(self, owner: &Client) -> Option<Outgoing> {
         match self {
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             Self::Probe(request) => {
                 let build = owner.build.borrow();
                 Some(Outgoing::Probe(Box::new(rnkit_inspect::handle(

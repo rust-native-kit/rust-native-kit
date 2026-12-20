@@ -132,7 +132,7 @@ pub fn open<V: View>(root: &FrameLayout, previous: u64, screen: impl FnOnce() ->
     });
     VIEWS.with(|all| all.insert(key, views));
     deliver(root.env(), key, commands);
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     crate::tools::opened(key, root);
     key
 }
@@ -140,7 +140,7 @@ pub fn open<V: View>(root: &FrameLayout, previous: u64, screen: impl FnOnce() ->
 /// Lets go of the views of an Activity that is going away. The state stays,
 /// and [`open`] continues it with the same key.
 pub fn disconnect(env: Env<'_>, key: u64) {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     crate::tools::closed(key);
     if let Some(mut views) = VIEWS.with(|all| all.remove(key)) {
         WINDOWS.with(|windows| {

@@ -36,7 +36,7 @@ mod motion;
 mod pointer;
 #[cfg(windows)]
 mod swap;
-#[cfg(all(windows, debug_assertions))]
+#[cfg(all(windows, debug_assertions, not(doctest)))]
 mod tools;
 #[cfg(windows)]
 mod views;

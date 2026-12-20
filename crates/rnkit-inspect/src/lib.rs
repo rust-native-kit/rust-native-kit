@@ -1,7 +1,9 @@
 //! Development-only observations. Handles here never hold closures, views or the
 //! lifetime of an owner. A look copies what the screen shows. The runtime mirrors identities,
 //! hierarchy and subscription edges on its UI thread.
-#![cfg(debug_assertions)]
+// rustdoc collects examples with debug_assertions even when the linked
+// platform crate was built for release and has no inspection registry.
+#![cfg(all(debug_assertions, not(doctest)))]
 mod query;
 mod screen;
 mod trace;

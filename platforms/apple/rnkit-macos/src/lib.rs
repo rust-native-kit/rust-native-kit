@@ -6,7 +6,7 @@ mod desktop;
 pub use desktop::{run, run_with_window};
 mod input;
 mod target;
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(doctest)))]
 mod tools;
 
 pub use application::Application;
@@ -383,7 +383,7 @@ impl Control {
 
 type Dimension = Retained<objc2_app_kit::NSLayoutConstraint>;
 pub struct AppKit {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     tools: tools::Tools,
     sizes: HashMap<ViewId, (Dimension, Option<Dimension>)>,
     extensions: rnkit_swift::Extensions,
@@ -476,7 +476,7 @@ impl AppKit {
             fonts: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             tools: Default::default(),
             anchors: HashMap::new(),
             sizes: HashMap::new(),
@@ -512,7 +512,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             fonts: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             tools: Default::default(),
             anchors: HashMap::new(),
             sizes: HashMap::new(),
@@ -706,14 +706,14 @@ impl AppKit {
                 .constraintEqualToAnchor(&self.content.centerYAnchor())
                 .setActive(true);
         }
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         self.tools
             .created(id, &control.view().retain(), &self.content, &self.events);
         self.controls.insert(id, control);
     }
 }
 impl Renderer for AppKit {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     fn native_class(&self, id: ViewId) -> Option<String> {
         Some(
             self.controls
@@ -1122,7 +1122,7 @@ impl AppKit {
         self.sizes.remove(&id);
         self.fills.remove(&id);
         self.groups.remove(id);
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         self.tools.removed(id);
         let mut control = self.controls.remove(&id).expect("missing native view");
         // A retained ActionSurface still targets itself after removal. Stop

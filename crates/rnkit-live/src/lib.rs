@@ -4,7 +4,7 @@
 #[cfg_attr(rnkit_vm_guest, allow(dead_code))]
 mod snapshot;
 use rnkit_animation::AnimationClock;
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(doctest)))]
 pub use rnkit_inspect::{answer_host, declared, project};
 use rnkit_live_protocol::{Patch, Slot, Value};
 use rnkit_reactive::{State, state};

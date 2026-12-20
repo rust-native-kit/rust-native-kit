@@ -119,7 +119,7 @@ pub mod page;
 pub mod pointer;
 #[cfg(feature = "press")]
 pub mod press;
-#[cfg(all(feature = "device", debug_assertions))]
+#[cfg(all(feature = "device", debug_assertions, not(doctest)))]
 pub mod screen;
 
 #[cfg(feature = "scroll")]

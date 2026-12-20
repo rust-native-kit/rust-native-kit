@@ -136,7 +136,7 @@ pub(super) fn open_configured<V: View>(
         close(key);
         return Err(error);
     }
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     crate::tools::opened(key, root);
     Ok(key)
 }
@@ -154,7 +154,7 @@ pub fn open_url(key: u64, url: &str) -> Result<bool> {
 
 /// Ends a window: its controls and its state.
 pub fn close(key: u64) {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     crate::tools::closed(key);
     crate::desktop::closed(key);
     if let Some(mut views) = VIEWS.with(|all| all.remove(key)) {

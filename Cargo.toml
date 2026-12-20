@@ -51,7 +51,7 @@ rnkit-vm-embedded = { version = "0.1.4", path = "vm/embedded" }
 rnkit-api = { version = "0.1.4", path = "tools/rnkit-api" }
 rnkit-build = { version = "0.1.4", path = "tools/rnkit-build" }
 rnkit-dev = { version = "0.1.4", path = "tools/rnkit-dev" }
-rnkit-inspect = { version = "0.1.3", path = "crates/rnkit-inspect" }
+rnkit-inspect = { version = "0.1.4", path = "crates/rnkit-inspect" }
 rnkit-inspect-protocol = { version = "0.1.2", path = "crates/rnkit-inspect-protocol" }
 rnkit-task = { version = "0.1.4", path = "crates/rnkit-task" }
 rnkit-dispatch = { version = "0.1.4", path = "crates/rnkit-dispatch", default-features = false }

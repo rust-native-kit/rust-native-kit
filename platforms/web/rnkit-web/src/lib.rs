@@ -2,7 +2,7 @@
 #![cfg(all(target_arch = "wasm32", target_os = "unknown"))]
 mod history;
 mod popup;
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(doctest)))]
 mod tools;
 pub use history::{Address, History, HistoryBinding};
 pub use popup::BrowserWindows;
@@ -118,7 +118,7 @@ impl MountPoint {
     pub fn connect(self, events: EventSink) -> Dom {
         Dom {
             mount: self,
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             tools: Default::default(),
             clicks: Rc::new(Clicks {
                 events: events.clone(),
@@ -361,7 +361,7 @@ struct Clicks {
 }
 
 pub struct Dom {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     tools: tools::Tools,
     mount: MountPoint,
     clicks: Rc<Clicks>,
@@ -872,7 +872,7 @@ impl Dom {
 }
 
 impl Renderer for Dom {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     fn native_class(&self, id: ViewId) -> Option<String> {
         Some(self.controls.get(&id)?.element.local_name())
     }
@@ -1000,7 +1000,7 @@ impl Renderer for Dom {
         container
             .append_child(&control.element)
             .expect("append child");
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         self.tools.created(id, &control.element, &self.events);
         if layout.placement.is_some() {
             widen(container, &control.element);
@@ -1509,7 +1509,7 @@ impl Renderer for Dom {
         }
         self.timers.remove(&id);
         self.pointers.remove(&id);
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         self.tools.removed(id);
         self.controls.remove(&id).expect("missing DOM control");
     }

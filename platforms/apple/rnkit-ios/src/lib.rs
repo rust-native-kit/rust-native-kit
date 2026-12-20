@@ -5,7 +5,7 @@ mod tabs;
 pub use tabs::TabBar;
 mod input;
 mod reuse;
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(doctest)))]
 mod tools;
 
 /// A button shows its title and nothing else until the app styles it.
@@ -545,7 +545,7 @@ fn translate(view: &UIView, value: rnkit_layout::Point) {
 }
 
 pub struct UIKit {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     tools: tools::Tools,
     extensions: rnkit_swift::Extensions,
     row: Option<reuse::Row>,
@@ -612,7 +612,7 @@ impl UIKit {
             fonts: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             tools: Default::default(),
             events,
         }
@@ -645,7 +645,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             fonts: HashMap::new(),
             timers: HashMap::new(),
             groups: Default::default(),
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             tools: Default::default(),
         });
         host.mount(row);
@@ -673,7 +673,7 @@ impl Renderer for UIKit {
         // SAFETY: The native host retains its main-thread root.
         unsafe { rnkit_swift::page::settle(root) }
     }
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     fn native_class(&self, id: ViewId) -> Option<String> {
         Some(
             self.controls
@@ -717,7 +717,7 @@ impl Renderer for UIKit {
                     self.groups
                         .attach(parent, control.view(), layout.grow, stack.axis(), true);
                 }
-                #[cfg(debug_assertions)]
+                #[cfg(all(debug_assertions, not(doctest)))]
                 self.tools.created(
                     id,
                     &control.native_view().retain(),
@@ -892,7 +892,7 @@ impl Renderer for UIKit {
                 .constraintEqualToAnchor(&vertical.centerYAnchor())
                 .setActive(true);
         }
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         self.tools.created(
             id,
             &control.native_view().retain(),
@@ -1361,7 +1361,7 @@ impl UIKit {
         self.timers.remove(&id);
         self.pointers.remove(&id);
         self.groups.remove(id);
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         self.tools.removed(id);
         let mut control = self.controls.remove(&id).expect("missing UIKit view");
         if !reuse && let Control::Native(mount) = &mut control {

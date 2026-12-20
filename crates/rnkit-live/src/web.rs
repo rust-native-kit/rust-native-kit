@@ -7,10 +7,10 @@ use rnkit_live_protocol::{
 use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(doctest)))]
 const INSPECT: &str = "__rnkitInspect";
 pub(super) struct Channel {
-    #[cfg(debug_assertions)]
+    #[cfg(all(debug_assertions, not(doctest)))]
     inspect: Closure<dyn Fn(String) -> String>,
     apply: Closure<dyn Fn(String) -> bool>,
     save: Closure<dyn Fn(String) -> bool>,
@@ -33,7 +33,7 @@ impl Channel {
     pub(super) fn start(owner: &Rc<Client>, _: AnimationClock) -> Option<Self> {
         // A panic in Wasm only reports an unreachable instruction. Print its
         // message first, for the browser console and for rnkit dev.
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         {
             static HOOK: std::sync::Once = std::sync::Once::new();
             HOOK.call_once(|| {
@@ -70,7 +70,7 @@ impl Channel {
             };
             storage().is_some_and(|s| s.set_item(KEY, &json).is_ok())
         }) as Box<dyn Fn(String) -> bool>);
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         let inspect = {
             let root = Rc::downgrade(owner);
             Closure::wrap(Box::new(move |json: String| {
@@ -84,12 +84,12 @@ impl Channel {
             }) as Box<dyn Fn(String) -> String>)
         };
         let channel = Self {
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             inspect,
             apply,
             save,
         };
-        #[cfg(debug_assertions)]
+        #[cfg(all(debug_assertions, not(doctest)))]
         if !js_sys::Reflect::set(
             &js_sys::global(),
             &JsValue::from_str(INSPECT),
@@ -119,7 +119,7 @@ impl Drop for Channel {
         for (name, callback) in [
             (APPLY, self.apply.as_ref()),
             (SAVE, self.save.as_ref()),
-            #[cfg(debug_assertions)]
+            #[cfg(all(debug_assertions, not(doctest)))]
             (INSPECT, self.inspect.as_ref()),
         ] {
             let key = JsValue::from_str(name);

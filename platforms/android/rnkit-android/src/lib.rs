@@ -14,7 +14,7 @@ use jni::{
 use rnkit_renderer::commands::{Command, encode, wire_layout};
 
 mod accessibility;
-#[cfg(debug_assertions)]
+#[cfg(all(debug_assertions, not(doctest)))]
 mod tools;
 pub use rnkit_android_image::image_cache;
 mod activity;
