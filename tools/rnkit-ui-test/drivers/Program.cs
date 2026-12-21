@@ -65,6 +65,11 @@ internal static class Driver
     {
         var measured = new List<double>();
         Reply Result(string code, int index, int? count = null) => new(code, index, count, measured);
+        // Remote shells and service runners can build WinUI apps in
+        // session zero, but cannot launch a window for UI Automation.
+        using var driver = Process.GetCurrentProcess();
+        if (driver.SessionId == 0 || !Environment.UserInteractive)
+            return Result("INTERACTIVE_DESKTOP_REQUIRED", 0);
         var path = Path.GetFullPath(binary);
         using var app = Process.Start(new ProcessStartInfo(path)
         {

@@ -66,6 +66,7 @@ impl Parts {
         reloadable: Option<&BTreeSet<PathBuf>>,
     ) -> Result<Checked, PathBuf> {
         let mut checked = Checked::default();
+        let mut recheck = None;
         for file in saved {
             if reloadable.is_some_and(|known| !known.contains(file)) {
                 return Err(file.clone());
@@ -87,6 +88,16 @@ impl Parts {
                 Err(_) => ApiSource::default(),
             };
             if (self.has_api || after.has_api) && before != after {
+                recheck.get_or_insert(file);
+            }
+        }
+        // A single file cannot resolve out-of-line model impls. Keep the
+        // normal screen-only save fast and re-index once per mixed batch.
+        if let Some(file) = recheck {
+            let current = api_sources(root).map_err(|_| file.clone())?;
+            if rnkit_live_syntax::package_mark(&self.files)
+                != rnkit_live_syntax::package_mark(&current)
+            {
                 return Err(file.clone());
             }
         }
@@ -106,6 +117,68 @@ mod tests {
             reloadable: Option<&BTreeSet<PathBuf>>,
         ) -> Option<PathBuf> {
             self.check(root, saved, reloadable).err()
+        }
+    }
+
+    #[test]
+    fn only_model_methods_exclusive_to_the_ui_keep_the_native_key() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path();
+        fs::create_dir(root.join("src")).unwrap();
+        let file = PathBuf::from("src/actions.rs");
+        let saved = BTreeSet::from([file.clone()]);
+        let method = "impl Counter { fn count(&self) -> u32 { 1 } fn busy(&self) -> bool { self.count() > 0 } }";
+        fs::write(
+            root.join("src/state.rs"),
+            "#[model] pub struct Counter { n: u32 }",
+        )
+        .unwrap();
+        fs::write(
+            root.join("src/view.rs"),
+            "#[component] fn button(){ model::<Counter>().busy(); }",
+        )
+        .unwrap();
+        for (host, reload) in [
+            ("#[api] fn ready() {}", true),
+            ("#[api] fn ready() { model::<Counter>().busy(); }", false),
+            (
+                "#[api] fn ready() { report() } fn report() { Counter::r#busy(&model()); }",
+                false,
+            ),
+            (
+                "#[native_view] fn view() { model::<Counter>().count(); }",
+                false,
+            ),
+            (
+                "#[api] fn ready() {} impl Display for Counter { fn fmt(&self){self.count();} }",
+                false,
+            ),
+            ("#[api] fn ready() {} mod legacy { struct Counter; }", false),
+            ("#[api] fn ready() {} include!(\"generated.rs\");", false),
+        ] {
+            fs::write(
+                root.join("src/lib.rs"),
+                format!("mod state; mod actions; mod view; {host}"),
+            )
+            .unwrap();
+            let write = |s: &str| fs::write(root.join(&file), s).unwrap();
+            write(method);
+            let parts = Parts::read(root);
+            let mark = || rnkit_live_syntax::package_mark(&api_sources(root).unwrap());
+            let old = mark();
+            write(&method.replace("{ 1 }", "{ 2 }"));
+            assert_eq!(
+                parts.changed(root, &saved, None).is_none(),
+                reload,
+                "{host}"
+            );
+            assert_eq!(mark() == old, reload, "{host}");
+            write(&method.replace("u32", "i32"));
+            assert_eq!(
+                parts.changed(root, &saved, None),
+                Some(file.clone()),
+                "{host}"
+            );
         }
     }
 

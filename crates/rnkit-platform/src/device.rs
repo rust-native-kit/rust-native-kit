@@ -23,6 +23,10 @@ impl Date {
     pub const fn new(year: i32, month: u8, day: u8) -> Self {
         Self { year, month, day }
     }
+    /// Sunday is 0, Saturday is 6. This also works for dates before 1970.
+    pub fn weekday(self) -> usize {
+        (self.days() + 4).rem_euclid(7) as usize
+    }
     /// Days since 1970-01-01. Adapters exchange dates in this form.
     #[doc(hidden)]
     pub fn days(self) -> i64 {

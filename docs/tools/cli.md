@@ -15,7 +15,7 @@
 | `rnkit logs` | Shows what the running app printed |
 | `rnkit ai` | Prepares the app for [AI assistants](../start/ai.md) |
 | `rnkit target add web` | Adds a platform to an app |
-| `rnkit upgrade` | Updates the CLI and the app together. Use `--check` to inspect the latest version. See [Upgrade to 0.2](../start/upgrade). |
+| `rnkit upgrade` | Updates the CLI and the app together. Use `--check` to inspect the latest version. See [Upgrade to 0.3](../start/upgrade). |
 | `rnkit clean` | Shows what build output takes up, then deletes it after a question |
 
 Add `--help` to any command for its options.
@@ -44,6 +44,22 @@ Native lookup reads the checked-in tables for one target. If the checkout used t
 When an RNKit app is selected, check `lock.status` in `rnkit api --json` and `rnkit context --json`. A different or ambiguous locked version also produces a warning in the terminal. The CLI describes its own version of the common API. A matching version string cannot identify differences between local checkouts.
 
 A first-page search with no results can return up to three spelling suggestions with source locations. Try `rnkit api Button.on_perss` and then look up `Button::on_press`. Suggestions leave the match count at zero. Native spelling hints use a selective prefix and only include mapped candidates.
+
+## Discover networking calls
+
+```sh
+rnkit api ApiRequest::json --common --json
+rnkit api GrpcClient::client --target web --common
+rnkit api SocketConnection::messages --common
+rnkit api QueryCache::query --common
+rnkit inspect --target web network --json
+```
+
+Networking results include `features`, a link to the `guide`, and the
+signature and conditions. Common entry points also include a `usage`
+expression. Check the current app's Cargo manifest before using an
+optional API. [Network inspection](../devtools.md#network) reads the
+debug host's metadata. No profiler session is required.
 
 ## Query a project from an editor or CI
 

@@ -24,6 +24,7 @@ serde="1"
 rmp-serde="1.3"
 
 [target.'cfg(not(all(target_arch="wasm32",target_os="unknown")))'.dependencies]
+futures-core = { version = "0.3", default-features = false }
 tokio = {version="1", features=["rt-multi-thread","time","sync","io-util","fs","net"]}
 
 [target.'cfg(all(target_arch="wasm32",target_os="unknown",not(rnkit_vm_guest)))'.dependencies]

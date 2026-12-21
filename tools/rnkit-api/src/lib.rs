@@ -226,6 +226,15 @@ impl Catalog {
             .get_or_init(|| serde_json::from_str(COMMON).expect("built-in API list"))
             .iter()
             .filter(move |entry| {
+                if target == Some("web")
+                    && entry["conditions"].as_array().is_some_and(|conditions| {
+                        conditions
+                            .iter()
+                            .any(|cfg| cfg == r#"#[cfg(not(target_family = "wasm"))]"#)
+                    })
+                {
+                    return false;
+                }
                 let src = entry["source"].as_str().unwrap();
                 if src.starts_with("crates/rnkit-task/src/")
                     && let Some(platform) = target

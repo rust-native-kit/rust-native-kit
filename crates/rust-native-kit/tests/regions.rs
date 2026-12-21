@@ -319,10 +319,10 @@ fn a_replacement_reads_its_direction_once_without_observing_it_as_a_key() {
     for action in ["next", "next", "back", "back"] {
         tap(&mut ui, action);
         for change in ui.renderer_mut().take_changes() {
-            if let Change::Configure(_, hook) = change {
-                if let Some(swap) = hook.get::<rnkit_renderer::PageSwitch>() {
-                    shifts.push(swap.transition.motion().unwrap().enter.x);
-                }
+            if let Change::Configure(_, hook) = change
+                && let Some(swap) = hook.get::<rnkit_renderer::PageSwitch>()
+            {
+                shifts.push(swap.transition.motion().unwrap().enter.x);
             }
         }
     }

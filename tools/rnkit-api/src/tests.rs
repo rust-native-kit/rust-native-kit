@@ -25,6 +25,52 @@ fn mobile_sheet_and_keyboard_options_are_discoverable() {
 }
 
 #[test]
+fn device_models_and_native_services_are_discoverable_on_supported_targets() {
+    let catalog = Catalog::installed();
+    let has = |target, name: &str| {
+        let result = catalog
+            .search(Search {
+                scope: Scope::Common,
+                ..Search::new(name, Some(target))
+            })
+            .unwrap();
+        result["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["name"] == name)
+    };
+    for platform in TARGETS {
+        for name in [
+            "dev::local_server",
+            "device::today",
+            "device::platform",
+            "device::Date::weekday",
+            "device::clipboard::copy",
+            "transient_state",
+            "task_queue",
+            "TaskQueue::push",
+            "toolbar_button",
+            "back_button",
+            "bar_material",
+        ] {
+            assert!(has(platform, name), "{platform} {name}");
+        }
+        for name in [
+            "Service::run",
+            "Callback::forward",
+            "Callback::listen",
+            "device::data_dir",
+            "device::SecretStore::database_key",
+            "device::SecretStore::with_legacy_android_key",
+            "device::AndroidWrappedKey",
+        ] {
+            assert_eq!(has(platform, name), platform != "web", "{platform} {name}");
+        }
+    }
+}
+
+#[test]
 fn filters_platform_variants_and_reports_native_factories() {
     let c = Catalog::installed();
     for target in TARGETS {
@@ -504,4 +550,57 @@ fn summary_distinguishes_reviewed_shapes_from_unbound_web_overloads() {
     }
     std::fs::write(&file, text + "truncated").unwrap();
     assert!(c.summary(Some("web"), false).is_err());
+}
+
+#[test]
+fn network_apis_have_target_aware_signatures_features_and_examples() {
+    let catalog = Catalog::installed();
+    for target in TARGETS {
+        for (name, feature, output) in [
+            ("ApiRequest::json", "http", "Result<T, ApiError>"),
+            ("QueryCache::query", "query", "Query<K, V, E>"),
+            (
+                "Socket::connect",
+                "websocket",
+                "Result<SocketConnection, SocketError>",
+            ),
+            (
+                "SocketConnection::frames",
+                "websocket",
+                "Result<SocketMessage, SocketError>",
+            ),
+            ("GrpcClient::new", "grpc", "Result<Self, GrpcError>"),
+            ("network_events", "network", "NetworkPage"),
+        ] {
+            let result = catalog
+                .search(Search {
+                    scope: Scope::Common,
+                    ..Search::new(name, Some(target))
+                })
+                .unwrap();
+            let row = &result["results"][0];
+            assert_eq!(row["name"], name, "{target}");
+            assert!(row["signature"].as_str().unwrap().contains(output), "{row}");
+            assert_eq!(row["features"], json!([feature]));
+            assert!(row["usage"].is_string() && row["guide"].is_string());
+            assert_eq!(
+                row["conditions"].to_string().contains("rnkit_vm_guest"),
+                matches!(feature, "http" | "websocket" | "grpc")
+            );
+        }
+        let channel = catalog
+            .search(Search {
+                scope: Scope::Common,
+                ..Search::new("GrpcClient::channel", Some(target))
+            })
+            .unwrap();
+        assert_eq!(
+            channel["results"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r["name"] == "GrpcClient::channel"),
+            target != "web"
+        );
+    }
 }

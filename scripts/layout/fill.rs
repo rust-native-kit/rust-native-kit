@@ -24,6 +24,17 @@ pub fn app() -> impl View {
                 button("Tight").on_press(move || edge.set(24)),
                 button("Reset").on_press(move || edge.set(14)),
             }.gap(10),
+            // Neither group has intrinsic metrics of its own. Only the
+            // second group should take the height left after the heading.
+            col! {
+                col! {
+                    text("Upcoming").height(20).test_id("paper.upcoming"),
+                    stack! {text("Date").height(28).fill_width().test_id("paper.date")}.fill_width(),
+                }.fill_width(),
+                stack! {
+                    col! {spacer(), text("Empty").height(20).test_id("paper.empty"), spacer()}.fill(),
+                }.fill_width().grow(1),
+            }.height(196).fill_width(),
         }.width(276).gap(6).padding(move || edge.get()),
     }
     .fill()

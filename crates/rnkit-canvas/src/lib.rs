@@ -3,7 +3,7 @@
 mod drawing;
 pub use drawing::{Drawing, Element, Op, Path};
 use rnkit_core::Hook;
-use rnkit_view::{Attributes, NativeHook, Node, SizeExt, SurfaceExt, View};
+use rnkit_view::{Attributes, Native, NativeHook, Node, SizeExt, SurfaceExt, View};
 use std::rc::Rc;
 
 #[doc(hidden)]
@@ -60,8 +60,18 @@ impl SizeExt for Canvas {
 }
 impl SurfaceExt for Canvas {}
 
-impl View for Canvas {
-    fn into_node(mut self) -> Node {
+impl Canvas {
+    /// Return the native drawing for a #[native_view] factory. Dimensions
+    /// here set its coordinate space. Apply layout to the returned view
+    /// at the call site so the VM can position it like the native build.
+    pub fn into_native(self) -> Native {
+        let (surface, attributes) = self.finish();
+        let mut native = Native::new(surface);
+        native.attributes().native = attributes.native;
+        native
+    }
+
+    fn finish(mut self) -> (Hook, Attributes) {
         let layout = &mut self.attributes.layout;
         let width = layout.min_width.max(1);
         let height = layout.min_height.max(1);
@@ -90,10 +100,17 @@ impl View for Canvas {
                 ),
             );
         }
+        (Hook::new(surface), self.attributes)
+    }
+}
+
+impl View for Canvas {
+    fn into_node(self) -> Node {
+        let (create, attributes) = self.finish();
         Node::Native {
             tinted: false,
-            create: Hook::new(surface),
-            attributes: self.attributes,
+            create,
+            attributes,
         }
     }
 }

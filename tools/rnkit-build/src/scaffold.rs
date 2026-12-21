@@ -183,6 +183,16 @@ fn check_conflicts(directory: &Path, files: &Sources, extra: &[&str]) -> Result<
         .chain(extra.iter().copied())
     {
         let path = directory.join(file);
+        // Rust rejects both a module file and a module directory with
+        // the same name. Report the conflict before writing the project.
+        if let Some(module) = file.strip_suffix("/mod.rs") {
+            let other = directory.join(format!("{module}.rs"));
+            match other.symlink_metadata() {
+                Ok(_) => conflicts.push(other.display().to_string()),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e).with_context(|| other.display().to_string()),
+            }
+        }
         for p in path.ancestors().take_while(|p| *p != directory) {
             match p.symlink_metadata() {
                 Ok(meta) if p == path || !meta.is_dir() => {
@@ -247,6 +257,14 @@ fn suggested_target(targets: &[Target], host: &str) -> Option<Target> {
         .or(Some(first))
 }
 
+impl super::Project {
+    /// Use the same configured target for setup, refreshed guides and CLI hints.
+    pub fn first_build(&self) -> Target {
+        suggested_target(&self.config().targets, std::env::consts::OS)
+            .expect("Project::read requires at least one target")
+    }
+}
+
 impl Init<'_> {
     /// Target used in starter instructions. Keeps manifest order intact.
     pub fn first_build(&self) -> Result<Target> {
@@ -288,13 +306,16 @@ impl Init<'_> {
             })
             .transpose()?;
         let mut files = starter.files();
-        // Only text carries the name. Pictures stay as they are.
+        // Expand placeholders only in the Rust sources, never in bundled assets.
         for (path, bytes) in &mut files {
             if path.ends_with(".rs")
                 && let Ok(text) = std::str::from_utf8(bytes)
-                && text.contains("__NAME__")
+                && (text.contains("__NAME__") || text.contains("__FIRST__"))
             {
-                *bytes = text.replace("__NAME__", name).into_bytes();
+                *bytes = text
+                    .replace("__FIRST__", first.name())
+                    .replace("__NAME__", name)
+                    .into_bytes();
             }
         }
         let settings = starter.manifest(&files)?;
@@ -325,6 +346,7 @@ impl Init<'_> {
                 &starter
                     .guide(include_str!("../templates/ai.md"))
                     .replace("__NAME__", name),
+                first,
             );
             let all = std::iter::once(("AGENTS.md", guide)).chain(crate::assistant::new_files());
             for (path, text) in all {
@@ -370,7 +392,9 @@ impl Init<'_> {
         let mut optimization = String::new();
         // Without a size a Mac window is only as large as its content asks
         // for, which a page that fills the window does not say.
-        if self.targets.contains(&Target::Macos) || self.targets.contains(&Target::Windows) {
+        if starter == Starter::ListTabs {
+            optimization.push_str("\n[package.metadata.rnkit.window]\nsize = [440, 520]\n");
+        } else if self.targets.contains(&Target::Macos) || self.targets.contains(&Target::Windows) {
             optimization.push_str(
                 "\n[package.metadata.rnkit.window]\nsize = [960, 640]\nmin_size = [360, 480]\n",
             );
@@ -395,6 +419,9 @@ targets = {targets}
 [package.metadata.rnkit.app]
 display_name = "{name}"
 {settings}{optimization}
+[lints.rust]
+unexpected_cfgs = {{ level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }}
+
 [dependencies]
 rust-native-kit.workspace = true
 

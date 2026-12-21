@@ -139,7 +139,7 @@ impl Overlay {
     /// On the window's outermost stack, let the software keyboard cover the
     /// bottom of the page instead of resizing it. The default is false.
     /// Keep editable controls above the keyboard when enabling this.
-    #[must_use]
+    #[must_use = "return the configured root stack to apply the keyboard setting"]
     pub fn keyboard_overlay(mut self, enabled: impl Fn() -> bool + 'static) -> Self {
         if !cfg!(any(
             target_os = "ios",

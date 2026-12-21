@@ -176,6 +176,35 @@ mod tests {
     }
 
     #[test]
+    fn transient_flags_and_input_never_enter_the_handoff() {
+        let mount = || {
+            (
+                state(|| 0_i32),
+                crate::transient_state(|| false),
+                crate::transient_state(String::new),
+            )
+        };
+        let scope = StateScope::default();
+        let (count, pending, secret) = scope.build(mount);
+        count.set(42);
+        pending.set(true);
+        secret.set("invitation".to_owned());
+        let bytes = snapshot();
+        let values: Values = postcard::from_bytes(&bytes).unwrap();
+        assert_eq!(values.len(), 1);
+        assert_eq!(values.values().next().unwrap(), "42");
+        drop(scope);
+        begin(&bytes);
+        StateScope::default().build(|| {
+            let (count, pending, secret) = mount();
+            assert_eq!(count.get(), 42);
+            assert!(!pending.get());
+            assert!(secret.get().is_empty());
+        });
+        finish();
+    }
+
+    #[test]
     fn optional_state_keeps_cleared_and_empty_values_distinct() {
         for value in ["", "0", "1", "답장 🦀\0\n"] {
             let selected = Some(value.to_owned());

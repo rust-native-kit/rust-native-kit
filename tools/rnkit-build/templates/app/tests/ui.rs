@@ -1,9 +1,13 @@
-//! Drives the running app. Try it with `rnkit test open_details --target web`.
+//! Drives the running app. Try it with `rnkit test open_details --target __FIRST__`.
 use rnkit_test::ui::App;
 
 #[rnkit_test::ui]
 fn open_details(app: &App) {
-    app.button("Open details").press();
-    app.button("Go back").press();
-    app.button("Open details");
+    let open = app.button("Open details");
+    let back = app.button("Go back");
+    open.expect_enabled();
+    open.press();
+    back.expect_enabled();
+    back.press();
+    open.expect_enabled();
 }

@@ -4,11 +4,17 @@ mod callback;
 mod native_event;
 pub use native_event::NativeEvent;
 pub mod calls;
+mod queue;
 mod resource;
+pub use queue::{TaskQueue, task_queue};
+#[cfg(not(target_family = "wasm"))]
+mod service;
 pub use callback::{Callback, callback};
 pub use resource::{AsyncAction, AsyncState, Resource, async_action, resource};
 use rnkit_dispatch::Subscription;
 use rnkit_lifecycle::{Updater, updater};
+#[cfg(not(target_family = "wasm"))]
+pub use service::Service;
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -79,6 +85,11 @@ impl fmt::Display for ComputeError {
     }
 }
 impl std::error::Error for ComputeError {}
+impl From<ComputeError> for String {
+    fn from(error: ComputeError) -> Self {
+        error.to_string()
+    }
+}
 
 pub trait TaskOutput {
     fn into_result(self) -> Result<(), String>;

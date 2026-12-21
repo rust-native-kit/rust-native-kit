@@ -222,3 +222,121 @@ fn results_need_no_clone_or_display_and_executor_failure_is_distinct() {
     deliver(&mut ui);
     handle.with(|out| assert!(matches!(out, AsyncState::Ready(Data(41)))));
 }
+
+#[screen]
+fn owner(output: Rc<Cell<Option<TaskQueue>>>, show: State<bool>) -> impl View {
+    let saves = task_queue();
+    output.set(Some(saves));
+    when(move || show.get(), move || text("sheet"))
+}
+
+#[test]
+fn ordered_writes_outlive_the_child_and_clear_only_waiting_jobs() {
+    #[screen]
+    fn root(
+        output: Rc<Cell<Option<TaskQueue>>>,
+        shown: Rc<Cell<Option<State<bool>>>>,
+    ) -> impl View {
+        let show = state(|| true);
+        shown.set(Some(show));
+        owner(output, show)
+    }
+    let mut ui = runtime();
+    let output = Rc::new(Cell::new(None));
+    let shown = Rc::new(Cell::new(None));
+    ui.mount(root(output.clone(), shown.clone()));
+    let saves = output.get().unwrap();
+    let first = Reply::default();
+    let waiting = first.clone();
+    saves.push(async move { waiting.receive().await.map(|_| ()) });
+    let cleared = Rc::new(Cell::new(false));
+    let ran = cleared.clone();
+    saves.push(async move {
+        ran.set(true);
+    });
+    deliver(&mut ui);
+    assert!(saves.is_pending());
+    assert_eq!(saves.revision(), 2);
+    shown.get().unwrap().set(false);
+    deliver(&mut ui);
+    saves.clear();
+    let last = Rc::new(Cell::new(false));
+    let done = last.clone();
+    saves.push(async { Err::<(), _>("retry") });
+    saves.push(async move {
+        done.set(true);
+    });
+    deliver(&mut ui);
+    assert!(!last.get());
+    first.send(Ok(String::new()));
+    deliver(&mut ui);
+    assert_eq!(saves.error().as_deref(), Some("retry"));
+    assert!(!cleared.get());
+    assert!(last.get());
+    assert!(!saves.is_pending());
+    ui.unmount();
+    assert!(!saves.push(async {}));
+}
+
+#[test]
+fn shutting_down_the_queue_drops_both_active_and_queued_work() {
+    #[screen]
+    fn root(output: Rc<Cell<Option<TaskQueue>>>) -> impl View {
+        output.set(Some(task_queue()));
+        view()
+    }
+    let mut ui = runtime();
+    let output = Rc::new(Cell::new(None));
+    ui.mount(root(output.clone()));
+    let queue = output.get().unwrap();
+    let held = Rc::new(());
+    for _ in 0..2 {
+        let value = held.clone();
+        queue.push(async move {
+            std::future::pending::<()>().await;
+            drop(value);
+        });
+    }
+    deliver(&mut ui);
+    assert_eq!(Rc::strong_count(&held), 3);
+    ui.unmount();
+    assert_eq!(Rc::strong_count(&held), 1);
+    assert!(!queue.is_pending());
+}
+
+#[model]
+struct Saves {
+    #[model(handle)]
+    writes: TaskQueue,
+    committed: usize,
+}
+
+#[test]
+fn model_first_read_by_a_child_binding_keeps_its_queue_after_dismissal() {
+    #[component]
+    fn child() -> impl View {
+        text(|| model::<Saves>().committed.get().to_string())
+    }
+    #[screen]
+    fn parent() -> impl View {
+        let show = state(|| true);
+        col! {
+            when(move || show.get(), child),
+            button("dismiss").on_press(move || {
+                show.set(false);
+                let saves = model::<Saves>();
+                saves.writes.push(async { model::<Saves>().committed.set(1); });
+            }),
+            when(move || !show.get(), child),
+        }
+    }
+    let mut ui = runtime();
+    ui.mount(parent());
+    assert_eq!(ui.renderer().labels(), ["0"]);
+    let button = ui.renderer().buttons("dismiss").next().unwrap();
+    ui.press(button);
+    deliver(&mut ui);
+    assert_eq!(ui.renderer().labels(), ["1"]);
+    ui.unmount();
+    assert_eq!(ui.live_counts(), rust_native::LiveCounts::default());
+}

@@ -43,7 +43,7 @@ impl Starter {
     /// The file to open first.
     pub fn entry(self) -> &'static str {
         match self {
-            Self::App => "src/screens/home.rs",
+            Self::App => "src/screens/home/mod.rs",
             _ => "src/app.rs",
         }
     }
@@ -61,9 +61,10 @@ impl Starter {
                 "src/router/routes.rs",
                 "src/router/tabs.rs",
                 "src/screens/mod.rs",
-                "src/screens/home.rs",
-                "src/screens/details.rs",
-                "src/screens/docs.rs",
+                "src/screens/home/mod.rs",
+                "src/screens/details/mod.rs",
+                "src/screens/docs/mod.rs",
+                "src/screens/docs/link.rs",
                 "tests/ui.rs",
                 "assets/logo.png",
                 "assets/house-muted.png",
@@ -153,7 +154,7 @@ impl Starter {
 
     pub(super) fn manifest(self, files: &Sources) -> Result<String> {
         match self {
-            Self::Reader => Ok(String::new()),
+            Self::Reader | Self::ListTabs => Ok(String::new()),
             Self::App | Self::Routing | Self::Conversation => {
                 let images: Vec<_> = files
                     .iter()
@@ -166,7 +167,6 @@ impl Starter {
                 }
                 Ok(settings)
             }
-            Self::ListTabs => Ok("\n[package.metadata.rnkit.window]\nsize = [440, 520]\n".into()),
         }
     }
 
@@ -175,7 +175,7 @@ impl Starter {
         let (intro, places, case) = match self {
             Self::App => (
                 "Two tabs, and a details screen that Home opens.",
-                "- `src/screens/` has one file for each screen.\n- `src/router/tabs.rs` holds the tabs. `src/router/routes.rs` holds the addresses.\n- `src/components/` has what the screens share.\n- `src/theme.rs` holds the colors for light and dark mode.",
+                "- Each screen starts in `src/screens/<name>/mod.rs`. Keep its own components beside it.\n- `src/router/tabs.rs` holds the tabs. `src/router/routes.rs` holds the addresses.\n- `src/components/` holds views used by multiple screens.\n- `src/theme.rs` holds the colors for light and dark mode.\n- As the app grows, add `#[model]` types with methods in `src/models/` and `#[api]` functions in `src/api.rs`.",
                 "open_details",
             ),
             Self::Routing => (

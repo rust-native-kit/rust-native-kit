@@ -117,3 +117,35 @@ cache="${GRADLE_USER_HOME:-$HOME/.gradle}/caches/modules-2/files-2.1"
 cargo run -p rnkit-codegen --release -- android libraries "$ANDROID_HOME/platforms/android-37.0" "$cache"/androidx.core/core/1.18.0/*/*.aar "$cache"/com.google.android.material/material/1.13.0/*/*.aar platforms/android/rnkit-android-libraries
 cargo check --locked -p rnkit-android-libraries --features all --target aarch64-linux-android
 ```
+
+## Native dependencies and storage
+
+`rnkit check` and `rnkit build` configure the selected NDK's target-specific
+C compiler, C++ compiler, archiver and ranlib for each Android ABI.
+The same settings apply to a native build during `rnkit dev`. Explicit
+tool overrides are preserved. A plain `cargo check` run outside the CLI
+uses the environment you supply. See the [Android NDK guide for other build systems](https://developer.android.com/ndk/guides/other_build_systems).
+
+The Android host supplies the application context and packages the
+`RnkitSecrets.kt` extension automatically. Use [device storage](../guide/device.md#native-storage)
+from the shared Rust source.
+
+For existing installations with an older database key, opt in only if
+the old app used Android Keystore AES-GCM with a 128-bit tag and Base64
+ciphertext and IV stored separately in SharedPreferences.
+
+```rust
+use rust_native::device::{AndroidWrappedKey, SecretStore};
+let store = SecretStore::new("org.example.notes")
+    .with_legacy_android_key(AndroidWrappedKey {
+        preferences: "old_prefs",
+        ciphertext: "encrypted_key",
+        iv: "initialization_vector",
+        alias: "org.example.notes.old",
+    });
+```
+
+`store.database_key(slot, true)` imports the value only when the existing
+database lacks a key in the new store. A missing or unreadable old key
+returns an error. The original preference stays intact. New databases,
+ordinary `get` and `set` calls and other operating systems ignore this option.

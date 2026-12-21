@@ -34,7 +34,7 @@ fn cpu_count() -> usize {
         .map(usize::from)
         .unwrap_or(1)
 }
-fn handle() -> Result<&'static Handle, ComputeError> {
+pub(crate) fn handle() -> Result<&'static Handle, ComputeError> {
     match SERVICE.get_or_init(|| {
         Builder::new_multi_thread()
             .worker_threads(cpu_count().clamp(1, 2))

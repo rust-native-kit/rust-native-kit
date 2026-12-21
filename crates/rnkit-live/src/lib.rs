@@ -300,6 +300,18 @@ pub struct Root {
 }
 
 impl Root {
+    /// The CLI has already compiled a guest and will send it at launch.
+    /// Never hold a plain dev build, an unattached host or another window.
+    #[doc(hidden)]
+    #[cfg(not(rnkit_vm_guest))]
+    pub fn expects_initial_module(&self) -> bool {
+        let client = &self._client;
+        client.build().is_some_and(|id| id.starts_with("vm-"))
+            && client.transport.borrow().is_some()
+            && client.generation.get() == 0
+            && client.listeners.borrow().len() == 1
+    }
+
     pub fn on_properties(&self, stage: impl Fn(&[u8]) -> bool + 'static) {
         self._listener.properties.replace(Some(Box::new(stage)));
     }

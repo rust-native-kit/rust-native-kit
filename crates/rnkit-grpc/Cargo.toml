@@ -1,0 +1,39 @@
+[package]
+name = "rnkit-grpc"
+description = "Reusable tonic channels and gRPC-Web clients for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/networking"
+homepage.workspace = true
+keywords = ["rnkit", "async", "grpc"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+rnkit-network.workspace = true
+
+[target.'cfg(not(rnkit_vm_guest))'.dependencies]
+tonic = { version = "0.14", default-features = false, features = ["codegen"] }
+tower-service = "0.3"
+http = "1"
+http-body = "1"
+bytes = "1"
+pin-project-lite = "0.2"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+tonic = { version = "0.14", default-features = false, features = ["channel", "tls-ring", "tls-webpki-roots"] }
+tokio = { version = "1", features = ["rt"] }
+
+[target.'cfg(all(target_arch = "wasm32", not(rnkit_vm_guest)))'.dependencies]
+tonic-web-wasm-client = "0.9.2"
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tonic = { version = "0.14", features = ["transport"] }
+tonic-health = "0.14"
+tokio = { version = "1", features = ["macros", "rt", "net", "sync", "time"] }
+tokio-stream = { version = "0.1", features = ["net"] }

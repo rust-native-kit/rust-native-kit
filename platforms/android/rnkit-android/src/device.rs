@@ -208,10 +208,11 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             context.start_activity(Intent::create_chooser(env, intent, Null));
             answer(&reply, Response::Done);
         }
-        // Plain preferences are no keychain, so say so.
-        Request::Save { secure: true, .. }
+        req @ (Request::Save { secure: true, .. }
         | Request::Load { secure: true, .. }
-        | Request::Remove { secure: true, .. } => answer(&reply, Response::Unsupported),
+        | Request::Remove { secure: true, .. }) => {
+            crate::storage::perform(req, Box::new(move |result| answer(&reply, result)));
+        }
         Request::Save { key, value, .. } => {
             let saved = preferences(context).and_then(|p| p.edit()).map(|edit| {
                 edit.put_string(&*key, &*value);

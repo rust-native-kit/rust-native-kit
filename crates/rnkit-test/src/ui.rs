@@ -42,6 +42,7 @@ pub struct App {
 }
 
 /// Find a button again for every action, including after navigation.
+#[must_use = "selecting a button records no step. Call press(), tap() or an expectation"]
 pub struct Button<'a> {
     app: &'a App,
     label: &'a str,
@@ -163,6 +164,7 @@ impl<'a> Button<'a> {
 /// Locate a visible element by its stable test ID. Measurements use
 /// platform logical units with one unit of default rounding tolerance.
 #[derive(Clone, Copy)]
+#[must_use = "selecting an element records no step. Call an action or an expectation"]
 pub struct Element<'a> {
     app: &'a App,
     id: &'a str,
@@ -171,7 +173,6 @@ pub struct Element<'a> {
 
 impl Element<'_> {
     /// Override the tolerance for this handle, including zero for exact checks.
-    #[must_use]
     pub fn within(mut self, tolerance: u16) -> Self {
         self.tolerance = tolerance;
         self
@@ -300,6 +301,7 @@ impl Measure {
 }
 
 /// Locate the field again at playback time, including after a remount.
+#[must_use = "selecting a field records no step. Call an action or an expectation"]
 pub struct Field<'a> {
     app: &'a App,
     id: &'a str,

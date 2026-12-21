@@ -143,10 +143,27 @@ private final class Viewport: UIScrollView, UIScrollViewDelegate {
     }
     // No position is infinite: this says that the person pulled.
     @objc private func pulled() { report?(token, .infinity, .infinity) }
+    // A send can request the end just before the keyboard changes the
+    // viewport. Follow that resize only while the explicit end still holds.
+    private var endHeight: CGFloat?
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let height = endHeight else { return }
+        if isDragging || isDecelerating {
+            endHeight = nil
+        } else if bounds.height != height {
+            endHeight = bounds.height
+            setContentOffset(CGPoint(x: contentOffset.x, y: origin + maximum), animated: false)
+        } else if abs(contentOffset.y - origin - maximum) > 0.5 {
+            endHeight = nil
+        }
+    }
     func jump(_ target: Int64) {
+        endHeight = nil
         superview?.layoutIfNeeded()
         layoutIfNeeded()
         let value = origin + (target < 0 ? maximum : min(maximum, CGFloat(target)))
+        if target < 0 && !horizontal { endHeight = bounds.height }
         setContentOffset(horizontal ? CGPoint(x: value, y: 0) : CGPoint(x: 0, y: value), animated: false)
     }
 }

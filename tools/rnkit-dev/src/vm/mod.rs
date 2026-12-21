@@ -1,6 +1,7 @@
 //! Automatic hot reload. Keep one watcher and one dev session
 //! across VM changes and native builds.
 mod direct;
+mod lock;
 use super::{Launch, Target};
 use anyhow::{Context, Result, ensure};
 pub use direct::intercept;
@@ -117,11 +118,13 @@ impl Source {
         )
         .join("Cargo.lock");
         let kit = if let Some(path) = sdk["path"].as_str() {
+            // Use Cargo's spelling for this entire dependency graph. Resolving
+            // a symlink only for the guest would link a second copy of the kit.
             let root = Path::new(path)
                 .parent()
                 .and_then(Path::parent)
                 .context("missing SDK root")?
-                .canonicalize()?;
+                .to_path_buf();
             for folder in ["vm/bridge", "vm/embedded"] {
                 ensure!(
                     root.join(folder).join("Cargo.toml").is_file(),
@@ -139,7 +142,7 @@ impl Source {
             let theirs = locked_version(&text, "rust-native-kit").unwrap_or(ours);
             ensure!(
                 rnkit_build::same_line(theirs, ours),
-                "this app uses rust-native-kit {theirs} and rnkit is {ours}. They work together when both start with the same numbers. Run rnkit upgrade in the app"
+                "this app pins rust-native-kit {theirs}. The running rnkit CLI is {ours}. Check `rnkit --version` in a new terminal and restart `rnkit dev` with rnkit {theirs} or a compatible release"
             );
             // The guest is the app, so it takes the kit that the app locked.
             Kit::Registry(theirs.to_owned())
@@ -156,6 +159,7 @@ struct Guest {
     dir: tempfile::TempDir,
     cache: PathBuf,
     production: bool,
+    locked: bool,
     /// The compiler can hand over what the application prints.
     output: bool,
     /// The first build compiles every dependency. Show how far it is.
@@ -178,6 +182,7 @@ impl Guest {
             dir,
             cache: base.join("build"),
             production: false,
+            locked: false,
             output: false,
             first: std::cell::Cell::new(true),
             library: std::cell::RefCell::default(),
@@ -268,6 +273,10 @@ mod __rnkit_entry {{
                 ),
             )?;
         }
+        ensure!(
+            !self.locked || source.lock.is_file(),
+            "--locked requires an application Cargo.lock"
+        );
         if source.lock.is_file() {
             fs::copy(&source.lock, self.dir.path().join("Cargo.lock"))?;
         }
@@ -296,7 +305,7 @@ mod __rnkit_entry {{
         let original = wrapper.join("application.lock");
         let lock = wrapper.join("Cargo.lock");
         if seed.exists() {
-            let bytes = fs::read(seed)?;
+            let bytes = fs::read(&seed)?;
             if !lock.is_file() || fs::read(&original).ok().as_ref() != Some(&bytes) {
                 fs::write(&lock, &bytes)?;
                 fs::write(original, bytes)?;
@@ -305,6 +314,14 @@ mod __rnkit_entry {{
             fs::remove_file(original)?;
             if lock.exists() {
                 fs::remove_file(&lock)?;
+            }
+        }
+        if self.locked {
+            if edited {
+                // A concurrent preview can have installed a different wrapper.
+                lock::verify(&fs::read_to_string(&seed)?, &fs::read_to_string(&lock)?)?;
+            } else {
+                lock::prepare(root, &wrapper, &seed, self.output)?;
             }
         }
         let direct = if self.production {
@@ -335,6 +352,9 @@ mod __rnkit_entry {{
             .arg(wrapper.join("Cargo.toml"))
             .arg("--target-dir")
             .arg(&self.cache);
+        if self.locked {
+            cmd.arg("--locked");
+        }
         if !self.production {
             cmd.env("RNKIT_LIVE_ROOT", root)
                 .env("RNKIT_LIVE_BUILD", "vm-guest")
@@ -425,7 +445,7 @@ mod __rnkit_entry {{
     fn settings(&self, wrapper: &Path) -> String {
         use std::hash::{DefaultHasher, Hash, Hasher};
         let mut hash = DefaultHasher::new();
-        for file in ["Cargo.toml", "src/lib.rs", "src/project.txt"] {
+        for file in ["Cargo.toml", "Cargo.lock", "src/lib.rs", "src/project.txt"] {
             fs::read(wrapper.join(file))
                 .unwrap_or_default()
                 .hash(&mut hash);
@@ -780,6 +800,7 @@ impl Embedded {
     pub fn prepare(launch: &Launch, manifest: &Path, root: &Path) -> Result<Self> {
         let source = Source::read(manifest)?;
         let mut guest = Guest::new(root)?;
+        guest.locked = launch.locked;
         guest.output = captures_output(root, guest.dir.path());
         guest.configure(root, &source, &launch.features)?;
         Ok(Self {
@@ -1201,10 +1222,10 @@ mod tests {
     #[test]
     fn what_the_cli_and_an_app_exchange_is_fixed_within_a_line_of_versions() {
         let line = rnkit_build::release_line(env!("CARGO_PKG_VERSION"));
-        assert_eq!(line.as_deref(), Some("0.2"));
+        assert_eq!(line.as_deref(), Some("0.3"));
         assert_eq!(rnkit_vm_engine::BYTECODE_VERSION, 3);
         assert_eq!(rnkit_live_protocol::VERSION, 1);
         assert_eq!(rnkit_live_protocol::tunnel::HELLO, b"RNK-live-1");
-        assert_eq!(rnkit_inspect_protocol::VERSION, 2);
+        assert_eq!(rnkit_inspect_protocol::VERSION, 3);
     }
 }

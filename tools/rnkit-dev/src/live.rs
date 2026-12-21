@@ -251,7 +251,7 @@ pub(super) fn read_reply<T>(
 ) -> Result<T> {
     read_reply_until(file, limit, decode, Duration::from_millis(1100))
 }
-fn read_reply_until<T>(
+pub(super) fn read_reply_until<T>(
     file: &Path,
     limit: usize,
     decode: impl Fn(&[u8]) -> Option<T>,

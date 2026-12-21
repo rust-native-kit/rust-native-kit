@@ -230,7 +230,7 @@ impl Server {
                     .call
                     .answer(Err(Fault::new(-32012, "MISMATCHED_RESPONSE"))),
                 Err(err) => {
-                    eprintln!("Inspector: {err:#}");
+                    eprintln!("Inspector {}: {err:#}", probe.call.method);
                     probe
                         .call
                         .answer(Err(Fault::new(-32013, "HOST_UNAVAILABLE")))
@@ -259,11 +259,19 @@ impl Drop for Server {
 pub(super) fn file(path: &Path, probe: &Probe) -> Result<Answer> {
     live::publish(path, &serde_json::to_string(probe)?)?;
     let response = path.with_file_name(Probe::FILE);
-    let answer = live::read_reply(&response, REPLY_LIMIT, |body| {
-        serde_json::from_slice::<Answer>(body)
-            .ok()
-            .filter(|reply| reply.matches(probe))
-    })?;
+    // The first keyboard can occupy the UI thread during a press or the
+    // following window read. Wait within the inspector RPC budget without
+    // replaying the input. Patch and restart timeouts are independent.
+    let answer = live::read_reply_until(
+        &response,
+        REPLY_LIMIT,
+        |body| {
+            serde_json::from_slice::<Answer>(body)
+                .ok()
+                .filter(|reply| reply.matches(probe))
+        },
+        DEADLINE - Duration::from_secs(1),
+    )?;
     let _ = fs::remove_file(response);
     Ok(answer)
 }
@@ -285,6 +293,49 @@ mod tests {
     fn call() -> Call {
         Call::new(7, "session.open", Params::default())
     }
+    #[test]
+    fn slow_first_keyboard_accepts_one_matching_input_reply() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("probe.json");
+        let probe = Probe {
+            version: VERSION,
+            build: "example".into(),
+            sequence: 2,
+            call: Call::new(
+                7,
+                "input.press",
+                Params {
+                    run: Some("active".into()),
+                    window: Some(1),
+                    view: Some(3),
+                    ..Params::default()
+                },
+            ),
+        };
+        probe.call.validate().unwrap();
+        let response = path.with_file_name(Probe::FILE);
+        let answer = probe.respond(Ok(rnkit_inspect_protocol::Report::Pressed {}));
+        let mut stale = probe.respond(Err(Fault::invalid()));
+        stale.sequence -= 1;
+        live::publish(&response, &stale.encode()).unwrap();
+        let request = path.clone();
+        let host = thread::spawn(move || {
+            let start = Instant::now();
+            while !request.exists() {
+                assert!(start.elapsed() < DEADLINE);
+                thread::sleep(Duration::from_millis(4));
+            }
+            fs::remove_file(&request).unwrap();
+            thread::sleep(Duration::from_millis(1250));
+            live::publish(&response, &answer.encode()).unwrap();
+        });
+        let received = file(&path, &probe).unwrap();
+        host.join().unwrap();
+        assert!(received.matches(&probe));
+        assert!(received.reply.error.is_none());
+        assert!(!path.exists());
+    }
+
     #[test]
     fn authenticates_before_enqueuing_and_round_trips_errors() {
         let (_dir, mut server, rx, client) = setup();

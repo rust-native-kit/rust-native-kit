@@ -216,6 +216,10 @@ fn act(call: &Call, host: u64, target: ViewId) -> Result<Report, Fault> {
 
 /// Methods that need this host and not only the tree of the app.
 pub(super) fn answer(call: &Call) -> Option<Result<Report, Fault>> {
+    // Connections belong to the native host even during a screen VM reload.
+    if call.method == "network.since" {
+        return None;
+    }
     let image_of = call.method == "screen.image";
     let input = call.method.starts_with("input.");
     let guest = guest();

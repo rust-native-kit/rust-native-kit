@@ -510,6 +510,48 @@ fn layers() {
     println!("AppKit overlay alignment, hit order and close OK");
 }
 
+// A long label may wrap or truncate. Its single-line intrinsic width must
+// never make a responsive root wider than the window during a resize.
+fn wrapping() {
+    use rust_native::prelude::*;
+    let host = Host::new(|events| AppKit::new("Wrapping · AppKit test", events));
+    let copy = "A long paragraph in a narrow window must wrap inside the same page as the action below it. ".repeat(3);
+    host.mount(
+        col! {
+            col! {
+                text(copy.clone()).lines(0).fill_width(),
+                text(copy).ellipsis().fill_width(),
+                button("Continue").height(52).fill_width(),
+            }.fill_width().max_width(480),
+        }
+        .padding_x(20)
+        .fill(),
+    );
+    let window = host.with_runtime(|ui| ui.renderer().window().retain());
+    let content = window.contentView().unwrap();
+    let page = row(&window, 0);
+    let items = page.arrangedSubviews();
+    let paragraph = items.objectAtIndex(0);
+    let action = items.objectAtIndex(2);
+    let mut heights = Vec::new();
+    for (width, target) in [(360., 320.), (960., 480.), (360., 320.)] {
+        window.setContentSize(NSSize::new(width, 660.));
+        content.layoutSubtreeIfNeeded();
+        let close = |a: f64, b: f64| assert!((a - b).abs() <= 0.6, "{a} vs {b} at {width}");
+        close(root(&window).frame().size.width, width);
+        close(page.frame().size.width, target);
+        close(
+            action.alignmentRectForFrame(action.frame()).size.width,
+            target,
+        );
+        heights.push(paragraph.frame().size.height);
+    }
+    assert!(heights[0] > heights[1], "{heights:?}");
+    assert_eq!(heights[0], heights[2]);
+    host.close();
+    println!("AppKit wrapping OK");
+}
+
 fn shares() {
     let host = Host::new(|events| AppKit::new("shares · AppKit test", events));
     host.mount(counter::shares());
@@ -1701,6 +1743,7 @@ pub fn run() {
         app.finishLaunching();
         let checks: &[(&str, fn())] = &[
             ("shares", shares),
+            ("wrapping", wrapping),
             ("dialogs", dialogs),
             ("ink", ink),
             ("gallery", gallery),

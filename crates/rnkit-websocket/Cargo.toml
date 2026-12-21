@@ -1,0 +1,37 @@
+[package]
+name = "rnkit-websocket"
+description = "Lifecycle-aware WebSockets for Rust Native Kit applications"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/networking"
+homepage.workspace = true
+keywords = ["rnkit", "async", "websocket"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+rnkit-network.workspace = true
+
+[target.'cfg(not(rnkit_vm_guest))'.dependencies]
+serde_json = "1"
+url = "2"
+tokio = { version = "1", features = ["sync", "macros"] }
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink", "async-await", "async-await-macro"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+tokio = { version = "1", features = ["net", "rt", "time"] }
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+
+[target.'cfg(all(target_arch = "wasm32", not(rnkit_vm_guest)))'.dependencies]
+gloo-net = { version = "0.8", default-features = false, features = ["websocket"] }
+gloo-timers = { version = "0.4", features = ["futures"] }
+wasm-bindgen-futures = "0.4"
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros", "test-util"] }

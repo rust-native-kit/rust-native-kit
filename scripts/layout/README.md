@@ -90,13 +90,25 @@ The check exercises intrinsic and fixed heights, clipping and tail truncation,
 and font sizes from 11 to 34 points. A difference of more than one physical
 pixel at either edge of the text fails the check.
 
+## Resize a Mac window containing long text
+
+Run `cargo run --locked -p counter --example appkit_check -- --only wrapping`
+on macOS. The test resizes a window from 360 to 960 points and back. It
+checks that the page and its button use the same width and that wrapping
+returns to the original height. It also includes a single-line label with
+an ellipsis.
+
 ## Fill and fixed bounds
 
 In a fresh disposable project prepared above, copy `fill.rs` to `src/lib.rs`
 and `fill_ui.rs` to `tests/ui.rs`. Run
 `rnkit test fill_bounds --target macos --locked --json` or select another host.
+The schedule checks that a fixed heading and an overlay keep their content
+height above a growing group with two spacers. The date follows the
+heading directly. The 20-point empty label has 64 points of space on
+either side, including after a padding change.
 
-The 18 steps check a screen-filling overlay, a component whose fixed width
+The 26 steps check a screen-filling overlay, a component whose fixed width
 is overridden, a child with different leading and trailing insets, and two
 siblings with spare horizontal space. The last child stays 80 units wide.
 Changing its parent's outer padding reduces the heading width by 20 and
@@ -111,6 +123,16 @@ Copy [insets.rs](insets.rs) to the app's `src/lib.rs` and
 A single state value changes a bordered overlay, individually inset layers,
 and both axes of a weighted row. The 39 steps include 36 measurements.
 Reset must reproduce the first nine, including the spacing between layers.
+
+## Keep the end of a conversation visible on a phone
+
+Run `python3 scripts/layout/prepare.py /tmp/reading --screen scroll_end --targets ios,android`
+with an unused app directory. Inside it, run `rnkit test scroll_end --target ios --locked`
+or select Android. [The screen](scroll_end.rs) changes the height available
+to a mounted vertical scroll view. [The test](scroll_end_ui.rs) checks the
+initial position, the last row after two height changes and a return to
+the first row. It drives layout directly so a connected hardware keyboard
+can stay enabled.
 
 ## Resize a virtual list
 

@@ -175,7 +175,7 @@ impl Launch {
                         .dev
                         .then(|| live::Baseline::read(root, &stamp))
                         .flatten();
-                    if self.dev && !self.locked {
+                    if self.dev {
                         match vm::Embedded::prepare(self, &manifest, root)
                             .and_then(|vm| Ok((vm.build(root, false)?, vm)))
                         {

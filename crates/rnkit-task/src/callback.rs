@@ -44,8 +44,66 @@ struct Inner<T> {
     /// Wakes the UI thread, which hands the values on.
     wake: Waker,
     closed: AtomicBool,
+    #[cfg(not(target_family = "wasm"))]
+    feeds: Mutex<Vec<tokio::task::AbortHandle>>,
     /// In the interpreter: the number that the app answers under.
     listener: u64,
+}
+impl<T> Inner<T> {
+    fn close(&self) {
+        self.closed.store(true, Ordering::Release);
+        #[cfg(not(target_family = "wasm"))]
+        {
+            let feeds = std::mem::take(&mut *self.feeds.lock().unwrap_or_else(|e| e.into_inner()));
+            for feed in feeds {
+                feed.abort();
+            }
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl<T: Send + 'static> Callback<T> {
+    /// Deliver each event from a native stream, stopping when the owner
+    /// disappears. The stream may borrow its own state across polls (!Unpin).
+    pub fn forward(
+        &self,
+        stream: impl futures_core::Stream<Item = T> + Send + 'static,
+    ) -> Result<(), crate::ComputeError> {
+        self.listen(move |callback| async move {
+            let mut stream = std::pin::pin!(stream);
+            while let Some(value) = std::future::poll_fn(|cx| stream.as_mut().poll_next(cx)).await {
+                if !callback.call(value) {
+                    break;
+                }
+            }
+        })
+    }
+
+    /// Feed a screen from an async native subscription. Closing its owner or
+    /// retiring its guest cancels the subscription even while it awaits data.
+    /// A future must yield to allow cancellation. Do not block the executor.
+    pub fn listen<F>(
+        &self,
+        start: impl FnOnce(Self) -> F + Send + 'static,
+    ) -> Result<(), crate::ComputeError>
+    where
+        F: Future<Output = ()> + Send + 'static,
+    {
+        let runtime = crate::native::handle()?;
+        let mut feeds = self.0.feeds.lock().unwrap_or_else(|e| e.into_inner());
+        if self.is_closed() {
+            return Err(crate::ComputeError::Cancelled);
+        }
+        feeds.retain(|feed| !feed.is_finished());
+        let callback = self.clone();
+        feeds.push(
+            runtime
+                .spawn(async move { start(callback).await })
+                .abort_handle(),
+        );
+        Ok(())
+    }
 }
 fn put<V>(waiting: &Mutex<VecDeque<V>>, value: V) {
     waiting
@@ -94,7 +152,7 @@ impl<T> Callback<T> {
     }
     /// Whether the screen that made the callback is gone.
     pub fn is_closed(&self) -> bool {
-        self.0.closed.load(Ordering::Relaxed)
+        self.0.closed.load(Ordering::Acquire)
     }
 }
 
@@ -107,7 +165,7 @@ struct Keep<T> {
 }
 impl<T> Drop for Keep<T> {
     fn drop(&mut self) {
-        self.inner.closed.store(true, Ordering::Relaxed);
+        self.inner.close();
         #[cfg(rnkit_vm_guest)]
         if self.inner.listener != 0 {
             use rnkit_platform::device::{Request, guest, request};
@@ -142,7 +200,7 @@ pub fn callback<T: Wire + Send + 'static>(receive: impl FnMut(T) + 'static) -> C
         };
         while let Some(value) = taken(waiting) {
             if place.enter(|| (receive.borrow_mut())(value)).is_none() {
-                inner.closed.store(true, Ordering::Relaxed);
+                inner.close();
                 break;
             }
         }
@@ -169,6 +227,8 @@ pub fn callback<T: Wire + Send + 'static>(receive: impl FnMut(T) + 'static) -> C
         way: Way::Here(Mutex::default()),
         wake: signal.waker(),
         closed: AtomicBool::new(false),
+        #[cfg(not(target_family = "wasm"))]
+        feeds: Mutex::default(),
         listener,
     });
     slot.replace(Some(inner.clone()));
@@ -178,7 +238,7 @@ pub fn callback<T: Wire + Send + 'static>(receive: impl FnMut(T) + 'static) -> C
             _signal: signal,
         })),
         // No screen is alive to hear it.
-        None => inner.closed.store(true, Ordering::Relaxed),
+        None => inner.close(),
     }
     Callback(inner)
 }
@@ -287,7 +347,7 @@ pub(crate) mod host {
             while let Some(bytes) = taken(waiting) {
                 // A newer guest runs: this one hears nothing any more.
                 if !send(Response::Bytes(bytes)) {
-                    inner.closed.store(true, Ordering::Relaxed);
+                    inner.close();
                 }
             }
         });
@@ -298,6 +358,8 @@ pub(crate) mod host {
             },
             wake: signal.waker(),
             closed: AtomicBool::new(false),
+            #[cfg(not(target_family = "wasm"))]
+            feeds: Mutex::default(),
             listener: 0,
         });
         slot.replace(Some(inner.clone()));

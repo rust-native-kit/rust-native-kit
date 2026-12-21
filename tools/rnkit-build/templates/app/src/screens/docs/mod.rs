@@ -1,10 +1,9 @@
-use crate::{
-    components::{page, width},
-    theme::*,
-};
+mod link;
+
+use crate::components::page;
+use link::link;
 use rust_native::prelude::*;
 
-const SITE: &str = "https://rust-native-kit.github.io/rust-native-kit";
 const PAGES: [(&str, &str, &str); 6] = [
     (
         "First app",
@@ -41,25 +40,4 @@ pub fn docs() -> impl View {
             .children(PAGES.map(|(title, words, path)| link(title, words, path)))
             .gap(12),
     )
-}
-
-/// Opens a page of the documentation in the browser.
-fn link(title: &'static str, words: &'static str, path: &'static str) -> Button {
-    let face = row! {
-        col! {
-            text(title).font_size(17).bold().foreground(INK),
-            text(words).font_size(14).foreground(SOFT),
-        }
-        .align(Align::Start)
-        .gap(3),
-        spacer(),
-        text("→").font_size(18).foreground(ORANGE),
-    }
-    .padding(18)
-    .bind_width(width())
-    .radius(18)
-    .background(CARD)
-    .border(1, EDGE);
-    press_feedback(button(face).label(title), 0.97)
-        .on_press(move || device::open_link(format!("{SITE}/{path}")))
 }

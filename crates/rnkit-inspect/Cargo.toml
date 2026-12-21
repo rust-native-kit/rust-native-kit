@@ -14,6 +14,7 @@ categories = ["development-tools", "gui"]
 workspace = true
 
 [dependencies]
+rnkit-network.workspace = true
 rnkit-core.workspace = true
 rnkit-inspect-protocol.workspace = true
 rnkit-platform.workspace = true

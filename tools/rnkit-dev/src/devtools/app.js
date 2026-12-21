@@ -95,10 +95,62 @@ async function listen(){
 const NAMES={ios:'iOS',macos:'macOS',windows:'Windows',android:'Android',web:'Web'};
 const TROUBLE={HOST_UNAVAILABLE:'The app does not answer. Bring it to the front.',NO_ACTIVE_BUILD:'Waiting for the app to finish building.',HOST_BUSY:'The app is busy.',DISCONNECTED:'rnkit dev has stopped. Start it again and press d.',PRIVATE_LINK:'Open DevTools with d in the terminal of rnkit dev.'};
 function state(problem){$('notice').hidden=!problem;if(problem)$('notice').textContent=problem;document.body.classList.toggle('lost',!!problem);}
+// ---------- network. Read from the host, including when a guest drives the UI.
+const traffic=$('traffic'), protocols={http:'HTTP',web_socket:'WebSocket',grpc:'gRPC'};
+let networkRows=[],networkCursor=0,evicted=0,paused=false,available=false;
+let clearEpoch=0;
+function resetTraffic(supported){
+  clearEpoch++; networkCursor=0; networkRows=[]; evicted=0;available=supported;
+  renderTraffic();
+}
+function renderTraffic(){
+  const body=$('net-rows'),filter=$('net-protocol').value,errors=$('net-errors').checked;
+  const rows=networkRows.filter(r=>(!filter||filter===r.protocol)&&(!errors||r.outcome!=='ok'));
+  const nodes=rows.slice().reverse().map(r=>{
+    const tr=document.createElement('tr');
+    tr.classList.toggle('issue',r.outcome!=='ok');
+    const description=[r.operation.toUpperCase(),r.label].filter(Boolean).join(' ');
+    const result=[r.status,r.outcome.replaceAll('_',' ')].filter(x=>x!=null).join(' ');
+    for(const text of ['#'+r.id,protocols[r.protocol],description,result,r.sent+' B',r.received+' B',r.elapsed_ms+' ms']){
+      const cell=document.createElement('td');cell.textContent=text;tr.append(cell);
+    }
+    return tr;
+  });
+  body.replaceChildren(...nodes);
+  $('net-info').textContent=[rows.length+' events',evicted?evicted+' evicted':'',paused?'Paused':''].filter(Boolean).join(' · ');
+  $('net-empty').hidden=rows.length>0;
+  $('net-empty').textContent=!available?'Network recording requires a current debug host.':networkRows.length?'No events match this filter.':'Waiting for an RNKit HTTP, gRPC or WebSocket request…';
+}
+async function readTraffic(){
+  if(paused||!available)return;
+  const epoch=clearEpoch;
+  for(let batch=0;batch<2;batch++){
+    const {page}=await ask('network.since',{after:networkCursor});
+    if(paused||epoch!==clearEpoch)return;
+    if(!page.enabled){resetTraffic(false);return;}
+    const changed=page.events.length||evicted!==page.dropped;
+    evicted=page.dropped;
+    networkCursor=page.next??page.cursor;
+    if(changed){networkRows=networkRows.concat(page.events).slice(-256);renderTraffic();}
+    if(!page.next)return;
+  }
+}
+$('network').onclick=()=>{renderTraffic();traffic.showModal();};
+traffic.onkeydown=e=>e.stopPropagation();
+$('net-close').onclick=()=>traffic.close();
+$('net-clear').onclick=()=>{clearEpoch++;networkRows=[];renderTraffic();};
+$('net-protocol').onchange=$('net-errors').onchange=renderTraffic;
+$('net-pause').onclick=()=>{
+  paused=!paused;clearEpoch++;
+  $('net-pause').textContent=paused?'Resume':'Pause';
+  $('net-pause').setAttribute('aria-pressed',String(paused));
+  renderTraffic();
+};
 let seen='',chosen=null,fresh=false;
-async function open(){const s=await ask('session.open');if(run!==s.run){run=s.run;cursor=null;seen='';files.clear();}$('platform').textContent=NAMES[s.platform]||s.platform;}
+async function open(){const s=await ask('session.open');if(run!==s.run){resetTraffic(s.methods?.includes('network.since')??false);run=s.run;cursor=null;seen='';files.clear();}$('platform').textContent=NAMES[s.platform]||s.platform;}
 async function round(){
   if(!run)await open();
+  if(traffic.open)await readTraffic();
   const pressed=await listen();
   const list=await ask('window.list');
   const now=JSON.stringify(list.windows.map(w=>[w.window,w.revision,w.changes]));

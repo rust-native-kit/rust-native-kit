@@ -1,4 +1,4 @@
-use crate::{components::width, theme::ORANGE};
+use crate::theme::ORANGE;
 use rust_native::prelude::*;
 
 #[derive(Clone, Copy, Eq, PartialEq)]
@@ -18,7 +18,6 @@ pub fn shell(pages: Tabs<Tab>) -> TabScaffold<Tab> {
             .selected(format!("assets/{icon}-on.png"));
         TabItem::new(title, title, icon)
     })
-    .content_width(width())
     .back_button("Back", "assets/arrow-left.png")
     .tint(ORANGE)
 }

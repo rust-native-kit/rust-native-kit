@@ -83,6 +83,9 @@ impl Registry {
             "profile.start" => self.recorder.start(p),
             "profile.stop" => Ok(self.recorder.stop()),
             "trace.since" => self.recorder.read(p),
+            "network.since" => Ok(Report::Network {
+                page: rnkit_network::network_events(p.after.unwrap_or(0), p.page()),
+            }),
             "screen.read" => self.screen(call),
             _ => {
                 let window = p.window.ok_or_else(Fault::invalid)?;

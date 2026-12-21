@@ -2,7 +2,7 @@
 //! the UI executor. Neither requires Send. Only compute inputs cross threads.
 use super::{Task, spawn};
 use rnkit_lifecycle::{Updater, effect, updater};
-use rnkit_reactive::{State, memo, state, untracked};
+use rnkit_reactive::{State, memo, transient_state, untracked};
 use std::{
     cell::{Cell, RefCell},
     future::Future,
@@ -108,6 +108,16 @@ impl<I: 'static, T: 'static, E: 'static> AsyncAction<I, T, E> {
         if !untracked(|| self.is_pending()) {
             return false;
         }
+        self.clear_result(runner)
+    }
+
+    /// Return to Idle after a completed result or a pending request. A late
+    /// completion cannot overwrite a new run. Returns false after unmount.
+    pub fn reset(self) -> bool {
+        self.live().is_some_and(|runner| self.clear_result(runner))
+    }
+
+    fn clear_result(self, runner: Rc<Runner<I>>) -> bool {
         let n = runner.replace();
         if runner.ticket.get() == n && runner.owner.is_alive() {
             self.result.set(AsyncState::Idle);
@@ -145,9 +155,9 @@ where
     F: Future<Output = Result<T, E>> + 'static,
 {
     let owner = updater();
-    let result = state(|| initial);
+    let result = transient_state(|| initial);
     let ticket = Rc::new(Cell::new(0_u64));
-    let runner = state(|| {
+    let runner = transient_state(|| {
         let seq = ticket.clone();
         let scope = owner.clone();
         let load = Rc::new(load);
@@ -249,7 +259,7 @@ where
 {
     let selected = memo(key);
     let action = action(AsyncState::Pending, load);
-    let version = state(|| 0u64);
+    let version = transient_state(|| 0u64);
     effect(move || {
         version.get();
         action.restart(selected.get());

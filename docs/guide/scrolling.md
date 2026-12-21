@@ -42,6 +42,11 @@ fn notes() -> impl View {
 
 - `.on_scroll` reports changed, clamped whole-unit `offset` and `max_offset` values. `progress()` returns a fraction from 0 to 1, or 0 without travel. `.on_reach_start` and `.on_reach_end` fire once per edge entry. Starting at zero and having zero travel do not trigger pagination. Native scroll reporting is opt-in. Edge callbacks also enable reporting.
 - Request `.handle()` inside a screen or component before moving the view. Repeated calls return the same scoped handle. Use `scroll_to(offset)`, `scroll_to_start()` or `scroll_to_end()` for immediate jumps. The last destination in a batch runs after content writes. A handle stops acting when its owner is disposed.
+- On iOS and Android, a vertical `scroll_to_end()` keeps the last item in
+  view when the keyboard changes the viewport height. Scrolling away or
+  requesting another offset releases it. For new messages, request the
+  end again after updating the content. A regular scroll view starts at
+  the top. See the [mobile layout check](../../scripts/layout/README.md#keep-the-end-of-a-conversation-visible-on-a-phone).
 - The [working example](../../examples/counter/src/scroll.rs) uses a horizontal toolbar inside vertical content. Jump to the last day and press the overlaid save button to change its palette and shape. Android also snapshots both offsets when replacing the Activity. Same-axis nested gesture behavior is platform-specific.
 - Run `cargo run --locked -p counter --example macos -- --scroll`, open `#scroll` on the counter site or launch the iOS counter with `-scroll`. For the installed Android debug APK use `python3 examples/counter/hosts/android/check.py emulator-5554 --scroll`. Run both `--scroll --check` and `--rust --scroll --check` on Windows.
 

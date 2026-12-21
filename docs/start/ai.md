@@ -25,6 +25,25 @@ It adds a guide and a connection, and keeps the lines that you wrote in those fi
 
 The assistant edits the code, the open app reloads, and the assistant looks at the result.
 
+## Ask for a network feature
+
+The generated project instructions describe the five optional
+[networking packages](../guide/networking.md). A useful task for a coding
+assistant is specific about the server contract and what to verify.
+
+> Use the existing title endpoint. Put the request in `src/api.rs` and the
+> cache in a model shared by the two book screens. Include the account in
+> the key. Keep the scroll container mounted during refresh. Verify that
+> two simultaneous reads send one GET, an offline retry works, and logout
+> clears data. Show the result of `rnkit_network` with no credentials.
+
+Look up `rnkit api QueryCache::query --common --json` before writing code.
+The result includes the required feature, signature, source location,
+example and guide link. Check the app's enabled targets. A browser
+gRPC call requires a gRPC-Web endpoint. A background stream needs an
+owner and a cancellation policy. Avoid inventing endpoints, success
+responses and platform glue.
+
 ## What the assistant can do
 
 | Tool | In a shell | What it does |
@@ -33,6 +52,7 @@ The assistant edits the code, the open app reloads, and the assistant looks at t
 | `rnkit_press` | `rnkit press "Save"` | Presses a button and tells what changed |
 | `rnkit_type` | `rnkit type "Email" "a@b.c"` | Puts text in a field |
 | `rnkit_set` | `rnkit set "Volume" 40` | Moves a switch, slider or picker |
+| `rnkit_network` | `rnkit inspect --target web network --json` | Shows recent HTTP, WebSocket and gRPC metadata from the debug host. Select the running target |
 | `rnkit_logs` | `rnkit logs` | Reads prints, panics and the result of the last reload |
 | `rnkit_notes` | `rnkit notes` | Reads the notes that you left in DevTools |
 | `rnkit_api` | `rnkit api button --common` | Finds the real signature of a function |

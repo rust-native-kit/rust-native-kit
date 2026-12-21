@@ -307,6 +307,22 @@ pub fn worker(args: TokenStream, item: TokenStream) -> TokenStream {
     }.into()
 }
 
+/// Kit-internal registration. Host entry calls the generated functions.
+#[doc(hidden)]
+#[proc_macro_attribute]
+pub fn builtin(args: TokenStream, item: TokenStream) -> TokenStream {
+    let function = parse_macro_input!(item as ItemFn);
+    if args.is_empty() {
+        return api::expand(function, true).into();
+    }
+    let version = parse_macro_input!(args as syn::LitInt);
+    version
+        .base10_parse()
+        .and_then(|version| api::view(function, version, true))
+        .unwrap_or_else(|err| err.into_compile_error())
+        .into()
+}
+
 /// Mark a function that reaches the platform: a socket, a file, a database
 /// or a class of the system.
 ///
@@ -321,7 +337,7 @@ pub fn api(args: TokenStream, item: TokenStream) -> TokenStream {
             .into_compile_error()
             .into();
     }
-    api::expand(parse_macro_input!(item as ItemFn)).into()
+    api::expand(parse_macro_input!(item as ItemFn), false).into()
 }
 
 /// Keep a platform view's constructor and bindings in the app. The first
@@ -341,9 +357,13 @@ pub fn native_view(args: TokenStream, item: TokenStream) -> TokenStream {
         Ok(())
     });
     parse_macro_input!(args with options);
-    api::view(parse_macro_input!(item as ItemFn), version.unwrap_or(1))
-        .unwrap_or_else(|err| err.into_compile_error())
-        .into()
+    api::view(
+        parse_macro_input!(item as ItemFn),
+        version.unwrap_or(1),
+        false,
+    )
+    .unwrap_or_else(|err| err.into_compile_error())
+    .into()
 }
 
 /// Mark a scenario for the external UI runner. The ordinary Rust test harness

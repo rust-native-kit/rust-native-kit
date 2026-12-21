@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import shutil
 import subprocess
 import sys
@@ -244,7 +245,11 @@ def verify(archives, working, targets, optimized):
     # must be in the lock file too: Cargo otherwise picks those packages again
     # on every build from its cached index, and an upgrade breaks the build.
     apart = {CLI, "rnkit-api", "rnkit-build", "rnkit-codegen", "rnkit-dev", "rnkit-ui-test", "rnkit-web-sdk"}
-    unlocked = sorted(set(paths) - selected - apart)
+    # A generated app opts into these clients explicitly. Verify both the
+    # minimal dependency graph and a second graph with all transports enabled.
+    clients = {"rnkit-http", "rnkit-query", "rnkit-websocket", "rnkit-grpc"}
+    check(not selected.intersection(clients), "The starter enables optional network clients")
+    unlocked = sorted(set(paths) - selected - apart - clients)
     check(not unlocked, f"The lock file of a new app lacks {', '.join(unlocked)}")
     print(f"The app resolved {len(selected)} SDK packages using only the unpacked sources.", flush=True)
     subprocess.run([exe, "test", "--locked"], cwd=app, check=True)
@@ -253,6 +258,30 @@ def verify(archives, working, targets, optimized):
         if optimized:
             command.append("--release")
         subprocess.run(command, cwd=app, check=True)
+    manifest = app / "Cargo.toml"
+    original = manifest.read_text()
+    original_lock = (app / "Cargo.lock").read_bytes()
+    enabled = re.sub(r'(?m)^rust-native-kit = "(=[0-9.]+)"$',
+                     r'rust-native-kit = { version = "\1", features = ["http", "query", "websocket", "grpc", "network"] }',
+                     original)
+    check(enabled != original, "Could not enable network clients in the packaged test app")
+    try:
+        write(manifest, enabled)
+        subprocess.run(["cargo", "generate-lockfile", "--offline"], cwd=app, check=True)
+        graph = cargo_metadata(app, "--locked")
+        wanted = clients | {"rnkit-network"}
+        chosen = set()
+        for package in graph["packages"]:
+            name = package["name"]
+            if name in wanted:
+                actual = Path(package["manifest_path"]).parent
+                check(actual.samefile(working / paths[name]), f"{name} came from {actual}")
+                chosen.add(name)
+        check(chosen == wanted, f"Missing networking packages {wanted - chosen}")
+        subprocess.run(["cargo", "check", "--offline", "--locked"], cwd=app, check=True)
+    finally:
+        write(manifest, original)
+        (app / "Cargo.lock").write_bytes(original_lock)
     print(f"Verified the generated app in {app}")
 
 

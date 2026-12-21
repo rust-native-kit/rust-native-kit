@@ -34,6 +34,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
 ] }
 rnkit-core.workspace = true
 rnkit-view.workspace = true
+rnkit-asset.workspace = true
 rnkit-list.workspace = true
 rnkit-image.workspace = true
 rnkit-canvas = { workspace = true, optional = true }
@@ -47,6 +48,7 @@ rnkit-layout.workspace = true
 objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
     "NSParagraphStyle", "UIAccessibilityConstants", "UIAccessibilityIdentification",
     "UIContentSizeCategoryAdjusting", "UIFont", "UIFontDescriptor", "UIFontMetrics",
+    "UIImage", "UIBlurEffect", "UIVisualEffectView", "UIVisualEffect", "objc2-core-graphics",
     "UIAccessibility", "UIInterface", "objc2-quartz-core", "UIColor", "UIGeometry", "std", "UIButton", "UIButtonConfiguration", "UIControl", "UILabel", "UIStackView", "UIView", "UIResponder",
     "NSText", "UITextField", "UITextInput", "UITextInputTraits", "UIScrollView", "NSLayoutAnchor", "NSLayoutConstraint", "UILayoutGuide", "UITrackingLayoutGuide", "UIKeyboardLayoutGuide", "objc2-core-foundation",
 ] }

@@ -148,13 +148,15 @@ pub use rnkit_navigation::{
 #[doc(hidden)]
 pub use rnkit_reactive::{Derived, derived};
 pub use rnkit_reactive::{
-    Memo, Model, State, memo, model, model_by, scoped_model_by, state, untracked,
+    Memo, Model, State, memo, model, model_by, scoped_model_by, state, transient_state, untracked,
 };
 pub use rnkit_renderer::{Kind, Renderer, ScrollSpec, ScrollTarget};
 pub use rnkit_runtime::{EventSink, Host, LiveCounts, Runtime, ScopeInfo, Stats};
 pub use rnkit_runtime::{PressChange, dispatch};
 pub use rnkit_style::{Color, ColorToken, FontWeight, Paint, Rgba, TextAlign, TextStyle, Token};
 pub use rnkit_style::{GradientDirection, LinearGradient};
+#[cfg(not(target_family = "wasm"))]
+pub use rnkit_task::Service;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 pub use rnkit_task::install_runtime;
 pub use rnkit_task::{
@@ -162,6 +164,23 @@ pub use rnkit_task::{
     TaskOutput, TaskStatus, Worker, async_action, callback, compute, latest, resource, sleep, task,
     worker_cancelled,
 };
+pub use rnkit_task::{TaskQueue, task_queue};
+
+#[cfg(feature = "grpc")]
+pub use rnkit_grpc::GrpcError;
+#[cfg(all(feature = "grpc", not(rnkit_vm_guest)))]
+pub use rnkit_grpc::{GrpcClient, GrpcEndpoint};
+#[cfg(all(feature = "http", not(rnkit_vm_guest)))]
+pub use rnkit_http::{ApiClient, ApiRequest, ApiResponse, BearerSession};
+#[cfg(feature = "http")]
+pub use rnkit_http::{ApiError, TransferDirection, TransferProgress};
+#[cfg(feature = "network")]
+pub use rnkit_network::{
+    NetworkEvent, NetworkPage, Operation as NetworkOperation, Outcome as NetworkOutcome,
+    Protocol as NetworkProtocol, clear_network_events, network_events,
+};
+#[cfg(feature = "query")]
+pub use rnkit_query::{Pager, Query, QueryCache, QueryPage, pager};
 pub use rnkit_view::GestureExt;
 pub use rnkit_view::IntoScalar;
 #[allow(deprecated)]
@@ -178,9 +197,43 @@ pub use rnkit_view::{Conditional, Region, switch_view, when};
 pub use rnkit_view::{Environment, Theme, Themed, environment};
 pub use rnkit_view::{IntoFace, PressState, WebOptions};
 pub use rnkit_view::{ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
+#[cfg(all(feature = "websocket", not(rnkit_vm_guest)))]
+pub use rnkit_websocket::{Socket, SocketConnection};
+#[cfg(feature = "websocket")]
+pub use rnkit_websocket::{SocketError, SocketMessage, SocketState};
 
 /// Development helpers keep the same source usable in normal and release builds.
 pub mod dev {
+    /// HTTP endpoint on the development computer for simulators and the
+    /// standard Android emulator. Use an explicit URL on a physical device.
+    pub fn local_server(port: u16) -> String {
+        server_for(crate::device::platform(), "http", port)
+    }
+
+    /// WebSocket endpoint on the development computer. Use an explicit
+    /// address on a physical device, just as with [local_server].
+    pub fn local_socket(port: u16) -> String {
+        server_for(crate::device::platform(), "ws", port)
+    }
+
+    fn server_for(platform: crate::device::Platform, scheme: &str, port: u16) -> String {
+        let host = match platform {
+            crate::device::Platform::Android => "10.0.2.2",
+            _ => "127.0.0.1",
+        };
+        format!("{scheme}://{host}:{port}")
+    }
+
+    #[test]
+    fn development_address_uses_the_host_platform() {
+        use crate::device::Platform::*;
+        assert_eq!(server_for(Android, "http", 8080), "http://10.0.2.2:8080");
+        assert_eq!(server_for(Android, "ws", 8080), "ws://10.0.2.2:8080");
+        for platform in [Ios, MacOs, Windows, Web] {
+            assert_eq!(server_for(platform, "http", 3000), "http://127.0.0.1:3000");
+        }
+    }
+
     /// Preserve a small, non-sensitive value across an rnkit dev restart.
     /// Keys must be unique among mounted instances. Increment the version
     /// whenever the format or meaning changes. Uses Display and FromStr.
@@ -236,10 +289,12 @@ macro_rules! __rnkit_live_body {
 }
 
 mod native_view;
+mod toolbar;
 pub use native_view::NativeProp;
 pub use rnkit_macros::{api, native_view, worker};
 #[cfg(not(rnkit_vm_guest))]
 pub use rnkit_platform::api::ReloadGuard;
+pub use toolbar::{ToolbarButton, back_button, bar_material, toolbar_button};
 
 /// What `#[api]` leaves of a function: the function itself in the app, or
 /// the call to it in a screen that runs in the interpreter.
@@ -349,7 +404,13 @@ pub mod __private {
     pub fn host_entry<V>(build: Option<&'static str>, app: fn() -> V) -> fn() -> V {
         // The interpreter of this build finds the `#[api]` functions of the app.
         #[cfg(all(not(rnkit_vm_guest), any(feature = "ota", feature = "dev-vm")))]
-        rnkit_task::calls::serve();
+        {
+            crate::device::register_host_info();
+            crate::device::register_local_date();
+            crate::toolbar::register_glass_action();
+            crate::toolbar::register_thin_material();
+            rnkit_task::calls::serve();
+        }
         #[cfg(all(feature = "ota", not(target_family = "wasm")))]
         if build.is_none() && option_env!("RNKIT_OTA_CONFIG").is_some() {
             const CONFIG: &str = match option_env!("RNKIT_OTA_CONFIG") {
@@ -409,6 +470,8 @@ pub use rnkit_list::{
 
 mod browser;
 pub mod device;
+#[cfg(not(target_family = "wasm"))]
+mod storage;
 mod toast;
 pub use browser::BrowserHistoryExt;
 pub use rnkit_platform::browser::{Address as BrowserAddress, History as BrowserHistory};
@@ -424,7 +487,11 @@ pub use haptic::Haptic;
 pub use status_bar::StatusBar;
 
 pub mod prelude {
+    #[cfg(feature = "grpc")]
+    pub use crate::GrpcError;
     pub use crate::PointerKind::{Mouse, Pen, Touch};
+    #[cfg(not(target_family = "wasm"))]
+    pub use crate::Service;
     pub use crate::device;
     pub use crate::{
         AccessibilityExt, Align, BrowserAddress, BrowserHistory, BrowserHistoryExt, DecorationExt,
@@ -438,13 +505,17 @@ pub mod prelude {
         Slider, Spinner, Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle,
         Updater, View, button, col, component, fit_box, grid, list, modal, model, model_by,
         navigation, on_appear, on_dispose, progress, row, scoped_model_by, screen, scroll_view,
-        sheet, slider, spacer, spinner, stack, state, switch, text, text_area, text_field, updater,
-        view,
+        sheet, slider, spacer, spinner, stack, state, switch, text, text_area, text_field,
+        transient_state, updater, view,
     };
     pub use crate::{
         Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer, Transition,
         ViewHandle, animatable, animate, timer,
     };
+    #[cfg(all(feature = "http", not(rnkit_vm_guest)))]
+    pub use crate::{ApiClient, BearerSession};
+    #[cfg(feature = "http")]
+    pub use crate::{ApiError, TransferDirection, TransferProgress};
     pub use crate::{
         Appearance, Axis, ColorScheme, ColorToken, Conditional, Environment, FoldPosture, Locale,
         Region, SafeArea, Theme, Token, WidthClass, WindowFold, WindowSize, environment,
@@ -471,6 +542,8 @@ pub mod prelude {
     };
     pub use crate::{Drawer, DrawerMode, drawer};
     pub use crate::{FontWeight, TextAlign, TextStyle};
+    #[cfg(all(feature = "grpc", not(rnkit_vm_guest)))]
+    pub use crate::{GrpcClient, GrpcEndpoint};
     pub use crate::{Image, ImageFit, asset, icon, image};
     pub use crate::{Memo, effect, memo, untracked};
     pub use crate::{NativeEvent, NativeProp, api, native_view, worker};
@@ -478,7 +551,15 @@ pub mod prelude {
         OpenWindow, PageVisit, Route, Tabs, TabsHandle, VisitKind, WindowError, WindowHandle,
         link_path, navigation_stack, on_open_url, open_window, route, tabs,
     };
+    #[cfg(feature = "query")]
+    pub use crate::{Pager, Query, QueryCache, QueryPage, pager};
+    #[cfg(all(feature = "websocket", not(rnkit_vm_guest)))]
+    pub use crate::{Socket, SocketConnection};
+    #[cfg(feature = "websocket")]
+    pub use crate::{SocketError, SocketMessage, SocketState};
+    pub use crate::{TaskQueue, task_queue};
     pub use crate::{ToastMotion, Toaster, toaster};
+    pub use crate::{ToolbarButton, back_button, bar_material, toolbar_button};
 
     /// `with_native`, for the view types of the platform being built for.
     #[cfg(target_os = "android")]

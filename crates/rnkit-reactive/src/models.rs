@@ -31,7 +31,6 @@ struct Store {
     groups: RefCell<HashMap<TypeId, Box<dyn Any>>>,
     count: Cell<usize>,
     computations: OnceCell<Rc<super::memo::Pending>>,
-    #[cfg(all(feature = "live", debug_assertions))]
     root: OnceCell<(Rc<rnkit_core::Ids>, rnkit_core::ScopeId)>,
     shared: Cell<bool>,
     pending: RefCell<Vec<PendingHost>>,
@@ -45,6 +44,23 @@ thread_local! {
 
 #[derive(Clone, Default)]
 pub struct ModelScope(Rc<Store>);
+
+/// Window captured by a lifecycle owner. A late event cannot retain a window.
+#[doc(hidden)]
+#[derive(Default, Clone)]
+pub struct CallbackModels(std::rc::Weak<Store>);
+
+impl CallbackModels {
+    pub fn capture() -> Self {
+        ACTIVE.with_borrow(|scope| Self(scope.as_ref().map(Rc::downgrade).unwrap_or_default()))
+    }
+    pub fn enter<T>(&self, run: impl FnOnce() -> T) -> T {
+        match self.0.upgrade() {
+            Some(store) => ModelScope(store).build(run),
+            None => run(),
+        }
+    }
+}
 
 // A separate type prevents a host provider from colliding with a model key.
 struct Provider<T>(T);
@@ -60,11 +76,16 @@ pub(super) fn computations() -> Rc<super::memo::Pending> {
 }
 
 impl ModelScope {
+    /// A task allocated by a model must not inherit the first child to read it.
+    #[doc(hidden)]
+    pub fn initializing() -> bool {
+        super::OWNER.with_borrow(|s| s.as_ref().is_some_and(|owner| owner.borrow().model))
+    }
+
     #[doc(hidden)]
     pub fn settle(&self) -> Option<usize> {
         self.0.computations.get().map(|queue| queue.settle())
     }
-    #[cfg(all(feature = "live", debug_assertions))]
     pub(super) fn set_root(&self, ids: &Rc<rnkit_core::Ids>, id: rnkit_core::ScopeId) {
         self.0.root.get_or_init(|| (ids.clone(), id));
     }
@@ -161,6 +182,8 @@ impl ModelScope {
 }
 
 /// Resolve a model shared by the current root's screens.
+/// Available from a builder and its UI callbacks, including each poll of a
+/// scoped task. A native worker has no window and must receive owned data.
 pub fn model<T: Model>() -> T {
     // A private key type keeps the default separate from explicit unit keys.
     #[derive(PartialEq, Eq, Hash)]
@@ -172,7 +195,7 @@ pub fn model<T: Model>() -> T {
 pub fn model_by<T: Model>(key: impl Eq + Hash + 'static) -> T {
     let scope = ACTIVE
         .with_borrow(Clone::clone)
-        .expect("model() requires a mounted screen or component builder");
+        .expect("model() requires a mounted screen, component or UI callback");
     resolve::<T, _>(&scope, key, None)
 }
 
@@ -184,6 +207,12 @@ pub fn scoped_model_by<T: Model>(key: impl Eq + Hash + Clone + 'static) -> T {
     let scope = ACTIVE
         .with_borrow(Clone::clone)
         .expect("scoped_model_by() requires a mounted builder");
+    // A callback carries the window store but creates no builder leases.
+    // Reject it before a new entry or any of its states can be allocated.
+    assert!(
+        super::OWNER.with_borrow(Option::is_some),
+        "scoped_model_by() requires a mounted builder"
+    );
     resolve::<T, _>(&scope, key.clone(), Some(key))
 }
 
@@ -201,17 +230,16 @@ fn resolve<T: Model, K: Eq + Hash + 'static>(scope: &Rc<Store>, key: K, lease: O
     // Initializers may refer to other models. Do not hold the map borrow.
     let model = instance.get_or_init(|| {
         let states = StateScope::default();
+        states.0.borrow_mut().model = true;
         let create = || states.build(T::create);
         // Shared model computations belong to the window even if first
         // requested by an ephemeral component or recycled row.
-        #[cfg(all(feature = "live", debug_assertions))]
         let handles = if let Some(root) = scope.root.get() {
             with_context(&super::memo::BUILD, root.clone(), create)
         } else {
             create()
         };
-        #[cfg(not(all(feature = "live", debug_assertions)))]
-        let handles = create();
+
         scope.count.set(scope.count.get() + states.state_count());
         Owned {
             handles,

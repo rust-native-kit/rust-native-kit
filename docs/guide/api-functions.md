@@ -1,6 +1,10 @@
-# Network, files and databases
+# API functions, files and databases
 
 Mark a function with `#[api]` when it uses the network, a file, a database, a thread, or a Rust library that uses them. Your screens call it like any other function, and they still hot reload.
+
+For HTTP, add `"http"` to the features of `rust-native-kit`. See
+[Networking](./networking.md) for feature selection, request retries,
+session refresh, transfers, caching, sockets, gRPC and diagnostics.
 
 ```rust
 use rust_native::prelude::*;
@@ -12,11 +16,12 @@ pub struct Profile {
     pub posts: u32,
 }
 
+#[cfg(not(rnkit_vm_guest))]
+static API: ApiClient = ApiClient::new("https://api.example.org/").timeout(15);
+
 #[api]
-pub async fn load_profile(id: u64) -> Result<Profile, String> {
-    let url = format!("https://api.example.org/profiles/{id}");
-    let reply = reqwest::get(url).await.map_err(|e| e.to_string())?;
-    reply.json().await.map_err(|e| e.to_string())
+pub async fn load_profile(id: u64) -> Result<Profile, ApiError> {
+    API.get(format!("profiles/{id}")).label("profile.read").json().await
 }
 ```
 
@@ -65,46 +70,101 @@ serde = { version = "1", features = ["derive"] }
 
 State, views and closures stay on the side of the screens. Pass the values they hold.
 
-## Tell a screen when something happens
+## Open a native service once
 
-A function that watches something, such as a stream from a server, takes a `Callback`. It can call it from any thread, as often as it likes:
+A native app can keep a database, SDK client or connection pool in
+`Service<T, E>`. Define it next to the `#[api]` functions in `src/api.rs`.
+The first call opens it on a blocking worker. All windows and replacement
+screens share the successful result for the life of that process. An
+initialization failure leaves the next caller free to retry.
 
 ```rust
+use rust_native::prelude::*;
+
+#[cfg(not(target_family = "wasm"))]
+static DATA: Service<std::path::PathBuf, String> = Service::with_error(
+    || device::data_dir("org.example.reader").map_err(|e| e.to_string()),
+    |error| error.to_string(),
+);
+
 #[api]
-pub fn watch_chat(room: String, changed: Callback<Message>) {
-    std::thread::spawn(move || {
-        for message in connect(&room) {
-            // False when the screen is gone: stop.
-            if !changed.call(message) {
-                break;
-            }
-        }
-    });
+pub async fn has_draft() -> Result<bool, String> {
+    DATA.run(|dir| async move {
+        dir.join("draft.txt").try_exists().map_err(|e| e.to_string())
+    }).await
 }
 ```
 
-A screen makes the callback and decides what a value does:
+This example targets the four native hosts. For a browser build, supply a
+browser implementation of the function. The screen VM uses the original
+host body. It needs only the serializable argument and return types.
+
+Use `Service::new(open)` when your error type implements `From<ComputeError>`.
+`with_error` accepts a conversion function for a library error type.
+`get().await` returns a shared reference for short, nonblocking calls.
+`run` moves the operation to the async runtime. Its inputs, future, result
+and error must be `Send`. Dropping the waiter requests cancellation at a
+yield point. Reset account-specific data on logout. Opening a service once
+does not tie its lifetime to a signed-in user.
+
+Keep platform credentials on the host. [Native storage](device.md#native-storage)
+handles system paths and key stores. In a simulator, `rust_native::dev::local_server(8080)`
+builds the development URL. Use an explicit endpoint on physical devices.
+
+## Tell a screen when something happens
+
+For a native client that supplies an async stream, give the host a
+`Callback<T>`. RNKit forwards values on the UI thread in delivery order
+and cancels the subscription when the owner closes. The following example
+uses an existing `CLIENT` service whose `unread_counts()` method returns
+a `Send + 'static` stream of `u64` values.
+
+```rust
+// src/api.rs
+#[api]
+pub async fn observe_unread(changed: Callback<u64>) -> Result<(), String> {
+    let client = CLIENT.get().await?;
+    changed.forward(client.unread_counts()).map_err(|e| e.to_string())
+}
+```
+
+Create the callback in the screen that should receive updates.
 
 ```rust
 #[screen]
-pub fn chat() -> impl View {
-    let messages = state(Vec::<Message>::new);
-    watch_chat(
-        "home".to_string(),
-        callback(move |message: Message| messages.update(|all| all.push(message))),
-    );
-    // ...
+pub fn inbox() -> impl View {
+    let unread = state(|| 0_u64);
+    let failed = transient_state(|| false);
+    let changed = callback(move |count| unread.set(count));
+    on_appear(move || {
+        task(crate::api::observe_unread(changed))
+            .on_error(move |_| failed.set(true));
+    });
+    text(move || {
+        if failed.get() {
+            "Unavailable".to_owned()
+        } else {
+            unread.get().to_string()
+        }
+    })
 }
 ```
 
-The closure runs on the UI thread, in the order of the calls. The callback ends with the screen that made it. After that `call` returns `false`, and `is_closed()` says the same.
+For a custom async receive loop, use
+`changed.listen(move |sender| async move { ... })`. Both helpers run on
+the native runtime. Closing the owner stops an idle subscription even
+while it awaits the next event. A receive loop must yield to support
+cancellation.
 
-You can pass clones of one callback to several functions. They share one queue.
+When an SDK already delivers events on its own thread, pass it a clone
+of the callback. Call `changed.call(value)` from that thread. Stop the
+sender if the call returns `false` or `changed.is_closed()` is true.
+Clones of a callback share one queue.
+
 If a replacement screen fails to start, the current screen keeps receiving
 events. A successful reload closes the old callbacks and drops unfinished
-`#[api]` futures for the old screens. A thread you started yourself must still
-check `call` or `is_closed()`. Reloading cannot undo writes or requests that
-have already left the app.
+`#[api]` futures for the old screens. Reloading cannot undo writes or
+requests that have already left the app.
 
 ## Keep a package out of the screens
 
@@ -162,29 +222,35 @@ pub fn local_label(seconds: i64) -> Option<String> {
 }
 ```
 
-Pass Unix seconds to `local_label` from the screen. A direct call to
-`chrono::Local` in the interpreter can require browser functions such as
+Pass Unix seconds to `local_label` from the screen. For today's calendar
+date, use `device::today()`. Keep `chrono::Local` in a host function.
+In the interpreter it can require browser functions such as
 `getTimezoneOffset`. Disabling those features can silently give you UTC.
 
 ## What a save does
 
 | You change | `rnkit dev` |
 | --- | --- |
-| A screen or a component | Shows it in about a second and keeps the state |
+| A screen or a component | Updates the running screen when the change is reloadable |
+| The body of an ordinary model method used only by the UI | Can reload in the same native process |
 | Tests in a file declared only by `#[cfg(test)] mod tests;` | Leaves the running app alone for the standard Rust module layout |
 | An `#[api]` function | Builds the app again and starts it |
 | A helper shared with an `#[api]` function, even in another file | Builds the app again and starts it |
 | A module that is kept out of the screens | Builds the app again and starts it |
 
-`rnkit dev` prints `API code changed (src/api.rs). Building the app again.`
-when the changed file may affect the native app.
+Look for `Native rebuild required by` in the development log. When the
+watcher can identify the declaration, the message includes its name and
+location, such as `#[api] fn load_profile at src/api.rs:83`.
 
 Use [`dev::state`](/start/hot-reload#keep-a-value-for-sure) to keep a
 small, non-sensitive value across these automatic restarts.
 
-In a package with `#[api]`, the kit treats Rust code under `src/` outside
-`#[screen]` and `#[component]` functions as potentially shared. Changing a
-type, import or helper can trigger a rebuild even if only a screen uses it.
+For a `#[model]` with a unique name, the kit checks plain inherent methods
+against native code across the package, including indirect method calls.
+Editing only a body that the UI uses can keep the native process.
+Changes to the model fields, signatures, trait impls, imports, ordinary
+helpers or a method used in native code can trigger a rebuild. Ambiguous
+names and indirect source files keep the conservative check.
 For a reusable section of a screen, use `#[component]` and return `impl View`.
 This lets you edit its layout and handlers without restarting the app.
 

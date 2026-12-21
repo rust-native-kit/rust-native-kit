@@ -52,7 +52,7 @@ struct HostBuild<'a> {
 // Rust links the executable directly. Supply the Swift runtime search paths
 // an Xcode app target normally provides and embed the toolchain's back-deployed
 // concurrency library for macOS 10.15/11 only if the binary references it.
-fn swift_runtime(exe: &Path, contents: &Path) -> Result<()> {
+fn swift_runtime(exe: &Path, contents: &Path, identity: &str) -> Result<()> {
     let scan = Command::new("xcrun")
         .args([
             "swift-stdlib-tool",
@@ -90,12 +90,33 @@ fn swift_runtime(exe: &Path, contents: &Path) -> Result<()> {
         }
         fs::copy(source, &library)?;
         run(Command::new("codesign")
-            .args(["--force", "--sign", "-"])
+            .args(["--force", "--sign", identity])
             .arg(&library))?;
     } else if library.is_file() {
         fs::remove_file(library)?;
     }
     Ok(())
+}
+
+// Ad hoc signing ties macOS keychain access to one build. The developer
+// can explicitly opt into a stable identity for their local debug hosts.
+// Distribution signing remains separate from development configuration.
+fn macos_identity(release: bool, identity: Option<&str>) -> &str {
+    identity
+        .map(str::trim)
+        .filter(|name| !release && !name.is_empty())
+        .unwrap_or("-")
+}
+
+#[test]
+fn development_identity_is_opt_in_and_cannot_sign_release_bundles() {
+    assert_eq!(macos_identity(false, None), "-");
+    assert_eq!(macos_identity(false, Some("  ")), "-");
+    assert_eq!(
+        macos_identity(false, Some(" Example Developer ")),
+        "Example Developer"
+    );
+    assert_eq!(macos_identity(true, Some("Example Developer")), "-");
 }
 
 /// Native build tools can work for minutes without printing anything.
@@ -383,34 +404,15 @@ impl HostBuild<'_> {
             // installed SDK version when building C dependencies such as ring.
             cmd.env("IPHONEOS_DEPLOYMENT_TARGET", "16.0");
         }
+        // Build scripts that use cc-rs run during both check and build.
+        // Native dependencies can occur with or without an OTA feed.
         if self.target == Target::Android
-            && self
-                .project
-                .config
-                .ota
-                .as_ref()
-                .is_some_and(|o| o.feeds.contains_key("android"))
+            && let Ok(ndk) = android_ndk()
+            && let Some(abi) = crate::AndroidAbi::ALL
+                .into_iter()
+                .find(|abi| abi.rust_triple() == self.triple)
         {
-            let ndk = android_ndk();
-            if let (Ok(dir), Some(abi)) = (
-                ndk,
-                crate::AndroidAbi::ALL
-                    .into_iter()
-                    .find(|abi| abi.rust_triple() == self.triple),
-            ) {
-                let linker = abi.linker(&dir);
-                let ar = linker.with_file_name(if cfg!(windows) {
-                    "llvm-ar.exe"
-                } else {
-                    "llvm-ar"
-                });
-                for (tool, path) in [("CC", linker), ("AR", ar)] {
-                    let variable = format!("{}_{}", tool, self.triple.replace('-', "_"));
-                    if env::var_os(&variable).is_none() {
-                        cmd.env(variable, path);
-                    }
-                }
-            }
+            abi.configure_native_tools(&mut cmd, &ndk);
         }
         cmd
     }
@@ -718,7 +720,9 @@ impl HostBuild<'_> {
             fs::remove_file(&exe)?;
         }
         fs::copy(binary, &exe)?;
-        swift_runtime(&exe, &contents)?;
+        let identity = env::var("RNKIT_MACOS_DEV_IDENTITY").ok();
+        let identity = macos_identity(self.options.release, identity.as_deref());
+        swift_runtime(&exe, &contents, identity)?;
         let plist = contents.join("Info.plist");
         fs::copy(self.host.join("Info.plist"), &plist)?;
         run(Command::new("/usr/libexec/PlistBuddy")
@@ -734,14 +738,19 @@ impl HostBuild<'_> {
             fs::remove_file(icon)?;
         }
         let mut sign = Command::new("codesign");
-        sign.args(["--force", "--sign", "-"]);
+        sign.args(["--force", "--sign", identity]);
         if !self.project.config.macos.entitlements.is_empty() {
             sign.arg("--entitlements")
                 .arg(self.generated.join("App.entitlements"));
         }
         run(sign.arg(&bundle))?;
         binaries.push(exe);
-        Ok((bundle, "macOS, ad hoc signed"))
+        let description = if identity == "-" {
+            "macOS, ad hoc signed"
+        } else {
+            "macOS, development signed"
+        };
+        Ok((bundle, description))
     }
 
     fn ios(&self, binaries: &mut Vec<PathBuf>) -> Result<(PathBuf, &'static str)> {
@@ -792,7 +801,13 @@ impl HostBuild<'_> {
             .arg(format!("CONFIGURATION_BUILD_DIR={}", products.display()))
             .arg(format!("RNKIT_GENERATED={}", self.generated.display()))
             .arg(format!("RNKIT_STATIC_LIB={}", library.display()))
-            .args(["ARCHS=arm64", "CODE_SIGNING_ALLOWED=NO"]);
+            .arg("ARCHS=arm64");
+        // A simulator build needs Xcode's ad-hoc identity and generated
+        // application-identifier even when the app has no custom capabilities.
+        // A device archive is signed separately with the developer's profile.
+        if self.options.ios_device {
+            cmd.arg("CODE_SIGNING_ALLOWED=NO");
+        }
         let entitlements = self.generated.join("App.entitlements");
         if !self.project.config.ios.entitlements.is_empty() {
             cmd.arg(format!("CODE_SIGN_ENTITLEMENTS={}", entitlements.display()));

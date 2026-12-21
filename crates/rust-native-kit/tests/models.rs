@@ -166,3 +166,60 @@ fn a_scoped_model_survives_its_first_consumer_and_releases_with_its_last() {
         assert!(!draft.is_alive());
     }
 }
+
+#[screen]
+fn lookup_on_demand(label: &'static str) -> impl View {
+    on_appear(move || model::<Room>().draft.set(label.into()));
+    col! {
+        text(|| model::<Room>().draft.get()),
+        button("change").on_press(|| {
+            model::<Room>().draft.update(|d| d.push('!'));
+            task(async {
+                model::<Room>().draft.update(|d| d.push('?'));
+            });
+        })
+    }
+}
+
+#[test]
+fn callbacks_bindings_and_tasks_restore_their_original_window() {
+    rust_native::dispatch::install(|| true);
+    let mut a = Runtime::new(TestRenderer::default());
+    let mut b = Runtime::new(TestRenderer::default());
+    a.mount(lookup_on_demand("first"));
+    b.mount(lookup_on_demand("second"));
+    let press = a.renderer().buttons("change").next().unwrap();
+    assert!(a.press(press));
+    rust_native::dispatch::drain();
+    a.flush();
+    b.flush();
+    assert_eq!(a.renderer().labels(), ["first!?"]);
+    assert_eq!(b.renderer().labels(), ["second"]);
+    let press = b.renderer().buttons("change").next().unwrap();
+    assert!(b.press(press));
+    b.mount(lookup_on_demand("third"));
+    rust_native::dispatch::drain();
+    b.flush();
+    assert_eq!(b.renderer().labels(), ["third"]);
+    a.unmount();
+    b.unmount();
+    assert_eq!(a.live_counts(), LiveCounts::default());
+    assert_eq!(b.live_counts(), LiveCounts::default());
+}
+
+#[test]
+fn invalid_scoped_lookup_in_a_callback_never_allocates_model_state() {
+    #[screen]
+    fn sample() -> impl View {
+        button("late").on_press(|| {
+            let late = std::panic::catch_unwind(|| scoped_model_by::<Room>(5u32));
+            assert!(late.is_err());
+        })
+    }
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(sample());
+    let original = ui.live_counts();
+    let press = ui.renderer().buttons("late").next().unwrap();
+    assert!(ui.press(press));
+    assert_eq!(ui.live_counts(), original);
+}

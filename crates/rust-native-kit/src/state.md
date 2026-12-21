@@ -46,6 +46,72 @@ fn compose(room: u64) -> impl View {
 let _ = compose(7);
 ```
 
+## Model methods and ordered saves
+
+Use one model for each independent piece of state. Read it in a builder,
+a button handler, a property binding or a UI task. RNKit resolves the
+model in the window that created the callback. A worker or a native
+service receives owned data. Keep `scoped_model_by` in the builder so
+RNKit knows when its last consumer goes away.
+
+```rust
+use rust_native::prelude::*;
+
+#[model]
+struct Profile {
+    name: String,
+    #[model(transient)]
+    invitation: String,
+    #[model(handle)]
+    saves: TaskQueue,
+}
+
+impl Profile {
+    fn rename(self, name: String) {
+        self.saves.push(async move {
+            save_name(name.clone()).await?;
+            self.name.set(name);
+            Ok::<(), String>(())
+        });
+    }
+}
+
+#[api]
+async fn save_name(name: String) -> Result<(), String> {
+    // Supply the native persistence operation here.
+    Ok(())
+}
+
+#[screen]
+fn editor() -> impl View {
+    let profile = model::<Profile>();
+    col! {
+        text(profile.name),
+        button("Rename").on_press(|| model::<Profile>().rename("Lee".into())),
+        text(move || profile.saves.error().unwrap_or_default()),
+    }
+}
+let _ = editor();
+```
+
+An ordinary field becomes a `State<T>`. Use `#[model(transient)]` to keep
+a field out of hot-reload snapshots. The equivalent for a local value
+is `transient_state(String::new)`. Both keep their value while their owner
+is mounted and use the initializer again after a VM replacement.
+
+The optional `#[model(handle)]`
+keeps a copyable handle with its own state, initialized with `Default`.
+A queue in a shared model can finish saving after a child sheet closes.
+Use `task_queue()` in the sheet itself when closing it should cancel the work.
+
+`push` runs futures in submission order. `is_pending` tracks all outstanding
+work. `clear` drops only queued jobs. A failed job records an error and
+the next one can run. Compare `revision()` before and after a read if a
+later write would make that result stale. Replacing the root drops the
+queue. A committed external write may still take effect.
+
+## Computed values
+
 A single cheap expression can live in the property closure. To cache a
 read-only calculation, use `state.map(|value| ...)` for one input and
 `memo(move || ...)` to combine inputs. Both return a `Memo<T>` and track

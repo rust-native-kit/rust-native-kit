@@ -120,7 +120,10 @@ public final class Scenario extends Instrumentation {
         String title = text(node.getText());
         if (action.equals("text"))
             return !node.isEditable() && expected.equals(title);
-        if (!text(node.getClassName()).endsWith("Button")) return false;
+        // UiAutomation can include descendants hidden by a modal surface.
+        // Leave those nodes available for geometry measurements only.
+        if (!node.isImportantForAccessibility() ||
+            !text(node.getClassName()).endsWith("Button")) return false;
         String label = text(node.getContentDescription());
         return expected.equals(label.isEmpty() ? title : label);
     }

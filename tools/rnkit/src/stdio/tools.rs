@@ -44,6 +44,13 @@ const TOOLS: &[Tool] = &[
         acts: true,
     },
     Tool {
+        name: "rnkit_network",
+        about: "Read the last 32 instrumented HTTP, WebSocket and gRPC events. Includes result, time and sizes. No URLs, headers or payloads. Empty means no recent recorded events.",
+        required: &[],
+        optional: &["target"],
+        acts: false,
+    },
+    Tool {
         name: "rnkit_logs",
         about: "Read what the app printed, its panics, and whether the last save reached the app. Use it when the screen did not change as you expected.",
         required: &[],
@@ -213,6 +220,7 @@ impl Local {
                 name => {
                     let mut app = App::open(&self.manifest, target)?;
                     let mut reply = said(&match name {
+                        "rnkit_network" => app.network()?,
                         "rnkit_press" => app.press(text("on"))?,
                         "rnkit_type" => app.enter(text("into"), text("text"))?,
                         "rnkit_set" => {

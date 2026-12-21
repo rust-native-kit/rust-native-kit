@@ -1,7 +1,85 @@
 //! What the system offers besides the screen. Call these from a button or
 //! another event. An answer for a screen that has closed is dropped.
+#[cfg(not(target_family = "wasm"))]
+pub use crate::storage::{AndroidWrappedKey, SecretStore, StorageError, data_dir};
 pub use rnkit_platform::device::{Date, Permission};
 use rnkit_platform::device::{Request, Response, request};
+
+/// The system that owns the window, including when a screen runs in the VM.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Platform {
+    Ios,
+    Android,
+    MacOs,
+    Windows,
+    Web,
+    Other,
+}
+impl Platform {
+    pub const fn mobile(self) -> bool {
+        matches!(self, Self::Ios | Self::Android)
+    }
+    pub const fn desktop(self) -> bool {
+        matches!(self, Self::MacOs | Self::Windows)
+    }
+}
+
+// These calls use the built-in host bridge. A guest is always wasm32 and
+// normally optimized, even when the actual app is a mobile debug build.
+#[rnkit_macros::builtin]
+fn host_info() -> (u8, bool) {
+    let os = match std::env::consts::OS {
+        "ios" => 1,
+        "android" => 2,
+        "macos" => 3,
+        "windows" => 4,
+        _ if cfg!(target_arch = "wasm32") => 5,
+        _ => 0,
+    };
+    (os, cfg!(debug_assertions))
+}
+
+pub fn platform() -> Platform {
+    match host_info().0 {
+        1 => Platform::Ios,
+        2 => Platform::Android,
+        3 => Platform::MacOs,
+        4 => Platform::Windows,
+        5 => Platform::Web,
+        _ => Platform::Other,
+    }
+}
+
+/// Whether the installed native app was built with debug assertions.
+pub fn development() -> bool {
+    host_info().1
+}
+
+#[rnkit_macros::builtin]
+fn local_date() -> (i32, u8, u8) {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        use chrono::{Datelike, Local};
+        let now = Local::now();
+        (now.year(), now.month() as u8, now.day() as u8)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let now = js_sys::Date::new_0();
+        (
+            now.get_full_year() as i32,
+            (now.get_month() + 1) as u8,
+            now.get_date() as u8,
+        )
+    }
+}
+
+/// The current day in the device's local time zone. Read again on resume.
+pub fn today() -> Date {
+    let (year, month, day) = local_date();
+    Date::new(year, month, day)
+}
 
 /// Keep the answer inside the screen that asked, and draw its changes.
 fn ask(question: Request, answer: impl FnOnce(Response) + 'static) {

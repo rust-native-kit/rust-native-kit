@@ -128,7 +128,7 @@ export default defineConfig({
           { text: 'Your first app', link: '/start/first-app' },
           { text: 'Create a project', link: '/start/projects' },
           { text: 'Hot reload', link: '/start/hot-reload' },
-          { text: 'Upgrade to 0.2', link: '/start/upgrade' },
+          { text: 'Upgrade to 0.3', link: '/start/upgrade' },
           { text: 'Run and edit an app', link: '/start/run' },
           { text: 'Work with an AI assistant', link: '/start/ai' },
           { text: 'App settings', link: '/start/settings' }
@@ -160,7 +160,8 @@ export default defineConfig({
           { text: 'Animation', link: '/guide/animation' },
           { text: 'Drawing', link: '/guide/drawing' },
           { text: 'Background work', link: '/guide/background' },
-          { text: 'Network, files and databases', link: '/guide/api-functions' },
+          { text: 'API functions and files', link: '/guide/api-functions' },
+          { text: 'Networking', link: '/guide/networking' },
           { text: 'Accessibility', link: '/guide/accessibility' }
         ]
       },

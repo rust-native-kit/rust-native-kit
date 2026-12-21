@@ -1,6 +1,6 @@
 # __NAME__
 
-A native app in Rust, made with Rust Native Kit (`rust-native-kit`, imported as `rust_native`). One codebase runs on iOS, Android, macOS, Windows and the web. It is not React, Flutter or a web view. Each view is a control of the platform.
+A Rust app made with Rust Native Kit (`rust-native-kit`, imported as `rust_native`). The app's `Cargo.toml` lists its enabled platforms. Shared screen code uses the controls of each platform.
 
 Start at `__ENTRY__`. __INTRO__
 
@@ -9,7 +9,7 @@ Start at `__ENTRY__`. __INTRO__
 1. Look up a name before you use it. Do not guess from other frameworks.
    `rnkit api button --common` prints the real signature, its file and an example.
 2. Edit the code in `src/`. `hosts/` holds a small native project for each platform, and rarely needs a change.
-3. Check it: `rnkit check --target web --json`, then `cargo test`.
+3. Run `rnkit check --target __FIRST__ --json`, then `cargo test`. On another build machine, choose a supported target from `package.metadata.rnkit.targets` in `Cargo.toml`.
 4. See it. While `rnkit dev` runs, use the `rnkit` MCP server or the same commands in a shell:
 
 | MCP tool | Shell | What you get |
@@ -18,12 +18,19 @@ Start at `__ENTRY__`. __INTRO__
 | `rnkit_press` | `rnkit press "Save"` | Presses a button like a person, then tells what changed |
 | `rnkit_type` | `rnkit type "Email" "a@b.c"` | Puts text in a field |
 | `rnkit_set` | `rnkit set "Volume" 40` | Moves a slider, switch or picker |
+| `rnkit_network` | `rnkit inspect --target web network --json` | Shows recent HTTP, WebSocket and gRPC metadata from the debug host. Select the running target |
 | `rnkit_logs` | `rnkit logs` | Prints of the app, panics and the result of the last reload |
 | `rnkit_notes` | `rnkit notes` | What a person marked on the screen in DevTools. Do these first |
 
-Check the log after saving. `Patched` and `Hot reloaded` keep the process running. Native changes can rebuild and restart the app. Look again after each change to the screen, and say which platforms you really saw. If no session runs, ask the person to start `rnkit dev web`.
+Check the log after saving. `Patched` and `Hot reloaded` keep the process running. Native changes can rebuild and restart the app. Look again after each change to the screen, and say which platforms you really saw. To start a session, run `rnkit dev __FIRST__`.
 
 ## A screen
+
+Follow the app's existing module structure. In the default starter,
+`src/screens/<name>/mod.rs` contains the `#[screen]` entry. Put local
+`#[component]` views beside it and shared controls in `src/components/`.
+Add `src/models/` for `#[model]` types and their methods and `src/api.rs`
+for `#[api]` functions when needed.
 
 ```rust
 use rust_native::prelude::*;
@@ -62,6 +69,10 @@ pub fn counter() -> impl View {
 | Keep it after a restart | `device::storage::save(key, text)` and `device::storage::load(key, move \|text\| ...)` |
 
 Finish a `with` before you write the same state.
+
+Keep each domain in a small `#[model]` with methods. A handler can call `model::<Cart>().add(item)` directly. Read only the fields the view displays. Use `transient_state(String::new)` or `#[model(transient)]` on a field to keep private input and pending flags out of VM snapshots. Use `#[model(handle)]` on a `TaskQueue` field to serialize writes across screens with `queue.push(async move { ... })`.
+
+`rnkit dev --locked` can reload a model's plain inherent methods when the watcher can prove the host does not use them. Host code, including `#[api]` bodies, may require a native rebuild. Read the reason in the dev log.
 
 ## Layout
 
@@ -164,27 +175,79 @@ The key of a row is a `u64` that stays with the item.
 
 ## Device
 
-`device::clipboard::copy`, `device::share`, `device::open_link`, `device::toast`, `device::notify`, `device::locate`, `device::take_photo` and more. Name each permission in Cargo.toml under `[package.metadata.rnkit.app]`, not in the native project.
+Use `device::platform()`, `device::today()` and `device::development()` in shared screens. They refer to the running host even during a VM reload. Use `toolbar_button` and `back_button` with a bundled icon and an accessible label.
+
+Use `device::clipboard::copy`, `device::share`, `device::open_link`, `device::toast`, `device::notify`, `device::locate` and `device::take_photo` for OS actions. Declare permissions in Cargo.toml under `[package.metadata.rnkit.app]`.
 
 ## Async work
 
 Call `task(async move { ... })` in an event. It ends with its screen. `latest()` keeps only the newest request. Never block the UI thread. Move heavy work to a `#[worker]` function and `compute`.
 
-## Sockets, files, databases
+## Networks, files and databases
 
-Screens reload inside an interpreter, which has none of these. Put such code into a function marked `#[api]`, in a file of its own such as `src/api.rs`. It may be `async`. Its arguments and result need serde's `Serialize` and `Deserialize`.
+Read the current project's Cargo.toml and the existing API and model
+modules first. Preserve the app's backend contract, authentication,
+localization and storage. Use an existing domain client if the app has
+one. Verify exact names with `rnkit api ApiRequest::json --common --json`
+or `rnkit_api`. Read [Networking](https://rnkit.dev/guide/networking.md).
+
+Add only the required features to the existing `rust-native-kit` dependency
+in `[workspace.dependencies]`. Preserve the version and other features.
+After a manifest edit, refresh the lockfile with `cargo check`, then run
+`rnkit check --target macos --locked --json` for an enabled target.
+
+| Feature | Use | Example |
+| --- | --- | --- |
+| `http` | JSON, uploads and downloads | `API.get("books").label("books.list").json::<Vec<String>>().await` |
+| `query` | Shared reads, TTL, invalidation, pagination and rollback | `let titles = cache.query(move \|\| id.get(), api::load_titles);` |
+| `websocket` | A server speaking WebSocket | `Socket::new("wss://example.org/live").reconnect(true).start()?` |
+| `grpc` | Existing generated tonic 0.14 clients | `let mut books = channel.client(BooksClient::new);` |
+| `network` | Read the debug ring from host code | `let page = rust_native::network_events(0, 32);` |
+
+Use `rust_native::prelude::*`. Keep transport imports, pools, tokens and
+native dependencies on the host. Screen code owns state and calls
+free `#[api]` functions in `src/api.rs`. Their arguments and results
+need serde's `Serialize` and `Deserialize`. Use owned DTOs and typed errors.
 
 ```rust
+use rust_native::prelude::*;
+
+#[cfg(not(rnkit_vm_guest))]
+static API: ApiClient = ApiClient::new("https://api.example.org/").timeout(15);
+
 #[api]
-pub async fn load_profile(id: u64) -> Result<Profile, String> {
-    let reply = reqwest::get(format!("https://api.example.org/profiles/{id}")).await.map_err(|e| e.to_string())?;
-    reply.json().await.map_err(|e| e.to_string())
+pub async fn load_titles(id: u64) -> Result<Vec<String>, ApiError> {
+    API.get(format!("shelves/{id}/titles")).label("titles.list").json().await
 }
 ```
 
-A function that keeps telling a screen something takes a `Callback<T>` and calls `.call(value)` from any thread until it returns `false`. The screen passes `callback(move |value: T| ...)`.
-
-A package that `rnkit dev` names as not compiling for hot reload goes below `[target.'cfg(not(target_arch = "wasm32"))'.dependencies]` in Cargo.toml, and is named only inside `#[api]` functions.
+- For a one-screen read, start with `resource(key, loader)`. For sharing,
+  add `#[model(handle)] titles: QueryCache<u64, Vec<String>, ApiError>` to
+  a `#[model]`. Include account, resource ID and filters in private keys.
+  Invalidate on writes. Clear on logout and unmount or change the selected
+  account. Bind changing rows inside a stable list or scroll container.
+- Keep a shared native core in `static Service<T, E>`. Use `Service::new(open)`
+  or `Service::with_error(open, map_error)` and
+  `service.run(move |client| async move { ... }).await`. Use
+  `device::data_dir` and `device::SecretStore` there. For simulators use
+  `rust_native::dev::local_server(port)` or `rust_native::dev::local_socket(port)`.
+- Create a subscription once per owner. A native `#[api]` function can
+  forward `socket.messages::<Event>()` to a
+  `Callback<Result<Event, SocketError>>` with `callback.forward(stream)`.
+  Native `forward` and `listen` stop on owner disposal or guest replacement.
+  Handle lag, invalid data, reconnect and server-side resubscription.
+  Web clients consume streams in an app task. Web gRPC needs a gRPC-Web endpoint.
+- Use `[target.'cfg(not(rnkit_vm_guest))'.dependencies]` for host-only
+  packages that also work on the web. Native-only dependencies belong
+  under `[target.'cfg(not(target_family = "wasm"))'.dependencies]`.
+  Keep the DTOs shared. A native API or dependency change needs a host
+  rebuild. Ship the required native code before OTA screen updates.
+- Retry reads only when appropriate. Never replay a write on reconnect.
+  Preserve drafts on failure. Keep credentials, user IDs, URLs and bodies
+  out of logs and labels. Verify failures, cancellation, a second reader,
+  reconnection and logout. Check `rnkit_network` and `rnkit_logs` in the
+  running app. The debug clients record automatically without adding
+  the `network` feature to the app.
 
 ## Tests
 

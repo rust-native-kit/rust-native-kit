@@ -86,7 +86,7 @@ The inspector and native restart handoff use app-private files.
 Use `RNKIT_TRACE_WATCH=1 rnkit dev ios` to see the selected transport, guest
 build time, translation time, payload size and receipt time. Watch traces
 include local paths. The first `Ready` includes native setup. Later
-`Patched` and `Updated` lines report individual saves. Restart an existing
+`Patched` and `Hot reloaded` lines report individual saves. Restart an existing
 dev session once after upgrading the CLI or native host.
 
 ## Run the example apps
@@ -95,17 +95,17 @@ Start in a directory outside the SDK with `rnkit` on PATH. The CLI ships
 the examples and their Rust UI tests. Select one or more targets separated
 by commas. Each app gets an AGENTS.md for AI assistants. `--no-ai` leaves it out.
 
-Open `src/app.rs` first. Each host calls the same entry exported by
-`src/lib.rs`. Put each screen in `src/screens/`. The tabs and routing
-examples define shared controls in `src/components/`, colors and spacing
-in `src/theme/`, and the tab bar in `src/router/tabs.rs`. The routing
-example also maps incoming paths in `src/router/routes.rs`. Add
-`src/store/` for shared state and `src/data/` for data sources when needed.
-Keep native startup and configuration in `hosts/`.
+Each host calls the same entry exported by `src/lib.rs`. In the default
+app, `src/app.rs` composes the tabs and routes. A screen starts in
+`src/screens/<name>/mod.rs`. Put its private components beside it and
+shared controls in `src/components/`. The default colors are in `src/theme.rs`.
+As features grow, keep `#[model]` types and their methods in `src/models/`
+and `#[api]` functions in `src/api.rs`. The generated `hosts/` projects
+handle native startup. See [adding a feature](https://rnkit.dev/start/projects#adding-a-feature).
 
 `rnkit init my-app --targets ios,android,macos,windows,web`
 
-The app has two tabs and a details screen. Start in `src/screens/home.rs`.
+The app has two tabs and a details screen. Start in `src/screens/home/mod.rs`.
 `cargo test` runs its unit tests without a device, and `rnkit test open_details`
 drives the running app. See [what the new app contains](https://rnkit.dev/start/projects#what-you-start-with).
 

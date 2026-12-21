@@ -1,5 +1,5 @@
 use crate::{
-    components::{action, page, width},
+    components::{action, page},
     theme::*,
 };
 use rust_native::prelude::*;
@@ -14,7 +14,7 @@ pub fn details() -> impl View {
                 .font_size(16)
                 .foreground(SOFT)
                 .lines(0)
-                .bind_width(width()),
+                .fill_width(),
             view().height(4),
             action("Go back", move || nav.with(|nav| nav.back()).execute()),
         }

@@ -13,6 +13,7 @@ type Hook = Box<dyn FnOnce()>;
 #[derive(Default)]
 struct Hooks {
     closed: bool,
+    models: rnkit_reactive::CallbackModels,
     built: bool,
     effects: Vec<Effect>,
     wake: Option<Weak<dyn Fn()>>,
@@ -52,6 +53,11 @@ pub fn updater() -> Updater {
 
 #[doc(hidden)]
 pub fn try_updater() -> Option<Updater> {
+    if rnkit_reactive::ModelScope::initializing()
+        && let Some(root) = rnkit_reactive::ModelScope::provided::<Updater>()
+    {
+        return Some(root);
+    }
     ACTIVE.with_borrow(|hooks| {
         hooks.as_ref().map(|owner| Updater {
             owner: Rc::downgrade(owner),
@@ -73,7 +79,8 @@ impl Updater {
         if owner.borrow().closed {
             return None;
         }
-        Some(with_context(&ACTIVE, owner, change))
+        let models = owner.borrow().models.clone();
+        Some(models.enter(|| with_context(&ACTIVE, owner, change)))
     }
 
     #[doc(hidden)]
@@ -177,6 +184,7 @@ impl Scope {
             let mut hooks = self.hooks.borrow_mut();
             hooks.wake = WAKE.with_borrow(Clone::clone);
             hooks.context = context;
+            hooks.models = rnkit_reactive::CallbackModels::capture();
         }
         let value = with_context(&ACTIVE, self.hooks.clone(), create);
         self.hooks.borrow_mut().built = true;
@@ -189,7 +197,7 @@ impl Scope {
     pub fn appear(&self) {
         let hooks = std::mem::take(&mut self.hooks.borrow_mut().appear);
         if !hooks.is_empty() {
-            with_context(&ACTIVE, self.hooks.clone(), || {
+            self.updater().enter(|| {
                 for f in hooks {
                     f();
                 }

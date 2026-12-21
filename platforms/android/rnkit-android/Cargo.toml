@@ -41,6 +41,14 @@ sources = ["refresh/RnkitRefresh.kt", "refresh/RnkitBounds.kt"]
 artifacts = ["androidx.swiperefreshlayout:swiperefreshlayout:1.1.0"]
 keep_classes = ["dev.rnkit.RnkitRefresh", "dev.rnkit.RnkitBounds"]
 
+[[package.metadata.rnkit.extension]]
+schema = 1
+id = "dev.rnkit.storage"
+
+[package.metadata.rnkit.extension.android]
+sources = ["RnkitSecrets.kt"]
+keep_classes = ["dev.rnkit.RnkitSecrets"]
+
 [lints]
 workspace = true
 

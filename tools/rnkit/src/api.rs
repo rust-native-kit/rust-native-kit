@@ -116,6 +116,11 @@ impl Api {
             if !field("signature").is_empty() {
                 println!("  {}", field("signature"));
             }
+            for key in ["summary", "usage", "guide"] {
+                if !field(key).is_empty() {
+                    println!("  {}", field(key));
+                }
+            }
             if let Some(line) = row["native"]["line"].as_u64() {
                 println!(
                     "  adapter {}:{line}",

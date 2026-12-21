@@ -7,7 +7,7 @@ use std::{
     fs, io,
     path::{Path, PathBuf},
 };
-use syn::Item;
+use syn::{ImplItem, Item};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct ApiSource {
@@ -53,7 +53,7 @@ fn identifiers(tokens: TokenStream, out: &mut BTreeSet<String>) {
         match token {
             TokenTree::Group(g) => identifiers(g.stream(), out),
             TokenTree::Ident(id) => {
-                out.insert(id.to_string());
+                out.insert(id.to_string().trim_start_matches("r#").to_string());
             }
             _ => {}
         }
@@ -150,6 +150,10 @@ impl ApiSource {
     pub(super) fn from_tree(mut tree: syn::File) -> Self {
         let mut has_api = false;
         filter(&mut tree.items, &mut has_api);
+        Self::filtered(tree, has_api)
+    }
+
+    fn filtered(tree: syn::File, has_api: bool) -> Self {
         let tokens = tree.into_token_stream().to_string();
         Self {
             has_api,
@@ -219,8 +223,133 @@ pub fn api_part(source: &str) -> Option<u64> {
     part.mark.filter(|_| part.has_api)
 }
 
+// A model may be declared in one module and have several inherent impls in
+// others. Only its UI-only method bodies can be left out of the host key.
+// Resolve by spelling, deliberately keeping every overload on a collision.
+// Trait impls, functions, signatures, fields and unknown attributes stay native.
+#[derive(Default)]
+struct ModelMethods {
+    models: BTreeSet<String>,
+    other_types: BTreeSet<String>,
+    native: BTreeSet<String>,
+    calls: BTreeMap<String, BTreeSet<String>>,
+}
+
+fn name(id: &syn::Ident) -> String {
+    id.to_string().trim_start_matches("r#").to_owned()
+}
+
+impl ModelMethods {
+    fn declarations(&mut self, items: &[Item]) {
+        for item in items {
+            let other = match item {
+                Item::Mod(m) => {
+                    if let Some((_, nested)) = &m.content {
+                        self.declarations(nested);
+                    }
+                    continue;
+                }
+                Item::Struct(s)
+                    if named(&s.attrs, "model") && self.models.insert(name(&s.ident)) =>
+                {
+                    continue;
+                }
+                Item::Struct(s) => &s.ident,
+                Item::Enum(s) => &s.ident,
+                Item::Type(s) => &s.ident,
+                Item::Union(s) => &s.ident,
+                _ => continue,
+            };
+            self.other_types.insert(name(other));
+        }
+    }
+
+    fn eligible(&self, item: &syn::ItemImpl) -> bool {
+        if item.trait_.is_some() || !item.attrs.is_empty() || !item.generics.params.is_empty() {
+            return false;
+        }
+        let syn::Type::Path(ty) = &*item.self_ty else {
+            return false;
+        };
+        ty.path.get_ident().is_some_and(|id| {
+            self.models.contains(&name(id)) && !self.other_types.contains(&name(id))
+        })
+    }
+
+    fn candidate(item: &ImplItem) -> Option<&syn::ImplItemFn> {
+        match item {
+            ImplItem::Fn(f) if f.attrs.is_empty() && f.sig.constness.is_none() => Some(f),
+            _ => None,
+        }
+    }
+
+    fn collect(&mut self, items: &[Item]) {
+        for item in items {
+            match item {
+                Item::Mod(m) if m.content.is_some() => self.collect(&m.content.as_ref().unwrap().1),
+                Item::Impl(block) if self.eligible(block) => {
+                    // Never infer a call from the declaration's own name.
+                    let mut rest = block.clone();
+                    rest.items.retain(|item| {
+                        let Some(f) = Self::candidate(item) else {
+                            return true;
+                        };
+                        identifiers(
+                            f.block.to_token_stream(),
+                            self.calls.entry(name(&f.sig.ident)).or_default(),
+                        );
+                        false
+                    });
+                    identifiers(rest.into_token_stream(), &mut self.native);
+                }
+                _ => identifiers(item.to_token_stream(), &mut self.native),
+            }
+        }
+    }
+
+    fn follow_calls(&mut self) {
+        let mut pending: Vec<_> = self
+            .calls
+            .keys()
+            .filter(|k| self.native.contains(*k))
+            .cloned()
+            .collect();
+        while let Some(method) = pending.pop() {
+            for called in self.calls.remove(&method).unwrap_or_default() {
+                if self.native.insert(called.clone()) && self.calls.contains_key(&called) {
+                    pending.push(called);
+                }
+            }
+        }
+    }
+
+    fn strip(&self, items: &mut [Item]) {
+        for item in items {
+            match item {
+                Item::Mod(m) => {
+                    if let Some((_, nested)) = &mut m.content {
+                        self.strip(nested);
+                    }
+                }
+                Item::Impl(block) if self.eligible(block) => {
+                    for method in &mut block.items {
+                        if let Some(f) = Self::candidate(method)
+                            && self.calls.contains_key(&name(&f.sig.ident))
+                            && let ImplItem::Fn(f) = method
+                        {
+                            f.block.stmts.clear();
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+}
+
 #[derive(Default)]
 struct Sources {
+    parsed: BTreeMap<PathBuf, (syn::File, bool)>,
     files: BTreeMap<PathBuf, ApiSource>,
     modules: BTreeMap<PathBuf, bool>,
     indirect: BTreeSet<PathBuf>,
@@ -283,8 +412,9 @@ impl Sources {
                     test_cfg(&m.attrs) && !named(&m.attrs, "cfg_attr");
             }
         }
-        self.files
-            .insert(file.to_owned(), ApiSource::from_tree(tree));
+        let mut has_api = false;
+        filter(&mut tree.items, &mut has_api);
+        self.parsed.insert(file.to_owned(), (tree, has_api));
     }
 
     fn scan(&mut self, root: &Path, dir: &Path) -> io::Result<()> {
@@ -318,20 +448,44 @@ impl Sources {
 pub fn api_sources(root: &Path) -> io::Result<BTreeMap<PathBuf, ApiSource>> {
     let mut sources = Sources::default();
     sources.scan(root, &root.join("src"))?;
-    if sources
+    let indirect = sources
         .indirect
         .iter()
-        .any(|p| sources.modules.get(p) != Some(&true))
-    {
-        return Ok(sources.files);
-    }
-    for (path, test_only) in sources.modules {
-        if test_only && let Some(part) = sources.files.get_mut(&path) {
-            *part = ApiSource {
-                test_only: true,
-                ..ApiSource::default()
-            };
+        .any(|p| sources.modules.get(p) != Some(&true));
+    if !indirect {
+        for (path, test_only) in sources.modules {
+            if test_only
+                && (sources.parsed.remove(&path).is_some() || sources.files.contains_key(&path))
+            {
+                sources.files.insert(
+                    path,
+                    ApiSource {
+                        test_only: true,
+                        ..ApiSource::default()
+                    },
+                );
+            }
         }
+    }
+    let mut methods = ModelMethods::default();
+    if !indirect && sources.files.values().all(|part| part.test_only) {
+        for (tree, _) in sources.parsed.values() {
+            methods.declarations(&tree.items);
+        }
+        if !methods.models.is_empty() {
+            for (tree, _) in sources.parsed.values() {
+                methods.collect(&tree.items);
+            }
+            methods.follow_calls();
+        }
+    }
+    for (path, (mut tree, has_api)) in sources.parsed {
+        if !methods.calls.is_empty() {
+            methods.strip(&mut tree.items);
+        }
+        sources
+            .files
+            .insert(path, ApiSource::filtered(tree, has_api));
     }
     Ok(sources.files)
 }

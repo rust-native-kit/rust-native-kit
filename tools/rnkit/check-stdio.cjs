@@ -44,9 +44,10 @@ module.exports = async function checkStdio(cli, root, profile) {
       tool(7,'rnkit_context'),
       tool(8,'rnkit_api',{query:'button',limit:1}),
       tool(9,'rnkit_look',{path:'/'}),
+      tool(10,'rnkit_network'),
     ].join('\n')+'\n'}).trim().split('\n').map(line=>JSON.parse(line));
     const by = id => out.find(reply=>reply.id===id);
-    assert.equal(by(1).result.tools.length,8);
+    assert.equal(by(1).result.tools.length,9);
     const [image,list] = by(2).result.content;
     assert.equal(image.mimeType,'image/jpeg');
     assert.match(list.text,/button #\d+ "Next page" .*reader\.rs:\d+/);
@@ -58,6 +59,9 @@ module.exports = async function checkStdio(cli, root, profile) {
     assert(by(7).result.structuredContent.sources.includes('src/screens/reader.rs'));
     assert.equal(by(8).result.structuredContent.results[0].name,'button');
     assert.equal(by(9).error.code,-32602);
+    assert.equal(by(10).result.isError,false);
+    const network = JSON.parse(by(10).result.content[0].text);
+    assert(Array.isArray(network) && network.length <= 32);
   }
   console.log('The raw protocol answers 6 queries, and an assistant can see and use the app in both MCP versions');
 };

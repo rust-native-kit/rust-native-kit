@@ -1,9 +1,9 @@
-# Upgrade to 0.2
+# Upgrade to 0.3
 
-Rust Native Kit 0.2.0 changes the renderer types used by the platform
-adapters and the screen format used for hot reload and OTA. Upgrade the
-CLI and app together. An app that stays on 0.1 can keep building with its
-0.1 dependencies.
+Rust Native Kit 0.3 adds optional [network clients and queries](../guide/networking)
+and inspection protocol 3. The app, CLI, DevTools and shared UI crates must
+use the same release line. An existing 0.2 project can stay on its pinned
+tools until you are ready to rebuild. The screen format is still 7.
 
 ## Upgrade an app from crates.io
 
@@ -19,22 +19,22 @@ rnkit context --json
 cargo test --locked
 ```
 
-`rnkit upgrade` follows the newest release. To reproduce 0.2.0 exactly,
-install its CLI with `cargo install rnkit --version '=0.2.0' --locked`.
+`rnkit upgrade` follows the newest release. To reproduce 0.3.0 exactly,
+install its CLI with `cargo install rnkit --version '=0.3.0' --locked`.
 In the existing `[workspace.dependencies]` table, change the version of
 each of the following packages that your app already uses. Preserve any
 features such as `canvas`.
 
 ```toml
 [workspace.dependencies]
-rust-native-kit = "=0.2.0"
-rnkit-test = "=0.2.0"
-rnkit-platform = "=0.2.0"
+rust-native-kit = "=0.3.0"
+rnkit-test = "=0.3.0"
+rnkit-platform = "=0.3.0"
 ```
 
 After a manual edit, run `cargo update --workspace`. Review the changes
 to both Cargo files. A shared [UI package](../guide/parts) with a
-`"0.1"` requirement needs a 0.2-compatible release too. Run
+`"0.1"` or `"0.2"` requirement needs a 0.3-compatible release too. Run
 `cargo tree -d` to spot two versions of a Rust UI type. Check for
 `lock.status` equal to `matching` in `rnkit context --json` and build
 each target that you ship. Start a fresh `rnkit dev` session.
@@ -44,7 +44,27 @@ checkout and rebuild its CLI. When upgrading an app generated before
 0.1.7, review the [native host changes](../guide/layout#window-and-page-bounds)
 for rotation and edge-to-edge content.
 
+## Moving from 0.2
+
+Networking is opt-in. Choose the Cargo features you need and keep native
+clients in `src/api.rs`. Move shared data caches into `#[model]`. Existing
+apps can keep their own transport. Rebuild the native host to register
+new API functions, update the local assistant guide with `rnkit ai` and
+restart `rnkit dev`. Tools that speak the inspector protocol directly
+should handle `network.since` and the new `network` response.
+
+An app generated before 0.3 may need the following lint setting if it
+mentions `rnkit_vm_guest` in Rust source. Merge it into any existing
+`[lints.rust]` table.
+
+```toml
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+```
+
 ## Screen code
+
+If you are moving from 0.1, also check the following changes introduced in 0.2.
 
 | Existing code or symptom | What to change |
 | --- | --- |
@@ -69,6 +89,6 @@ each app still in distribution. A store build using format 6 cannot apply
 a format 7 update. To fix that build, pack the fix with its original tools
 and check it against the original record.
 
-For 0.2.0, rebuild the native app, record the new store build and ship it.
+For 0.3.0, rebuild the native app, record the new store build and ship it.
 Check the [OTA package against that record](../ota#check-a-store-build)
 before distributing it to matching installations.

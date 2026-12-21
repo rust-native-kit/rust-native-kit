@@ -14,6 +14,26 @@ nav.push(photo(id)).shell(false);        // cover, inside a shell
 
 A detail above a covering one always covers. An iPad keeps its tab bar, which sits at the top.
 
+## Toolbar actions
+
+Use `toolbar_button(asset, label)` for a labeled icon with a default
+44-point action area. The iOS adapter creates a system button and uses
+glass when UIKit supports it. The other hosts use the supplied template
+image. `back_button` uses the back chevron on iOS and handles the Android
+system Back action while mounted. Attach it to your existing navigator.
+
+```rust
+let nav = navigation();
+let back = back_button("assets/arrow-left.png", "Back")
+    .on_press(move || { nav.back().send(); });
+```
+
+Use `.ios_symbol("gearshape")` to prefer a system symbol on iOS and
+`.foreground(color)` to tint an icon. `bar_material(active, background)`
+provides a non-interactive layer for a scrolling header. It uses thin
+material on iOS and the provided color on other hosts. Choose the page
+structure, drawer and presentation in the app.
+
 ## Transitions
 
 Without a choice every platform plays its own transition.

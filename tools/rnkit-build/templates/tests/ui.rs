@@ -1,4 +1,4 @@
-// Run this scenario on the selected platform with `rnkit test reader_pages --target web`.
+// Run this scenario on the selected platform with `rnkit test reader_pages --target __FIRST__`.
 // Each assertion and press uses a newly located native element.
 use rnkit_test::ui::App;
 

@@ -103,7 +103,10 @@ fn session(manifest: &Path, target: Option<Target>) -> Result<(Target, Inspector
         })
         .collect();
     match running.len() {
-        0 => bail!("No app runs. Start one with `rnkit dev web` in this folder, then try again."),
+        0 => bail!(
+            "No app runs. Start one with `rnkit dev {}` in this folder, then try again.",
+            project.first_build().name()
+        ),
         1 => Ok(running.remove(0)),
         _ => {
             let names: Vec<_> = running.iter().map(|(target, _)| target.name()).collect();
@@ -201,6 +204,33 @@ impl App {
         app.open_run()?;
         Ok(app)
     }
+    pub(crate) fn network(&mut self) -> Result<String> {
+        // One ring, at most two pages. Don't chase a busy stream forever.
+        let mut after = None;
+        let mut events = Vec::new();
+        for _ in 0..2 {
+            let Report::Network { page } = self.ask(
+                "network.since",
+                Params {
+                    after,
+                    ..Params::default()
+                },
+            )?
+            else {
+                bail!("unexpected network reply")
+            };
+            if !page.enabled {
+                return Ok("Network diagnostics are disabled in release builds.".into());
+            }
+            events.extend(page.events);
+            after = page.next;
+            if after.is_none() {
+                break;
+            }
+        }
+        let latest = &events[events.len().saturating_sub(32)..];
+        Ok(serde_json::to_string(latest)?)
+    }
     fn open_run(&mut self) -> Result<()> {
         let Report::Session { run, .. } = self.ask("session.open", Params::default())? else {
             bail!("unexpected answer");
@@ -219,6 +249,9 @@ impl App {
             .request(&Call::new(self.sequence, method, params))?;
         if let Some(error) = reply.error {
             bail!(match error.message.as_str() {
+                "HOST_UNAVAILABLE" | "HOST_BUSY" if method.starts_with("input.") =>
+                    "The app did not confirm the input. Check the screen before sending it again."
+                        .to_owned(),
                 "HOST_UNAVAILABLE" =>
                     "The app does not answer. Bring it to the front, or open the page.".to_owned(),
                 "NO_ACTIVE_BUILD" =>
@@ -544,16 +577,28 @@ impl App {
         self.ask(method, params)?;
         let mut out = format!("{}{} {name}.\n", verb[..1].to_uppercase(), &verb[1..]);
         let after = match self.settle() {
-            Err(error) if error.to_string() == "STALE_RUN" => {
-                // The input was acknowledged. It can release a pending screen
-                // replacement. Read the new run without replaying the input or
-                // comparing view IDs and trace cursors across runs.
-                self.open_run()?;
-                out.push_str("The app reloaded after the input.\n");
-                out.push_str(&self.outline(false)?);
+            Ok(after) => after,
+            Err(error) => {
+                // Input has already succeeded. Even if a reload or a slow
+                // keyboard delays inspection, repeating it can submit twice.
+                let read = if error.to_string() == "STALE_RUN" {
+                    out.push_str("The app reloaded after the input.\n");
+                    self.open_run().and_then(|_| self.outline(false))
+                } else {
+                    Err(error)
+                };
+                match read {
+                    Ok(screen) => out.push_str(&screen),
+                    Err(error) => {
+                        let _ = writeln!(
+                            out,
+                            "Input confirmed. Could not read the updated screen. {error}"
+                        );
+                        out.push_str("Use `rnkit look` to check the screen.\n");
+                    }
+                }
                 return Ok(out);
             }
-            result => result?,
         };
         if let Some(cursor) = cursor
             && let Ok(Report::Trace { events, .. }) = self.ask(

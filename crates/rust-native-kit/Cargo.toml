@@ -13,7 +13,7 @@ keywords = ["gui", "mobile", "native", "ui", "wasm"]
 categories = ["gui", "web-programming", "wasm"]
 
 [package.metadata.docs.rs]
-features = ["canvas"]
+features = ["canvas", "http", "query", "grpc", "websocket", "network"]
 
 [lib]
 name = "rust_native"
@@ -22,6 +22,11 @@ name = "rust_native"
 workspace = true
 
 [dependencies]
+rnkit-network = { workspace = true, optional = true }
+rnkit-query = { workspace = true, optional = true }
+rnkit-http = { workspace = true, optional = true }
+rnkit-websocket = { workspace = true, optional = true }
+rnkit-grpc = { workspace = true, optional = true }
 rnkit-platform.workspace = true
 rnkit-vm-embedded = { workspace=true, optional=true }
 rnkit-image.workspace = true
@@ -46,6 +51,7 @@ rnkit-task.workspace = true
 rnkit-dispatch.workspace = true
 
 [dev-dependencies]
+futures-util = { version = "0.3", default-features = false }
 rnkit-inspect.workspace = true
 rnkit-inspect-protocol.workspace = true
 rnkit-test.workspace = true
@@ -60,6 +66,15 @@ rnkit-macros = { workspace = true, features = ["api-checks"] }
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))'.dependencies]
 rnkit-web.workspace = true
 wasm-bindgen.workspace = true
+js-sys = "0.3"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rnkit-ota = { workspace=true, optional=true, features=["automatic"] }
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+getrandom = "0.4"
+
+[target.'cfg(any(target_os = "ios", target_os = "macos", windows))'.dependencies]
+keyring = { version = "3.6", features = ["apple-native", "windows-native"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 rnkit-ios.workspace = true
@@ -69,9 +84,6 @@ rnkit-android.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 rnkit-windows.workspace = true
-
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-rnkit-ota = { workspace=true, optional=true, features=["automatic"] }
 
 # Cargo writes into the lock file of an app only what the features named in
 # the app reach. `rnkit` turns more of them on from the command line: hot
@@ -108,6 +120,11 @@ rnkit-vm-engine.workspace = true
 rnkit-windows-sdk.workspace = true
 
 [features]
+network = ["dep:rnkit-network"]
+query = ["dep:rnkit-query"]
+http = ["dep:rnkit-http"]
+websocket = ["dep:rnkit-websocket"]
+grpc = ["dep:rnkit-grpc"]
 ota = ["dep:rnkit-ota","rnkit-android/ota","rnkit-macros/api-checks"]
 guest-live = ["dep:rnkit-live", "rnkit-macros/live", "rnkit-runtime/live"]
 dev-vm = ["live","dep:rnkit-vm-embedded","rnkit-vm-embedded/dev","rnkit-macros/api-checks"]

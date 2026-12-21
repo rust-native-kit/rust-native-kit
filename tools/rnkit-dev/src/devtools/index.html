@@ -40,6 +40,9 @@
     <button type="button" data-mode="layers" aria-pressed="false"><svg><use href="#i-layers"/></svg>Layers<kbd>L</kbd></button>
   </div>
   <div class="right">
+    <button type="button" id="network" aria-haspopup="dialog" aria-controls="traffic">
+      <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M1 10h4l3-7 4 14 3-7h4"/></svg>Network
+    </button>
     <select id="window" aria-label="Window" hidden></select>
     <button type="button" class="ghost" id="fit" title="Fit the screen (0)" aria-label="Fit the screen"><svg><use href="#i-fit"/></svg></button>
     <button type="button" class="ghost" id="theme" title="Light or dark" aria-label="Light or dark"><svg><use href="#i-theme"/></svg></button>
@@ -89,6 +92,21 @@
     <p id="linked" hidden>Or tell a connected AI: “see my notes”.</p>
   </form>
 </aside>
+<dialog id="traffic" aria-labelledby="net-title">
+  <div class="net-bar">
+    <h2 id="net-title">Network</h2>
+    <label>Protocol <select id="net-protocol"><option value="">All</option><option value="http">HTTP</option><option value="web_socket">WebSocket</option><option value="grpc">gRPC</option></select></label>
+    <label><input id="net-errors" type="checkbox"> Issues only</label>
+    <button type="button" id="net-pause">Pause</button>
+    <button type="button" id="net-clear">Clear view</button>
+    <button type="button" id="net-close" aria-label="Close network panel" autofocus>Close</button>
+  </div>
+  <div class="net-list" tabindex="0" aria-label="Network activity">
+    <table><thead><tr><th scope="col">Call</th><th scope="col">Protocol</th><th scope="col">Operation</th><th scope="col">Result</th><th scope="col">Sent</th><th scope="col">Received</th><th scope="col">Time</th></tr></thead><tbody id="net-rows"></tbody></table>
+    <p id="net-empty">Waiting for requests…</p>
+  </div>
+  <footer><span id="net-info"></span>Metadata only · No URLs, headers or bodies</footer>
+</dialog>
 <script type="module" src="/app.js"></script>
 </body>
 </html>

@@ -21,6 +21,18 @@ impl<T> NativeProp<T> {
             session: Default::default(),
         }
     }
+    /// A fresh identity for a stateless drawing, material or control. Use
+    /// `new` with a stable key instead when preserving an editing session.
+    pub fn ephemeral(read: impl Fn() -> T + 'static) -> Self {
+        thread_local! { static NEXT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+        let id = NEXT.with(|next| {
+            let id = next.get();
+            next.set(id.checked_add(1).expect("native view id exhausted"));
+            id
+        });
+        Self::new(format!("rnkit-ephemeral-{id}"), read)
+    }
+
     pub fn key(&self) -> &str {
         &self.key
     }

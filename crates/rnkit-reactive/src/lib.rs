@@ -35,7 +35,7 @@ pub fn derived<T: PartialEq + 'static>(compute: impl Fn() -> T + 'static) -> Mem
 }
 
 mod models;
-pub use models::{Model, ModelScope, model, model_by, scoped_model_by};
+pub use models::{CallbackModels, Model, ModelScope, model, model_by, scoped_model_by};
 
 use rnkit_core::{BindingId, with_context};
 use slotmap::{DefaultKey as Key, SlotMap};
@@ -59,6 +59,7 @@ use subscribers::Subscribers;
 
 #[derive(Default)]
 struct Resources {
+    model: bool,
     states: Keys,
     releases: Vec<Box<dyn FnOnce()>>,
 }
@@ -176,6 +177,18 @@ pub fn state<T: 'static>(init: impl FnOnce() -> T) -> State<T> {
         init,
         #[cfg(rnkit_vm_guest)]
         site,
+    )
+}
+
+/// Allocate a state value that always starts fresh on a VM reload.
+/// Useful for pending work and private input that should stay out of
+/// development snapshots. It has the same lifetime as ordinary state.
+#[track_caller]
+pub fn transient_state<T: 'static>(init: impl FnOnce() -> T) -> State<T> {
+    allocate(
+        init,
+        #[cfg(rnkit_vm_guest)]
+        None,
     )
 }
 

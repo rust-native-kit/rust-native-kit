@@ -487,3 +487,26 @@ fn the_screen_tells_its_texts_colors_and_places() {
         "STALE_WINDOW"
     );
 }
+
+#[test]
+#[cfg(feature = "network")]
+fn network_read_is_scoped_bounded_and_body_free() {
+    use rnkit_network::{NetworkSpan, Operation, Outcome, Protocol};
+    let mut params = session();
+    NetworkSpan::new(Protocol::Http, Operation::Post)
+        .label("https://somewhere/SECRET")
+        .finish(Outcome::Rejected, Some(403));
+    let Report::Network { page } = request("network.since", params.clone()).unwrap() else {
+        panic!()
+    };
+    assert!(
+        page.events
+            .iter()
+            .any(|e| e.status == Some(403) && e.label.is_none())
+    );
+    params.limit = Some(0);
+    assert!(request("network.since", params.clone()).is_err());
+    params.limit = None;
+    params.run = Some("expired".into());
+    assert!(request("network.since", params).is_err());
+}

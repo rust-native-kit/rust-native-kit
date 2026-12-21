@@ -2,6 +2,10 @@ use std::{fs, path::Path, process::Command};
 use tempfile::tempdir;
 
 fn init(dir: &Path, sample: &str, ok: bool) -> String {
+    init_for(dir, sample, "web", ok)
+}
+
+fn init_for(dir: &Path, sample: &str, targets: &str, ok: bool) -> String {
     let out = Command::new(env!("CARGO_BIN_EXE_rnkit"))
         .current_dir(dir)
         .env("CI", "1")
@@ -11,7 +15,7 @@ fn init(dir: &Path, sample: &str, ok: bool) -> String {
             "--name",
             "storybook",
             "--targets",
-            "web",
+            targets,
             "--registry",
             "--ai",
             "--example",
@@ -31,7 +35,7 @@ fn init(dir: &Path, sample: &str, ok: bool) -> String {
 #[test]
 fn embedded_templates_have_usable_instructions_and_only_the_selected_sources() {
     for (example, entry, scenario) in [
-        ("app", "src/screens/home.rs", "open_details"),
+        ("app", "src/screens/home/mod.rs", "open_details"),
         ("reader", "src/app.rs", "reader_pages"),
         ("conversation", "src/app.rs", "conversation"),
         ("list-tabs", "src/app.rs", "reading_positions"),
@@ -55,6 +59,16 @@ fn embedded_templates_have_usable_instructions_and_only_the_selected_sources() {
         }
         let tests = fs::read_to_string(root.join("tests/ui.rs")).unwrap();
         assert!(tests.contains(&format!("fn {scenario}(")));
+        assert!(!tests.contains("__FIRST__"));
+        if example == "app" {
+            for name in ["home", "details", "docs"] {
+                let module = root.join(format!("src/screens/{name}/mod.rs"));
+                assert!(fs::read_to_string(module).unwrap().contains("#[screen]"));
+                assert!(!root.join(format!("src/screens/{name}.rs")).exists());
+            }
+            let card = fs::read_to_string(root.join("src/screens/docs/link.rs")).unwrap();
+            assert!(card.contains("#[component]"));
+        }
         assert_eq!(root.join("src/model.rs").exists(), example == "reader");
         let app = example == "app";
         assert_eq!(
@@ -111,10 +125,24 @@ fn embedded_templates_have_usable_instructions_and_only_the_selected_sources() {
 }
 
 #[test]
+fn desktop_starters_write_one_window_configuration() {
+    for (sample, size) in [("app", "[960, 640]"), ("list-tabs", "[440, 520]")] {
+        let dir = tempdir().unwrap();
+        init_for(dir.path(), sample, "macos,windows,web", true);
+        let manifest = dir.path().join("Cargo.toml");
+        rnkit_build::Project::read(&manifest).unwrap();
+        let contents = fs::read_to_string(manifest).unwrap();
+        assert!(contents.contains(&format!("size = {size}")));
+    }
+}
+
+#[test]
 fn detect_image_and_nested_module_conflicts_before_any_writes() {
     for (sample, file) in [
         ("conversation", "assets/walk/15.png"),
         ("app", "src/router/routes.rs"),
+        ("app", "src/screens/docs/mod.rs"),
+        ("app", "src/screens/docs/link.rs"),
         ("app", "src/screens/docs.rs"),
         ("list-tabs", "tests/steps/offset.rs"),
     ] {

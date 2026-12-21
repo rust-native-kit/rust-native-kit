@@ -16,11 +16,11 @@ use rnkit_android_sdk::{
 };
 use rnkit_layout::{Axis, Position};
 use rnkit_renderer::{
-    Hook, Kind, Layout, Paint,
+    Hook, Kind, Layout, Paint, ScrollTarget,
     commands::{AttachNative, Command, DetachNative, MovableNative},
 };
 use rnkit_view::{Native as NativeView, NativeHook, SizeExt};
-use std::{collections::HashMap, rc::Rc};
+use std::{cell::Cell, collections::HashMap, rc::Rc};
 
 type CreateFn = dyn for<'env> Fn(Env<'env>, &'env Context) -> MountedView;
 /// What [`native`] puts in a hook.
@@ -131,20 +131,30 @@ const RIPPLE: i32 = 0x3200_0000;
 pub(super) type Clicked = Rc<dyn for<'env> Fn(Env<'env>, u64)>;
 
 type Scrolled = Rc<dyn for<'a> Fn(Env<'a>, u64, u32, u32)>;
-type PendingScroll = Rc<std::cell::Cell<Option<rnkit_renderer::ScrollTarget>>>;
 
-fn jump(view: &View, horizontal: bool, target: rnkit_renderer::ScrollTarget, density: f32) {
+#[derive(Default, Clone, Copy)]
+enum ScrollPosition {
+    #[default]
+    Free,
+    Pending(ScrollTarget),
+    // Only an explicit vertical scroll_to_end opts into following resizes.
+    AtEnd,
+}
+
+fn jump(view: &View, horizontal: bool, target: ScrollTarget, density: f32) -> ScrollPosition {
     let distance = match target {
-        rnkit_renderer::ScrollTarget::End => i32::MAX / 2,
-        rnkit_renderer::ScrollTarget::Offset(n) => {
-            ((n as f32 * density).round() as i32).min(i32::MAX / 2)
-        }
+        ScrollTarget::End => i32::MAX / 2,
+        ScrollTarget::Offset(n) => ((n as f32 * density).round() as i32).min(i32::MAX / 2),
     };
     if horizontal {
         view.scroll_to(distance, 0);
     } else {
         view.scroll_to(0, distance);
+        if target == ScrollTarget::End {
+            return ScrollPosition::AtEnd;
+        }
     }
+    ScrollPosition::Free
 }
 
 enum Native {
@@ -153,7 +163,8 @@ enum Native {
     Scroll {
         frame: Global<FrameLayout>,
         horizontal: bool,
-        pending: PendingScroll,
+        position: Rc<Cell<ScrollPosition>>,
+        observing: bool,
         /// The layout around a scroll view that the person can pull.
         refresh: Option<crate::refresh::Refresh>,
     },
@@ -696,21 +707,45 @@ impl Inner {
                 owner.install(|| (configure.0)(view));
             }
             Command::Scroll(id, target) => {
+                let control = self.controls.get_mut(&id).expect("scroll view");
                 let Native::Scroll {
                     frame,
                     horizontal,
-                    pending,
+                    position,
+                    observing,
                     ..
-                } = &self.controls[&id].native
+                } = &mut control.native
                 else {
                     unreachable!()
                 };
                 let view = frame.get(env);
+                // The keyboard can close between a drag and the next layout
+                // and clamp the offset to zero. Detect the drag before that.
+                // Ordinary unobserved scroll views need no scroll listener.
+                if !*observing && !*horizontal && target == ScrollTarget::End {
+                    use rnkit_android_sdk::android::view::View_OnScrollChangeListener;
+                    let owner = control.listeners.as_ref().expect("scroll listeners");
+                    let tracked = position.clone();
+                    let listener = owner.install(|| {
+                        View_OnScrollChangeListener::from_fn_local(
+                            env,
+                            move |_, view, _, y, _, before| {
+                                if y < before
+                                    && matches!(tracked.get(), ScrollPosition::AtEnd)
+                                    && view.is_some_and(|v| v.can_scroll_vertically(1))
+                                {
+                                    tracked.set(ScrollPosition::Free);
+                                }
+                            },
+                        )
+                    });
+                    view.set_on_scroll_change_listener(listener);
+                    *observing = true;
+                }
                 if view.is_laid_out() && !view.is_layout_requested() {
-                    pending.set(None);
-                    jump(view.upcast(), *horizontal, target, self.density);
+                    position.set(jump(view.upcast(), *horizontal, target, self.density));
                 } else {
-                    pending.set(Some(target));
+                    position.set(ScrollPosition::Pending(target));
                 }
             }
             Command::Translate(id, point) => {
@@ -938,7 +973,9 @@ impl Inner {
                 frame.set_clip_to_outline(true);
                 let owner = ListenerScope::default();
                 let density = self.density;
+                let position = Rc::new(Cell::new(ScrollPosition::Free));
                 if spec.observe {
+                    let tracked = position.clone();
                     let notify = self.scrolled.clone();
                     let listener = owner.install(|| {
                         View_OnScrollChangeListener::from_fn_local(
@@ -956,6 +993,9 @@ impl Inner {
                                 } else {
                                     (y, child.get_height() - parent.get_height())
                                 };
+                                if offset < max && matches!(tracked.get(), ScrollPosition::AtEnd) {
+                                    tracked.set(ScrollPosition::Free);
+                                }
                                 notify(
                                     this.env(),
                                     id,
@@ -967,15 +1007,26 @@ impl Inner {
                     });
                     frame.set_on_scroll_change_listener(listener);
                 }
-                let pending = PendingScroll::default();
-                let after = pending.clone();
+                let after = position.clone();
                 let layout = owner.install(|| {
                     View_OnLayoutChangeListener::from_fn_local(
                         env,
-                        move |_, view, _, _, _, _, _, _, _, _| {
-                            if let (Some(view), Some(target)) = (view, after.take()) {
-                                jump(view, horizontal, target, density);
-                            }
+                        move |_, view, _, top, _, bottom, _, old_top, _, old_bottom| {
+                            let Some(view) = view else { return };
+                            let target = match after.take() {
+                                ScrollPosition::Free => return,
+                                ScrollPosition::Pending(target) => target,
+                                ScrollPosition::AtEnd if bottom - top != old_bottom - old_top => {
+                                    ScrollTarget::End
+                                }
+                                ScrollPosition::AtEnd => {
+                                    if !view.can_scroll_vertically(1) {
+                                        after.set(ScrollPosition::AtEnd);
+                                    }
+                                    return;
+                                }
+                            };
+                            after.set(jump(view, horizontal, target, density));
                         },
                     )
                 });
@@ -996,7 +1047,8 @@ impl Inner {
                 Native::Scroll {
                     frame: frame.global(),
                     horizontal,
-                    pending,
+                    position,
+                    observing: spec.observe,
                     refresh,
                 }
             }

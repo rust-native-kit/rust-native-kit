@@ -56,6 +56,7 @@ pub fn open<V: View>(root: &FrameLayout, previous: u64, screen: impl FnOnce() ->
     // the host before building any user code, including on first launch.
     if let Some(context) = root.get_context() {
         context.register_class_loader();
+        crate::storage::install(context);
         #[cfg(feature = "ota")]
         if let Some(file) = context.get_no_backup_files_dir()
             && let Some(path) = file.get_absolute_path()

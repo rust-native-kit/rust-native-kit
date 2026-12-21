@@ -14,13 +14,13 @@ rnkit doctor --target web --tools
 rnkit build web --locked
 ```
 
-Run `rnkit init my-app` in an interactive terminal to choose a starter and then platforms with the arrow keys, Space and Enter. Passing `--targets` skips the picker and uses the reader unless you specify `--example`. For the current directory use `rnkit init . --name reader --targets web`. Every app gets an [AGENTS.md and a connection for AI assistants](ai.md). Pass `--no-ai` to leave them out. Init checks for conflicts before writing. Use `--kit-path <checkout>` when the CLI was built elsewhere. Keep the SDK and app in the same relative locations or update the local workspace dependency paths in Cargo.toml.
+Run `rnkit init my-app` in an interactive terminal to choose platforms with the arrow keys, Space and Enter. Passing `--targets` skips the picker. The default app has Home and Docs tabs. For the current directory use `rnkit init . --name reader --targets web`. Every app gets an [AGENTS.md and a connection for AI assistants](ai.md). Pass `--no-ai` to leave them out. Init checks for conflicts before writing. Use `--kit-path <checkout>` when the CLI was built elsewhere. Keep the SDK and app in the same relative locations or update the local workspace dependency paths in Cargo.toml.
 
-The first build suggestion in the CLI and generated README uses the first selected target if its host OS matches. Otherwise it looks for the local desktop and then another selected target supported on this OS. `rnkit doctor <platform>` checks the tools.
+The CLI, generated README and assistant guide suggest the first selected target if its host OS matches. Otherwise it looks for the local desktop and then another selected target supported on this OS. `rnkit doctor <platform>` checks the tools.
 
 Start with the platforms you need. Later, run `rnkit target add ios,android` from the application directory. The command keeps existing hosts, source files and custom profile settings. If a new file would conflict, it stops before installing the requested hosts. Run `rnkit check --target ios` with the appropriate toolchain or `cargo generate-lockfile` to resolve new dependencies before using `--locked`. Review the resulting lockfile.
 
-The new application owns a Cargo workspace. Edit [the reader](../../tools/rnkit-build/templates/src/screens/reader.rs), its [model](../../tools/rnkit-build/templates/src/model.rs) and the selected [native entry points](../../tools/rnkit-build/templates/hosts). Each host links the same app crate. The template contains a single reader screen with two controls and a page label.
+The new application owns a Cargo workspace. Each [native entry point](../../tools/rnkit-build/templates/hosts) links the same app crate. Start with the [Home screen](../../tools/rnkit-build/templates/app/src/screens/home/mod.rs). The generated [app entry](../../tools/rnkit-build/templates/app/src/app.rs) connects the tabs and their routes.
 
 Run `rnkit doctor` from any directory to see what each platform needs. Inside an app it also checks that project's settings and host files. It finds the Android SDK, JDK and Gradle where Android Studio, Homebrew and the Gradle wrapper put them, so `ANDROID_HOME` and `JAVA_HOME` are optional. The install scripts add Cargo's binary directory to the user PATH when missing. Alternatively use `cargo install --locked --path tools/rnkit` with Cargo already on PATH.
 
@@ -54,11 +54,40 @@ The new app has two tabs, Home and Docs, and a details screen that Home opens. I
 
 | File | What it holds |
 | --- | --- |
-| `src/screens/` | One file for each screen. Start in `home.rs`. |
+| `src/app.rs` | The root screen that composes the app |
+| `src/screens/home/mod.rs` | The `#[screen]` entry for Home |
+| `src/screens/details/mod.rs` | The details screen and its back action |
+| `src/screens/docs/mod.rs` | The Docs tab |
+| `src/screens/docs/link.rs` | The `#[component]` for a documentation link |
 | `src/router/tabs.rs` | The tabs with their titles and icons |
 | `src/router/routes.rs` | The addresses, such as `/home/details` |
 | `src/components/` | What the screens share |
 | `src/theme.rs` | Colors for light and dark mode |
 | `tests/ui.rs` | The `open_details` test that drives the running app |
 
+### Adding a feature
+
+Keep each screen in `src/screens/<name>/mod.rs`. Place a component used
+only on that screen in a sibling file. For example, `screens/docs/mod.rs`
+declares `mod link;` to use the link in `screens/docs/link.rs`. Put controls
+that several screens use in `src/components/`.
+
+The shared `page` gives each screen 20 units of horizontal padding.
+Its content uses `.fill_width().max_width(480)`. The native parent measures
+it on the first frame and on resize, including during hot reload.
+
+Add these modules when the feature needs shared state or native work.
+Declare them in `src/lib.rs` with `mod models;` and `mod api;`.
+
+| Add when needed | Example |
+| --- | --- |
+| `src/models/inbox.rs`, exported by `src/models/mod.rs` | Define `#[model] struct Inbox` and an `impl Inbox` with a `mark_read` method. A button can call `model::<Inbox>().mark_read(id)`. |
+| `src/api.rs` | Put `#[api]` functions here. Use `Service` for a shared native client and `Callback::forward` to watch its changes. |
+
+See [model methods and ordered saves](../guide/state.md#model-methods-and-ordered-saves)
+and [native services](../guide/api-functions.md#open-a-native-service).
+These file locations are a convention. The same macros work in existing
+projects that organize modules differently.
+
 The app comes with an `AGENTS.md` for [AI assistants](ai.md).
+Run `rnkit ai` to refresh the commands after changing targets.

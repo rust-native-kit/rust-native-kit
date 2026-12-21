@@ -40,6 +40,7 @@ mod pointer;
 mod predictive;
 mod press;
 mod refresh;
+pub mod storage;
 pub use press::request_click_feedback;
 mod typography;
 mod views;

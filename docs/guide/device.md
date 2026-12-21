@@ -26,7 +26,9 @@ fn note() -> impl View {
 | --- | --- | --- | --- | --- | --- |
 | `clipboard`, `storage`, `open_link`, `toast`, `choose`, `pick_date`, `pick_time` | yes | yes | yes | yes | yes |
 | `share` | yes | yes | yes | no | if the browser has it |
-| `secrets` | yes | no | yes | yes | no |
+| `platform`, `development`, `today` | yes | yes | yes | yes | yes |
+| `secrets` | yes | yes | yes | yes | no |
+| `data_dir`, `SecretStore` (native code) | yes | yes | yes | yes | no |
 | `pick_file` | yes | yes | yes | no | yes |
 | `take_photo` | yes | yes | no | no | if the browser has it |
 | `notify` | yes | yes | yes | no | if the browser has it |
@@ -36,6 +38,57 @@ fn note() -> impl View {
 | `StatusBar` | yes | yes | no | no | no |
 
 `Answer::Unsupported` means that the device or platform does not have the feature. `Answer::Denied` means that the person refused.
+
+## The current host
+
+Use `device::platform()` when the presentation depends on the host. For
+example, `device::platform().mobile()` covers iOS and Android. A screen in
+the hot reload VM sees its actual host. A normal browser build returns
+`device::Platform::Web`. The enum is non-exhaustive.
+
+`device::today()` returns the local calendar date. `date.weekday()` is
+zero on Sunday and six on Saturday. Read the date again after resume
+if a screen can remain open overnight. `device::development()` reports
+the host's debug assertions. Enforce access control in native and server code.
+
+## Native storage
+
+For UI preferences, `device::storage` provides asynchronous save, load
+and remove operations. `device::secrets` supplies small secrets to a screen
+on supported devices. Keep database keys and other host-only credentials
+inside a [native service](api-functions.md#open-a-native-service-once).
+The synchronous APIs below can wait on disk access or OS approval.
+
+```rust
+use rust_native::device::{self, SecretStore, StorageError};
+
+fn open_database() -> Result<(), StorageError> {
+    let app_id = "org.example.reader";
+    let dir = device::data_dir(app_id)?;
+    let path = dir.join("notes.db");
+    let exists = path.try_exists().map_err(|_| StorageError::Unavailable)?;
+    let key = SecretStore::new(app_id).database_key("notes", exists)?;
+    // Open the database here. Keep the key inside native code.
+    Ok(())
+}
+```
+
+Use a stable app identifier and a separate credential name for each database.
+`data_dir` creates a subdirectory of Application Support on Apple platforms,
+the app's no-backup directory on Android, or Local AppData on Windows.
+`SecretStore` uses Keychain on Apple platforms, Android Keystore with
+app-private encrypted records on Android and Windows Credential Manager
+on Windows. Browser apps supply a browser storage strategy.
+
+- `get` returns `Ok(None)` for a missing item. An inaccessible store returns an error. `StorageError::NoAccess` means the OS denied access in the current session. On Windows, check that the process runs in the signed-in user’s desktop session.
+- `set` replaces a value and `remove` also succeeds for an absent item.
+- `database_key` provisions a 32-byte random key encoded as lowercase hex only for a new database. A missing key for existing data returns `StorageError::Missing`. Surface the error and recover the original key before reopening the database.
+- Existing Android applications can opt into a [legacy key migration](../native/android.md#native-dependencies-and-storage) for compatible encrypted preferences.
+- `get_or_create_key` is for initial provisioning. The initializer serializes competing calls in a single process. Coordinate multiple independent processes separately.
+
+The simulator needs Xcode signing for Keychain. On macOS, a development
+identity can avoid repeat access prompts after native rebuilds.
+See [development signing](../native/apple.md#development-signing).
 
 ## Touch feedback
 

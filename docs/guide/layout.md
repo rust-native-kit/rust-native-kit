@@ -32,6 +32,24 @@ on the root stack to keep the page at full height while typing.
 
 During resizing the host measures and positions the same views. For a vertical scroll with a footer, use `scroll_view(col! { body, view().grow(1), footer }.fill())`. The column fills a short viewport and scrolls when the content needs more space. Use a reactive property for spacing, and reserve `switch_view` for a change of structure. Keying a form by the window dimensions discards its native fields on every resize.
 
+### Keeping a page the same width after a reload
+
+The [starter page](../../tools/rnkit-build/templates/app/src/components/page.rs)
+puts 20 units of padding on each side. Inside the padding,
+`.fill_width().max_width(480)` lets the parent set the width from the first
+layout pass. A button with `.fill_width().height(52)` follows the page as the
+window changes size. This also works inside a smaller pane.
+
+The first call to `environment().width()` can return zero before the host
+reports its size. A fixed `.width(...)` computed at that point keeps the
+initial value. The same applies to `.bind_width(...)` and `.bind_dimensions(...)`
+when `rust_native::LIVE_SIZING` is false. This includes screen code running
+in the development or update VM. Direct macOS and browser builds support
+live size bindings. Use native fill, padding and maximum sizes for a
+resizable page across all hosts.
+
+### Updating older projects
+
 For projects generated before 0.1.7, merge the [Android activity configuration](../../tools/rnkit-build/templates/hosts/android/src/main/AndroidManifest.xml) to keep the activity alive during rotation. Keep the [iOS root background](../../tools/rnkit-build/templates/hosts/ios/App.swift) when it is already set. A custom [web host](../../tools/rnkit-build/templates/hosts/web/index.html) needs a bounded root and `viewport-fit=cover` for full-bleed content.
 
 ## Children

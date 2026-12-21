@@ -56,6 +56,40 @@ impl AndroidAbi {
             .join("bin")
             .join(format!("{compiler}28-clang{suffix}"))
     }
+    pub(crate) fn configure_native_tools(
+        self,
+        cmd: &mut std::process::Command,
+        ndk: &std::path::Path,
+    ) {
+        let cc = self.linker(ndk);
+        let compiler = cc.file_stem().unwrap().to_string_lossy();
+        let cxx = cc.with_file_name(format!(
+            "{compiler}++{}",
+            if cfg!(windows) { ".cmd" } else { "" }
+        ));
+        let llvm =
+            |name: &str| cc.with_file_name(format!("llvm-{name}{}", std::env::consts::EXE_SUFFIX));
+        let tools = [
+            ("CXX", cxx),
+            ("AR", llvm("ar")),
+            ("RANLIB", llvm("ranlib")),
+            ("CC", cc),
+        ];
+        for (tool, path) in tools {
+            let target = self.rust_triple();
+            let key = format!("{}_{}", tool, target.replace('-', "_"));
+            let explicit = |name: &str| {
+                std::env::var_os(name).is_some()
+                    || cmd.get_envs().any(|(k, _)| k == std::ffi::OsStr::new(name))
+            };
+            if !explicit(&key)
+                && !explicit(&format!("{tool}_{target}"))
+                && !explicit(&format!("TARGET_{tool}"))
+            {
+                cmd.env(key, path);
+            }
+        }
+    }
 }
 
 impl Project {
@@ -413,4 +447,51 @@ pub fn gradle_distributions() -> Option<std::path::PathBuf> {
         .map(std::path::PathBuf::from)
         .or_else(|| std::env::home_dir().map(|p| p.join(".gradle")))
         .map(|home| home.join(format!("wrapper/dists/gradle-{GRADLE_VERSION}-bin")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AndroidAbi;
+    use std::{path::Path, process::Command};
+
+    #[test]
+    fn ndk_tools_are_scoped_to_each_rust_target() {
+        for abi in AndroidAbi::ALL {
+            let root = Path::new("android sdk/ndk");
+            let mut cmd = Command::new("cargo");
+            let triple = abi.rust_triple().replace('-', "_");
+            cmd.env(format!("AR_{triple}"), "external-archiver");
+            abi.configure_native_tools(&mut cmd, root);
+            let get = |tool: &str| {
+                let key = format!("{tool}_{triple}");
+                cmd.get_envs()
+                    .find(|(k, _)| k == &std::ffi::OsStr::new(&key))
+                    .and_then(|(_, v)| v)
+                    .map(Path::new)
+            };
+            if std::env::var_os("TARGET_CC").is_none()
+                && std::env::var_os(format!("CC_{}", abi.rust_triple())).is_none()
+                && std::env::var_os(format!("CC_{triple}")).is_none()
+            {
+                assert_eq!(get("CC"), Some(abi.linker(root).as_path()));
+            }
+            if let Some(cxx) = get("CXX") {
+                let suffix = if cfg!(windows) {
+                    "28-clang++.cmd"
+                } else {
+                    "28-clang++"
+                };
+                assert!(cxx.to_string_lossy().ends_with(suffix));
+                assert_eq!(cxx.parent(), abi.linker(root).parent());
+            }
+            assert_eq!(get("AR"), Some(Path::new("external-archiver")));
+            if let Some(ranlib) = get("RANLIB") {
+                assert_eq!(ranlib.file_stem().unwrap(), "llvm-ranlib");
+            }
+            assert!(
+                cmd.get_envs()
+                    .all(|(key, _)| key.to_string_lossy().ends_with(&triple))
+            );
+        }
+    }
 }

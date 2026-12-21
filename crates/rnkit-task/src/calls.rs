@@ -64,7 +64,7 @@ mod host {
         device::{Response, host::promise},
     };
     use std::{
-        cell::{Cell, RefCell},
+        cell::RefCell,
         collections::HashMap,
         future::Future,
         panic::{AssertUnwindSafe, catch_unwind},
@@ -137,7 +137,12 @@ mod host {
             Run::View(make) => Some(make),
             _ => None,
         });
-        rnkit_platform::api::on_hush(crate::callback::host::hush);
+        rnkit_platform::api::on_hush(|guest, token| {
+            // The guest allocates callback and request tokens from one counter.
+            crate::callback::host::hush(guest, token);
+            let pending = CALLS.with_borrow_mut(|all| all.remove(&(guest, token)));
+            drop(pending);
+        });
         rnkit_platform::api::on_retire(retire);
     }
 
@@ -164,7 +169,7 @@ mod host {
             Run::Later(start) => Box::new(move |input, token| {
                 let answer = Box::new(promise(token));
                 match guarded(|| calling(|| start(input))) {
-                    Ok(future) => spawn(future, answer),
+                    Ok(future) => spawn(token, future, answer),
                     Err(words) => answer(Response::Bytes(seal(Err(words)))),
                 }
                 None
@@ -201,15 +206,13 @@ mod host {
         answer: RefCell<Option<Answer>>,
     }
     thread_local! {
-        static NEXT: Cell<u64> = const { Cell::new(0) };
-        static CALLS: RefCell<HashMap<u64, Rc<Call>>> = RefCell::default();
+        static CALLS: RefCell<HashMap<(u64,u64), Rc<Call>>> = RefCell::default();
     }
 
     /// The future belongs to no screen of the host: the screen that waits for
     /// it lives in the interpreter. It is polled on the UI thread, as the
     /// task of a finished app would poll it.
-    fn spawn(future: Later, answer: Answer) {
-        let id = NEXT.replace(NEXT.get() + 1);
+    fn spawn(id: u64, future: Later, answer: Answer) {
         let call = Rc::new_cyclic(|this: &Weak<Call>| {
             let this = this.clone();
             Call {
@@ -225,7 +228,7 @@ mod host {
             }
         });
         let waker = call.poller.waker();
-        CALLS.with_borrow_mut(|all| all.insert(id, call));
+        CALLS.with_borrow_mut(|all| all.insert((call.guest, id), call));
         waker.wake();
     }
 
@@ -250,7 +253,7 @@ mod host {
                     self.future.replace(Some(future));
                 }
                 Poll::Ready(result) => {
-                    let call = CALLS.with_borrow_mut(|all| all.remove(&self.id));
+                    let call = CALLS.with_borrow_mut(|all| all.remove(&(self.guest, self.id)));
                     if let Some(answer) = self.answer.take() {
                         answer(Response::Bytes(seal(result)))
                     }
@@ -258,6 +261,33 @@ mod host {
                 }
             }
         }
+    }
+
+    #[test]
+    fn cancelling_a_call_keeps_the_same_token_of_another_guest() {
+        use rnkit_platform::device::{Request, host, request};
+        serve();
+        host::replaced();
+        let call = || {
+            let hold = Rc::new(());
+            let check = Rc::downgrade(&hold);
+            spawn(
+                42,
+                Box::pin(async move {
+                    let _guard = hold;
+                    std::future::pending().await
+                }),
+                Box::new(|_| panic!("cancelled call answered")),
+            );
+            check
+        };
+        let original = call();
+        let (guest, candidate) = host::starting(call);
+        request(Request::Hush(42), |_| {});
+        assert!(original.upgrade().is_none());
+        assert!(candidate.upgrade().is_some());
+        host::discard(guest);
+        assert!(candidate.upgrade().is_none());
     }
 
     #[test]
@@ -269,6 +299,7 @@ mod host {
             let keep = Rc::new(());
             let alive = Rc::downgrade(&keep);
             spawn(
+                1,
                 Box::pin(async move {
                     let _keep = keep;
                     std::future::pending().await
@@ -360,6 +391,12 @@ pub mod guest {
         fn drop(&mut self) {
             // Nobody waits any more, such as when the screen was closed.
             guest::forget(self.token);
+            if self.slot.borrow().waker.is_some() {
+                // The caller left before the reply. Stop polling the host
+                // future too, as happens for a direct native call.
+                use rnkit_platform::device::{Request, request};
+                request(Request::Hush(self.token), |_| {});
+            }
         }
     }
 

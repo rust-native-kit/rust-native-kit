@@ -2,6 +2,8 @@
 #![cfg(target_os = "ios")]
 
 mod tabs;
+#[doc(hidden)]
+pub mod toolbar;
 pub use tabs::TabBar;
 mod input;
 mod reuse;
@@ -257,6 +259,7 @@ fn default_label(label: &UILabel) {
 struct Stack {
     content: Retained<UIStackView>,
     frame: Option<Retained<UIView>>,
+    weighted: bool,
 }
 
 impl std::ops::Deref for Stack {
@@ -322,7 +325,11 @@ impl Stack {
             fit.setActive(true);
             frame
         });
-        Self { content, frame }
+        Self {
+            content,
+            frame,
+            weighted: layout.weighted,
+        }
     }
 }
 
@@ -934,6 +941,19 @@ impl Renderer for UIKit {
                     if layout.grow > 0 {
                         self.groups
                             .attach(parent, view, layout.grow, stack.axis(), false);
+                    } else if stack.weighted && !reused {
+                        // Nested overlays have no intrinsic size. Keep this
+                        // sibling at its fitting length before distributing
+                        // space to a growing child with its own fitting rules.
+                        // As on AppKit, outrank only the priority-1 fits.
+                        let length = if vertical {
+                            view.heightAnchor()
+                        } else {
+                            view.widthAnchor()
+                        };
+                        let hug = length.constraintEqualToConstant(0.);
+                        hug.setPriority(2.);
+                        hug.setActive(true);
                     }
                 }
                 Control::Overlay(overlay) => overlay.add_bounded(

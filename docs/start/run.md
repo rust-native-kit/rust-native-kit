@@ -19,6 +19,13 @@ rnkit test open_details web --locked --json
 
 Every command works from any folder inside the app.
 
+`dev --locked` can [reload screens](hot-reload.md) in the native process.
+It fetches missing screen dependencies using the application’s locked versions. For offline work, run `cargo fetch --locked` while still connected.
+For a local HTTP service, `rust_native::dev::local_server(8080)` returns
+`http://10.0.2.2:8080` on the standard Android emulator and
+`http://127.0.0.1:8080` on the other hosts. A real phone needs its own
+reachable server address.
+
 ## Keys while `rnkit dev` runs
 
 Saving a file reloads the app. These keys do the rest.

@@ -1,5 +1,5 @@
 use crate::{
-    components::{action, page, width},
+    components::{action, page},
     router::routes,
     theme::*,
 };
@@ -24,12 +24,12 @@ pub fn home() -> impl View {
                 .font_size(16)
                 .foreground(SOFT)
                 .lines(0)
-                .bind_width(width()),
-            text("Edit src/screens/home.rs and save. This screen follows.")
+                .fill_width(),
+            text("Edit src/screens/home/mod.rs and save. This screen follows.")
                 .font_size(16)
                 .foreground(SOFT)
                 .lines(0)
-                .bind_width(width()),
+                .fill_width(),
             view().height(4),
             action("Open details", open),
         }

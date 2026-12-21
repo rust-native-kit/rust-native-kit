@@ -16,10 +16,15 @@ does not run the other tests. `--filter` selects ordinary Rust tests.
 
 ## Write a scenario
 
-The starter includes [a 30-step test](../tools/rnkit-build/templates/tests/ui.rs).
-It advances to page 12, checks both boundary states and returns to page 11.
-Put another scenario in the app's `tests/ui.rs`. The starter already imports
-`App` and includes `rnkit-test` as a development dependency.
+The default starter includes [open_details](../tools/rnkit-build/templates/app/tests/ui.rs).
+It checks the Home button, opens Details, checks the back button, goes back
+and checks Home again. A selector such as `app.button("Go back")` records
+nothing on its own. Call `.expect_enabled()` to check that the button is ready.
+
+Put additional scenarios in `tests/ui.rs`. The starter imports `App` and
+includes `rnkit-test` as a development dependency. This example uses the
+[page counter](../tools/rnkit-build/templates/tests/ui.rs) in the Reader
+example.
 
 ```rust
 use rnkit_test::ui::App;
@@ -77,12 +82,22 @@ fn login_rotation(app: &App) {
 
 Run a named scenario with `rnkit test login_rotation --target ios --json`
 or `--target android`. Enable a docked software keyboard on the test device.
+Dismiss first-run prompts such as Gboard's handwriting tutorial before the
+run. A floating keyboard or tutorial can cover the controls under test.
 A mobile `.tap()` targets the button center using a touch sequence. Assert
 the resulting state because successful injection alone cannot establish
 which view received the touch. Android `.press()` uses an accessibility
 action. The inspector command `rnkit press` dispatches an event. The JSON
 report lists the activation method for each planned press or tap. The
 mobile drivers restore the original orientation after a normal test exit.
+During an Android drawer transition, button actions wait until the
+destination is accessible. Content behind an open drawer stays hidden
+from button queries while the dismiss button remains available.
+
+If `rnkit press` or `rnkit type` reports that the input was confirmed but the
+updated screen could not be read, use `rnkit look` to check the result.
+The app already received the input. If the command timed out before
+confirmation, check the screen before deciding whether to retry.
 
 ## Check size and spacing
 
@@ -299,7 +314,7 @@ controls the ordinary built application through the following interfaces.
 | Target | Driver | Additional setup |
 | --- | --- | --- |
 | macOS | Accessibility API | Interactive Mac desktop, Xcode tools and Accessibility permission for the invoking process |
-| Windows | UI Automation | Interactive desktop of the current user and the .NET 8 SDK |
+| Windows | UI Automation | Interactive desktop of the current user and the .NET 8 SDK. A session-zero or non-interactive runner reports `INTERACTIVE_DESKTOP_REQUIRED` before launching the app. |
 | iOS | XCUITest | Xcode, one booted iPhone or iPad simulator or an explicit `--device` |
 | Android | UiAutomation in a separate test APK | Unlocked emulator or authorized device. The APK must be installable. Use a debug build, your signed release or a [temporary release copy](#test-an-android-release-apk). |
 | Web | Playwright | Node.js, the `playwright` package visible from the app and the selected browser binaries |

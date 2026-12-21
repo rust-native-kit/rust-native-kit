@@ -16,6 +16,8 @@ enum Query {
     Dependencies,
     Start,
     Trace,
+    /// Recent HTTP, WebSocket and gRPC metadata, without addresses, credentials or bodies.
+    Network,
     Stop,
 }
 
@@ -98,6 +100,7 @@ impl Options {
             Query::Dependencies => "state.dependencies",
             Query::Start => "profile.start",
             Query::Trace => "trace.since",
+            Query::Network => "network.since",
             Query::Stop => "profile.stop",
         };
         ensure!(
@@ -266,6 +269,30 @@ fn display(report: Report) {
             }
         }
         Report::Started { profile: p } | Report::Stopped { profile: p } => profile(&p),
+        Report::Network { page } => {
+            println!(
+                "Network recording {}   cursor {}   evicted {}",
+                if page.enabled { "on" } else { "off" },
+                page.cursor,
+                page.dropped
+            );
+            for event in page.events {
+                println!(
+                    "#{}  {:?} {:?} {}  {:?} {}  {}ms  sent {}B  received {}B  call {}",
+                    event.sequence,
+                    event.protocol,
+                    event.operation,
+                    event.label.as_deref().unwrap_or(""),
+                    event.outcome,
+                    event.status.map(|n| n.to_string()).unwrap_or_default(),
+                    event.elapsed_ms,
+                    event.sent,
+                    event.received,
+                    event.id
+                );
+            }
+            more(page.next);
+        }
         Report::Trace {
             profile: p,
             events,

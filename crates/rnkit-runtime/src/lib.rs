@@ -358,6 +358,22 @@ impl<R: Renderer> Runtime<R> {
         };
         // A list row shares the parent's models and has its own intrinsic size.
         let node = if top_level { viewport(node) } else { node };
+        #[cfg(all(feature = "live", debug_assertions, not(rnkit_vm_guest)))]
+        let node = if top_level
+            && self
+                .live
+                .as_ref()
+                .is_some_and(rnkit_live::Root::expects_initial_module)
+            && let Some(slot) = self.preview.as_mut()
+            && let Some(clock) = self.renderer.animation_clock()
+        {
+            let Some(node) = slot.await_module(node, clock, Rc::downgrade(&self.wake)) else {
+                return self.ids.scope();
+            };
+            node
+        } else {
+            node
+        };
         #[cfg(feature = "embedded")]
         if top_level && self.preview.is_none() {
             let clock = self.renderer.animation_clock();
@@ -383,7 +399,9 @@ impl<R: Renderer> Runtime<R> {
     fn mount_node(&mut self, node: Node) -> ScopeId {
         let mut appeared = Vec::new();
         let result = catch_unwind(AssertUnwindSafe(|| {
-            self.attach(node, Owner::Root, None, None, false, &mut appeared);
+            self.models
+                .clone()
+                .build(|| self.attach(node, Owner::Root, None, None, false, &mut appeared));
             for id in appeared {
                 self.scopes[&id].lifecycle.appear();
             }
@@ -434,6 +452,15 @@ impl<R: Renderer> Runtime<R> {
                 items: Vec::new(),
                 bindings: Vec::new(),
             };
+            if owner.is_none()
+                && self
+                    .models
+                    .get_provider::<Updater>()
+                    .is_none_or(|updater| !updater.is_alive())
+            {
+                // Embedded rows keep the parent window as the model owner.
+                self.models.provide(instance.lifecycle.updater());
+            }
             self.scopes.insert(id, instance);
             #[cfg(all(feature = "live", debug_assertions))]
             let _building = rnkit_inspect::scope(
@@ -1326,6 +1353,10 @@ impl<R: Renderer> Runtime<R> {
         if self.batching {
             return;
         }
+        self.models.clone().build(|| self.flush_window());
+    }
+
+    fn flush_window(&mut self) {
         if let Some(effects) = &mut self.effects {
             effects.start(self.models.reaction_batch());
         }
@@ -1436,11 +1467,12 @@ impl<R: Renderer> Runtime<R> {
             && vm.active
         {
             vm.session.borrow_mut().close(&mut self.renderer);
-            #[cfg(all(feature = "live", debug_assertions))]
-            {
-                self.live = None;
-                rnkit_inspect::closed(self.window());
-            }
+        }
+        // The initial guest may still be in transit. There is no native
+        // scope to close in that case.
+        #[cfg(all(feature = "live", debug_assertions))]
+        if self.root.is_none() && self.live.take().is_some() {
+            rnkit_inspect::closed(self.window());
         }
         if let Some(root) = self.root {
             self.unmount_scope(root);

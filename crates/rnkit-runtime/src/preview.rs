@@ -79,7 +79,19 @@ impl rnkit_inspect::Guest for Link {
         self.session.upgrade()?.try_borrow().ok()?.native(view)
     }
 }
+// A dev host that already has a compiled first guest must not run the same
+// screen twice. Even aborting native tasks immediately after mount can be too
+// late to prevent a network write. The alarm is only for a lost CLI.
+#[cfg(all(feature = "live", debug_assertions, not(rnkit_vm_guest)))]
+pub(super) struct InitialScreen {
+    native: Node,
+    expired: Rc<Cell<bool>>,
+    _alarm: rnkit_animation::Alarm,
+}
+
 pub(super) struct Preview {
+    #[cfg(all(feature = "live", debug_assertions, not(rnkit_vm_guest)))]
+    initial: Option<InitialScreen>,
     pub session: Rc<RefCell<Box<dyn Session>>>,
     pending: Rc<Cell<bool>>,
     pub active: bool,
@@ -94,6 +106,35 @@ pub(super) struct Preview {
     pub fallback: Option<Node>,
 }
 impl Preview {
+    #[cfg(all(feature = "live", debug_assertions, not(rnkit_vm_guest)))]
+    pub(super) fn await_module(
+        &mut self,
+        node: Node,
+        clock: rnkit_animation::AnimationClock,
+        wake: std::rc::Weak<dyn Fn()>,
+    ) -> Option<Node> {
+        let expired = Rc::new(Cell::new(false));
+        let timeout = expired.clone();
+        let alarm = clock.alarm(
+            2500,
+            Rc::new(move || {
+                timeout.set(true);
+                if let Some(wake) = wake.upgrade() {
+                    wake();
+                }
+            }),
+        );
+        let Some(alarm) = alarm else {
+            return Some(node);
+        };
+        self.initial = Some(InitialScreen {
+            native: node,
+            expired,
+            _alarm: alarm,
+        });
+        None
+    }
+
     #[cfg(all(feature = "live", debug_assertions))]
     pub fn new(live: &rnkit_live::Root, ids: Rc<Ids>) -> Option<Self> {
         let window = ids.window();
@@ -161,6 +202,8 @@ impl Preview {
         });
         rnkit_inspect::host_guest(&link);
         Some(Self {
+            #[cfg(not(rnkit_vm_guest))]
+            initial: None,
             link: Some(link),
             mounted,
             session,
@@ -199,6 +242,19 @@ impl<R: Renderer> Runtime<R> {
             return false;
         };
         let replaced = slot.pending.replace(false);
+        #[cfg(all(feature = "live", debug_assertions, not(rnkit_vm_guest)))]
+        if let Some(initial) = slot.initial.take()
+            && !replaced
+        {
+            if initial.expired.get() {
+                self.preview = Some(slot);
+                self.mount_node(initial.native);
+            } else {
+                slot.initial = Some(initial);
+                self.preview = Some(slot);
+            }
+            return true;
+        }
         if replaced {
             if !slot.active {
                 slot.source = self.models.get_provider::<rnkit_view::WindowContext>();
@@ -302,6 +358,8 @@ pub fn queue(factory: Launch) -> Result<(), String> {
 pub(super) fn take_launch(ids: Rc<Ids>) -> Option<Preview> {
     let factory = LAUNCH.take()?;
     Some(Preview {
+        #[cfg(all(feature = "live", debug_assertions, not(rnkit_vm_guest)))]
+        initial: None,
         session: Rc::new(RefCell::new(factory(ids))),
         pending: Rc::new(Cell::new(true)),
         active: false,

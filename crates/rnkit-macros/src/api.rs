@@ -61,7 +61,27 @@ fn file(span: Span) -> String {
     path.replace('\\', "/")
 }
 
-pub fn expand(function: ItemFn) -> Tokens {
+// The kit has a single host entry point, so it can register its own
+// functions in safe Rust. Application and plugin functions are discovered
+// by the linker as before, even when declared in private modules.
+fn registration(name: &syn::Ident, key: &str, run: Tokens, builtin: bool) -> Tokens {
+    let kit = kit_path();
+    if !builtin {
+        return quote!(#kit::__api_register! { #key, #run });
+    }
+    let register = format_ident!("register_{}", name);
+    quote! {
+        #[cfg(any(feature = "ota", feature = "dev-vm"))]
+        pub(crate) fn #register() {
+            const RUN: #kit::__private::api::Run = #run;
+            static FUNCTION: #kit::__private::api::Function = #kit::__private::api::Function::new(
+                #kit::__rnkit_registered_key!(#key, RUN), RUN);
+            #kit::__private::api::add(&FUNCTION);
+        }
+    }
+}
+
+pub fn expand(function: ItemFn, builtin: bool) -> Tokens {
     let sig = &function.sig;
     let refuse =
         |what: &dyn quote::ToTokens, why: &str| Error::new_spanned(what, why).into_compile_error();
@@ -166,6 +186,7 @@ pub fn expand(function: ItemFn) -> Tokens {
             },
         )
     };
+    let register = registration(name, &key, run, builtin);
     // The kit chooses between the two, so that the app needs no cfg of its
     // own and its compiler has none to wonder about.
     quote! {
@@ -180,7 +201,7 @@ pub fn expand(function: ItemFn) -> Tokens {
                     #(crosses::<#owned>();)*
                     crosses::<#result>();
                 };
-                #kit::__api_register! { #key, #run }
+                #register
             }
             screen {
                 #stub
@@ -210,7 +231,7 @@ fn identity(function: &ItemFn, suffix: &str) -> syn::Result<(String, Tokens)> {
     Ok((key, dependencies))
 }
 
-pub fn view(function: ItemFn, version: u32) -> syn::Result<Tokens> {
+pub fn view(function: ItemFn, version: u32, builtin: bool) -> syn::Result<Tokens> {
     let sig = &function.sig;
     if sig.asyncness.is_some()
         || sig.constness.is_some()
@@ -241,17 +262,23 @@ pub fn view(function: ItemFn, version: u32) -> syn::Result<Tokens> {
     let vars: Vec<_> = (0..types.len())
         .map(|i| format_ident!("__arg{i}"))
         .collect();
+    let register = registration(
+        name,
+        &key,
+        quote!(#wire::Run::View(|request, initial| {
+            #wire::make_view(|| {
+                let (#(#vars,)*): (#(#types,)*) = #wire::decode(&request.args)?;
+                #wire::build_view(&request.key, initial, move |prop| #name(prop, #(#vars),*))
+            })
+        })),
+        builtin,
+    );
     Ok(quote! {
         #dependencies
         #kit::__api_item! {
             app {
                 #function
-                #kit::__api_register! { #key, #wire::Run::View(|request, initial| {
-                    #wire::make_view(|| {
-                        let (#(#vars,)*): (#(#types,)*) = #wire::decode(&request.args)?;
-                        #wire::build_view(&request.key, initial, move |prop| #name(prop, #(#vars),*))
-                    })
-                }) }
+                #register
             }
             screen {
                 #(#attrs)* #vis fn #name(__prop: #prop, #(#vars: #types),*) #output {

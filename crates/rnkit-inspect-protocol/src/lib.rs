@@ -1,9 +1,10 @@
 //! The app and local tools share one typed, read-only diagnostic interface.
 //! Only `screen.read` and `screen.image` carry what the screen shows. No raw
 //! pointers, paths outside the project or arbitrary selectors cross it.
+pub use rnkit_network::NetworkPage;
 use serde::{Deserialize, Serialize};
 
-pub const VERSION: u16 = 2;
+pub const VERSION: u16 = 3;
 pub const REQUEST_LIMIT: usize = 8 * 1024;
 pub const REPLY_LIMIT: usize = 512 * 1024;
 pub const PAGE: u16 = 128;
@@ -18,6 +19,7 @@ pub const METHODS: &[&str] = &[
     "profile.start",
     "profile.stop",
     "trace.since",
+    "network.since",
     "screen.read",
     "screen.image",
     "input.press",
@@ -97,7 +99,11 @@ impl Call {
             self.method.as_str(),
             "view.inspect" | "state.dependencies" | "input.press" | "input.edit" | "input.adjust"
         );
-        let pages = tree || matches!(self.method.as_str(), "window.list" | "trace.since");
+        let pages = tree
+            || matches!(
+                self.method.as_str(),
+                "window.list" | "trace.since" | "network.since"
+            );
         let start = self.method == "profile.start";
         if (open && *p != Params::default())
             || (!open
@@ -470,6 +476,9 @@ pub enum Report {
     Stopped {
         profile: Profile,
     },
+    Network {
+        page: NetworkPage,
+    },
     Trace {
         profile: Profile,
         events: Vec<Event>,
@@ -505,6 +514,7 @@ impl Report {
             Self::Started { .. } => "profile.start",
             Self::Stopped { .. } => "profile.stop",
             Self::Trace { .. } => "trace.since",
+            Self::Network { .. } => "network.since",
             Self::Screen { .. } => "screen.read",
             Self::Image { .. } => "screen.image",
             Self::Pressed {} => "input.press",

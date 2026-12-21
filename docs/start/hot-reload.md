@@ -46,6 +46,22 @@ code is replaced. Both keep the process running. Screen construction and
 animation only once, keep a flag in the root screen and check it before
 starting the animation.
 
+If the terminal reports `Using native dev`, read the reason in the same
+message. A version mismatch can leave screen edits on the native build path.
+Compare `rnkit --version` in a new terminal with `rust-native-kit` in the
+app's `Cargo.lock`. For example, 0.2 and 0.3 use different inspection protocols.
+When a prepared guest connects at launch, the host defers its own first screen so native startup tasks and subscriptions only run once. If the development connection fails, the host can still mount the built-in screen. See [networking](../guide/networking.md) for ownership and cancellation.
+For a path dependency, build the CLI from the same kit checkout. Restart
+`rnkit dev` after changing CLI versions. An open session still runs the
+binary that launched it.
+
+Plain inherent method bodies on an unambiguous `#[model]` can reload
+when they are used only by the UI. The watcher and the API key generator
+both trace identifiers across the application's source files. A method
+called by native code, including through another method, remains part of
+the host. Signatures, field declarations, attributed methods and trait
+implementations can still require a native rebuild.
+
 If the log says `Native rebuild required by impl` or names a helper,
 check the indicated file and line. A package with `#[api]` or
 `#[native_view]` can share ordinary Rust code with the native host.
@@ -54,6 +70,14 @@ For example, a list can take a model argument and build the rows while
 the model keeps the data and its methods. Moving the builder can require
 one native rebuild. Subsequent edits inside that component can reload in
 the same process.
+
+`rnkit dev macos --locked` keeps hot reload available. The VM uses a
+private lockfile for its generated wrapper. The CLI validates package
+versions, sources and checksums against the application's lockfile
+before compiling. The CLI resolves the VM offline. If that fails, it runs
+`cargo fetch --locked --target wasm32-unknown-unknown` on the application
+and retries offline. The project lockfile stays unchanged. A missing toolchain or unsupported dependency can
+still require a native build.
 
 `Compiling` alone does not tell you whether the app restarted. Look for
 `process retained` or a fresh `native launch`. See the
@@ -67,6 +91,12 @@ or an `Option` of one of those types. For example, a reply selected with
 Clearing the reply keeps it cleared, even if the initializer returns `Some`.
 The call must be unique among mounted views and keep the same source
 location, initializer path and type.
+
+Use `transient_state(|| false)` for a request in progress and
+`transient_state(String::new)` for private input. These values stay out of
+VM snapshots. Model fields support the same rule with `#[model(transient)]`.
+RNKit resets the pending work, errors and revision of a `TaskQueue` together
+when the VM changes. A property patch keeps the existing VM and its tasks.
 
 Use a named value for state that moves between lines.
 

@@ -8,7 +8,7 @@ const LEGACY: [&str; 3] = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const VERSIONS: [&str; 4] = [MODERN, LEGACY[0], LEGACY[1], LEGACY[2]];
 const VERSION_KEY: &str = "io.modelcontextprotocol/protocolVersion";
 const CAPS_KEY: &str = "io.modelcontextprotocol/clientCapabilities";
-const USAGE: &str = "Rust Native Kit builds native apps in Rust. Read AGENTS.md in the project first. Look up names with rnkit_api and never guess them. While rnkit dev runs, see the app with rnkit_look, use it with rnkit_press, rnkit_type and rnkit_set, and read rnkit_logs when something is off. Look again after each change to a screen.";
+const USAGE: &str = "Rust Native Kit builds native apps in Rust. Read AGENTS.md in the project first. Look up names with rnkit_api and never guess them. While rnkit dev runs, see the app with rnkit_look, use it with rnkit_press, rnkit_type and rnkit_set, and read rnkit_logs when something is off. Check rnkit_network for request and stream outcomes. Look again after each change to a screen.";
 fn info() -> Value {
     json!({"name":"rust-native-kit","version":env!("CARGO_PKG_VERSION")})
 }
@@ -175,7 +175,7 @@ mod tests {
                 .is_none()
         );
         let tools = request(&mut server, "tools/list", json!({}));
-        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 8);
+        assert_eq!(tools["result"]["tools"].as_array().unwrap().len(), 9);
         for tool in tools["result"]["tools"].as_array().unwrap() {
             let acts = ["rnkit_press", "rnkit_type", "rnkit_set"]
                 .contains(&tool["name"].as_str().unwrap());
@@ -262,7 +262,7 @@ mod tests {
         )
         .unwrap();
         let mut server = Server::for_project(manifest, None);
-        for name in ["rnkit_look", "rnkit_logs", "rnkit_notes"] {
+        for name in ["rnkit_look", "rnkit_logs", "rnkit_network", "rnkit_notes"] {
             let mut params = modern();
             params["name"] = json!(name);
             let reply = request(&mut server, "tools/call", params);

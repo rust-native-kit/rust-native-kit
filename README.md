@@ -74,6 +74,13 @@ The [quick start](https://rnkit.dev/start/quick-start) lists the tools each plat
 
 Keep `rnkit dev` running and watch its output when you save. `Patched` applies a supported property edit. `Hot reloaded` replaces screen code in the running app and can restore compatible state and scroll positions. A native API or dependency change can require a rebuild and a new process. [How hot reload works](https://rnkit.dev/start/hot-reload)
 
+## Networking
+
+Enable `http`, `query`, `websocket` or `grpc` on `rust-native-kit` as
+needed. Keep transport code in `#[api]` and share query state with
+`#[model]`. Debug clients report timing, sizes and outcomes to the
+Network panel. [Client examples and feature guide](https://rnkit.dev/guide/networking)
+
 ## DevTools
 
 Press `d` in the terminal of `rnkit dev`. Pick a view on the live screen to see its size, colors, state and line of code, replay what a press changed, and spread the layers apart. Write a note on a view and hand it to your AI assistant. [Open DevTools](https://rnkit.dev/devtools)

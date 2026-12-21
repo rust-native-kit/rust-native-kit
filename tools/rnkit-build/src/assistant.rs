@@ -1,5 +1,5 @@
 //! Files that teach a coding assistant this kit and connect it to the app.
-use crate::Project;
+use crate::{Project, Target};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{fs, path::Path};
@@ -12,10 +12,11 @@ const POINTER: &str = "@AGENTS.md\n";
 const CONNECTIONS: [&str; 2] = [".mcp.json", ".cursor/mcp.json"];
 
 /// The guide of a new app. The lines above the mark introduce this app.
-pub(crate) fn guide(introduced: &str) -> String {
+pub(crate) fn guide(introduced: &str, target: Target) -> String {
     let at = introduced.find("## ").unwrap_or(0);
     let (head, kit) = introduced.split_at(at);
-    format!("{head}{START}\n\n{}\n\n{END}\n", kit.trim_end())
+    let kit = kit.trim_end().replace("__FIRST__", target.name());
+    format!("{head}{START}\n\n{kit}\n\n{END}\n")
 }
 fn connection() -> Value {
     json!({"command": "rnkit", "args": ["mcp"]})
@@ -58,7 +59,7 @@ fn read(root: &Path, name: &str) -> Result<Option<String>> {
 pub fn assistant_files(manifest: &Path) -> Result<Vec<String>> {
     let manifest = manifest.canonicalize()?;
     let root = manifest.parent().context("missing app directory")?;
-    Project::read(&manifest)?;
+    let project = Project::read(&manifest)?;
     let name = root
         .file_name()
         .map_or("app".into(), |n| n.to_string_lossy());
@@ -67,6 +68,7 @@ pub fn assistant_files(manifest: &Path) -> Result<Vec<String>> {
             .replace("__NAME__", &name)
             .replace("__ENTRY__", "src/lib.rs")
             .replace("__INTRO__", "Screens are the functions marked `#[screen]`."),
+        project.first_build(),
     );
     let old = read(root, "AGENTS.md")?;
     let new = match &old {
@@ -125,6 +127,27 @@ pub fn assistant_files(manifest: &Path) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn refreshed_commands_follow_the_app_targets() {
+        let dir = tempfile::tempdir().unwrap();
+        let manifest = dir.path().join("Cargo.toml");
+        for target in ["web", "android", "ios", "macos", "windows"] {
+            fs::write(
+                &manifest,
+                format!("[package]\nname='notes'\n[package.metadata.rnkit]\ntargets=['{target}']\n[package.metadata.rnkit.app]\ndisplay_name='Reader'\n"),
+            )
+            .unwrap();
+            assistant_files(&manifest).unwrap();
+            let guide = fs::read_to_string(dir.path().join("AGENTS.md")).unwrap();
+            assert!(guide.contains(&format!("rnkit check --target {target} --json")));
+            assert!(guide.contains(&format!("rnkit dev {target}`")));
+            assert!(!guide.contains("__FIRST__"));
+            if target != "web" {
+                assert!(!guide.contains("rnkit dev web"));
+            }
+        }
+    }
 
     #[test]
     fn a_refresh_keeps_what_the_person_wrote() {

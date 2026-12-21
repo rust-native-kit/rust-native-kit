@@ -703,6 +703,19 @@ impl AppKit {
                         self.fills.insert(id, (parent, c));
                     }
                     if layout.grow > 0 {
+                        if let Control::Stack(inner) = &control {
+                            // AppKit also hugs the internal spacing of an
+                            // NSStackView. Its default of 250 collapses empty
+                            // spacers even after lowering NSView's intrinsic
+                            // hugging, stretching an unrelated sibling.
+                            use objc2_app_kit::NSLayoutConstraintOrientation as Axis;
+                            let main = if vertical {
+                                Axis::Vertical
+                            } else {
+                                Axis::Horizontal
+                            };
+                            inner.setHuggingPriority_forOrientation(1., main);
+                        }
                         self.groups
                             .attach(parent, view, layout.grow, stack.orientation(), false);
                     } else if !reused
@@ -951,6 +964,18 @@ impl Renderer for AppKit {
             let view = std::ptr::from_ref(&**label).cast_mut().cast();
             // SAFETY: A label of the correct class is retained by the renderer.
             unsafe { rnkit_swift::typography(view, style.wire()) }
+            // AppKit prefers a label's unwrapped width at 750. A wrapping
+            // label must yield to the root (499) and capped fills (480).
+            // A weighted row may already have lowered this priority to 249.
+            const WRAPPING: f32 = 479.;
+            let axis = objc2_app_kit::NSLayoutConstraintOrientation::Horizontal;
+            let priority = label.contentCompressionResistancePriorityForOrientation(axis);
+            let flexible = style.limit != 1 || style.truncate;
+            if flexible && priority > WRAPPING {
+                label.setContentCompressionResistancePriority_forOrientation(WRAPPING, axis);
+            } else if !flexible && priority == WRAPPING {
+                label.setContentCompressionResistancePriority_forOrientation(750., axis);
+            }
             self.refont(id);
             return;
         }

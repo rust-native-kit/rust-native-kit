@@ -28,13 +28,13 @@ each package with its newest version on the registry. A package counts as
 changed when a file differs, apart from its own version and the lowest versions
 it names for the other packages of the kit.
 
-Within one line of versions (`0.2.x`, later `1.x`) the CLI and an app of
+Within one line of versions (`0.3.x`, later `1.x`) the CLI and an app of
 different releases must work together. A change to what they exchange, such as
 the bytecode of hot reload or the inspection protocol, starts the next line. A
 test in `tools/rnkit-dev` fails until the line changes with it.
 
 When a new line is needed, pass its first version explicitly, for example
-`python3 scripts/kit.py prepare --version 0.2.0`. This updates the internal
+`python3 scripts/kit.py prepare --version 0.3.0`. This updates the internal
 requirements before Cargo reads the workspace. Every public package needs
 a release on that line, including unchanged leaf dependencies. A retry
 skips the versions that are already available. Publish the CLI last so

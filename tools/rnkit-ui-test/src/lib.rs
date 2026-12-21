@@ -93,6 +93,7 @@ impl Reply {
             "LAYOUT" | "MISSING" | "AMBIGUOUS" | "STATE" | "ACTION" | "APP_EXITED"
             | "APP_ERROR" => "failed",
             "PERMISSION" | "ENVIRONMENT" => "environment",
+            "INTERACTIVE_DESKTOP_REQUIRED" if self.completed == 0 => "environment",
             "UNSUPPORTED" => "unsupported",
             _ => anyhow::bail!("missing or invalid UI driver report"),
         };
@@ -283,6 +284,11 @@ impl Request {
         out["ui"]["completed"] = json!(result.completed);
         out["ui"]["status"] = json!(status);
         out["ui"]["version"] = json!(result.version);
+        if result.code == "INTERACTIVE_DESKTOP_REQUIRED" {
+            out["code"] = json!(result.code);
+            out["suggestion"] = json!("Run the Windows UI test from a signed-in desktop session.");
+            return Ok(());
+        }
         if let Some(profile) = &self.snapshots {
             out["stage"] = json!("snapshots");
             let run = snapshots::Run {
@@ -376,6 +382,10 @@ mod tests {
         assert_eq!(reply.verdict(2).unwrap(), "environment");
         reply.code = "UNSUPPORTED".into();
         assert_eq!(reply.verdict(2).unwrap(), "unsupported");
+        reply.code = "INTERACTIVE_DESKTOP_REQUIRED".into();
+        assert!(reply.verdict(2).is_err());
+        reply.completed = 0;
+        assert_eq!(reply.verdict(2).unwrap(), "environment");
     }
 
     #[test]

@@ -7,6 +7,36 @@ release.
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-21
+
+### Upgrade
+
+- Move the CLI, shared crates and application to [0.3 together](docs/start/upgrade.md).
+  The inspector now uses protocol 3 for network diagnostics. Hot reload
+  and OTA retain screen format 7. Rebuild a host before using new native
+  APIs from replacement screens.
+
+### Networking
+
+- Added optional [HTTP, query, WebSocket and gRPC clients](docs/guide/networking.md).
+  Use feature flags in the facade or depend on the individual packages.
+- Added bounded network diagnostics in DevTools, the CLI and MCP.
+  The recorder excludes URLs, headers and payload content. Production
+  builds with debug assertions off collect no entries.
+- Added feature selection, host boundaries, error handling and examples
+  to `rnkit api`, project AI instructions and the documentation index.
+
+### Application development
+
+- Added native services, scoped callback streams, task queues, model
+  handles, native data directories and key storage. Kept window and
+  environment context with scoped models and reactive reads.
+- Updated the generated project structure, platform toolbar controls,
+  Android layout, scroll-to-end behavior, iOS toolbars and Apple scrolling.
+- Prevented duplicate startup subscriptions while the first prepared
+  development guest connects. Improved VM dependency handling and
+  diagnostics when native API changes require rebuilding the host.
+
 ## 0.2.0 - 2026-12-21
 
 ### Upgrading

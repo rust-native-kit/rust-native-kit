@@ -18,7 +18,6 @@ thread_local! {
 impl ModelScope {
     #[doc(hidden)]
     pub fn build_at<R>(&self, ids: &Rc<Ids>, scope: ScopeId, run: impl FnOnce() -> R) -> R {
-        #[cfg(all(feature = "live", debug_assertions))]
         self.set_root(ids, scope);
         with_context(&BUILD, (ids.clone(), scope), || self.build(run))
     }

@@ -77,3 +77,27 @@ What is checked of the generated crate:
 ## Swift SDK bindings
 
 Select Apple frameworks with Cargo features on [rnkit-swift-sdk](../../platforms/apple/rnkit-swift-sdk/Cargo.toml). Builds generate only the requested modules. The [Swift guide](../swift.md) covers ownership, deployment versions, a PencilKit drawing example and independent checks of the tables, exported functions and runtime behavior. The [macOS](../../platforms/apple/rnkit-swift-sdk/api-macos.tsv) and [iOS](../../platforms/apple/rnkit-swift-sdk/api-ios.tsv) tables include a reason for each skipped Swift declaration. The [simulator differences](../../platforms/apple/rnkit-swift-sdk/simulator.tsv) apply down to individual methods.
+
+
+## Development signing
+
+The CLI leaves Xcode's simulator signing enabled so a simulated app can
+use Keychain. Device archives still need your distribution signing setup.
+
+macOS debug bundles use ad hoc signing by default. macOS can ask for
+Keychain access again after a native rebuild because an ad hoc signature
+identifies one specific build. See [Apple's explanation of code identity](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements).
+
+For projects that need a stable development identity, choose the name or
+identifier of your own local Apple Development certificate.
+
+```sh
+security find-identity -v -p codesigning
+RNKIT_MACOS_DEV_IDENTITY="Apple Development" rnkit dev macos --locked
+```
+
+Use the complete identity when several match. RNKit passes this selection
+to `codesign` for the debug app and any embedded Swift compatibility
+library. A failed signature stops the build. The setting has no effect
+on release signing, iOS or other hosts. A previous identity can still
+require a one-time OS approval. Avoid committing user-specific settings.

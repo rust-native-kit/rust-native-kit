@@ -25,7 +25,7 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("--targets", default="macos,ios,android,windows,web")
     parser.add_argument("--cli", default="rnkit")
-    parser.add_argument("--screen", choices=("suite", "pages", "insets", *LIST_CHECKS),
+    parser.add_argument("--screen", choices=("suite", "pages", "insets", "scroll_end", *LIST_CHECKS),
                         default="suite", help="Open one screen or the complete four-tab reader")
     parser.add_argument("--registry", action="store_true")
     args = parser.parse_args()
@@ -36,8 +36,9 @@ def main():
     if args.registry:
         command.append("--registry")
 
-    if args.screen == "suite":
-        command.extend(["--example", "list-tabs"])
+    # Every screen shares the same 440 × 520 test window. The CLI writes
+    # the section once even when the selected targets include a desktop.
+    command.extend(["--example", "list-tabs"])
     subprocess.run(command, check=True)
     if args.screen != "suite":
         if args.screen in LIST_CHECKS:
@@ -49,8 +50,6 @@ def main():
             test = (src / f"{args.screen}_ui.rs").read_text(encoding="utf-8")
         shutil.copyfile(screen, dest / "src/lib.rs")
         (dest / "tests/ui.rs").write_text(test, encoding="utf-8")
-        with (dest / "Cargo.toml").open("a", encoding="utf-8") as manifest:
-            manifest.write("\n[package.metadata.rnkit.window]\nsize = [440, 520]\n")
     subprocess.run(["cargo", "generate-lockfile"], cwd=dest, check=True)
 
 

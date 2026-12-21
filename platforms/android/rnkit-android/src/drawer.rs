@@ -8,7 +8,7 @@ use rnkit_android_sdk::{
         graphics::drawable::{GradientDrawable, GradientDrawable_Orientation},
         view::{
             HapticFeedbackConstants, MotionEvent as Motion, VelocityTracker, View,
-            ViewConfiguration, ViewGroup_LayoutParams, animation::PathInterpolator,
+            ViewConfiguration, ViewGroup, ViewGroup_LayoutParams, animation::PathInterpolator,
         },
         widget::FrameLayout,
     },
@@ -45,6 +45,8 @@ struct Driver {
     dragging: Cell<bool>,
     from: Cell<f32>,
     position: Cell<f32>,
+    accessible: Cell<Option<(bool, bool)>>,
+    content_importance: Cell<Option<i32>>,
     tracker: Global<VelocityTracker>,
     animation: Global<ValueAnimator>,
     mask: Global<GradientDrawable>,
@@ -53,11 +55,49 @@ struct Driver {
 }
 
 impl Driver {
+    // The destination signal changes before the native animation ends. Expose
+    // actions only once the corresponding surface can receive the same tap.
+    fn accessibility(&self, frame: &FrameLayout, t: f32) {
+        let menu = self.open.get() && t >= 1.;
+        let page = !self.open.get() && t <= 0.;
+        if self.accessible.get() == Some((menu, page)) {
+            return;
+        }
+        let (panel, body) = if self.overlay { (2, 0) } else { (0, 2) };
+        let (Some(panel), Some(body)) = (frame.get_child_at(panel), frame.get_child_at(body))
+        else {
+            return;
+        };
+        let hidden = View::IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS;
+        let auto = View::IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+        panel.set_important_for_accessibility(if menu { auto } else { hidden });
+        body.set_important_for_accessibility(if menu || page { auto } else { hidden });
+        // The page stack has the app content followed by the dismiss button.
+        // Keep the latter accessible while open, preserving the app's setting.
+        if let Some(content) = body
+            .as_any()
+            .cast::<ViewGroup>()
+            .and_then(|v| v.get_child_at(0))
+        {
+            if menu {
+                if self.content_importance.get().is_none() {
+                    self.content_importance
+                        .set(Some(content.get_important_for_accessibility()));
+                }
+                content.set_important_for_accessibility(hidden);
+            } else if let Some(saved) = self.content_importance.take() {
+                content.set_important_for_accessibility(saved);
+            }
+        }
+        self.accessible.set(Some((menu, page)));
+    }
+
     fn paint(&self, frame: &FrameLayout, t: f32) {
         self.position.set(t);
         let Some(page) = frame.get_child_at(2) else {
             return;
         };
+        self.accessibility(frame, t);
         let x = t * self.width;
         if self.overlay {
             page.set_translation_x(x - self.width);
@@ -83,16 +123,10 @@ impl Driver {
         animation.cancel();
         let changed = self.open.replace(next) != next;
         let target = if next { 1. } else { 0. };
-        if let Some(menu) = frame.get_child_at(if self.overlay { 2 } else { 0 }) {
-            menu.set_important_for_accessibility(if next {
-                View::IMPORTANT_FOR_ACCESSIBILITY_AUTO
-            } else {
-                View::IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            });
-        }
         if self.duration.get() == 0 || self.position.get() == target || frame.get_width() == 0 {
             self.paint(frame, target);
         } else {
+            self.accessibility(frame, self.position.get());
             self.from.set(self.position.get());
             let _ = animation.set_duration(self.duration.get().into());
             animation.start();
@@ -212,6 +246,8 @@ impl Binding {
             dragging: Cell::default(),
             from: Cell::default(),
             position: Cell::new(if open { 1. } else { 0. }),
+            accessible: Cell::default(),
+            content_importance: Cell::default(),
             tracker: VelocityTracker::obtain(env)
                 .expect("drawer velocity")
                 .global(),

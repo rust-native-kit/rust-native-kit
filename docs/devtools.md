@@ -18,6 +18,27 @@ The right side shows:
 
 The left side lists what is on the screen. Rows and columns that only hold one view stay hidden until you turn on **Show layout wrappers**.
 
+## Network
+
+Open **Network** to follow [RNKit clients](./guide/networking.md). Each
+row represents a completed HTTP attempt, a socket event, a gRPC message
+or a completed call. Rows from one stream share a call ID. Select a
+protocol, show only issues, or pause the view while comparing requests.
+Resume catches up with the process buffer. **Clear view** clears this
+panel's rows. It leaves the application and other inspectors alone.
+
+The host records at most 256 events. Byte counts describe payload bytes
+observed by the client. A timeout, cancellation or failed status can have
+zero bytes. Monitor individual attempts to diagnose repeated reads after
+navigation. The label is a constant operation name. Keep personal data
+out of it. The recorder excludes URLs, headers, credentials, bodies and
+free-form error details. It has no access to calls made outside these
+clients. Builds without debug assertions disable recording.
+
+The same events are available through `rnkit inspect --target web network
+--json` or the `rnkit_network` MCP tool. The tool returns at most the
+latest 32 events.
+
 ## Replay a press
 
 Press something in the app. It appears under **Recent presses**. Click it to see the screen before and after, with a flash on each view that changed, and to read how many properties were updated and how many views were made again.
@@ -54,6 +75,7 @@ rnkit inspect --target web start --duration-ms 15000 --capacity 4096
 # Interact with the app.
 rnkit inspect --target web stop
 rnkit inspect --target web trace --json
+rnkit inspect --target web network --json
 ```
 
 For one instance, use the run, window and view IDs from the current session.
@@ -73,7 +95,7 @@ Start `rnkit inspect rpc --target web` from the project and exchange UTF-8 [JSON
 {"jsonrpc":"2.0","id":1,"method":"session.open","params":{}}
 ```
 
-Use the returned `result.run` on all further calls. Protocol version 2 has these methods.
+Use the returned `result.run` on all further calls. Protocol version 3 has these methods.
 
 | Method | Required parameters | Optional parameters |
 | --- | --- | --- |
@@ -85,6 +107,7 @@ Use the returned `result.run` on all further calls. Protocol version 2 has these
 | `profile.start` | run | duration_ms, capacity |
 | `profile.stop` | run | none |
 | `trace.since` | run | after, limit |
+| `network.since` | run | after, limit |
 | `screen.read` | run, window | after, limit, revision |
 | `screen.image` | run, window | none |
 | `input.press` | run, window, view | none |
@@ -92,6 +115,12 @@ Use the returned `result.run` on all further calls. Protocol version 2 has these
 | `input.adjust` | run, window, view, value | none |
 
 Use a page size of 1–128. Pass a non-null `next` as the next page's `after`. For a tree, also pass the revision from the first response. Discard partial pages on `STALE_SNAPSHOT`. Refresh the relevant window or instance on `STALE_VIEW` or `STALE_WINDOW`. On `STALE_RUN`, start again with `session.open`. A dependency report includes totals and up to 128 bindings and 512 edges. Check totals before concluding that all reads have been listed. `screen.image` can answer `IMAGE_PENDING` while a platform still draws. Ask again after a moment. Windows answers `IMAGE_UNSUPPORTED`. See the [wire types](../crates/rnkit-inspect-protocol/src/lib.rs) and [client test](../tools/rnkit/check-stdio.cjs).
+
+For `network.since`, read `result.page.events`. Use `result.page.next` as
+`after` while there are more pages, and then use `result.page.cursor` for
+the next poll. `dropped` counts events evicted from the bounded buffer.
+Restart from zero on a new run. The network buffer is independent of the
+profiler and needs no `profile.start` call.
 
 ## Local access
 
