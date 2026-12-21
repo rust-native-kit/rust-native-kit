@@ -87,6 +87,21 @@ rnkit inspect --target web dependencies --run "$RUN" --window "$WINDOW" --view "
 
 Only one recording can be active per runtime. The normal limits are 2,048 events and 15 seconds. The upper limits are 8,192 events and 60 seconds. The oldest events are evicted first. `dropped` counts all events evicted from the recording. A nonempty `gap` counts those lost since the requested cursor. A new recording clears the previous one.
 
+### Trace a screen during reconnection
+
+Record the scroll container, focused field and a nearby button with
+`rnkit look`. Interrupt the test server while leaving this screen open.
+Follow the connection attempts in Network. Restore the server, then
+compare the same controls in the same run. A new container ID can explain
+a lost scroll position. Check which input to `switch_view` changed before
+replacing a whole page in response to a status update.
+
+In the hot reload VM, the screen trace clock currently reports zero.
+Use event sequence numbers and counts to check creation and removal.
+Stop a running profile explicitly with `rnkit inspect stop`. Measure
+screen latency in a native build. Network durations use the client
+host's clock and are independent of this screen trace.
+
 ## Editor integration
 
 Start `rnkit inspect rpc --target web` from the project and exchange UTF-8 [JSON-RPC 2.0](https://www.jsonrpc.org/specification) requests over standard I/O. Use one object per line with a string or unsigned integer ID and named parameters. The bridge serves individual requests in order. It ignores notifications and does not support batches. Limit a diagnostic request to 8 KiB and its response to 512 KiB.

@@ -337,6 +337,26 @@ device. Run one test at a time per device. Chromium is the default browser.
 engines. `--release` applies to the test plan and the app build. Test commands
 stay outside the deployed app.
 
+### Restore a session across launches
+
+Use a test account and an isolated backend. Open a second scenario with
+the same package ID, endpoint, profile, features and signing identity.
+Assert that it opens the expected account and content before interacting
+with it. Also try launching offline. A change of backend may deliberately
+select a different on-device database.
+
+On macOS an ad hoc signature can change between `rnkit dev` and
+`rnkit test`. A host waiting for a Keychain prompt can remain on its
+launch screen and the first UI expectation may time out. Check for a
+system prompt and see [development signing](./native/apple.md#development-signing).
+Use the same development identity for both commands when testing across
+native rebuilds. Preserve the database and its existing key.
+
+On iOS a text field can appear in the accessibility tree during a sheet
+transition. For a form that requests focus on appearance, wait for
+`field.expect_focused()` before filling it and check the value before
+submitting. Verify the resulting screen as well.
+
 ## Test an Android release APK
 
 For a named scenario, `--android-test-key` makes a temporary copy of the
