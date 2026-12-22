@@ -52,7 +52,7 @@ fn album() -> impl View {
 - An unknown entry or a missing argument does not compile. Nor does a language file with an entry or a name in braces that the base does not have.
 - The base stands in for a missing text. It is `en`, or the one you name: `translations!("locales", base = "ko")`.
 - A table with `other` is a plural. Its forms are `zero`, `one`, `two`, `few`, `many` and `other`, and `count` chooses one by the rules of the language.
-- The names of arguments come in the order of the alphabet, after `count`. Write `{{` and `}}` for braces.
+- The names of arguments come in the order of the alphabet, after `count`. Write <span v-pre>`{{`</span> and <span v-pre>`}}`</span> for braces.
 - `pt-BR` uses `pt-BR.toml`, then `pt.toml`, then another region of Portuguese, then the base.
 
 ## Let the person choose
