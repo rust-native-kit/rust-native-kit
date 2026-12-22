@@ -10,7 +10,7 @@ pub fn app() -> impl View {
             .row_height(48)
             .render(move |&id| {
                 let name = format!("Cell {id}");
-                button(text(name)).label(name.clone())
+                button(text(name.clone())).label(name)
                     .fill_width()
                     .height(48)
                     .test_id(format!("cell-{id}"))

@@ -6,7 +6,6 @@ edition.workspace = true
 repository.workspace = true
 publish.workspace = true
 license.workspace = true
-homepage.workspace = true
 documentation = "https://rnkit.dev/"
 keywords = ["cli", "gui", "hot-reload", "mobile", "native"]
 categories = ["command-line-utilities", "development-tools", "gui"]

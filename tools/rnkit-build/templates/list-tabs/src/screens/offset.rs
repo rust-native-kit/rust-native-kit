@@ -8,7 +8,7 @@ pub fn app() -> impl View {
         .row_height(48)
         .render(|&id| {
             let name = format!("Row {id}");
-            button(text(name)).label(name.clone())
+            button(text(name.clone())).label(name)
                 .test_id(format!("entry-{id}"))
                 .height(48)
                 .fill_width()

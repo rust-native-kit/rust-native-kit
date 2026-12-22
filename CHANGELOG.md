@@ -21,6 +21,7 @@ This release starts the 0.4 line. See [Moving from 0.3](docs/start/upgrade.md#mo
 - Apps build with Rust 1.100, where Cargo keeps libraries in another folder.
   Before, the kit did not find the native extensions of an app there.
 - `rnkit init` on Windows works when the checkout of the kit is on another drive.
+- The `list-tabs` example of `rnkit init` compiles again.
 - Described [what stays compatible](docs/start/stability.md) between releases.
 
 ## 0.3.2 - 2026-12-22

@@ -99,6 +99,7 @@ jobs:
       - run: sh scripts/ci.sh python3 scripts/compat.py prelude
       - run: sh scripts/ci.sh python3 scripts/compat.py hosts
       - run: sh scripts/ci.sh python3 scripts/compat.py apps
+      - run: sh scripts/ci.sh python3 scripts/compat.py starters
 
   api:
     strategy:

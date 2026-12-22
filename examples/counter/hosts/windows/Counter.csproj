@@ -22,7 +22,7 @@
     <PropertyGroup>
       <RnkitOutput>$(MSBuildProjectDirectory)\$(IntermediateOutputPath)rnkit</RnkitOutput>
     </PropertyGroup>
-    <Exec WorkingDirectory="$(KitRoot)" Command="cargo run -q --locked -p rnkit -- config --manifest-path examples/counter/Cargo.toml --target windows --out-dir &quot;$(RnkitOutput)&quot;" />
+    <Exec IgnoreStandardErrorWarningFormat="true" WorkingDirectory="$(KitRoot)" Command="cargo run -q --locked -p rnkit -- config --manifest-path examples/counter/Cargo.toml --target windows --out-dir &quot;$(RnkitOutput)&quot;" />
     <ItemGroup>
       <Compile Include="$(RnkitOutput)\RnkitApp.g.cs" />
       <Content Include="$(RnkitOutput)\rnkit.ico" Condition="Exists('$(RnkitOutput)\rnkit.ico')" Link="rnkit.ico" CopyToOutputDirectory="PreserveNewest" />
@@ -31,8 +31,9 @@
       <ApplicationIcon>$(RnkitOutput)\rnkit.ico</ApplicationIcon>
     </PropertyGroup>
   </Target>
+  <!-- A warning of Cargo is no error of this build. Its exit code still counts. -->
   <Target Name="BuildRust" BeforeTargets="Build" Condition="'$(OS)' == 'Windows_NT'">
-    <Exec WorkingDirectory="$(KitRoot)" Command="cargo rustc --locked --release -p counter-native --lib --target x86_64-pc-windows-msvc --crate-type cdylib" />
+    <Exec IgnoreStandardErrorWarningFormat="true" WorkingDirectory="$(KitRoot)" Command="cargo rustc --locked --release -p counter-native --lib --target x86_64-pc-windows-msvc --crate-type cdylib" />
     <Copy SourceFiles="$(KitRoot)/target/x86_64-pc-windows-msvc/release/counter_native.dll" DestinationFolder="$(TargetDir)" />
   </Target>
 </Project>

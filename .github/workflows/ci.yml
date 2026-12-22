@@ -79,7 +79,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: sh scripts/ci.sh cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Verify common and native API lookup in the full checkout
-        run: cargo test --locked -p rnkit-api --lib -- --include-ignored
+        run: sh scripts/ci.sh cargo test --locked -p rnkit-api --lib -- --include-ignored
       - name: Rebuild Swift API tables from pinned declarations without Xcode
         run: cargo test --release --locked -p rnkit-codegen --test swift_sdk -- --ignored --nocapture
       - name: Require the counter and subscription regression tests
@@ -101,13 +101,13 @@ jobs:
       - run: cargo fetch --locked
       - name: Rehearse private packaging and build a fresh reader from unpacked crates
         run: |
-          python3 scripts/release.py pack target/preview
-          python3 scripts/release.py verify target/preview/archives "$RUNNER_TEMP/unpacked sdk" --release
-          python3 scripts/release.py sdk target/preview/archives "$RUNNER_TEMP/unpacked sdk/bin-build/release/rnkit" target/preview/portable
+          sh scripts/ci.sh python3 scripts/release.py pack target/preview
+          sh scripts/ci.sh python3 scripts/release.py verify target/preview/archives "$RUNNER_TEMP/unpacked sdk" --release
+          sh scripts/ci.sh python3 scripts/release.py sdk target/preview/archives "$RUNNER_TEMP/unpacked sdk/bin-build/release/rnkit" target/preview/portable
           (cd target/preview/portable && sha256sum -c *.sha256)
           mkdir -p "$RUNNER_TEMP/installed sdk"
           tar -xzf target/preview/portable/*.tar.gz -C "$RUNNER_TEMP/installed sdk"
-          python3 scripts/release.py smoke "$RUNNER_TEMP/installed sdk/rnkit" "$RUNNER_TEMP/starter projects" --all-examples
+          sh scripts/ci.sh python3 scripts/release.py smoke "$RUNNER_TEMP/installed sdk/rnkit" "$RUNNER_TEMP/starter projects" --all-examples
 
   browser:
     strategy:
@@ -130,7 +130,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           npm install --prefix target/browser-tests --no-save playwright@1.62.1 ws@8.23.1
-          NODE_PATH="$PWD/target/browser-tests/node_modules" node --test tools/rnkit/check-network.cjs
+          NODE_PATH="$PWD/target/browser-tests/node_modules" sh scripts/ci.sh node --test tools/rnkit/check-network.cjs
       - name: Build, launch, patch and restart the generated reader
         run: NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 RNKIT_CHECK_LAYOUT=1 RNKIT_CHECK_SNAPSHOTS=1 sh tools/rnkit/check-build.sh web
       - run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test examples/counter/hosts/web/check.cjs
@@ -379,7 +379,7 @@ jobs:
       - run: rustup target add aarch64-linux-android x86_64-linux-android
       - run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.0" "ndk;27.1.12297006"
-      - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006" gradle -p examples/counter/hosts/android assembleDebug assembleRelease
+      - run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.1.12297006" sh scripts/ci.sh gradle -p examples/counter/hosts/android assembleDebug assembleRelease
       - name: Check native library stripping and 16 KB page compatibility
         run: |
           for mode in debug release; do

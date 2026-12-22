@@ -13,6 +13,19 @@ macro_rules! extreme {
     }};
 }
 
+// WebAssembly quiets a signaling NaN. The rounding of some C libraries, such as
+// the one of Linux, returns it as it came.
+macro_rules! rounded {
+    ($x:expr,$op:ident) => {{
+        let x = $x;
+        if x.is_nan() {
+            (x + x).to_bits()
+        } else {
+            x.$op().to_bits()
+        }
+    }};
+}
+
 fn trunc(x: f64, low: f64, high: f64) -> Result<f64, Trap> {
     if x.is_nan() {
         return Err(Trap::InvalidConversion);
@@ -72,10 +85,10 @@ arithmetic! {a,b;
         I32Extend8S => a as i8 as u32 as u64,
         I32Extend16S => a as i16 as u32 as u64,
         F32Abs => f32::from_bits(a as u32).abs().to_bits() as u64,
-        F32Ceil => f32::from_bits(a as u32).ceil().to_bits() as u64,
-        F32Floor => f32::from_bits(a as u32).floor().to_bits() as u64,
-        F32Trunc => f32::from_bits(a as u32).trunc().to_bits() as u64,
-        F32Nearest => f32::from_bits(a as u32).round_ties_even().to_bits() as u64,
+        F32Ceil => rounded!(f32::from_bits(a as u32),ceil) as u64,
+        F32Floor => rounded!(f32::from_bits(a as u32),floor) as u64,
+        F32Trunc => rounded!(f32::from_bits(a as u32),trunc) as u64,
+        F32Nearest => rounded!(f32::from_bits(a as u32),round_ties_even) as u64,
         F32Sqrt => f32::from_bits(a as u32).sqrt().to_bits() as u64,
         F32Neg => a ^ (1 << 31),
         I32TruncF32S => trunc(f32::from_bits(a as u32) as f64,i32::MIN as f64,-(i32::MIN as f64))? as i32 as u32 as u64,
@@ -100,10 +113,10 @@ arithmetic! {a,b;
         I64Extend16S => a as i16 as u64,
         I64Extend32S => a as i32 as u64,
         F64Abs => f64::from_bits(a).abs().to_bits(),
-        F64Ceil => f64::from_bits(a).ceil().to_bits(),
-        F64Floor => f64::from_bits(a).floor().to_bits(),
-        F64Trunc => f64::from_bits(a).trunc().to_bits(),
-        F64Nearest => f64::from_bits(a).round_ties_even().to_bits(),
+        F64Ceil => rounded!(f64::from_bits(a),ceil),
+        F64Floor => rounded!(f64::from_bits(a),floor),
+        F64Trunc => rounded!(f64::from_bits(a),trunc),
+        F64Nearest => rounded!(f64::from_bits(a),round_ties_even),
         F64Sqrt => f64::from_bits(a).sqrt().to_bits(),
         F64Neg => a ^ (1 << 63),
         I64TruncF32S => trunc(f32::from_bits(a as u32) as f64,i64::MIN as f64,-(i64::MIN as f64))? as i64 as u64,

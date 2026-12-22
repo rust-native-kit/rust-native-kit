@@ -4,6 +4,7 @@
     python3 scripts/compat.py prelude   names that the prelude gained
     python3 scripts/compat.py apps      build and test the examples of the last release
     python3 scripts/compat.py api       compare the public API of every package
+    python3 scripts/compat.py starters  build and test each app that rnkit init makes
     python3 scripts/compat.py hosts     keep the host files of earlier releases (--write)
 
 The last release is the newest one on crates.io. Its packages name the commit
@@ -26,7 +27,7 @@ import tempfile
 import tomllib
 
 import kit
-from release import ROOT, check, line, read
+from release import ROOT, SCENARIOS, check, line, read
 
 FACADE = "crates/rust-native-kit/src/lib.rs"
 # Generated from the SDKs of the platforms. They follow those, not the kit.
@@ -150,6 +151,26 @@ def api(options):
                               cwd=ROOT).returncode
 
 
+def starters(_):
+    target = os.environ.get("CARGO_TARGET_DIR", str(ROOT / "target" / "compat"))
+    subprocess.run(["cargo", "build", "-q", "--locked", "-p", "rnkit", "--target-dir", target], cwd=ROOT, check=True)
+    program = Path(target) / "debug" / ("rnkit.exe" if os.name == "nt" else "rnkit")
+    failed = []
+    with tempfile.TemporaryDirectory(prefix="kit-starters-") as scratch:
+        for example in (None, *SCENARIOS):
+            name = example or "app"
+            app = Path(scratch) / name
+            subprocess.run([program, "init", app, "--name", f"starter-{name}", "--kit-path", ROOT,
+                            "--targets", "ios,android,macos,windows,web",
+                            *(["--example", example] if example else [])], check=True)
+            # The versions of the kit, so that nothing new on the registry decides the result.
+            shutil.copy(ROOT / "Cargo.lock", app / "Cargo.lock")
+            if subprocess.run(["cargo", "test", "-q", "--target-dir", target], cwd=app).returncode:
+                failed.append(name)
+    print(f"Starters that failed: {', '.join(failed) or 'none'}")
+    return not failed
+
+
 TEMPLATES = ROOT / "tools/rnkit-build/templates"
 
 
@@ -197,6 +218,7 @@ def main():
     command = commands.add_parser("apps")
     command.add_argument("--target", help="check for this Rust target instead of running the tests")
     command.set_defaults(run=apps)
+    commands.add_parser("starters").set_defaults(run=starters)
     command = commands.add_parser("api")
     command.add_argument("--part", type=int, default=1)
     command.add_argument("--parts", type=int, default=1, help="split the packages, for machines side by side")
