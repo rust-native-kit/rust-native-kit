@@ -326,6 +326,8 @@ public sealed class WinUIViews : IDisposable
                         panel.Padding = AdjustPadding(padding, -panel.BorderThickness.Left);
                         panel.Spacing = spacing;
                     }
+                    else if (controls[id] is Button button)
+                        button.Padding = padding;
                     else
                     {
                         var grid = (Grid)controls[id];

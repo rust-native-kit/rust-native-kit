@@ -28,11 +28,13 @@ string Run(string program, params string[] options)
 }
 
 Run(cli, ["init", root, "--name", "reader", "--targets", "windows", ..args.Skip(2)]);
+// An app with a build number takes its package version from Cargo.toml.
+var manifest = Path.Combine(root, "Cargo.toml");
+File.WriteAllText(manifest, File.ReadAllText(manifest).Replace("name = \"reader\"\nversion = \"0.1.0\"", "name = \"reader\"\nversion = \"1.3.5\""));
 Run("cargo", "generate-lockfile");
 
 var template = Path.Combine(root, "hosts/windows/Package.template.xml");
-var manifest = Path.Combine(root, "Cargo.toml");
-string owned = File.ReadAllText(template).Replace("Version=\"0.1.0.0\"", "Version=\"1.3.5.0\"");
+string owned = File.ReadAllText(template).Replace("</Package>", "<!-- mine --></Package>");
 File.WriteAllText(template, owned);
 string original = File.ReadAllText(manifest);
 const string title = "R&D 애랑";

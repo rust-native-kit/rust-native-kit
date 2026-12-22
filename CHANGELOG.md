@@ -19,7 +19,8 @@ This release starts the 0.4 line. See [Moving from 0.3](docs/start/upgrade.md#mo
 - Parts of the kit for renderers and hosts left the documentation of
   `rust-native-kit`. They still compile.
 - Apps build with Rust 1.100, where Cargo keeps libraries in another folder.
-  Before, the kit did not find the native extensions of an app there.
+  Before, the kit did not find the native extensions of an app there, and
+  `Instant::now()` stopped a screen during hot reload.
 - `rnkit init` on Windows works when the checkout of the kit is on another drive.
 - The `list-tabs` example of `rnkit init` compiles again.
 - Described [what stays compatible](docs/start/stability.md) between releases.

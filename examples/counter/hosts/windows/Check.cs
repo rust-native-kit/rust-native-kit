@@ -41,6 +41,10 @@ internal static class Check
         await png.FlushAsync();
     }
 
+    // A frame can carry the size or the border of a control. Look inside it.
+    static T Inner<T>(object? view) where T : class =>
+        view as T ?? Inner<T>(((Grid)view!).Children.Single());
+
     public static async Task Photos(Grid root)
     {
         await WaitFor(() => root.IsLoaded, "Window never loaded");
@@ -238,14 +242,14 @@ internal static class Check
     {
         await WaitFor(() => root.IsLoaded, "Window never loaded");
         root.UpdateLayout();
-        var shell=(StackPanel)root.Children.Single();
-        var menu=(StackPanel)shell.Children[0];
-        var deck=(StackPanel)shell.Children[1];
-        StackPanel Shown()=> deck.Children.OfType<StackPanel>().Single(p=>p.Visibility==Visibility.Visible);
-        StackPanel Page()=> (StackPanel)Shown().Children.Single();
+        var shell=Inner<StackPanel>(root.Children.Single());
+        var menu=Inner<StackPanel>(shell.Children[0]);
+        var deck=(Panel)shell.Children[1];
+        UIElement Shown()=> deck.Children.Single(p=>p.Visibility==Visibility.Visible);
+        StackPanel Page()=> Inner<StackPanel>(((Panel)Shown()).Children.Single());
         async Task Click(StackPanel panel,int slot){
             var old=Shown();
-            var peer=new ButtonAutomationPeer((Button)panel.Children[slot]);
+            var peer=new ButtonAutomationPeer(Inner<Button>(panel.Children[slot]));
             ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
             await WaitFor(()=>old.Visibility==Visibility.Collapsed || !deck.Children.Contains(old),"Previous page remained");
             Require(!ReferenceEquals(Shown(),old),"Page did not change");
@@ -253,9 +257,9 @@ internal static class Check
         var diary=Shown();
         await Click(Page(),1);
         var editor=Shown();
-        var field=(TextBox)Page().Children[1];
+        var field=Inner<TextBox>(Page().Children[1]);
         field.Text="Mira";
-        await WaitFor(()=>((Button)((StackPanel)Page().Children[2]).Children[1]).IsEnabled,"Edit not bound");
+        await WaitFor(()=>((Button)(Inner<StackPanel>(Page().Children[2])).Children[1]).IsEnabled,"Edit not bound");
         await Click(menu,1);
         var chat=Shown();
         await Click(Page(),1);
@@ -263,7 +267,7 @@ internal static class Check
         await Click(menu,2);
         await Click(menu,0);
         Require(ReferenceEquals(editor,Shown()) && field.Text=="Mira","Editor state lost");
-        await Click((StackPanel)Page().Children[2],1);
+        await Click(Inner<StackPanel>(Page().Children[2]),1);
         Require(ReferenceEquals(diary,Shown()),"Missing retained diary");
         await Click(menu,1);
         Require(ReferenceEquals(talking,Shown()),"Missing retained conversation");
@@ -468,12 +472,12 @@ internal static class Check
     {
         await WaitFor(() => root.IsLoaded, "Window never loaded");
         root.UpdateLayout();
-        var panel=(StackPanel)root.Children.Single();
+        var panel=Inner<StackPanel>(root.Children.Single());
         var line=(Grid)panel.Children[1];
-        var label=(TextBlock)line.Children[1];
-        var button=(Button)line.Children[2];
+        var label=Inner<TextBlock>(line.Children[1]);
+        var button=Inner<Button>(line.Children[2]);
         var actions=(Grid)panel.Children[2];
-        var expand=(Button)actions.Children[0];
+        var expand=Inner<Button>(actions.Children[0]);
         void Tap(Button b) => ((IInvokeProvider)new ButtonAutomationPeer(b).GetPattern(PatternInterface.Invoke)).Invoke();
         double X() => button.TransformToVisual(root).TransformPoint(new Windows.Foundation.Point(0,0)).X;
         await WaitFor(()=>label.ActualHeight>0 && label.IsTextTrimmed,"Truncation");
@@ -489,7 +493,7 @@ internal static class Check
         await WaitFor(()=>label.ActualHeight>first*1.5 && label.MaxLines==2,"Wrapping");
         Require(label.FontWeight.Weight==700 && Math.Abs(X()-edge)<1 && label.FontSize==20, "Font and action edge");
         Tap(button);
-        await WaitFor(()=>((TextBlock)actions.Children[1]).Text=="열기 1회","Retained action");
+        await WaitFor(()=>(Inner<TextBlock>(actions.Children[1])).Text=="열기 1회","Retained action");
         Tap(expand);
         await WaitFor(()=>Math.Abs(label.ActualHeight-first)<1,"Restored size");
     }
@@ -635,13 +639,13 @@ internal static class Check
     public static async Task Notes(Grid root)
     {
         await WaitFor(() => root.IsLoaded, "Window never loaded");
-        var stack = (StackPanel)root.Children.Single();
-        var area = (TextBox)stack.Children[0];
-        var status = (TextBlock)stack.Children[1];
-        var buttons = (StackPanel)stack.Children[2];
+        var stack = Inner<StackPanel>(root.Children.Single());
+        var area = Inner<TextBox>(stack.Children[0]);
+        var status = Inner<TextBlock>(stack.Children[1]);
+        var buttons = Inner<StackPanel>(stack.Children[2]);
         void Tap(int index)
         {
-            var peer = new ButtonAutomationPeer((Button)buttons.Children[index]);
+            var peer = new ButtonAutomationPeer(Inner<Button>(buttons.Children[index]));
             ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
         }
         Require(area.AcceptsReturn && area.TextWrapping == TextWrapping.Wrap, "Text settings");
@@ -912,14 +916,15 @@ internal static class Check
     public static async Task Pressing(Grid root)
     {
         await WaitFor(() => root.IsLoaded && root.ActualWidth > 0, "Window did not load");
-        var column = (StackPanel)root.Children.Single();
-        var scroll = (ScrollViewer)column.Children[0];
-        var cards = (StackPanel)scroll.Content;
-        var first = (Button)cards.Children[0];
-        var body = (StackPanel)first.Content;
-        var footer = (StackPanel)column.Children[1];
-        var label = (TextBlock)footer.Children[0];
-        var toggle = (Button)footer.Children[1];
+        var column = Inner<StackPanel>(root.Children.Single());
+        var scroll = Inner<ScrollViewer>(column.Children[0]);
+        var cards = Inner<StackPanel>(scroll.Content);
+        var first = Inner<Button>(cards.Children[0]);
+        var content = (UIElement)first.Content;
+        var body = Inner<StackPanel>(first.Content);
+        var footer = Inner<StackPanel>(column.Children[1]);
+        var label = Inner<TextBlock>(footer.Children[0]);
+        var toggle = Inner<Button>(footer.Children[1]);
         void Tap(Button button)
         {
             var peer = new ButtonAutomationPeer(button);
@@ -927,9 +932,9 @@ internal static class Check
         }
         await WaitFor(() => first.ActualWidth >= 248 && scroll.ScrollableHeight > 0, "Missing content");
         Require(AutomationProperties.GetName(first) == "오늘의 기록", "Button name");
-        Require(body.Children.Count == 2 && !body.IsHitTestVisible, "One action per card");
+        Require(body.Children.Count == 2 && !content.IsHitTestVisible, "One action per card");
         Require(first.Focus(FocusState.Keyboard), "Unable to focus");
-        await WaitFor(() => ((Microsoft.UI.Xaml.Media.SolidColorBrush)first.Background).Color.R == 211, "Focus style");
+        await WaitFor(() => ((content as Grid)?.Background as Microsoft.UI.Xaml.Media.SolidColorBrush)?.Color.R == 211, "Focus style");
         Tap(first);
         await WaitFor(() => label.Text == "실행 1회", "Single activation");
         Tap(toggle);
@@ -939,9 +944,9 @@ internal static class Check
         Require(label.Text == "실행 1회", "Unexpected activation");
         Tap(toggle);
         await WaitFor(() => first.IsEnabled, "Unlock");
-        Tap((Button)cards.Children[3]);
+        Tap(Inner<Button>(cards.Children[3]));
         await WaitFor(() => label.Text == "실행 2회", "Last action");
-        Require(ReferenceEquals(first.Content,body), "Content remounted");
+        Require(ReferenceEquals(first.Content,content), "Content remounted");
     }
 
     public static async Task Scroll(Grid root)
@@ -1036,12 +1041,12 @@ internal static class Check
     public static async Task Fields(Grid root)
     {
         await WaitFor(() => root.IsLoaded && root.ActualWidth > 0, "Window did not load");
-        var column = (StackPanel)root.Children.Single();
-        var draft = (TextBox)column.Children[0];
-        var preview = (TextBlock)column.Children[1];
-        var code = (TextBox)column.Children[2];
-        var number = (TextBlock)column.Children[3];
-        var actions = (StackPanel)column.Children[4];
+        var column = Inner<StackPanel>(root.Children.Single());
+        var draft = Inner<TextBox>(column.Children[0]);
+        var preview = Inner<TextBlock>(column.Children[1]);
+        var code = Inner<TextBox>(column.Children[2]);
+        var number = Inner<TextBlock>(column.Children[3]);
+        var actions = Inner<StackPanel>(column.Children[4]);
         Require(draft.PlaceholderText == "메시지" && code.PlaceholderText == "숫자만", "Hints");
         await WaitFor(() => draft.ActualWidth > 0 && code.ActualHeight > 0, "Layout");
         var first = draft.TransformToVisual(column).TransformPoint(default);
@@ -1056,16 +1061,16 @@ internal static class Check
         draft.Text = "한🙂글";
         await WaitFor(() => preview.Text == "한🙂글", "Committed text not reflected");
         draft.Select(1, 2);
-        var peer = new ButtonAutomationPeer((Button)actions.Children[0]);
+        var peer = new ButtonAutomationPeer(Inner<Button>(actions.Children[0]));
         ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
-        await WaitFor(() => ((TextBlock)actions.Children[1]).Text == "1", "Counter");
+        await WaitFor(() => (Inner<TextBlock>(actions.Children[1])).Text == "1", "Counter");
         Require(draft.SelectionStart == 1 && draft.SelectionLength == 2 &&
                 ReferenceEquals(FocusManager.GetFocusedElement(root.XamlRoot), draft), "Selection or focus lost");
         code.Text = "123";
         await WaitFor(() => number.Text == "123", "Digits");
         code.Text = "1x23";
         await WaitFor(() => code.Text == "123" && number.Text == "123", "Invalid edit accepted");
-        peer = new ButtonAutomationPeer((Button)actions.Children[2]);
+        peer = new ButtonAutomationPeer(Inner<Button>(actions.Children[2]));
         ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
         await WaitFor(() => draft.Text == "" && code.Text == "" && preview.Text == "", "Clear");
     }

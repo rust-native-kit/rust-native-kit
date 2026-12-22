@@ -3,7 +3,8 @@ name: Checks
 # Every push. The slower checks of real apps and bindings are in ci.yml.
 on:
   push:
-    branches: ["**"]
+    # A release/... branch runs ci.yml for a commit that was checked here.
+    branches: ["**", "!release/**"]
   pull_request:
 
 permissions:

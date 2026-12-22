@@ -960,10 +960,10 @@ fn compile_guest(wasm: &[u8]) -> Result<rnkit_vm_engine::Module> {
     let wasm = rnkit_vm_engine::redirect(
         wasm,
         &[
-            ("4time10SystemTime3now17h", "__rnkit_system_now"),
-            ("4time7Instant3now17h", "__rnkit_instant_now"),
-            ("3std4time10SystemTime7elapsed17h", "__rnkit_system_elapsed"),
-            ("3std4time7Instant7elapsed17h", "__rnkit_instant_elapsed"),
+            ("time::SystemTime::now", "__rnkit_system_now"),
+            ("time::Instant::now", "__rnkit_instant_now"),
+            ("std::time::SystemTime::elapsed", "__rnkit_system_elapsed"),
+            ("std::time::Instant::elapsed", "__rnkit_instant_elapsed"),
         ],
     )
     .map_err(anyhow::Error::msg)
