@@ -18,6 +18,13 @@ unsafe extern "C" {
         token: u64,
         report: Report,
     );
+    fn rnkit_device_ready();
+}
+/// Listen for the notification that opened the app. Call on the main thread
+/// when a window opens.
+pub fn ready() {
+    // SAFETY: The function takes nothing and only needs the main thread.
+    unsafe { rnkit_device_ready() }
 }
 thread_local! {
     static WAITING: RefCell<HashMap<u64, Reply>> = RefCell::default();
@@ -68,12 +75,28 @@ fn missing(request: &Request) {
             (cfg!(feature = "location"), "location")
         }
         Request::Authenticate(_) => (cfg!(feature = "biometrics"), "biometrics"),
+        Request::Allow(Permission::Microphone) | Request::Allowed(Permission::Microphone) => {
+            (cfg!(feature = "microphone"), "microphone")
+        }
+        Request::Allow(Permission::Photos) | Request::Allowed(Permission::Photos) => {
+            (cfg!(feature = "photos"), "photos")
+        }
         _ => return,
     };
     if !present {
         eprintln!(
             "rnkit: add {name} = \"why the app needs it\" to [package.metadata.rnkit.permissions] in Cargo.toml"
         );
+    }
+}
+
+const fn code(permission: Permission) -> i64 {
+    match permission {
+        Permission::Notifications => 0,
+        Permission::Location => 1,
+        Permission::Camera => 2,
+        Permission::Microphone => 3,
+        Permission::Photos => 4,
     }
 }
 
@@ -107,16 +130,7 @@ pub fn perform(request: Request, reply: Reply) {
         Request::Notify { title, body } => (14, title, body, 0),
         Request::PickFile => (15, none(), none(), 0),
         Request::TakePhoto => (16, none(), none(), 0),
-        Request::Allow(permission) => (
-            17,
-            none(),
-            none(),
-            match permission {
-                Permission::Notifications => 0,
-                Permission::Location => 1,
-                Permission::Camera => 2,
-            },
-        ),
+        Request::Allow(permission) => (17, none(), none(), code(permission)),
         Request::Locate => (18, none(), none(), 0),
         Request::Authenticate(reason) => (19, reason, none(), 0),
         Request::Appearance { dark } => (21, none(), none(), dark.into()),
@@ -131,6 +145,29 @@ pub fn perform(request: Request, reply: Reply) {
                 Some(true) => 1,
                 Some(false) => 2,
             } + 4 * i64::from(hidden),
+        ),
+        Request::Splash { keep } => (23, none(), none(), keep.into()),
+        Request::Allowed(permission) => (24, none(), none(), code(permission)),
+        Request::Settings => (25, none(), none(), 0),
+        Request::Awake(on) => (26, none(), none(), on.into()),
+        Request::Notice {
+            id,
+            title,
+            body,
+            link,
+            after_ms,
+        } => (
+            27,
+            id,
+            [title, body, link.unwrap_or_default()].join("\u{1f}"),
+            i64::try_from(after_ms).unwrap_or(i64::MAX),
+        ),
+        Request::CancelNotice(id) => (28, id, none(), 0),
+        Request::Connection(known) => (
+            29,
+            none(),
+            none(),
+            known.map_or(-1, |now| now.code().into()),
         ),
     };
     let token = NEXT.replace(NEXT.get() + 1);

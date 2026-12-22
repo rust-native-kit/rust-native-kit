@@ -177,3 +177,95 @@ pub(crate) fn perform(request: Request, reply: Reply) {
         }
     });
 }
+
+/// An end of the app that the system remembers.
+#[cfg(feature = "crash")]
+#[derive(Clone, Debug)]
+pub struct Exit {
+    pub hang: bool,
+    pub message: String,
+    pub trace: String,
+    /// Milliseconds since 1970.
+    pub time: u64,
+}
+
+/// Crashes and hangs of earlier runs, from Android 11 on. A panic of Rust is
+/// among them too when it ended the app.
+#[cfg(feature = "crash")]
+pub fn exits() -> Vec<Exit> {
+    use rnkit_android_sdk::{
+        PrimitiveArray,
+        android::{
+            app::{ActivityManager, ApplicationExitInfo},
+            os::Build_VERSION,
+        },
+    };
+    const CRASH: i32 = 4;
+    const CRASH_NATIVE: i32 = 5;
+    const NOT_RESPONDING: i32 = 6;
+    let Some((context, _)) = STORE.get() else {
+        return Vec::new();
+    };
+    attach(|env| {
+        catch(|| {
+            if Build_VERSION::sdk_int(env) < 30 {
+                return Vec::new();
+            }
+            let service = context
+                .get(env)
+                .get_system_service(Context::ACTIVITY_SERVICE);
+            let Some(manager) = service.and_then(|s| s.as_any().cast::<ActivityManager>()) else {
+                return Vec::new();
+            };
+            let list = manager.get_historical_process_exit_reasons(
+                context.get(env).get_package_name(),
+                0,
+                16,
+            );
+            let mut found = Vec::new();
+            for at in 0..list.size() {
+                let Some(exit) = list
+                    .get(at)
+                    .and_then(|e| e.as_any().cast::<ApplicationExitInfo>())
+                else {
+                    continue;
+                };
+                let reason = exit.get_reason();
+                if !matches!(reason, CRASH | CRASH_NATIVE | NOT_RESPONDING) {
+                    continue;
+                }
+                // Only a hang comes with a text. A native crash has a binary
+                // record, whose summary is in the description.
+                let trace = (reason == NOT_RESPONDING)
+                    .then(|| exit.get_trace_input_stream().ok().flatten())
+                    .flatten()
+                    .map(|stream| {
+                        let part = PrimitiveArray::<i8>::new(env, 8192);
+                        let mut bytes = Vec::new();
+                        while bytes.len() < 64 * 1024 {
+                            match stream.read_byte_array(part) {
+                                Ok(read @ 1..) => bytes.extend(
+                                    part.to_vec()[..read as usize].iter().map(|b| *b as u8),
+                                ),
+                                _ => break,
+                            }
+                        }
+                        let _ = stream.close();
+                        String::from_utf8_lossy(&bytes).into_owned()
+                    })
+                    .unwrap_or_default();
+                found.push(Exit {
+                    hang: reason == NOT_RESPONDING,
+                    message: exit
+                        .get_description()
+                        .map(|text| text.to_string())
+                        .unwrap_or_default(),
+                    trace,
+                    time: exit.get_timestamp().max(0) as u64,
+                });
+            }
+            found
+        })
+        .unwrap_or_default()
+    })
+}

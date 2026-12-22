@@ -248,8 +248,10 @@ def verify(archives, working, targets, optimized):
     # A generated app opts into these clients explicitly. Verify both the
     # minimal dependency graph and a second graph with all transports enabled.
     clients = {"rnkit-http", "rnkit-query", "rnkit-websocket", "rnkit-grpc"}
+    # An app that uses one of these names it, and Cargo then locks it.
+    extras = {"rnkit-crash", "rnkit-media", "rnkit-push", "rnkit-store", "rnkit-webview"}
     check(not selected.intersection(clients), "The starter enables optional network clients")
-    unlocked = sorted(set(paths) - selected - apart - clients)
+    unlocked = sorted(set(paths) - selected - apart - clients - extras)
     check(not unlocked, f"The lock file of a new app lacks {', '.join(unlocked)}")
     print(f"The app resolved {len(selected)} SDK packages using only the unpacked sources.", flush=True)
     subprocess.run([exe, "test", "--locked"], cwd=app, check=True)

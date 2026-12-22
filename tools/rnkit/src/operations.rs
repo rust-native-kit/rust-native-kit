@@ -230,6 +230,7 @@ pub(crate) fn test(
             android_bundle: false,
             windows_msix: false,
             windows_portable: false,
+            signed: false,
         }
         .build(&app, target);
         if json {

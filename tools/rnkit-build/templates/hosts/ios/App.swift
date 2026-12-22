@@ -2,6 +2,13 @@ import UIKit
 
 @main
 final class App: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        // The tap on a notification that started the app arrives after this.
+        rnkit_device_ready()
+        return true
+    }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession,
                      options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let config = UISceneConfiguration(name: nil, sessionRole: session.role)
@@ -27,10 +34,21 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
         self.window = window
         window.makeKeyAndVisible()
         receive(connectionOptions.urlContexts)
+        connectionOptions.userActivities.forEach(receive)
     }
 
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
         receive(contexts)
+    }
+
+    // Links to the web domains of the app.
+    func scene(_ scene: UIScene, continue activity: NSUserActivity) {
+        receive(activity)
+    }
+
+    private func receive(_ activity: NSUserActivity) {
+        guard activity.activityType == NSUserActivityTypeBrowsingWeb, let url = activity.webpageURL else { return }
+        _ = url.absoluteString.withCString { rnkit_open_url(key, $0) }
     }
 
     private func receive(_ contexts: Set<UIOpenURLContext>) {

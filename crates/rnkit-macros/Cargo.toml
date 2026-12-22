@@ -17,11 +17,13 @@ workspace = true
 proc-macro = true
 
 [features]
+translations = ["dep:toml"]
 live = ["dep:rnkit-live-syntax"]
 api-checks = ["dep:rnkit-live-syntax"]
 
 [dependencies]
 rnkit-live-syntax = { workspace = true, optional = true }
+toml = { version = "1", optional = true, default-features = false, features = ["parse", "serde", "std"] }
 proc-macro2.workspace = true
 quote.workspace = true
 syn.workspace = true

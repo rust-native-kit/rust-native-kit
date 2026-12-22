@@ -1,6 +1,6 @@
 // The system features behind rnkit's device module. One call in, one answer
 // out, both on the main thread.
-#if RNKIT_CAMERA
+#if RNKIT_CAMERA || RNKIT_MICROPHONE
 import AVFoundation
 #endif
 #if RNKIT_LOCATION
@@ -9,6 +9,10 @@ import CoreLocation
 import Foundation
 #if RNKIT_BIOMETRICS
 import LocalAuthentication
+#endif
+import Network
+#if RNKIT_PHOTOS
+import Photos
 #endif
 import Security
 import UserNotifications
@@ -90,6 +94,13 @@ private final class Device: NSObject {
         case 20: pressFeedback(n == 1); send(token, .done)
         case 22: send(token, statusBar(Int(n)) ? .done : .unsupported)
         #endif
+        case 23: send(token, splash(n == 1) ? .done : .unsupported)
+        case 24: allowed(n, token)
+        case 25: settings(token)
+        case 26: awake(n == 1); send(token, .done)
+        case 27: notice(a, b.components(separatedBy: "\u{1f}"), Double(n) / 1000, token)
+        case 28: cancel(a); send(token, .done)
+        case 29: Connections.shared.wait(Int(n), token)
         #if os(macOS)
         case 21: NSApp.appearance = NSAppearance(named: n == 1 ? .darkAqua : .aqua); send(token, .done)
         #else
@@ -124,6 +135,7 @@ private final class Device: NSObject {
     private func notifications(_ then: @escaping (Bool) -> Void) {
         // The center traps in a program without a bundle.
         guard Bundle.main.bundleIdentifier != nil else { return then(false) }
+        Banner.listen()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { ok, _ in
             DispatchQueue.main.async { then(ok) }
         }
@@ -132,7 +144,6 @@ private final class Device: NSObject {
         notifications { ok in
             guard ok else { return self.send(token, .denied) }
             let center = UNUserNotificationCenter.current()
-            if center.delegate == nil { center.delegate = Banner.shared }
             let content = UNMutableNotificationContent()
             content.title = title
             content.body = body
@@ -142,6 +153,84 @@ private final class Device: NSObject {
             }
         }
     }
+    private func notice(_ id: String, _ texts: [String], _ seconds: Double, _ token: UInt64) {
+        notifications { ok in
+            guard ok, texts.count == 3 else { return self.send(token, .denied) }
+            let content = UNMutableNotificationContent()
+            content.title = texts[0]
+            content.body = texts[1]
+            content.sound = .default
+            if !texts[2].isEmpty { content.userInfo = ["link": texts[2]] }
+            let trigger = seconds > 0 ? UNTimeIntervalNotificationTrigger(timeInterval: seconds, repeats: false) : nil
+            let request = UNNotificationRequest(identifier: id, content: content, trigger: trigger)
+            UNUserNotificationCenter.current().add(request) { error in
+                DispatchQueue.main.async { self.send(token, error == nil ? .done : .denied) }
+            }
+        }
+    }
+    private func cancel(_ id: String) {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        center.removeDeliveredNotifications(withIdentifiers: [id])
+    }
+    /// What the person has said so far, without a question.
+    private func allowed(_ kind: Int64, _ token: UInt64) {
+        switch kind {
+        case 0:
+            guard Bundle.main.bundleIdentifier != nil else { return send(token, .unsupported) }
+            UNUserNotificationCenter.current().getNotificationSettings { settings in
+                let answer: Answer
+                switch settings.authorizationStatus {
+                case .notDetermined: answer = .nothing
+                case .denied: answer = .denied
+                default: answer = .done
+                }
+                DispatchQueue.main.async { self.send(token, answer) }
+            }
+        #if RNKIT_LOCATION
+        case 1:
+            switch CLLocationManager.authorizationStatus() {
+            case .notDetermined: send(token, .nothing)
+            case .denied, .restricted: send(token, .denied)
+            default: send(token, .done)
+            }
+        #endif
+        #if RNKIT_CAMERA
+        case 2: send(token, capture(.video))
+        #endif
+        #if RNKIT_MICROPHONE
+        case 3: send(token, capture(.audio))
+        #endif
+        #if RNKIT_PHOTOS
+        case 4:
+            let status: PHAuthorizationStatus
+            if #available(iOS 14, macOS 11, *) { status = PHPhotoLibrary.authorizationStatus(for: .readWrite) }
+            else { status = PHPhotoLibrary.authorizationStatus() }
+            send(token, photos(status))
+        #endif
+        default: send(token, .unsupported)
+        }
+    }
+    #if RNKIT_CAMERA || RNKIT_MICROPHONE
+    private func capture(_ kind: AVMediaType) -> Answer {
+        switch AVCaptureDevice.authorizationStatus(for: kind) {
+        case .notDetermined: return .nothing
+        case .denied, .restricted: return .denied
+        default: return .done
+        }
+    }
+    #endif
+    #if RNKIT_PHOTOS
+    private func photos(_ status: PHAuthorizationStatus) -> Answer {
+        switch status {
+        case .notDetermined: return .nothing
+        case .denied, .restricted: return .denied
+        // A person can also allow a few pictures only.
+        default: return .done
+        }
+    }
+    #endif
     private func allow(_ kind: Int64, _ token: UInt64) {
         switch kind {
         case 0: notifications { self.send(token, $0 ? .done : .denied) }
@@ -156,6 +245,22 @@ private final class Device: NSObject {
             AVCaptureDevice.requestAccess(for: .video) { ok in
                 DispatchQueue.main.async { self.send(token, ok ? .done : .denied) }
             }
+        #endif
+        #if RNKIT_MICROPHONE
+        case 3:
+            guard has("NSMicrophoneUsageDescription") else { return send(token, .unsupported) }
+            AVCaptureDevice.requestAccess(for: .audio) { ok in
+                DispatchQueue.main.async { self.send(token, ok ? .done : .denied) }
+            }
+        #endif
+        #if RNKIT_PHOTOS
+        case 4:
+            guard has("NSPhotoLibraryUsageDescription") else { return send(token, .unsupported) }
+            let done: (PHAuthorizationStatus) -> Void = { status in
+                DispatchQueue.main.async { self.send(token, self.photos(status)) }
+            }
+            if #available(iOS 14, macOS 11, *) { PHPhotoLibrary.requestAuthorization(for: .readWrite, handler: done) }
+            else { PHPhotoLibrary.requestAuthorization(done) }
         #endif
         default: send(token, .unsupported)
         }
@@ -232,12 +337,93 @@ private final class Finder: NSObject, @preconcurrency CLLocationManagerDelegate 
 }
 #endif
 
-/// Without a delegate the system hides a notification of the open app.
+/// Without a delegate the system hides a notification of the open app and
+/// keeps to itself which one the person tapped.
 private final class Banner: NSObject, UNUserNotificationCenterDelegate {
     static let shared = Banner()
+    /// An app can have a delegate of its own, which then stays.
+    static func listen() {
+        guard Bundle.main.bundleIdentifier != nil else { return }
+        let center = UNUserNotificationCenter.current()
+        if center.delegate == nil { center.delegate = shared }
+    }
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler done: @escaping () -> Void) {
+        let link = response.notification.request.content.userInfo["link"] as? String
+        DispatchQueue.main.async {
+            if let link, let url = URL(string: link) { arrive(url) }
+            done()
+        }
+    }
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                 withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         if #available(iOS 14, macOS 11, *) { done([.banner, .sound]) } else { done([.alert, .sound]) }
+    }
+}
+
+/// Give the app a link as if another app had opened it.
+@MainActor
+private func arrive(_ url: URL) {
+    #if os(macOS)
+    NSApp.delegate?.application?(NSApp, open: [url])
+    #else
+    let scenes = UIApplication.shared.connectedScenes
+    guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) else {
+        // The tap started the app or brings it back, and its window follows.
+        var waiting: NSObjectProtocol?
+        waiting = NotificationCenter.default.addObserver(
+            forName: UIScene.didActivateNotification, object: nil, queue: .main
+        ) { _ in
+            if let waiting { NotificationCenter.default.removeObserver(waiting) }
+            waiting = nil
+            DispatchQueue.main.async { arrive(url) }
+        }
+        return
+    }
+    guard url.scheme == "https" || url.scheme == "http" else { return UIApplication.shared.open(url) }
+    // The system would open the web address of this app in the browser.
+    let activity = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+    activity.webpageURL = url
+    scene.delegate?.scene?(scene, continue: activity)
+    #endif
+}
+
+/// iOS reports the tap that started the app only to a delegate that is there
+/// when the launch ends, so App.swift calls this first. An older host without
+/// the call gets it with the first window. A second call does nothing.
+@MainActor @_cdecl("rnkit_device_ready")
+public func deviceReady() { Banner.listen() }
+
+/// The connection of the device. A request waits here until it changes.
+@MainActor
+private final class Connections {
+    static let shared = Connections()
+    private var monitor: NWPathMonitor?
+    private var now: Int?
+    private var waiting: [(known: Int, token: UInt64)] = []
+
+    func wait(_ known: Int, _ token: UInt64) {
+        if let now, now != known { return Device.shared.send(token, .index(now)) }
+        waiting.append((known, token))
+        guard monitor == nil else { return }
+        let monitor = NWPathMonitor()
+        self.monitor = monitor
+        monitor.pathUpdateHandler = { path in
+            let code: Int
+            if path.status != .satisfied { code = 0 }
+            else if path.usesInterfaceType(.wifi) { code = 1 }
+            else if path.usesInterfaceType(.cellular) { code = 2 }
+            else if path.usesInterfaceType(.wiredEthernet) { code = 3 }
+            else { code = 4 }
+            DispatchQueue.main.async { Connections.shared.changed(code) }
+        }
+        monitor.start(queue: DispatchQueue(label: "dev.rnkit.connection"))
+    }
+    private func changed(_ code: Int) {
+        now = code
+        let ready = waiting.filter { $0.known != code }
+        waiting.removeAll { $0.known != code }
+        for item in ready { Device.shared.send(item.token, .index(code)) }
     }
 }
 
@@ -248,7 +434,20 @@ private let utc: Calendar = {
 }()
 
 #if os(macOS)
+@MainActor private var awakeActivity: NSObjectProtocol?
+
 extension Device {
+    // A Mac shows its window with the first frame, without a launch screen.
+    private func splash(_ keep: Bool) -> Bool { false }
+    private func settings(_ token: UInt64) {
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy") else { return }
+        send(token, NSWorkspace.shared.open(url) ? .done : .nothing)
+    }
+    private func awake(_ on: Bool) {
+        if let held = awakeActivity { ProcessInfo.processInfo.endActivity(held) }
+        awakeActivity = on ? ProcessInfo.processInfo.beginActivity(
+            options: [.idleDisplaySleepDisabled, .userInitiated], reason: "The app keeps the screen on") : nil
+    }
     private var window: NSWindow? { NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first { $0.isVisible } }
     private func copy(_ text: String) {
         NSPasteboard.general.clearContents()
@@ -362,7 +561,62 @@ private final class MenuTarget: NSObject {
 private var barStyle = UIStatusBarStyle.default
 private var barHidden = false
 
+/// The launch screen once more, as a view over the window of the app.
+@MainActor
+private final class Cover {
+    static let shared = Cover()
+    private var view: UIView?
+    private var wanted = false
+    private var observer: NSObjectProtocol?
+
+    func keep() -> Bool {
+        // The launch screen is gone as soon as a window has been shown.
+        let shown = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .contains { $0.windows.contains { !$0.isHidden } }
+        guard !shown, view == nil, let color = UIColor(named: "RnkitSplash") else { return false }
+        wanted = true
+        // This arrives while the window appears, before its first frame.
+        observer = NotificationCenter.default.addObserver(forName: UIWindow.didBecomeVisibleNotification, object: nil, queue: nil) { note in
+            MainActor.assumeIsolated { Cover.shared.place(note.object as? UIWindow, color) }
+        }
+        return true
+    }
+    private func place(_ window: UIWindow?, _ color: UIColor) {
+        guard wanted, view == nil, let window else { return }
+        let cover = UIView(frame: window.bounds)
+        cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        cover.backgroundColor = color
+        if let mark = UIImage(named: "RnkitMark") {
+            let image = UIImageView(image: mark)
+            image.center = CGPoint(x: cover.bounds.midX, y: cover.bounds.midY)
+            image.autoresizingMask = [.flexibleTopMargin, .flexibleBottomMargin, .flexibleLeftMargin, .flexibleRightMargin]
+            cover.addSubview(image)
+        }
+        window.addSubview(cover)
+        view = cover
+    }
+    func hide() {
+        wanted = false
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        guard let cover = view else { return }
+        view = nil
+        UIView.animate(withDuration: 0.2) { cover.alpha = 0 } completion: { _ in cover.removeFromSuperview() }
+    }
+}
+
 extension Device {
+    private func splash(_ keep: Bool) -> Bool {
+        if keep { return Cover.shared.keep() }
+        Cover.shared.hide()
+        return true
+    }
+    private func settings(_ token: UInt64) {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url) { ok in self.send(token, ok ? .done : .nothing) }
+    }
+    private func awake(_ on: Bool) { UIApplication.shared.isIdleTimerDisabled = on }
+
     /// The host owns the controller at the root, and only that controller
     /// can tell the system how the bar looks. Give the object a class made
     /// here, below its own, that answers with the values above. Key-value

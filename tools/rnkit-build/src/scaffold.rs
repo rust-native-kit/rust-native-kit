@@ -10,6 +10,8 @@ use std::{
 pub struct Init<'a> {
     pub directory: &'a Path,
     pub name: Option<&'a str>,
+    /// The identifier for the stores.
+    pub id: Option<&'a str>,
     pub targets: &'a [Target],
     /// None selects packages from Cargo at this tool's exact version.
     pub kit: Option<&'a Path>,
@@ -283,6 +285,9 @@ impl Init<'_> {
             .or_else(|| directory.file_name()?.to_str())
             .context("specify --name")?;
         check_name(name)?;
+        if let Some(id) = self.id {
+            crate::identity::check_id(id)?;
+        }
         let first = self.first_build()?;
         for (i, t) in self.targets.iter().enumerate() {
             ensure!(
@@ -406,6 +411,10 @@ impl Init<'_> {
             optimization.push_str("\n[package.metadata.rnkit.android]\nshrink = true\n");
         }
         let targets = serde_json::to_string(self.targets)?;
+        let id = match self.id {
+            Some(id) => format!("id = {}\n", serde_json::to_string(id)?),
+            None => "# The identifier for the stores. It cannot change after the first upload.\n# id = \"com.example.app\"\n".into(),
+        };
         let manifest = format!(
             r#"[package]
 name = "{name}"
@@ -418,6 +427,7 @@ targets = {targets}
 
 [package.metadata.rnkit.app]
 display_name = "{name}"
+{id}build = 1
 {settings}{optimization}
 [lints.rust]
 unexpected_cfgs = {{ level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }}

@@ -605,3 +605,33 @@ pictures={path="../pictures"}
     assert!(graph.images(&crate::images::Images::default()).is_err());
     Ok(())
 }
+
+#[test]
+fn android_services_and_values_reach_the_manifest_of_an_active_package() -> Result<()> {
+    let temp = tempdir()?;
+    let project = fixture(temp.path())?;
+    save(temp.path(), "Push.kt", "object Push")?;
+    let inputs = json!({
+        "sources":["Push.kt"], "entry":"org.example.Push",
+        "services":[{"name":"org.example.Messages","action":"org.example.EVENT"}],
+        "meta_data":{"org.example.channel":"news"}
+    });
+    let mut plan = Plan::new(Target::Android);
+    add(
+        &mut plan,
+        temp.path(),
+        spec(Target::Android, inputs.clone()),
+    )?;
+    let out = temp.path().join("out");
+    project.emit(Target::Android, &out.join("generated"))?;
+    plan.stage(&project, &out)?;
+    let manifest = fs::read_to_string(out.join("generated/AndroidManifest.xml"))?;
+    assert!(manifest.contains(r#"<service android:name="org.example.Messages" android:exported="false"><intent-filter><action android:name="org.example.EVENT"/></intent-filter></service>"#));
+    assert!(
+        manifest
+            .contains(r#"<meta-data android:name="org.example.channel" android:value="news"/>"#)
+    );
+    let mut plan = Plan::new(Target::Ios);
+    assert!(add(&mut plan, temp.path(), spec(Target::Ios, inputs)).is_err());
+    Ok(())
+}

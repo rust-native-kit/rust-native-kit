@@ -271,6 +271,7 @@ impl Events {
                 root.join("src"),
                 root.join("assets"),
                 root.join("resources"),
+                root.join("locales"),
                 root.join("hosts").join(target.name()),
             ]
             .into_iter()

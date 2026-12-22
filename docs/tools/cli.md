@@ -8,6 +8,9 @@
 | `rnkit dev ios` | Runs the app and reloads it when you save. See the [keys](../start/run.md#keys-while-rnkit-dev-runs) |
 | `rnkit run ios` | Runs the app once |
 | `rnkit build ios` | Builds a release |
+| `rnkit build ios --ios-device --signed` | Builds and signs for a store. See [Release an app](../start/release-app.md) |
+| `rnkit doctor ios --release` | Checks what a store asks for |
+| `rnkit dev ios --env dev` | Uses an [environment](../start/settings.md#environments). Works with every command |
 | `rnkit test` | Runs tests |
 | `rnkit devtools` | Opens [DevTools](../devtools.md) for the running app |
 | `rnkit look` | Lists what the running app shows. `--picture screen.jpg` saves a picture |

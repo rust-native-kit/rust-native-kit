@@ -6,7 +6,7 @@ use rnkit_android_sdk::{
         app::{
             Activity, AlertDialog_Builder, DatePickerDialog, DatePickerDialog_OnDateSetListener,
             KeyguardManager, Notification_Builder, NotificationChannel, NotificationManager,
-            TimePickerDialog, TimePickerDialog_OnTimeSetListener,
+            PendingIntent, TimePickerDialog, TimePickerDialog_OnTimeSetListener,
         },
         content::{
             ClipData, ClipboardManager, Context, DialogInterface, DialogInterface_OnCancelListener,
@@ -17,7 +17,10 @@ use rnkit_android_sdk::{
         location::{Location, LocationManager},
         net::Uri,
         os::Build_VERSION,
-        view::{Gravity, HapticFeedbackConstants, View, WindowInsets_Type, WindowInsetsController},
+        view::{
+            Gravity, HapticFeedbackConstants, View, WindowInsets_Type, WindowInsetsController,
+            WindowManager_LayoutParams,
+        },
         widget::{
             FrameLayout, PopupMenu, PopupMenu_OnDismissListener, PopupMenu_OnMenuItemClickListener,
             Toast,
@@ -323,29 +326,125 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             answer(&reply, Response::Done);
         }
         Request::Notify { title, body } => {
-            let show = move |env: Env<'_>, context: &Context| {
-                notify(env, context, &title, &body)
-                    .map_or(Response::Unsupported, |()| Response::Done)
-            };
-            if Build_VERSION::sdk_int(env) < 33 {
-                return answer(&reply, show(env, context));
+            permitted(env, context, activity, reply, move |env, context| {
+                notify(env, context, None, &title, &body, None).is_some()
+            });
+        }
+        Request::Notice {
+            id,
+            title,
+            body,
+            link,
+            after_ms,
+        } => {
+            permitted(env, context, activity, reply, move |env, context| {
+                if after_ms == 0 {
+                    return notify(env, context, Some(&id), &title, &body, link.as_deref())
+                        .is_some();
+                }
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0, |time| time.as_millis() as u64);
+                let at = i64::try_from(now.saturating_add(after_ms)).unwrap_or(i64::MAX);
+                let sent =
+                    crate::system::notice(env, context, "dev.rnkit.notice.PLAN", &id, |intent| {
+                        intent.put_extra_string_string("title", &*title);
+                        intent.put_extra_string_string("body", &*body);
+                        intent.put_extra_string_string("link", link.as_deref().unwrap_or_default());
+                        intent.put_extra_string_long("at", at);
+                    });
+                if !sent {
+                    eprintln!(
+                        "rnkit: add scheduled_notifications = true to [package.metadata.rnkit.permissions] in Cargo.toml"
+                    );
+                }
+                sent
+            });
+        }
+        Request::CancelNotice(id) => {
+            crate::system::notice(env, context, "dev.rnkit.notice.CANCEL", &id, |_| {});
+            if let Some(manager) =
+                service::<NotificationManager>(context, Context::NOTIFICATION_SERVICE)
+            {
+                manager.cancel_string_int(&*id, 0);
             }
-            allow(
-                env,
-                context,
-                activity,
-                &[NOTIFICATIONS],
-                move |env, activity, ok| {
-                    answer(
-                        &reply,
-                        if ok {
-                            show(env, activity.upcast())
-                        } else {
-                            Response::Denied
-                        },
-                    )
+            answer(&reply, Response::Done);
+        }
+        Request::Splash { keep } => {
+            let done = if keep {
+                activity.is_some_and(crate::system::keep_splash)
+            } else {
+                crate::system::hide_splash(env);
+                true
+            };
+            answer(
+                &reply,
+                if done {
+                    Response::Done
+                } else {
+                    Response::Unsupported
                 },
             );
+        }
+        Request::Settings => {
+            let Some(package) = context.get_package_name() else {
+                return answer(&reply, Response::Unsupported);
+            };
+            let page = Uri::from_parts(env, "package", package, Null);
+            let intent =
+                Intent::new_string_uri(env, "android.settings.APPLICATION_DETAILS_SETTINGS", page);
+            context.start_activity(intent);
+            answer(&reply, Response::Done);
+        }
+        Request::Awake(on) => {
+            let Some(window) = activity.and_then(|activity| activity.get_window()) else {
+                return answer(&reply, Response::Unsupported);
+            };
+            if on {
+                window.add_flags(WindowManager_LayoutParams::FLAG_KEEP_SCREEN_ON);
+            } else {
+                window.clear_flags(WindowManager_LayoutParams::FLAG_KEEP_SCREEN_ON);
+            }
+            answer(&reply, Response::Done);
+        }
+        Request::Connection(known) => {
+            if crate::system::watch_network(env, context) {
+                rnkit_platform::device::network::wait(
+                    known,
+                    Box::new(move |response| answer(&reply, response)),
+                );
+            } else {
+                answer(&reply, Response::Unsupported);
+            }
+        }
+        Request::Allowed(permission) => {
+            let Some(names) = names(env, permission) else {
+                return answer(&reply, Response::Done);
+            };
+            let has = |name: &&str| {
+                context.check_self_permission(*name) == PackageManager::PERMISSION_GRANTED
+            };
+            let response = if names.iter().any(has) {
+                Response::Done
+            } else if !names.iter().any(|name| names_permission(context, name)) {
+                Response::Unsupported
+            } else {
+                // Android asks twice at most. In between it wants a reason
+                // shown, and before the first time nothing was asked.
+                let again = activity.is_some_and(|activity| {
+                    names
+                        .iter()
+                        .any(|name| activity.should_show_request_permission_rationale(*name))
+                });
+                let asked = preferences(context)
+                    .is_some_and(|p| p.get_boolean(&*format!("asked.{}", names[0]), false));
+                if asked && !again {
+                    Response::Denied
+                } else {
+                    Response::Nothing
+                }
+            };
+            answer(&reply, response);
         }
         Request::PickFile => {
             let intent = Intent::new_string(env, Intent::ACTION_OPEN_DOCUMENT);
@@ -405,13 +504,8 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             });
         }
         Request::Allow(permission) => {
-            let names: &[&str] = match permission {
-                Permission::Notifications if Build_VERSION::sdk_int(env) < 33 => {
-                    return answer(&reply, Response::Done);
-                }
-                Permission::Notifications => &[NOTIFICATIONS],
-                Permission::Location => &LOCATION,
-                Permission::Camera => &["android.permission.CAMERA"],
+            let Some(names) = names(env, permission) else {
+                return answer(&reply, Response::Done);
             };
             allow(env, context, activity, names, move |_, _, ok| {
                 answer(&reply, if ok { Response::Done } else { Response::Denied })
@@ -526,6 +620,62 @@ const LOCATION: [&str; 2] = [
     "android.permission.ACCESS_COARSE_LOCATION",
 ];
 
+/// None where Android does not ask for it.
+fn names(env: Env<'_>, permission: Permission) -> Option<&'static [&'static str]> {
+    let new = Build_VERSION::sdk_int(env) >= 33;
+    Some(match permission {
+        Permission::Notifications if !new => return None,
+        Permission::Notifications => &[NOTIFICATIONS],
+        Permission::Location => &LOCATION,
+        Permission::Camera => &["android.permission.CAMERA"],
+        Permission::Microphone => &["android.permission.RECORD_AUDIO"],
+        Permission::Photos if new => &[
+            "android.permission.READ_MEDIA_IMAGES",
+            "android.permission.READ_MEDIA_VIDEO",
+        ],
+        Permission::Photos => &["android.permission.READ_EXTERNAL_STORAGE"],
+    })
+}
+
+/// Ask for notifications where Android wants that, then show one.
+fn permitted(
+    env: Env<'_>,
+    context: &Context,
+    activity: Option<&Activity>,
+    reply: Once,
+    show: impl for<'a> FnOnce(Env<'a>, &'a Context) -> bool + 'static,
+) {
+    let response = |shown| {
+        if shown {
+            Response::Done
+        } else {
+            Response::Unsupported
+        }
+    };
+    if Build_VERSION::sdk_int(env) < 33 {
+        return attach(|env| {
+            let context = context.global();
+            answer(&reply, response(show(env, context.get(env))))
+        });
+    }
+    allow(
+        env,
+        context,
+        activity,
+        &[NOTIFICATIONS],
+        move |env, activity, ok| {
+            answer(
+                &reply,
+                if ok {
+                    response(show(env, activity.upcast()))
+                } else {
+                    Response::Denied
+                },
+            )
+        },
+    );
+}
+
 fn cancelled(env: Env<'_>, reply: Once) -> &DialogInterface_OnCancelListener {
     DialogInterface_OnCancelListener::from_fn_local(env, move |_, _: Option<&DialogInterface>| {
         answer(&reply, Response::Nothing)
@@ -577,13 +727,25 @@ fn allow(
     for (index, name) in names.iter().enumerate() {
         list.set(index, *name);
     }
+    if let Some(edit) = preferences(context).and_then(|p| p.edit()) {
+        edit.put_boolean(&*format!("asked.{}", names[0]), true);
+        edit.apply();
+    }
     let code = code();
     GRANTS.with_borrow_mut(|all| all.insert(code, Box::new(then) as Granted));
     // A permission that the manifest does not name is refused at once.
     activity.request_permissions(list, code);
 }
 
-fn notify(env: Env<'_>, context: &Context, title: &str, body: &str) -> Option<()> {
+/// One with an identifier replaces an earlier one that has the same.
+fn notify(
+    env: Env<'_>,
+    context: &Context,
+    id: Option<&str>,
+    title: &str,
+    body: &str,
+    link: Option<&str>,
+) -> Option<()> {
     const CHANNEL: &str = "rnkit";
     let manager = service::<NotificationManager>(context, Context::NOTIFICATION_SERVICE)?;
     let info = context.get_application_info()?;
@@ -598,7 +760,18 @@ fn notify(env: Env<'_>, context: &Context, title: &str, body: &str) -> Option<()
         &*label,
         NotificationManager::IMPORTANCE_DEFAULT,
     ));
-    let icon = match info.icon() {
+    // Android paints this one in a single color, so an app can name another.
+    let small = || {
+        let info = context
+            .get_package_manager()?
+            .get_application_info(context.get_package_name()?, PackageManager::GET_META_DATA)
+            .ok()?;
+        let icon = info
+            .meta_data()?
+            .get_int_string("dev.rnkit.notification_icon");
+        (icon != 0).then_some(icon)
+    };
+    let icon = match small().unwrap_or_else(|| info.icon()) {
         0 => 0x0108_0093, // android.R.drawable.sym_def_app_icon
         icon => icon,
     };
@@ -606,7 +779,18 @@ fn notify(env: Env<'_>, context: &Context, title: &str, body: &str) -> Option<()
     builder.set_small_icon_int(icon);
     builder.set_content_title(title);
     builder.set_content_text(body);
-    manager.notify_int_notification(code(), builder.build());
+    builder.set_auto_cancel(true);
+    let number = code();
+    if let Some(open) = crate::system::launch(env, context, link) {
+        let flags = PendingIntent::FLAG_UPDATE_CURRENT | PendingIntent::FLAG_IMMUTABLE;
+        builder.set_content_intent(PendingIntent::get_activity(
+            env, context, number, open, flags,
+        ));
+    }
+    match id {
+        Some(id) => manager.notify_string_int_notification(id, 0, builder.build()),
+        None => manager.notify_int_notification(number, builder.build()),
+    }
     Some(())
 }
 

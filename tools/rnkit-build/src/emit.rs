@@ -15,6 +15,46 @@ fn plist(project: &Project, target: Target) -> Result<String> {
     let app = &project.config.app;
     let name = escape(&app.display_name);
     let mut body = format!("<key>CFBundleDisplayName</key><string>{name}</string>");
+    if let Some(first) = project.config.app.languages.first() {
+        let all: String = project
+            .config
+            .app
+            .languages
+            .iter()
+            .map(|tag| format!("<string>{}</string>", escape(tag)))
+            .collect();
+        body.push_str(&format!(
+            "<key>CFBundleDevelopmentRegion</key><string>{}</string><key>CFBundleLocalizations</key><array>{all}</array>",
+            escape(first)
+        ));
+    }
+    if target == Target::Macos {
+        // iOS takes both from build settings, through the Info.plist that
+        // Xcode writes.
+        if let Some(id) = project.config.id(target) {
+            body.push_str(&format!(
+                "<key>CFBundleIdentifier</key><string>{id}</string>"
+            ));
+        }
+        if let Some(build) = app.build {
+            body.push_str(&format!(
+                "<key>CFBundleShortVersionString</key><string>{}</string><key>CFBundleVersion</key><string>{build}</string>",
+                project.plain_version()
+            ));
+        }
+    }
+    if target == Target::Ios
+        && let Some(splash) = &project.config.splash
+    {
+        let mark = if splash.image.is_some() {
+            "<key>UIImageName</key><string>RnkitMark</string>"
+        } else {
+            ""
+        };
+        body.push_str(&format!(
+            "<key>UILaunchScreen</key><dict><key>UIColorName</key><string>RnkitSplash</string>{mark}</dict>"
+        ));
+    }
     for (key, message) in &app.usage {
         body.push_str(&format!(
             "<key>{key}</key><string>{}</string>",
@@ -83,6 +123,31 @@ pub(super) fn apple_fonts(generated: &Path, target: Target, fonts: &[String]) ->
     fs::write(path, format!("{}{entry}{}", &text[..end], &text[end..]))?;
     Ok(())
 }
+impl Project {
+    /// Capabilities from every setting that needs one.
+    pub(super) fn capabilities(&self, target: Target) -> crate::Table {
+        if target != Target::Ios {
+            return self.config.macos.entitlements.clone();
+        }
+        let mut all = self.config.ios.entitlements.clone();
+        if self.uses_push() {
+            all.entry(crate::push::IOS.into())
+                .or_insert_with(|| "development".into());
+        }
+        let domains = &self.config.app.domains;
+        if !domains.is_empty() {
+            let links = domains
+                .iter()
+                .map(|domain| toml::Value::String(format!("applinks:{domain}")))
+                .collect();
+            all.insert(
+                "com.apple.developer.associated-domains".into(),
+                toml::Value::Array(links),
+            );
+        }
+        all
+    }
+}
 /// Xcode and codesign read this. An app without capabilities has an empty one.
 fn entitlements(table: &crate::Table) -> String {
     permissions::document(&permissions::entries(
@@ -111,6 +176,10 @@ pub(super) fn web_page(project: &Project) -> Result<String> {
             .as_ref()
             .map_or("rnkit-favicon.png", |_| "rnkit-icon.png");
         head.push_str(&format!("\n  <link rel=\"icon\" href=\"./{file}\">"));
+    }
+    if let Some(style) = project.web_splash() {
+        head.push_str("\n  ");
+        head.push_str(&style);
     }
     if let Some(web) = &project.config.web {
         let has_base = html
@@ -145,29 +214,51 @@ impl Project {
         match target {
             Target::Ios | Target::Macos => {
                 text("Info.plist", plist(self, target)?);
-                text(
-                    "App.entitlements",
-                    entitlements(match target {
-                        Target::Ios => &self.config.ios.entitlements,
-                        _ => &self.config.macos.entitlements,
-                    }),
-                );
-                if adds_icon && target == Target::Ios {
+                text("App.entitlements", entitlements(&self.capabilities(target)));
+                if target == Target::Ios {
+                    text("PrivacyInfo.xcprivacy", self.privacy());
+                }
+                if target == Target::Ios && (adds_icon || self.config.splash.is_some()) {
                     text(
                         "App.xcassets/Contents.json",
                         r#"{"info":{"author":"rnkit","version":1}}"#.into(),
                     );
+                }
+                if adds_icon && target == Target::Ios {
                     text("App.xcassets/AppIcon.appiconset/Contents.json",r#"{"info":{"author":"rnkit","version":1},"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}]}"#.into());
                 }
             }
             Target::Android => {
                 text("AndroidManifest.xml", android::manifest(self)?);
-                text("res/values/rnkit.xml", android::strings(&app.display_name));
+                text(
+                    "res/values/rnkit.xml",
+                    android::strings(&app.display_name).replace(
+                        "</resources>",
+                        &format!("{}</resources>", self.google_strings()?),
+                    ),
+                );
+                if !app.languages.is_empty() {
+                    let all: String = app
+                        .languages
+                        .iter()
+                        .map(|tag| format!("<locale android:name=\"{}\"/>", escape(tag)))
+                        .collect();
+                    text(
+                        "res/xml/rnkit_languages.xml",
+                        format!(
+                            "<locale-config xmlns:android=\"http://schemas.android.com/apk/res/android\">{all}</locale-config>"
+                        ),
+                    );
+                }
             }
             Target::Web => {
                 let mut manifest = serde_json::json!({"name":app.display_name,"short_name":app.display_name,"start_url":"./"});
                 if adds_icon {
                     manifest["icons"] = serde_json::json!([{"src":"./rnkit-icon.png","sizes":"512x512","type":"image/png"}]);
+                }
+                if let Some(splash) = &self.config.splash {
+                    manifest["background_color"] = splash.background.light().into();
+                    manifest["display"] = "standalone".into();
                 }
                 text("app.webmanifest", serde_json::to_string_pretty(&manifest)?);
                 text("index.html", web_page(self)?);
@@ -179,9 +270,14 @@ impl Project {
                     .replace('\u{2028}', "\\u2028")
                     .replace('\u{2029}', "\\u2029")
                     .replace('\u{85}', "\\u0085");
+                // The host lets a link through by its scheme, and the app
+                // looks at the domain.
+                let web = (!app.domains.is_empty()).then_some("https");
                 let schemes = app
                     .schemes
                     .iter()
+                    .map(String::as_str)
+                    .chain(web)
                     .map(|s| format!("\"{s}\""))
                     .collect::<Vec<_>>()
                     .join(", ");
@@ -210,11 +306,14 @@ internal static class RnkitApp {{
                 );
             }
         }
-        if let Some(icon) = &self.icon {
+        if target == Target::Android && self.config.android.icon.is_some() {
+            // Its layers follow below.
+        } else if let Some(icon) = &self.icon {
             files.push(icons::render(icon, target)?);
         } else if adds_icon {
             files.extend(icons::render_kit(target)?);
         }
+        files.extend(self.pictures(target)?);
         write_outputs(dir, target, &files)
     }
 }
@@ -260,7 +359,13 @@ pub(super) fn write_outputs(dir: &Path, target: Target, files: &[(&str, Vec<u8>)
             "App.xcassets/Contents.json",
         ],
     };
-    for &name in optional {
+    let pictures = match target {
+        Target::Android => crate::splash::ANDROID,
+        Target::Ios => crate::splash::IOS,
+        Target::Web => crate::splash::WEB,
+        Target::Macos | Target::Windows => &[],
+    };
+    for &name in optional.iter().chain(pictures) {
         let path = dir.join(name);
         if !files.iter().any(|(n, _)| *n == name) && path.is_file() {
             fs::remove_file(path)?;

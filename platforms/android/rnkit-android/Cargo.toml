@@ -14,6 +14,7 @@ categories = ["gui"]
 targets = ["aarch64-linux-android"]
 
 [features]
+crash = ["rnkit-android-sdk/java-util"]
 ota = ["rnkit-android-sdk/java-io"]
 live = ["rnkit-runtime/live","rnkit-android-sdk/java-io"]
 canvas = ["dep:rnkit-canvas", "rnkit-android-sdk/android-graphics"]

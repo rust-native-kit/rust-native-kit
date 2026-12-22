@@ -1,6 +1,8 @@
 //! Attribute macros keep user code behind the instance's lazy build boundary.
 mod api;
 mod model;
+#[cfg(feature = "translations")]
+mod translations;
 use proc_macro::TokenStream;
 use proc_macro_crate::{FoundCrate, crate_name};
 use proc_macro2::TokenStream as Tokens;
@@ -319,6 +321,17 @@ pub fn builtin(args: TokenStream, item: TokenStream) -> TokenStream {
     version
         .base10_parse()
         .and_then(|version| api::view(function, version, true))
+        .unwrap_or_else(|err| err.into_compile_error())
+        .into()
+}
+
+/// Make a function of each entry of the language files in a folder, such as
+/// `translations!("locales")` or `translations!("locales", base = "ko")`.
+/// The base has every text and stands in for a language without its own.
+#[cfg(feature = "translations")]
+#[proc_macro]
+pub fn translations(input: TokenStream) -> TokenStream {
+    translations::expand(parse_macro_input!(input as translations::Input))
         .unwrap_or_else(|err| err.into_compile_error())
         .into()
 }

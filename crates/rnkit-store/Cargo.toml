@@ -1,0 +1,51 @@
+[package]
+name = "rnkit-store"
+description = "In-app purchases for Rust Native Kit applications"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/store"
+homepage.workspace = true
+keywords = ["rnkit", "purchase", "subscription", "billing"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android", "x86_64-pc-windows-msvc"]
+
+# Cargo builds the Swift part itself, and Windows needs no source of its own.
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.store"
+optional = true
+
+[package.metadata.rnkit.extension.android]
+sources = ["android/RnkitStore.kt"]
+entry = "dev.rnkit.store.RnkitStore"
+artifacts = ["com.android.billingclient:billing:9.2.1"]
+keep_classes = ["dev.rnkit.store.RnkitStore"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[dependencies]
+rust-native-kit.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))'.dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["sync"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-jni.workspace = true
+rnkit-android-sdk = { workspace = true, features = ["java-util-function"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Foundation", "Foundation_Collections", "Services_Store", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell"] }
+windows-collections.workspace = true
+windows-core.workspace = true

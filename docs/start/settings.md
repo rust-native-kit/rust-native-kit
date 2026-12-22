@@ -55,7 +55,126 @@ cargo run --locked -q -p rnkit -- doctor --manifest-path examples/counter/Cargo.
 | Windows | MSBuild compiles the generated title and scheme list and includes the optional ICO. Registering protocols on a user's computer is left to the installer of this unpackaged host. |
 | Web | The build script inserts the title, manifest link and optional icon at `<!-- rnkit:head -->` in a copy of the host template. Serve `target/counter-web`. Native scheme registration does not apply to this example. |
 
-The platform hosts keep their identifiers, entry points, signing, entitlements and permissions. New projects can [route an incoming URL](../guide/navigation.md#opening-a-linked-screen) to a retained tab. The counter configuration example registers its scheme independently of the routing demo. Other host projects need to connect their own build phases.
+The files of the platform hosts stay yours. The build puts what `Cargo.toml` sets over them and never writes into them. New projects can [route an incoming URL](../guide/navigation.md#opening-a-linked-screen) to a retained tab. The counter configuration example registers its scheme independently of the routing demo. Other host projects need to connect their own build phases.
+
+## Identifier and version
+
+```toml
+[package]
+version = "1.2.0"
+
+[package.metadata.rnkit.app]
+id = "com.example.notes"
+build = 14
+```
+
+`id` names the app for every store and cannot change after the first upload. Its parts have letters and digits only, since no other character works everywhere. `ios.id`, `macos.id` and `android.id` replace it on one platform. Windows takes its [identity](release-app.md#windows) from Partner Center.
+
+With `build` the version of the package and this number go into the app on every platform. Without the two settings the values in `hosts` stay in charge, so an existing app does not change.
+
+Changing the identifier makes a different app: it installs next to the old one and does not see its data.
+
+## Launch screen
+
+```toml
+[package.metadata.rnkit.splash]
+background = { light = "#FFFFFF", dark = "#101014" }
+image = "assets/mark.png"
+# image_dark = "assets/mark-dark.png"
+# size = 160
+```
+
+`background` can be a single color. The image is a square PNG and `size` its width in points. It shows on iOS, on Android and in a browser until the first screen is there. macOS and Windows have no launch screen.
+
+Keep it while the first screen loads its data:
+
+```rust
+#[screen]
+fn home() -> impl View {
+    splash::keep();
+    on_appear(|| device::storage::load("session", |_| splash::hide()));
+    text("Hello")
+}
+```
+
+Every path has to reach `splash::hide()`. In a browser `keep` does nothing.
+
+## Android icon in layers
+
+Android cuts an icon into the shape that the phone uses, and tints it with the colors of the person.
+
+```toml
+[package.metadata.rnkit.android.icon]
+foreground = "assets/icon-front.png"
+background = "#2F55E6"
+monochrome = "assets/icon-mono.png"
+```
+
+`background` is a color or a PNG. Keep the important part of each picture in the middle two thirds. `monochrome` counts only by its transparency, and it is also the small icon of notifications.
+
+## Environments
+
+Install a test version next to the real one, with its own server.
+
+```toml
+[package.metadata.rnkit.vars]
+SERVER_URL = "https://api.example.com"
+
+[package.metadata.rnkit.env.dev]
+id_suffix = ".dev"
+display_name = "Notes Dev"
+icon = "assets/icon-dev.png"
+vars = { SERVER_URL = "http://127.0.0.1:8080" }
+```
+
+```sh
+rnkit dev ios --env dev
+rnkit build android --env dev
+```
+
+`RNKIT_ENV=dev` does the same. Read the values with `rust_native::app`:
+
+```rust
+use rust_native::app;
+
+let server = app::var("SERVER_URL");
+let line = format!("{} ({:?})", app::version(), app::build());
+```
+
+`app::id()` and `app::environment()` tell the rest. Everyone who has the app can read these variables, so they are no place for a secret. Hot reload keeps the values of the installed app.
+
+## Push services
+
+`google_services` under `[package.metadata.rnkit.android]` is the path of the `google-services.json` from Firebase, and `profile` under `[package.metadata.rnkit.macos]` the provisioning profile of a signed Mac app. [Push messages](../guide/push.md) explains both.
+
+## Web links
+
+```toml
+[package.metadata.rnkit.app]
+domains = ["example.com"]
+```
+
+A link such as `https://example.com/note/7` then opens the app, and `on_open_url` receives it. The site has to agree, with one file for each system.
+
+`https://example.com/.well-known/apple-app-site-association`, served as JSON without a redirect:
+
+```json
+{ "applinks": { "details": [
+  { "appIDs": ["ABCDE12345.com.example.notes"], "components": [{ "/": "/note/*" }] }
+] } }
+```
+
+`https://example.com/.well-known/assetlinks.json`:
+
+```json
+[{ "relation": ["delegate_permission/common.handle_all_urls"],
+   "target": { "namespace": "android_app", "package_name": "com.example.notes",
+               "sha256_cert_fingerprints": ["14:6D:E9:..."] } }]
+```
+
+Play Console shows the fingerprint of the key that Google signs with. An environment with an `id_suffix` needs an entry of its own.
+
+An iOS host made before this release needs the two functions with `NSUserActivity` from the [current App.swift](../../tools/rnkit-build/templates/hosts/ios/App.swift). The build says so. On macOS the entitlement for web links needs a Developer ID or App Store profile, so add it yourself under `macos.entitlements`. Windows needs an MSIX and a [file on the site](https://learn.microsoft.com/en-us/windows/apps/develop/launch/web-to-app-linking).
 
 ## Desktop launch size
 

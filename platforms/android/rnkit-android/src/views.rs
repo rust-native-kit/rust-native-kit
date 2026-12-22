@@ -172,6 +172,8 @@ enum Native {
         dialog: Global<rnkit_android_sdk::android::app::Dialog>,
         heading: Global<TextView>,
         frame: Global<FrameLayout>,
+        /// It slides out with its contents before the window goes away.
+        sheet: bool,
     },
     Overlay(Global<FrameLayout>),
     Stack {
@@ -343,6 +345,13 @@ struct Inner {
     page_sizes: HashMap<u64, ListenerScope>,
     drawers: HashMap<u64, crate::drawer::Binding>,
     departing: Option<u64>,
+    /// Sheets that this batch of commands removes. Their contents stay.
+    closing: Vec<u64>,
+    /// Sheets still on their way out, with the listeners of their dialog.
+    leaving: Vec<(
+        Global<rnkit_android_sdk::android::app::Dialog>,
+        Option<ListenerScope>,
+    )>,
     page_transition: Option<PageTransition>,
     scrolled: Scrolled,
     edited: Edited,
@@ -375,6 +384,8 @@ impl Views {
             drawers: HashMap::new(),
             page_transition: None,
             departing: None,
+            closing: Vec::new(),
+            leaving: Vec::new(),
             pointer: Rc::new(|_, _, _| {}),
             scrolled: Rc::new(|_, _, _, _| {}),
             edited: Rc::new(|_, _, _| {}),
@@ -433,6 +444,20 @@ impl Views {
     }
     /// Applies the commands in order. The handles each one creates are released before the next.
     pub fn apply(&mut self, env: Env<'_>, commands: &[Command]) {
+        // A sheet is removed after its children. Know it before the first one.
+        self.0.closing = commands
+            .iter()
+            .filter_map(|command| match command {
+                Command::Remove(id) => Some(*id),
+                _ => None,
+            })
+            .filter(|id| {
+                matches!(
+                    self.0.controls.get(id).map(|control| &control.native),
+                    Some(Native::Presentation { sheet: true, .. })
+                )
+            })
+            .collect();
         for command in commands {
             let command = command.clone();
             env.frame_mut(&mut self.0, move |env, inner| inner.apply(env, command));
@@ -449,6 +474,10 @@ impl Views {
     pub fn disconnect(&mut self, env: Env<'_>) {
         self.0.page_transition = None;
         self.0.departing = None;
+        self.0.closing.clear();
+        for (dialog, _listeners) in self.0.leaving.drain(..) {
+            dialog.get(env).dismiss();
+        }
         self.0.pages.clear();
         self.0.page_sizes.clear();
         self.0.drawers.clear();
@@ -916,6 +945,7 @@ impl Inner {
                     dialog,
                     frame,
                     heading,
+                    sheet,
                 } = crate::dialog::create(
                     env,
                     context.expect("activity context"),
@@ -935,6 +965,7 @@ impl Inner {
                     dialog: dialog.global(),
                     heading: heading.global(),
                     frame: frame.global(),
+                    sheet,
                 }
             }
             Kind::Level(spec) => {
@@ -1580,10 +1611,16 @@ impl Inner {
         if let Some(old) = self.timers.remove(&id) {
             old.cancel(control.native.view(env));
         }
-        if let Native::Presentation { dialog, .. } = &control.native {
+        if let Native::Presentation { dialog, sheet, .. } = &control.native {
+            let handle = dialog.clone();
             let dialog = dialog.get(env);
             dialog.set_on_cancel_listener(Null);
-            dialog.dismiss();
+            self.leaving.retain(|(old, _)| old.get(env).is_showing());
+            if *sheet && crate::dialog::close(dialog) {
+                self.leaving.push((handle, control.listeners.take()));
+            } else {
+                dialog.dismiss();
+            }
             return;
         }
         control.disconnect(env);
@@ -1597,10 +1634,11 @@ impl Inner {
         // Runtime retires children before their parent. Keep the outgoing
         // Android subtree intact until Visibility transfers it to the overlay.
         // Rust state and event handlers above are still released immediately.
-        if let Some(page) = self.departing {
+        // A closing sheet keeps its contents in the same way.
+        if self.departing.is_some() || !self.closing.is_empty() {
             let mut parent = control.parent;
             while parent != 0 {
-                if parent == page {
+                if self.departing == Some(parent) || self.closing.contains(&parent) {
                     return;
                 }
                 let Some(ancestor) = self.controls.get(&parent) else {

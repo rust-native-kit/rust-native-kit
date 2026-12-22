@@ -5,7 +5,54 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## Unreleased
+## 0.3.1 - 2026-12-22
+
+### Set up an app in Cargo.toml
+
+- Added [identifier and version](docs/start/settings.md#identifier-and-version),
+  [launch screen](docs/start/settings.md#launch-screen), a layered Android icon,
+  [environments](docs/start/settings.md#environments) with `--env`, and
+  [web links](docs/start/settings.md#web-links). The build puts them over the
+  files in `hosts` and never writes into those. An app without the settings
+  builds as before.
+- Added `rust_native::app` for the identifier, version, environment and
+  variables of the running app, and `splash::keep` and `splash::hide`.
+- Added per-app languages for the settings of iOS and Android.
+
+### Release
+
+- Added `rnkit build --signed` for iOS, Android, macOS and MSIX, and
+  `rnkit doctor --release`. See [Release an app](docs/start/release-app.md).
+- iOS builds contain a privacy manifest with what the kit uses.
+
+### Features of an app
+
+- Added [translations](docs/guide/translations.md) and
+  [crash reports](docs/guide/crashes.md) as features of `rust-native-kit`.
+- Added notifications with a link and a time, permission status, a way to the
+  settings of the system, network state and `keep_awake` to
+  [`device`](docs/guide/device.md#notifications-of-the-device).
+
+- Added the packages `rnkit-webview` for a [web view](docs/guide/webview.md) and
+  `rnkit-media` for [video, sound and recording](docs/guide/media.md).
+- Added the packages `rnkit-push` for [push messages](docs/guide/push.md) and
+  `rnkit-store` for [purchases](docs/guide/store.md). A package can now declare
+  Android services and metadata.
+
+### Fixed
+
+- An iOS app now links the `frameworks` that a package names. Cargo dropped
+  them from the static library, and such an app ended at its start.
+- Android builds give Gradle 2 GB of memory unless `gradle.properties` sets
+  `org.gradle.jvmargs`. A release with a few libraries ran out of memory.
+- iOS reports a tap on a notification that started the app. Hosts made before
+  this release need [one call in App.swift](docs/guide/device.md#notifications-of-the-device).
+- Rebuilt the Android Material sheet on the edge-to-edge theme of the
+  library. The sheet rises with the keyboard without being cut off, slides
+  in and out without fading, and keeps its contents while it closes.
+- `floating_grabber` on Android uses the Material handle on an opaque row
+  instead of a blurred edge. The handle of a sized sheet no longer scrolls
+  away, and a sheet follows a drag that starts on content at its top.
 
 ## 0.3.0 - 2026-12-21
 

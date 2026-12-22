@@ -407,6 +407,13 @@ pub mod __private {
         {
             crate::device::register_host_info();
             crate::device::register_local_date();
+            crate::app::register_fact();
+            #[cfg(feature = "crash")]
+            {
+                crate::crash::register_start();
+                crate::crash::register_pending();
+                crate::crash::register_forget();
+            }
             crate::toolbar::register_glass_action();
             crate::toolbar::register_thin_material();
             rnkit_task::calls::serve();
@@ -468,8 +475,16 @@ pub use rnkit_list::{
     list,
 };
 
+pub mod app;
 mod browser;
+#[cfg(feature = "crash")]
+pub mod crash;
 pub mod device;
+#[cfg(feature = "translations")]
+pub mod language;
+#[cfg(feature = "translations")]
+pub use rnkit_macros::translations;
+pub mod splash;
 #[cfg(not(target_family = "wasm"))]
 mod storage;
 mod toast;
@@ -493,6 +508,7 @@ pub mod prelude {
     #[cfg(not(target_family = "wasm"))]
     pub use crate::Service;
     pub use crate::device;
+    pub use crate::splash;
     pub use crate::{
         AccessibilityExt, Align, BrowserAddress, BrowserHistory, BrowserHistoryExt, DecorationExt,
         GradientDirection, LinearGradient, PaddingExt,

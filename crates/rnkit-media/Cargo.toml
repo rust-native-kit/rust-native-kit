@@ -1,0 +1,102 @@
+[package]
+name = "rnkit-media"
+description = "Video, sound and recording for Rust Native Kit apps, with the player of each system"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/media"
+homepage.workspace = true
+keywords = ["rnkit", "video", "audio", "player", "recorder"]
+categories = ["gui", "multimedia"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-darwin", "aarch64-linux-android", "x86_64-pc-windows-msvc"]
+
+# The players report to observers, which need the runtime of the system.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.media"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+frameworks = ["AVFAudio", "AVFoundation", "AVKit", "CoreMedia"]
+
+[package.metadata.rnkit.extension.macos]
+frameworks = ["AVFAudio", "AVFoundation", "AVKit", "CoreMedia"]
+
+[package.metadata.rnkit.extension.android]
+sources = ["android/RnkitMedia.kt"]
+entry = "dev.rnkit.media.RnkitMediaApp"
+artifacts = [
+    "androidx.media3:media3-exoplayer:1.11.2",
+    "androidx.media3:media3-exoplayer-hls:1.11.2",
+    "androidx.media3:media3-ui:1.11.2",
+]
+keep_classes = ["dev.rnkit.media.RnkitMedia", "dev.rnkit.media.RnkitMediaApp"]
+minimum = "28"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+rust-native-kit.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "block2", "NSArray", "NSDictionary", "NSError", "NSKeyValueObserving", "NSNotification", "NSObject",
+    "NSRunLoop", "NSString", "NSThread", "NSTimer", "NSURL", "NSValue",
+] }
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "block2", "dispatch2", "objc2-core-media", "AVAnimation", "AVPlayer", "AVPlayerItem",
+] }
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = [
+    "std", "AVAudioRecorder", "AVAudioSession", "AVAudioSessionTypes", "AVAudioSettings",
+] }
+objc2-core-media = { version = "0.3.2", default-features = false, features = ["std", "objc2", "CMTime", "CMTimeRange"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSResponder", "NSView"] }
+objc2-av-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-app-kit", "objc2-av-foundation", "AVPlayerView",
+] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "UIResponder", "UIView", "UIViewController",
+] }
+rnkit-apple-sdk = { workspace = true, features = ["AVKit"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-jni.workspace = true
+rnkit-android-sdk = { workspace = true, features = ["android-view", "java-lang", "java-util-function"] }
+
+[target.'cfg(windows)'.dependencies]
+rnkit-windows-sdk = { workspace = true, features = ["Media_Playback", "UI_Xaml_Controls", "UI_Xaml_Media"] }
+windows = { workspace = true, features = [
+    "Foundation", "Foundation_Collections", "Media_Capture", "Media_Core", "Media_MediaProperties", "Media_Playback",
+    "Storage", "Storage_Search", "Storage_Streams", "Win32_Media_Audio", "Win32_Media_Audio_Endpoints",
+    "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant",
+] }
+windows-core.workspace = true
+windows-time.workspace = true
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown", not(rnkit_vm_guest)))'.dependencies]
+js-sys = "0.3"
+wasm-bindgen.workspace = true
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "AnalyserNode", "AudioContext", "AudioNode", "Blob", "BlobEvent", "BlobPropertyBag", "CssStyleDeclaration", "Document",
+    "Element", "Event", "EventTarget", "HtmlElement", "HtmlMediaElement", "HtmlVideoElement", "MediaDevices",
+    "MediaError", "MediaRecorder", "MediaStream", "MediaStreamAudioSourceNode", "MediaStreamConstraints",
+    "MediaStreamTrack", "Navigator", "TimeRanges", "Url", "Window",
+] }

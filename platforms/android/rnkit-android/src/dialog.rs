@@ -1,21 +1,15 @@
 //! A visible title even when the Activity has a NoActionBar theme.
 //! Only applications opting into Material load the optional Android library.
 use rnkit_android_sdk::{
-    Env, Global, ListenerScope, Null, Reference,
+    Env, ListenerScope, Null, Reference,
     android::{
         R_attr,
         app::Dialog,
         content::Context,
-        graphics::{
-            BlendMode, LinearGradient, RenderEffect, RenderNode, Shader_TileMode,
-            drawable::{ColorDrawable, GradientDrawable, GradientDrawable_Orientation},
-        },
+        graphics::drawable::{ColorDrawable, GradientDrawable},
         os::Build_VERSION,
-        view::{
-            Gravity, View, View_MeasureSpec as Measure, View_OnApplyWindowInsetsListener,
-            View_OnLayoutChangeListener, Window, WindowInsets_Type as Insets,
-        },
-        widget::{FrameLayout, FrameLayout_LayoutParams, LinearLayout, ScrollView, TextView},
+        view::{Gravity, View, View_MeasureSpec as Measure, Window, WindowInsets_Type as Insets},
+        widget::{FrameLayout, LinearLayout, LinearLayout_LayoutParams, ScrollView, TextView},
     },
     extend_local,
 };
@@ -27,30 +21,236 @@ pub(super) struct Content<'a> {
     pub dialog: &'a Dialog,
     pub frame: &'a FrameLayout,
     pub heading: &'a TextView,
+    /// A Material sheet, which slides out before its window goes away.
+    pub sheet: bool,
 }
 
+/// The modal bottom sheet of Material. The library owns the insets, the
+/// keyboard animation, the drag and the predictive back gesture.
 #[cfg(feature = "material")]
-fn sheet<'a>(env: Env<'a>, context: &Context, can_close: bool, width: i32) -> Option<&'a Dialog> {
+mod material {
     use rnkit_android_libraries::com::google::android::material::bottomsheet::{
         BottomSheetBehavior, BottomSheetDialog,
     };
-    BottomSheetDialog::class().find(env)?;
-    let theme = context.get_resources()?.get_identifier(
-        "Theme.Material3.DayNight.BottomSheetDialog",
-        "style",
-        context.get_package_name()?,
-    );
-    // A host that shrinks resources may have stripped this style.
-    if theme == 0 {
-        return None;
+    use rnkit_android_sdk::{
+        Env, ListenerScope, Reference,
+        android::{
+            app::{Activity, Dialog},
+            content::Context,
+            graphics::drawable::{ColorDrawable, Drawable},
+            os::Build_VERSION,
+            view::{
+                ContextThemeWrapper, View, View_OnLayoutChangeListener,
+                ViewTreeObserver_OnPreDrawListener, WindowInsetsController,
+                WindowManager_LayoutParams, animation::PathInterpolator,
+            },
+        },
+        java::lang::r#ref::WeakReference,
+    };
+    use std::sync::atomic::{AtomicI32, Ordering};
+
+    /// Black at the 32% of the Material scrim.
+    const SCRIM: i32 = 0x5200_0000;
+
+    pub(super) fn create<'a>(
+        env: Env<'a>,
+        context: &Context,
+        can_close: bool,
+        width: i32,
+    ) -> Option<&'a Dialog> {
+        BottomSheetDialog::class().find(env)?;
+        let resources = context.get_resources()?;
+        // A host that shrinks resources may have stripped a style.
+        let style = |name: &str| {
+            let id = resources.get_identifier(name, "style", context.get_package_name()?);
+            (id != 0).then_some(id)
+        };
+        let base = style("Theme.Material3.DayNight")?;
+        // Only the overlay turns on edge to edge. Without it the container
+        // pads itself above the keyboard and cuts the sheet while it moves.
+        let overlay = style("ThemeOverlay.Material3.BottomSheetDialog")?;
+        let themed = ContextThemeWrapper::new_context_int(env, context, base);
+        let sheet = BottomSheetDialog::new_context_int(env, themed, overlay);
+        // Outside taps and back slide the sheet out before it cancels.
+        sheet.set_dismiss_with_animation(true);
+        let behavior = sheet.get_behavior();
+        behavior.set_max_width(width);
+        behavior.set_draggable(can_close);
+        behavior.set_skip_collapsed(true);
+        // The sheet has one height. A tap on the handle must not collapse it.
+        if let Some(metrics) = resources.get_display_metrics() {
+            let tallest = metrics.height_pixels().max(metrics.width_pixels());
+            behavior.set_peek_height_int(tallest * 2);
+        }
+        behavior.set_state(BottomSheetBehavior::STATE_EXPANDED);
+        Some(sheet)
     }
-    let sheet = BottomSheetDialog::new_context_int(env, context, theme);
-    let behavior = sheet.get_behavior();
-    behavior.set_max_width(width);
-    behavior.set_draggable(can_close);
-    behavior.set_skip_collapsed(true);
-    behavior.set_state(BottomSheetBehavior::STATE_EXPANDED);
-    Some(sheet)
+
+    /// Call after the content is set: installing it reads the theme again.
+    pub(super) fn prepare(
+        env: Env<'_>,
+        context: &Context,
+        dialog: &Dialog,
+        panel: &View,
+        light: bool,
+        surface: Option<&Drawable>,
+        owner: &ListenerScope,
+    ) {
+        let Some(window) = dialog.get_window() else {
+            return;
+        };
+        // The window animation of Material fades the whole sheet in and out.
+        // Move the sheet itself and keep it opaque.
+        window.set_window_animations(0);
+        window.clear_flags(WindowManager_LayoutParams::FLAG_DIM_BEHIND);
+        let sdk = Build_VERSION::sdk_int(env);
+        #[allow(deprecated)] // The way before enforced edge to edge.
+        if sdk < 35 {
+            window.set_navigation_bar_color(0);
+        }
+        if sdk >= 29 {
+            window.set_navigation_bar_contrast_enforced(false);
+        }
+        if sdk >= 30 {
+            if let Some(bars) = window.get_insets_controller() {
+                let status = WindowInsetsController::APPEARANCE_LIGHT_STATUS_BARS;
+                let navigation = WindowInsetsController::APPEARANCE_LIGHT_NAVIGATION_BARS;
+                let behind = context
+                    .as_any()
+                    .cast::<Activity>()
+                    .and_then(|activity| activity.get_window())
+                    .and_then(|window| window.get_insets_controller())
+                    .map_or(0, |bars| bars.get_system_bars_appearance());
+                let shown = (behind & status) | if light { navigation } else { 0 };
+                bars.set_system_bars_appearance(shown, status | navigation);
+            }
+        } else {
+            let decor = window.get_decor_view();
+            #[allow(deprecated)] // The way before WindowInsetsController.
+            if light {
+                decor.set_system_ui_visibility(
+                    decor.get_system_ui_visibility() | View::SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR,
+                );
+            }
+        }
+        scrim(env, panel);
+
+        let surface = surface.map(|drawable| drawable.global());
+        // BottomSheetBehavior installs its own shape during the first layout.
+        let layout = owner.install(|| {
+            View_OnLayoutChangeListener::from_fn_local(
+                env,
+                move |listener, view, _, _, _, _, _, _, _, _| {
+                    let Some(view) = view else { return };
+                    view.remove_on_layout_change_listener(listener);
+                    if let Some(surface) = &surface {
+                        view.set_background(surface.get(listener.env()));
+                        view.set_clip_to_outline(true);
+                    }
+                    enter(view);
+                },
+            )
+        });
+        panel.add_on_layout_change_listener(layout);
+    }
+
+    /// Slide in the parent of the sheet. The behavior moves the sheet itself
+    /// with the keyboard, which can open at the same time.
+    fn enter(panel: &View) {
+        let env = panel.env();
+        let Some(stage) = parent(panel) else { return };
+        stage.set_translation_y(panel.get_height() as f32);
+        if let Some(motion) = stage.animate() {
+            let curve = PathInterpolator::new_float_float_float_float(env, 0.05, 0.7, 0.1, 1.);
+            let _ = motion.translation_y(0.);
+            let _ = motion.set_duration(400);
+            let _ = motion.set_interpolator(curve);
+            motion.start();
+        }
+    }
+
+    /// Darken the page behind by how much of the sheet is on the screen, for
+    /// the entrance, a drag, the back gesture and the exit alike.
+    fn scrim(env: Env<'_>, panel: &View) {
+        let Some(container) = parent(panel).and_then(|stage| parent(stage)) else {
+            return;
+        };
+        let shade = ColorDrawable::new_int(env, SCRIM);
+        shade.set_alpha(0);
+        container.set_background(shade);
+        let Some(observer) = panel.get_view_tree_observer() else {
+            return;
+        };
+        // Java owns the listener, which has to outlive the Rust view during
+        // the exit. A weak reference keeps it from holding the window.
+        let panel = WeakReference::new_object(env, panel).global();
+        let last = AtomicI32::new(0);
+        observer.add_on_pre_draw_listener(ViewTreeObserver_OnPreDrawListener::from_fn(
+            env,
+            move |this| {
+                if let Some(panel) = panel
+                    .get(this.env())
+                    .get()
+                    .and_then(|v| v.as_any().cast::<View>())
+                    && let Some(stage) = parent(panel)
+                    && let Some(shade) = parent(stage).and_then(|v| v.get_background())
+                {
+                    let top = panel.get_top() as f32 + stage.get_translation_y();
+                    let shown = stage.get_height() as f32 - top;
+                    let part = (shown / panel.get_height().max(1) as f32).clamp(0., 1.);
+                    let alpha = (part * 255.).round() as i32;
+                    if last.swap(alpha, Ordering::Relaxed) != alpha {
+                        shade.set_alpha(alpha);
+                    }
+                }
+                true
+            },
+        ));
+    }
+
+    fn parent(view: &View) -> Option<&View> {
+        view.get_parent().and_then(|v| v.as_any().cast::<View>())
+    }
+
+    /// Slide out and let the dialog dismiss itself once it is hidden. False
+    /// when there is nothing on the screen to move.
+    pub(super) fn close(dialog: &Dialog) -> bool {
+        let Some(sheet) = dialog.as_any().cast::<BottomSheetDialog>() else {
+            return false;
+        };
+        let behavior = sheet.get_behavior();
+        let ready = dialog
+            .get_window()
+            .map(|w| w.get_decor_view())
+            .is_some_and(|v| v.is_laid_out() && v.is_attached_to_window());
+        if !dialog.is_showing()
+            || !ready
+            || behavior.get_state() == BottomSheetBehavior::STATE_HIDDEN
+        {
+            return false;
+        }
+        // The page behind is usable while the sheet leaves.
+        if let Some(window) = dialog.get_window() {
+            window.add_flags(
+                WindowManager_LayoutParams::FLAG_NOT_TOUCHABLE
+                    | WindowManager_LayoutParams::FLAG_NOT_FOCUSABLE,
+            );
+        }
+        behavior.set_hideable(true);
+        behavior.set_state(BottomSheetBehavior::STATE_HIDDEN);
+        true
+    }
+}
+
+/// Start the native exit of a sheet. False if the caller must dismiss it.
+pub(super) fn close(dialog: &Dialog) -> bool {
+    #[cfg(feature = "material")]
+    return material::close(dialog);
+    #[cfg(not(feature = "material"))]
+    {
+        let _ = dialog;
+        false
+    }
 }
 
 // Measure against the dialog's current viewport, including after rotation or
@@ -60,6 +260,39 @@ struct Size {
     handle_padding: Option<i32>,
     options: SheetOptions,
     density: f32,
+    /// The window reaches below the system bars and the keyboard.
+    edge: bool,
+}
+
+impl Size {
+    /// The room below the status bar, now and without the keyboard. The
+    /// parent of the panel already pads its bottom by the bar or keyboard.
+    fn room(&self, panel: &View, given: i32) -> (i32, i32) {
+        let env = panel.env();
+        let insets = panel.get_root_window_insets();
+        let Some(insets) = insets.filter(|_| self.edge) else {
+            return (given, given);
+        };
+        #[allow(deprecated)] // The way before WindowInsets.Type.
+        let (top, bar) = if Build_VERSION::sdk_int(env) >= 30 {
+            let bars = Insets::system_bars(env);
+            (
+                insets.get_insets(bars | Insets::display_cutout(env)).top(),
+                insets.get_insets(bars).bottom(),
+            )
+        } else {
+            (
+                insets.get_stable_inset_top(),
+                insets.get_stable_inset_bottom(),
+            )
+        };
+        let padding = panel
+            .get_parent()
+            .and_then(|v| v.as_any().cast::<View>())
+            .map_or(0, |v| v.get_padding_bottom());
+        let now = (given - top).max(0);
+        (now, now + (padding - bar).max(0))
+    }
 }
 
 // Only the outer container resolves percentages. The scrolling child is
@@ -69,6 +302,7 @@ fn viewport<'a>(
     theme: &Context,
     options: SheetOptions,
     handle_padding: Option<i32>,
+    edge: bool,
 ) -> &'a FrameLayout {
     let class = extend_local::<FrameLayout, Size>(env, |class| {
         class.dispatch_touch_event(|size, this, event| {
@@ -83,9 +317,12 @@ fn viewport<'a>(
                 this.above().on_measure(width, height);
                 return;
             }
-            let available = Measure::get_size(env, height);
+            // Resolve against the height without the keyboard, so the sheet
+            // rises with it instead of shrinking, as long as there is room.
+            let (available, whole) =
+                size.room(this.object().upcast(), Measure::get_size(env, height));
             let units = |px: i32| (px as f32 / size.density).round() as u16;
-            let maximum = units(available);
+            let maximum = units(whole);
             let requested = size.options.height.unwrap_or(SheetHeight::Content);
             let limit = size.options.max_height;
             let content =
@@ -105,13 +342,12 @@ fn viewport<'a>(
             // row. Keep the actual handle, and give the row its full height.
             if let Some(padding) = size.handle_padding
                 && let Some(child) = this.get_child_at(0)
-                && let Some(scroll) = child.as_any().cast::<ScrollView>()
-                && let Some(body) = scroll.get_child_at(0)
-                && let Some(body) = body.as_any().cast::<LinearLayout>()
-                && let Some(grip) = body.get_child_at(0)
+                && let Some(column) = child.as_any().cast::<LinearLayout>()
+                && let Some(grip) = column.get_child_at(0)
                 && let Some(params) = grip.get_layout_params()
             {
-                let height = if target < 112 {
+                let compact = (pixels as f32) < 112. * size.density;
+                let height = if compact {
                     (24. * size.density).round() as i32
                 } else {
                     -2
@@ -120,7 +356,7 @@ fn viewport<'a>(
                 // Material centers the mark in the remaining content box
                 // after subtracting bottom padding. Restore the theme value
                 // as soon as the full handle fits again.
-                let bottom = if target < 112 { 0 } else { padding };
+                let bottom = if compact { 0 } else { padding };
                 if grip.get_padding_bottom() != bottom {
                     grip.set_padding(
                         grip.get_padding_left(),
@@ -147,135 +383,10 @@ fn viewport<'a>(
             options,
             density,
             handle_padding,
+            edge,
         },
         theme,
     )
-}
-
-// Record the list once. A second render node composites just the strip
-// behind the handle, so scrolling never reads pixels back to the CPU.
-struct BlurredTop {
-    content: Global<RenderNode>,
-    band: Global<RenderNode>,
-    height: i32,
-    background: i32,
-}
-
-fn softened<'a>(env: Env<'a>, theme: &Context, height: i32, background: i32) -> &'a FrameLayout {
-    let class = extend_local::<FrameLayout, BlurredTop>(env, |class| {
-        class.dispatch_draw(|edge, this, canvas| {
-            if !canvas.is_hardware_accelerated() {
-                this.above().dispatch_draw(canvas);
-                return;
-            }
-            let content = edge.content.get(this.env());
-            let band = edge.band.get(this.env());
-            let w = this.get_width();
-            let h = this.get_height();
-            if w <= 0 || h <= 0 {
-                return;
-            }
-            let _ = content.set_position_int_int_int_int(0, 0, w, h);
-            let _ = band.set_position_int_int_int_int(0, 0, w, edge.height.min(h));
-            this.above().dispatch_draw(content.begin_recording());
-            content.end_recording();
-            canvas.draw_render_node(content);
-            let strip = band.begin_recording();
-            strip.draw_color_int(edge.background);
-            strip.draw_render_node(content);
-            band.end_recording();
-            canvas.draw_render_node(band);
-        });
-    });
-    let band = RenderNode::new(env, "Sheet edge");
-    let clamp = Shader_TileMode::clamp(env);
-    let mask = LinearGradient::new_float_float_float_float_int_array_float_array_tile_mode(
-        env,
-        0.,
-        0.,
-        0.,
-        height as f32,
-        &[-16777216i32, 0xf0000000u32 as i32, 0][..],
-        &[0f32, 0.44, 1.][..],
-        clamp,
-    );
-    let r = height as f32 / 3.;
-    band.set_render_effect(RenderEffect::create_blend_mode_effect(
-        env,
-        RenderEffect::create_blur_effect_float_float_tile_mode(env, r, r, clamp),
-        RenderEffect::create_shader_effect(env, mask),
-        BlendMode::dst_in(env),
-    ));
-    class.new_context(
-        env,
-        BlurredTop {
-            content: RenderNode::new(env, "Sheet content").global(),
-            band: band.global(),
-            height,
-            background,
-        },
-        theme,
-    )
-}
-
-fn floating_handle(
-    env: Env<'_>,
-    theme: &Context,
-    frame: &FrameLayout,
-    scroll: &ScrollView,
-    background: i32,
-    tint: u32,
-    dp: &impl Fn(u16) -> i32,
-) {
-    let height = dp(30);
-    let sdk = Build_VERSION::sdk_int(env);
-    if sdk >= 31 {
-        let blur = softened(env, theme, height, background);
-        blur.add_view_view(scroll);
-        frame.add_view_view(blur);
-    } else {
-        frame.add_view_view(scroll);
-    }
-    let gradient = |color: u32, alphas: &[f32], stops: &[f32]| {
-        let paint = GradientDrawable::new(env);
-        let colors = alphas
-            .iter()
-            .map(|alpha| {
-                let opacity = (*alpha * (color >> 24) as f32).round() as u32;
-                ((opacity << 24) | (color & 0xffffff)) as i32
-            })
-            .collect::<Vec<_>>();
-        paint.set_orientation(GradientDrawable_Orientation::top_bottom(env));
-        if sdk >= 29 {
-            paint.set_colors_int_array_float_array(colors.as_slice(), stops);
-        } else {
-            paint.set_colors(colors.as_slice());
-        }
-        paint
-    };
-    let handle = FrameLayout::new_context(env, theme);
-    handle.set_background(gradient(
-        background as u32,
-        &[0.88, 0.68, 0.],
-        &[0., 0.46, 1.],
-    ));
-    let grip = View::new_context(env, theme);
-    let mark = gradient(tint, &[0.28, 0.16], &[0., 1.]);
-    mark.set_corner_radius(dp(2) as f32);
-    grip.set_background(mark);
-    let params = FrameLayout_LayoutParams::new_int_int_int(
-        env,
-        dp(38),
-        dp(4),
-        Gravity::TOP | Gravity::CENTER_HORIZONTAL,
-    );
-    params.set_margins(0, dp(12), 0, 0);
-    handle.add_view_view_int_layout_params(grip, -1, params);
-    frame.add_view_view_int_layout_params(
-        handle,
-        -1,
-        FrameLayout_LayoutParams::new_int_int(env, -1, height),
-    );
 }
 
 fn surface_color(theme: &Context, options: SheetOptions) -> i32 {
@@ -286,6 +397,18 @@ fn surface_color(theme: &Context, options: SheetOptions) -> i32 {
         colors.recycle();
         background
     })
+}
+
+/// Material draws the handle at 40% of the content color.
+fn handle_color(tint: u32) -> i32 {
+    let alpha = ((tint >> 24) as f32 * 0.4).round() as u32;
+    ((alpha << 24) | (tint & 0xffffff)) as i32
+}
+
+#[cfg(feature = "material")]
+fn is_light(color: i32) -> bool {
+    let part = |shift: u32| (color as u32 >> shift & 0xff) as f32;
+    part(16) * 0.299 + part(8) * 0.587 + part(0) * 0.114 > 140.
 }
 
 fn surface<'a>(
@@ -301,42 +424,6 @@ fn surface<'a>(
     fill
 }
 
-// Material normally pads its whole container above the gesture area.
-// Move the bottom inset inside the sheet so its surface extends to the
-// edge while controls still clear the navigation bar and the keyboard.
-fn inset_surface(env: Env<'_>, sheet: &View, owner: &ListenerScope) {
-    if Build_VERSION::sdk_int(env) < 35 {
-        return;
-    }
-    let Some(container) = sheet
-        .get_parent()
-        .and_then(|v| v.as_any().cast::<View>())
-        .and_then(|v| v.get_parent())
-        .and_then(|v| v.as_any().cast::<FrameLayout>())
-    else {
-        return;
-    };
-    let sheet = sheet.global();
-    let bars = Insets::system_bars(env) | Insets::display_cutout(env);
-    let keyboard = Insets::ime(env);
-    let apply = owner.install(|| {
-        View_OnApplyWindowInsetsListener::from_fn_local(env, move |listener, root, insets| {
-            let safe = insets.get_insets(bars);
-            let ime = insets.get_insets(keyboard).bottom();
-            root.set_padding(safe.left(), safe.top(), safe.right(), ime);
-            let panel = sheet.get(listener.env());
-            panel.set_padding(
-                panel.get_padding_left(),
-                panel.get_padding_top(),
-                panel.get_padding_right(),
-                (safe.bottom() - ime).max(0),
-            );
-            rnkit_android_sdk::android::view::WindowInsets::consumed(listener.env())
-        })
-    });
-    container.set_on_apply_window_insets_listener(apply);
-}
-
 pub(super) fn create<'a>(
     env: Env<'a>,
     context: &Context,
@@ -347,13 +434,13 @@ pub(super) fn create<'a>(
     let options = spec.sheet_options();
     let bottom = spec.style != PresentationStyle::Modal;
     #[cfg(feature = "material")]
-    let material = bottom
-        .then(|| sheet(env, context, spec.dismissible, dp(560)))
+    let sheet = bottom
+        .then(|| material::create(env, context, spec.dismissible, dp(560)))
         .flatten();
     #[cfg(feature = "material")]
     let (dialog, using_material) = (
-        material.unwrap_or_else(|| Dialog::new_context(env, context)),
-        material.is_some(),
+        sheet.unwrap_or_else(|| Dialog::new_context(env, context)),
+        sheet.is_some(),
     );
     #[cfg(not(feature = "material"))]
     let (dialog, using_material) = (Dialog::new_context(env, context), false);
@@ -376,23 +463,36 @@ pub(super) fn create<'a>(
     body.set_gravity(Gravity::CENTER_HORIZONTAL);
     body.set_minimum_width(dp(288));
     let grabber = options.and_then(|o| o.grabber);
-    let floating = match (options, grabber) {
-        (Some(o), Some(SheetGrabber::Floating { tint }))
-            if o.height.is_some() || o.max_height.is_some() =>
-        {
-            Some(tint)
-        }
+    // Applications tint the handle for their own surface. It stays above the
+    // scrolling rows on an opaque strip, as in Material.
+    let tint = match grabber {
+        Some(SheetGrabber::Floating { tint }) => Some(tint),
         _ => None,
     };
-    let show_handle =
-        floating.is_none() && grabber.map_or(spec.dismissible, |g| g != SheetGrabber::Hidden);
+    let show_handle = grabber.map_or(spec.dismissible, |g| g != SheetGrabber::Hidden);
+    let column = if sized {
+        let column = LinearLayout::new_context(env, theme);
+        column.set_orientation(LinearLayout::VERTICAL);
+        column.set_gravity(Gravity::CENTER_HORIZONTAL);
+        column
+    } else {
+        body
+    };
     #[cfg(not(feature = "material"))]
     let handle_padding = None;
     #[cfg(feature = "material")]
     let handle_padding = if using_material && show_handle {
         use rnkit_android_libraries::com::google::android::material::bottomsheet::BottomSheetDragHandleView;
         let grip = BottomSheetDragHandleView::new_context(env, theme);
-        body.add_view_view(grip);
+        if let Some(tint) = tint {
+            grip.set_image_tint_list(
+                rnkit_android_sdk::android::content::res::ColorStateList::value_of(
+                    env,
+                    handle_color(tint),
+                ),
+            );
+        }
+        column.add_view_view(grip);
         Some(grip.get_padding_bottom())
     } else {
         None
@@ -401,15 +501,11 @@ pub(super) fn create<'a>(
         let grip = View::new_context(env, theme);
         let mark = GradientDrawable::new(env);
         mark.set_corner_radius(dp(2) as f32);
-        mark.set_color(0x80808080u32 as i32);
+        mark.set_color(tint.map_or(0x80808080u32 as i32, handle_color));
         grip.set_background(mark);
-        let params = rnkit_android_sdk::android::widget::LinearLayout_LayoutParams::new_int_int(
-            env,
-            dp(32),
-            dp(4),
-        );
+        let params = LinearLayout_LayoutParams::new_int_int(env, dp(32), dp(4));
         params.set_margins(0, dp(13), 0, dp(13));
-        body.add_view_view_int_layout_params(grip, -1, params);
+        column.add_view_view_int_layout_params(grip, -1, params);
     }
     let heading = TextView::new_context(env, theme);
     heading.set_text_size_float(20.);
@@ -424,24 +520,17 @@ pub(super) fn create<'a>(
     let frame = FrameLayout::new_context(env, theme);
     body.add_view_view(frame);
     let outer: &View = if let Some(options) = options.filter(|_| sized) {
-        let panel = viewport(env, theme, options, handle_padding);
+        let panel = viewport(env, theme, options, handle_padding, using_material);
         let scroll = ScrollView::new_context(env, theme);
+        // The sheet follows the finger once the rows are at their top.
+        scroll.set_nested_scrolling_enabled(true);
         scroll.add_view_view(body);
-        if let Some(tint) = floating {
-            body.set_padding(0, dp(30), 0, 0);
-            scroll.set_vertical_scroll_bar_enabled(false);
-            floating_handle(
-                env,
-                theme,
-                panel,
-                scroll,
-                surface_color(theme, options),
-                tint,
-                &dp,
-            );
-        } else {
-            panel.add_view_view(scroll);
-        }
+        column.add_view_view_int_layout_params(
+            scroll,
+            -1,
+            LinearLayout_LayoutParams::new_int_int_float(env, -1, 0, 1.),
+        );
+        panel.add_view_view(column);
         panel
     } else {
         body
@@ -452,37 +541,26 @@ pub(super) fn create<'a>(
             params.set_height(-2);
             params.set_width(-1);
         }
-        if options.background.is_some() || options.radius.is_some() {
-            let fill = surface(env, theme, options, &dp);
-            if using_material {
-                // BottomSheetBehavior installs its own shape during the first
-                // layout. Apply the requested surface after that pass, once.
-                if let Some(parent) = outer.get_parent().and_then(|p| p.as_any().cast::<View>()) {
-                    inset_surface(env, parent, owner);
-                    let background = fill.global();
-                    let layout = owner.install(|| {
-                        View_OnLayoutChangeListener::from_fn_local(
-                            env,
-                            move |listener, view, _, _, _, _, _, _, _, _| {
-                                if let Some(view) = view {
-                                    view.remove_on_layout_change_listener(listener);
-                                    view.set_background(background.get(listener.env()));
-                                    view.set_clip_to_outline(true);
-                                }
-                            },
-                        )
-                    });
-                    parent.add_on_layout_change_listener(layout);
-                }
-            } else {
-                if let Some(window) = dialog.get_window() {
-                    window.set_background_drawable(ColorDrawable::new_int(env, 0));
-                }
-                outer.set_background(fill);
-                outer.set_clip_to_outline(true);
+        if !using_material && (options.background.is_some() || options.radius.is_some()) {
+            if let Some(window) = dialog.get_window() {
+                window.set_background_drawable(ColorDrawable::new_int(env, 0));
             }
+            outer.set_background(surface(env, theme, options, &dp));
+            outer.set_clip_to_outline(true);
         }
     }
+    #[cfg(feature = "material")]
+    if using_material
+        && let Some(panel) = outer.get_parent().and_then(|p| p.as_any().cast::<View>())
+    {
+        let options = options.unwrap_or_default();
+        let fill = (options.background.is_some() || options.radius.is_some())
+            .then(|| surface(env, theme, options, &dp).upcast());
+        let light = is_light(surface_color(theme, options));
+        material::prepare(env, context, dialog, panel, light, fill, owner);
+    }
+    #[cfg(not(feature = "material"))]
+    let _ = owner;
     if bottom
         && !using_material
         && let Some(window) = dialog.get_window()
@@ -497,5 +575,6 @@ pub(super) fn create<'a>(
         dialog,
         frame,
         heading,
+        sheet: using_material,
     }
 }

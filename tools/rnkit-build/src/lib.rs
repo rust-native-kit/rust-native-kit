@@ -18,6 +18,8 @@ mod extensions;
 pub use extensions::{Extension, Plan};
 mod fonts;
 mod icons;
+mod identity;
+pub use identity::{Environment, choose_environment};
 mod images;
 mod locks;
 mod msix;
@@ -25,8 +27,15 @@ mod ota;
 pub use ota::ota_store_path;
 mod permissions;
 pub use permissions::{Named, Permission, Table};
+mod push;
 mod release_flags;
 mod scaffold;
+mod signing;
+pub use signing::{
+    AndroidSigning, Distribution, KEY_PASSWORD, STORE_PASSWORD, WINDOWS_CERTIFICATE,
+};
+mod splash;
+pub use splash::{AdaptiveIcon, Background, Splash};
 mod web;
 pub use scaffold::{Init, Starter, add_targets};
 
@@ -133,12 +142,24 @@ pub struct Config {
     /// What the app may ask the person for, in one place for all platforms.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub permissions: std::collections::BTreeMap<String, Permission>,
+    /// The screen while the app starts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub splash: Option<Splash>,
+    /// Values that `rust_native::app::var` reads. They are part of the app
+    /// that people download, so no secret belongs here.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub vars: std::collections::BTreeMap<String, String>,
+    /// Other editions of the app, such as one for development.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub env: std::collections::BTreeMap<String, Environment>,
     #[serde(default)]
     pub macos: Macos,
     #[serde(default)]
     pub ios: Ios,
     #[serde(default)]
     pub android: Android,
+    #[serde(default, skip_serializing_if = "Windows::is_empty")]
+    pub windows: Windows,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub web: Option<Web>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -148,10 +169,39 @@ pub struct Config {
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Macos {
+    /// Replaces `app.id` on this platform.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The certificate for `rnkit build macos --signed`, such as
+    /// `Developer ID Application: Example (ABCDE12345)`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub identity: Option<String>,
+    /// The Developer ID profile that `--signed` puts into the app. Push and
+    /// other restricted entitlements need one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub profile: Option<PathBuf>,
     #[serde(skip_serializing_if = "Table::is_empty")]
     pub plist: Table,
     #[serde(skip_serializing_if = "Table::is_empty")]
     pub entitlements: Table,
+}
+
+/// The identity of a Windows package, as Partner Center shows it.
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Windows {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub identity: Option<String>,
+    /// The subject of the certificate, such as `CN=Example`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publisher: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub publisher_name: Option<String>,
+}
+impl Windows {
+    fn is_empty(&self) -> bool {
+        self.identity.is_none() && self.publisher.is_none() && self.publisher_name.is_none()
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -185,8 +235,23 @@ impl Web {
 #[serde(deny_unknown_fields)]
 pub struct App {
     pub display_name: String,
+    /// The identifier for the stores, such as `com.example.notes`. Without
+    /// it each host keeps its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// Counts the uploads to a store. With it, the version of the package is
+    /// the version of the app on every platform.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build: Option<u32>,
     #[serde(default)]
     pub schemes: Vec<String>,
+    /// Web hosts whose `https` links open the app.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub domains: Vec<String>,
+    /// The languages of the app, such as `["en", "ko"]`. The settings of the
+    /// phone then offer them for this app alone.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub languages: Vec<String>,
     pub icon: Option<PathBuf>,
     /// App-relative image files to include as resources on all selected hosts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -200,12 +265,21 @@ pub struct App {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Ios {
+    /// Replaces `app.id` on this platform.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     pub supports_tablet: Option<bool>,
     /// Allow Core Animation to use the full ProMotion range on iPhone.
     pub high_refresh_rate: bool,
     /// The Apple development team that signs builds for a real device.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team: Option<String>,
+    /// Where `rnkit build ios --signed` sends the app.
+    pub distribution: Distribution,
+    /// Entries of the privacy manifest, by Apple's own names. The kit adds
+    /// what it uses itself.
+    #[serde(skip_serializing_if = "Table::is_empty")]
+    pub privacy: Table,
     /// Any entry of the Info.plist.
     #[serde(skip_serializing_if = "Table::is_empty")]
     pub plist: Table,
@@ -219,9 +293,12 @@ pub struct Ios {
 impl Default for Ios {
     fn default() -> Self {
         Self {
+            id: None,
             supports_tablet: None,
             high_refresh_rate: true,
             team: None,
+            distribution: Distribution::default(),
+            privacy: Table::new(),
             plist: Table::new(),
             entitlements: Table::new(),
             settings: Default::default(),
@@ -231,6 +308,19 @@ impl Default for Ios {
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Android {
+    /// Replaces `app.id` on this platform.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    /// The icon in layers. Without it, `app.icon` is the whole icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<AdaptiveIcon>,
+    /// The `google-services.json` of the Firebase console. The build takes the
+    /// values of the app with the same identifier.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub google_services: Option<PathBuf>,
+    /// The key for `rnkit build android --signed`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing: Option<AndroidSigning>,
     /// Package one library for each ABI in the same APK or app bundle.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub abis: Option<Vec<AndroidAbi>>,
@@ -288,6 +378,7 @@ struct Manifest {
 }
 #[derive(Deserialize)]
 struct Package {
+    version: Option<toml::Value>,
     metadata: Metadata,
 }
 #[derive(Deserialize)]
@@ -301,6 +392,9 @@ pub struct Project {
     config: Config,
     icon: Option<image::DynamicImage>,
     images: images::Images,
+    version: String,
+    environment: Option<String>,
+    pictures: splash::Pictures,
 }
 impl Project {
     /// A workspace or unrelated Cargo package can still run global diagnostics.
@@ -317,6 +411,10 @@ impl Project {
             .is_some())
     }
     pub fn read(manifest: &Path) -> Result<Self> {
+        Self::read_as(manifest, identity::chosen_environment().as_deref())
+    }
+    /// Read the app as it is in one of its environments.
+    pub fn read_as(manifest: &Path, environment: Option<&str>) -> Result<Self> {
         ensure!(
             manifest.is_file(),
             "No app found here. Run this in an app folder, or create one with rnkit init my-app"
@@ -330,7 +428,9 @@ impl Project {
             );
             let parsed = toml::from_str::<Manifest>(&text)?;
             let web_profile = parsed.profile.contains_key("rnkit-web");
+            let version = identity::version(manifest, parsed.package.version.as_ref())?;
             let mut config = parsed.package.metadata.rnkit;
+            config.apply(environment)?;
             ensure!(!config.targets.is_empty(), "targets cannot be empty");
             for (i, t) in config.targets.iter().enumerate() {
                 ensure!(
@@ -417,9 +517,13 @@ impl Project {
             for path in &config.app.fonts {
                 images.fonts.add(&root, path, "app.fonts")?;
             }
+            let pictures = splash::Pictures::read(&root, &config)?;
             Ok(Self {
                 root,
                 config,
+                version,
+                environment: environment.map(str::to_owned),
+                pictures,
                 images,
                 icon,
                 web_profile,
@@ -451,9 +555,22 @@ impl Project {
         &self.config
     }
 
+    /// The folder of a host, which belongs to the app.
+    pub fn host(&self, target: Target) -> PathBuf {
+        self.root.join("hosts").join(target.name())
+    }
+
+    /// Whether people see an icon of the app itself.
+    pub fn has_icon(&self, target: Target) -> bool {
+        self.icon.is_some()
+            || (target == Target::Android && self.config.android.icon.is_some())
+            || !self.adds_icon(target)
+    }
+
     /// Whether the build gives the host an icon, either app.icon or the kit's own.
     fn adds_icon(&self, target: Target) -> bool {
         self.icon.is_some()
+            || (target == Target::Android && self.config.android.icon.is_some())
             || !icons::host_has_own(&self.root.join("hosts").join(target.name()), target)
     }
 
@@ -483,6 +600,13 @@ impl Project {
             "missing host directory {}",
             folder.display()
         );
+        if target == Target::Ios && !self.config.app.domains.is_empty() {
+            let host = fs::read_to_string(folder.join("App.swift")).unwrap_or_default();
+            ensure!(
+                host.contains("NSUserActivity"),
+                "app.domains needs a host that receives web links. Copy the two functions with NSUserActivity from App.swift of a new rnkit init project into hosts/ios/App.swift"
+            );
+        }
         if target == Target::Ios
             && let Some(icon) = &self.icon
         {

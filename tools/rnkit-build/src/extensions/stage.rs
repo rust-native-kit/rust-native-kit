@@ -137,6 +137,16 @@ impl Plan {
         self.stage_with(project, &project.images, out)
     }
     /// `images` are the app's images together with those of its packages.
+    /// System libraries that the packages need. Cargo cannot pass them on in
+    /// a static library, so the final link has to name them.
+    pub(crate) fn frameworks(&self) -> BTreeSet<&str> {
+        self.installed
+            .iter()
+            .flat_map(|package| &package.inputs.frameworks)
+            .map(String::as_str)
+            .collect()
+    }
+
     pub(crate) fn stage_with(
         &self,
         project: &Project,
@@ -146,7 +156,6 @@ impl Plan {
         let mut files = Tree::default();
         let mut swift = Vec::new();
         let mut artifacts = BTreeSet::new();
-        let mut frameworks = BTreeSet::new();
         let mut entries = Vec::new();
         let apple = matches!(self.target, Target::Ios | Target::Macos);
         for (i, package) in self.installed.iter().enumerate() {
@@ -166,7 +175,6 @@ impl Plan {
                 entries.push((package.id.as_str(), entry.as_str()));
             }
             artifacts.extend(package.inputs.artifacts.iter().map(String::as_str));
-            frameworks.extend(package.inputs.frameworks.iter().map(String::as_str));
         }
         let generated = out.join("generated");
         let mut dir = generated.join("extensions");
@@ -182,7 +190,7 @@ impl Plan {
                 files.add("swift.list", swift.join("\n"))?;
                 files.add(
                     "frameworks.list",
-                    frameworks.into_iter().collect::<Vec<_>>().join("\n"),
+                    self.frameworks().into_iter().collect::<Vec<_>>().join("\n"),
                 )?;
             }
             Target::Web => {
@@ -221,16 +229,18 @@ impl Plan {
                 if !entries.is_empty() {
                     files.add("src/RnkitExtensions.kt", super::native::android(&entries))?;
                     let base = crate::android::manifest(project)?;
-                    let member = r#"<provider android:name="dev.rnkit.generated.ExtensionProvider" android:authorities="${applicationId}.rnkit.extensions" android:exported="false"/>"#;
+                    let mut member = String::from(
+                        r#"<provider android:name="dev.rnkit.generated.ExtensionProvider" android:authorities="${applicationId}.rnkit.extensions" android:exported="false"/>"#,
+                    );
+                    for package in &self.installed {
+                        member.push_str(&package.inputs.members(&base));
+                    }
                     let manifest =
                         base.replacen("</application>", &format!("{member}</application>"), 1);
                     save(&generated.join("AndroidManifest.xml"), manifest.as_bytes())?;
                 }
                 // Gradle reads plain coordinates. Extension metadata cannot inject Gradle code.
-                if !self.installed.is_empty()
-                    || project.config.android.configure_gradle()
-                    || images.any()
-                {
+                if !self.installed.is_empty() || project.configure_gradle() || images.any() {
                     let mut rules = String::from(include_str!("rnkit.pro"));
                     let keep = self
                         .installed
@@ -289,5 +299,31 @@ impl Plan {
             &out.join("extensions.json"),
             &serde_json::to_vec_pretty(self)?,
         )
+    }
+}
+
+impl super::Inputs {
+    /// Entries for the application. Cargo.toml of the app wins over a value
+    /// with the same name.
+    fn members(&self, manifest: &str) -> String {
+        let mut all = String::new();
+        for service in &self.services {
+            let action = service.action.as_ref().map_or_else(String::new, |action| {
+                format!(r#"<intent-filter><action android:name="{action}"/></intent-filter>"#)
+            });
+            all.push_str(&format!(
+                r#"<service android:name="{}" android:exported="false">{action}</service>"#,
+                service.name
+            ));
+        }
+        for (name, value) in &self.meta_data {
+            if !manifest.contains(&format!(r#"<meta-data android:name="{name}""#)) {
+                all.push_str(&format!(
+                    r#"<meta-data android:name="{name}" android:value="{}"/>"#,
+                    crate::emit::escape(value)
+                ));
+            }
+        }
+        all
     }
 }

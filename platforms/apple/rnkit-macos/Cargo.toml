@@ -26,6 +26,8 @@ canvas = ["dep:rnkit-canvas", "rnkit-swift/canvas"]
 camera = ["rnkit-swift/camera"]
 location = ["rnkit-swift/location"]
 biometrics = ["rnkit-swift/biometrics"]
+microphone = ["rnkit-swift/microphone"]
+photos = ["rnkit-swift/photos"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.5"

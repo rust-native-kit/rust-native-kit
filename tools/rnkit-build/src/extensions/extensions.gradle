@@ -25,8 +25,25 @@ gradle.beforeProject { host ->
                     release.proguardFile(dsl.getDefaultProguardFile('proguard-android-optimize.txt'))
                 }
             }
+            if (host.hasProperty('rnkitKeystore')) {
+                // Passwords stay out of the command line, which others can read.
+                def store = System.getenv('RNKIT_ANDROID_STORE_PASSWORD')
+                def key = dsl.signingConfigs.create('rnkit')
+                key.storeFile = new File(host.property('rnkitKeystore').toString())
+                key.storePassword = store
+                key.keyAlias = host.property('rnkitKeyAlias').toString()
+                key.keyPassword = System.getenv('RNKIT_ANDROID_KEY_PASSWORD') ?: store
+                release.signingConfig = key
+            }
             if (release.minifyEnabled) {
                 release.proguardFile(new File(dir, 'rnkit.pro'))
+            }
+            if (host.hasProperty('rnkitId')) {
+                dsl.defaultConfig.applicationId = host.property('rnkitId').toString()
+            }
+            if (host.hasProperty('rnkitBuild')) {
+                dsl.defaultConfig.versionCode = Integer.parseInt(host.property('rnkitBuild').toString())
+                dsl.defaultConfig.versionName = host.property('rnkitVersion').toString()
             }
             if (host.hasProperty('rnkitMinSdk')) {
                 dsl.defaultConfig.minSdk = Integer.parseInt(host.property('rnkitMinSdk').toString())

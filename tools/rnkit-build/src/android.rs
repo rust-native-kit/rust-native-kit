@@ -133,7 +133,17 @@ impl super::Android {
     pub(crate) fn configure_gradle(&self) -> bool {
         self.abis.is_some() || self.min_sdk.is_some() || self.shrink.is_some()
     }
-
+}
+impl Project {
+    /// Whether Gradle has to read settings of Cargo.toml.
+    pub(crate) fn configure_gradle(&self) -> bool {
+        self.config.android.configure_gradle()
+            || self.config.id(Target::Android).is_some()
+            || self.config.app.build.is_some()
+            || self.config.android.signing.is_some()
+    }
+}
+impl super::Android {
     pub(crate) fn validate_abis(&self) -> Result<()> {
         let abis = self.abis();
         ensure!(
@@ -205,39 +215,25 @@ pub(super) fn manifest(project: &Project) -> Result<String> {
         "AndroidManifest.xml application label conflicts with app.display_name"
     );
     let mut attrs = String::from(r#"android:label="@string/rnkit_display_name""#);
+    if !project.config.app.languages.is_empty() {
+        attrs.push_str(r#" android:localeConfig="@xml/rnkit_languages""#);
+    }
     ensure!(
-        project.icon.is_none() || app.attribute((NS, "icon")).is_none(),
-        "AndroidManifest.xml application icon conflicts with app.icon"
+        (project.icon.is_none() && cfg.android.icon.is_none())
+            || app.attribute((NS, "icon")).is_none(),
+        "AndroidManifest.xml application icon conflicts with the icon in Cargo.toml"
     );
     if project.adds_icon(Target::Android) {
         attrs.push_str(r#" android:icon="@mipmap/rnkit_icon""#);
     }
     let mut activity = String::new();
     if !cfg.app.schemes.is_empty()
+        || !cfg.app.domains.is_empty()
+        || cfg.splash.is_some()
         || cfg.android.orientation.is_some()
         || !cfg.android.activity.is_empty()
     {
-        let mut matches = app.children().filter(|a| {
-            a.has_tag_name("activity")
-                && a.children()
-                    .filter(|f| f.has_tag_name("intent-filter"))
-                    .any(|f| {
-                        let has = |tag: &str, name: &str| {
-                            f.children().any(|n| {
-                                n.has_tag_name(tag) && n.attribute((NS, "name")) == Some(name)
-                            })
-                        };
-                        has("action", "android.intent.action.MAIN")
-                            && has("category", "android.intent.category.LAUNCHER")
-                    })
-        });
-        let launcher = matches.next().context(
-            "AndroidManifest.xml needs a MAIN/LAUNCHER activity for schemes or orientation",
-        )?;
-        ensure!(
-            matches.next().is_none(),
-            "AndroidManifest.xml has multiple launcher activities"
-        );
+        let launcher = launcher(app)?;
         let name = escape(
             launcher
                 .attribute((NS, "name"))
@@ -254,14 +250,41 @@ pub(super) fn manifest(project: &Project) -> Result<String> {
                 serde_json::to_string(&orientation)?
             );
         }
-        options.push_str(&settings(launcher, &cfg.android.activity)?);
-        if !cfg.app.schemes.is_empty() {
-            ensure!(
-                launcher.attribute((NS, "exported")) == Some("true"),
-                "the launcher must be exported for app.schemes"
+        let mut attributes = cfg.android.activity.clone();
+        let mut own = String::new();
+        if cfg.splash.is_some() {
+            // The activity goes back to the theme of the app when it starts.
+            attributes.insert("theme".into(), "@style/RnkitSplashTheme".into());
+            own = format!(
+                r#"<meta-data android:name="dev.rnkit.theme" android:resource="{}"/>"#,
+                escape(&theme_of(project, app, launcher))
             );
         }
-        activity = format!(r#"<activity android:name="{name}"{options}>"#);
+        options.push_str(&settings(launcher, &attributes)?);
+        if !cfg.app.schemes.is_empty() || !cfg.app.domains.is_empty() {
+            ensure!(
+                launcher.attribute((NS, "exported")) == Some("true"),
+                "the launcher must be exported for app.schemes and app.domains"
+            );
+        }
+        activity = format!(r#"<activity android:name="{name}"{options}>{own}"#);
+        // Android opens a verified link without asking which app to use.
+        for domain in &cfg.app.domains {
+            ensure!(
+                !app.descendants()
+                    .any(|n| n.has_tag_name("data") && n.attribute((NS, "host")) == Some(domain)),
+                "AndroidManifest.xml already declares app.domains entry {domain}"
+            );
+            activity.push_str(&format!(
+                r#"
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="{domain}"/>
+            </intent-filter>"#
+            ));
+        }
         for scheme in &cfg.app.schemes {
             ensure!(
                 !app.descendants()
@@ -302,7 +325,27 @@ pub(super) fn manifest(project: &Project) -> Result<String> {
         + &permissions::elements("uses-feature", &cfg.android.features)?
         + cfg.android.manifest_xml.as_deref().unwrap_or_default();
     attrs.push_str(&settings(app, &cfg.android.application)?);
-    let inside = permissions::meta_data(&cfg.android.meta_data)?
+    let small = cfg
+        .android
+        .icon
+        .as_ref()
+        .filter(|icon| icon.monochrome.is_some())
+        .map_or("", |_| {
+            r#"<meta-data android:name="dev.rnkit.notification_icon" android:resource="@drawable/rnkit_notification"/>"#
+        });
+    let notices = if cfg
+        .android_permissions()
+        .iter()
+        .any(|one| one.name() == "android.permission.RECEIVE_BOOT_COMPLETED")
+        && cfg.permissions.contains_key("scheduled_notifications")
+    {
+        r#"<receiver android:name="dev.rnkit.RnkitNotices" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>"#
+    } else {
+        ""
+    };
+    let inside = small.to_owned()
+        + notices
+        + &permissions::meta_data(&cfg.android.meta_data)?
         + cfg.android.application_xml.as_deref().unwrap_or_default();
     let text = format!(
         r#"<manifest xmlns:android="{NS}" xmlns:tools="http://schemas.android.com/tools">
@@ -312,6 +355,60 @@ pub(super) fn manifest(project: &Project) -> Result<String> {
     roxmltree::Document::parse(&text)
         .context("android.manifest_xml or android.application_xml is not valid XML")?;
     Ok(text)
+}
+
+/// The one activity that a launcher starts.
+fn launcher<'a, 'input>(app: roxmltree::Node<'a, 'input>) -> Result<roxmltree::Node<'a, 'input>> {
+    let mut matches = app.children().filter(|a| {
+        a.has_tag_name("activity")
+            && a.children()
+                .filter(|f| f.has_tag_name("intent-filter"))
+                .any(|f| {
+                    let has = |tag: &str, name: &str| {
+                        f.children()
+                            .any(|n| n.has_tag_name(tag) && n.attribute((NS, "name")) == Some(name))
+                    };
+                    has("action", "android.intent.action.MAIN")
+                        && has("category", "android.intent.category.LAUNCHER")
+                })
+    });
+    let launcher = matches
+        .next()
+        .context("AndroidManifest.xml needs a MAIN/LAUNCHER activity for these app settings")?;
+    ensure!(
+        matches.next().is_none(),
+        "AndroidManifest.xml has multiple launcher activities"
+    );
+    Ok(launcher)
+}
+
+/// The theme that the first activity has without a start screen.
+fn theme_of(
+    project: &Project,
+    app: roxmltree::Node<'_, '_>,
+    launcher: roxmltree::Node<'_, '_>,
+) -> String {
+    let android = &project.config.android;
+    let set = |table: &crate::Table| Some(table.get("theme")?.as_str()?.to_owned());
+    let named = |node: roxmltree::Node<'_, '_>| node.attribute((NS, "theme")).map(str::to_owned);
+    set(&android.activity)
+        .or_else(|| named(launcher))
+        .or_else(|| set(&android.application))
+        .or_else(|| named(app))
+        .unwrap_or_else(|| "@android:style/Theme.Material.Light.NoActionBar".into())
+}
+pub(super) fn theme(project: &Project) -> Result<String> {
+    let path = project
+        .root
+        .join("hosts/android/src/main/AndroidManifest.xml");
+    let source = std::fs::read_to_string(&path).with_context(|| path.display().to_string())?;
+    let xml = roxmltree::Document::parse(&source)?;
+    let app = xml
+        .root_element()
+        .children()
+        .find(|n| n.has_tag_name("application"))
+        .context("AndroidManifest.xml has no application")?;
+    Ok(theme_of(project, app, launcher(app)?))
 }
 
 /// Cargo.toml wins over an attribute that the host's own manifest sets.

@@ -15,10 +15,10 @@ use std::{
 /// Every platform reloads its app through this target.
 const RELOAD: &str = "wasm32-unknown-unknown";
 
-struct Check {
-    code: &'static str,
+pub(crate) struct Check {
+    pub code: &'static str,
     name: String,
-    ok: bool,
+    pub ok: bool,
     /// Builds work without an optional part.
     required: bool,
     /// What a person has to do, when no command can do it.
@@ -26,7 +26,7 @@ struct Check {
     fix: Option<Fix>,
 }
 impl Check {
-    fn new(code: &'static str, name: impl Into<String>, ok: bool, hint: &str) -> Self {
+    pub fn new(code: &'static str, name: impl Into<String>, ok: bool, hint: &str) -> Self {
         Self {
             code,
             name: name.into(),
@@ -40,7 +40,7 @@ impl Check {
         self.fix = fix;
         self
     }
-    fn optional(mut self) -> Self {
+    pub fn optional(mut self) -> Self {
         self.required = false;
         self
     }
@@ -420,6 +420,8 @@ pub(crate) struct Options {
     pub json: bool,
     pub device: bool,
     pub install: bool,
+    /// Look at the app as a store does.
+    pub release: bool,
 }
 
 pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
@@ -429,6 +431,7 @@ pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
         json,
         device,
         install,
+        release,
     } = options;
     ensure!(
         !device || target == Some(Target::Ios),
@@ -500,6 +503,12 @@ pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
         let ready = elsewhere.is_none() && checks.iter().all(|c| c.ok || !c.required);
         let counted = elsewhere.is_none() || target.is_some();
         ok &= settings.is_ok() && (!require_tools || ready || !counted);
+        let store = project
+            .as_ref()
+            .filter(|_| release)
+            .map(|app| crate::release::checks(app, t))
+            .unwrap_or_default();
+        ok &= store.iter().all(|check| check.ok || !check.required);
         if json {
             let diagnostic=settings.as_ref().err().map(|_|json!({"code":"HOST_INPUTS",
                 "file":format!("hosts/{}",t.name()),"suggestion":format!("Run rnkit doctor --target {} for details",t.name())}));
@@ -513,6 +522,7 @@ pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
             rows.push(
                 json!({"target":t,"rustTarget":triples[0],"rustTargets":triples,"settingsOK":(!global).then_some(settings.is_ok()),
                 "diagnostic":diagnostic,"buildsHere":elsewhere.is_none(),"toolsAvailable":ready,"checks":list,
+                "release":release.then(|| store.iter().map(Check::json).collect::<Vec<_>>()),
                 "ota":ota.map(|c|json!({"appId":c.app_id,"hostApi":c.host_api,"codeVersion":c.code_version}))}),
             );
             continue;
@@ -530,6 +540,10 @@ pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
             );
         }
         checks.iter().for_each(|check| style.show(check));
+        if release {
+            println!("  Release");
+            store.iter().for_each(|check| style.show(check));
+        }
         if ready {
             ready_targets.push(label(t));
         }
@@ -568,7 +582,14 @@ pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
             },
         );
     }
-    ensure!(ok, "required build tools are missing");
+    ensure!(
+        ok,
+        if release {
+            "the app is not ready for a release"
+        } else {
+            "required build tools are missing"
+        }
+    );
     Ok(())
 }
 

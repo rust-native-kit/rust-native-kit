@@ -11,6 +11,7 @@ mod inspect;
 mod install;
 mod operations;
 mod ota;
+mod release;
 mod select;
 mod stdio;
 mod tidy;
@@ -23,6 +24,9 @@ struct Cli {
     /// Application Cargo.toml, not the virtual workspace manifest.
     #[arg(long, default_value = "Cargo.toml", global = true)]
     manifest_path: PathBuf,
+    /// One of the environments under [package.metadata.rnkit.env].
+    #[arg(long = "env", value_name = "NAME", global = true)]
+    environment: Option<String>,
     #[command(subcommand)]
     command: Command,
 }
@@ -126,6 +130,9 @@ enum Command {
         directory: PathBuf,
         #[arg(long)]
         name: Option<String>,
+        /// Identifier for the stores, such as com.example.notes.
+        #[arg(long)]
+        id: Option<String>,
         #[arg(long, value_delimiter = ',')]
         targets: Vec<Target>,
         /// One of the apps that the kit's own checks use.
@@ -196,6 +203,9 @@ enum Command {
         /// Publish a Windows ZIP containing WinUI and the .NET runtime.
         #[arg(long)]
         windows_portable: bool,
+        /// Sign the release: an .ipa, a signed .apk or .aab, a Mac app or an MSIX.
+        #[arg(long)]
+        signed: bool,
         /// Emit structured diagnostics or an app-relative artifact path.
         #[arg(long)]
         json: bool,
@@ -241,6 +251,9 @@ enum Command {
         /// Exit with an error when a tool is missing.
         #[arg(long)]
         tools: bool,
+        /// Also check what a store asks for: identifier, version, icon and signing.
+        #[arg(long)]
+        release: bool,
         /// Report host settings and tool availability as JSON.
         #[arg(long)]
         json: bool,
@@ -276,6 +289,9 @@ fn main() -> Result<std::process::ExitCode> {
     }
     let mut cli = Cli::parse();
     cli.manifest_path = find_app(cli.manifest_path);
+    if let Some(name) = cli.environment.take() {
+        rnkit_build::choose_environment(name);
+    }
     let machine = match &cli.command {
         Command::Doctor { json: true, .. } => Some((
             "PROJECT_SETTINGS",
@@ -519,6 +535,7 @@ fn run(cli: Cli) -> Result<()> {
         Command::Init {
             directory,
             name,
+            id,
             targets,
             no_ai,
             ai: _,
@@ -542,6 +559,7 @@ fn run(cli: Cli) -> Result<()> {
             let init = rnkit_build::Init {
                 directory: &directory,
                 name: name.as_deref(),
+                id: id.as_deref(),
                 targets: &targets,
                 kit: kit.as_deref(),
                 ai: !no_ai,
@@ -597,6 +615,7 @@ fn run(cli: Cli) -> Result<()> {
                 android_bundle: false,
                 windows_msix: false,
                 windows_portable: false,
+                signed: false,
                 features,
             };
             let plan = if json {
@@ -630,6 +649,7 @@ fn run(cli: Cli) -> Result<()> {
             android_bundle,
             windows_msix,
             windows_portable,
+            signed,
             features,
             target,
             release,
@@ -650,6 +670,7 @@ fn run(cli: Cli) -> Result<()> {
                 android_bundle,
                 windows_msix,
                 windows_portable,
+                signed,
                 features,
                 release,
                 locked,
@@ -676,6 +697,7 @@ fn run(cli: Cli) -> Result<()> {
             target,
             install,
             tools,
+            release,
             json,
             ios_device,
         } => doctor::run(
@@ -686,6 +708,7 @@ fn run(cli: Cli) -> Result<()> {
                 json,
                 device: ios_device,
                 install,
+                release,
             },
         )?,
         Command::Config { target, out_dir } => {

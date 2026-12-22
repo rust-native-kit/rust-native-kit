@@ -38,10 +38,11 @@ macro_rules! known {
 }
 const KNOWN: &[Known] = known! {
     "camera" ["NSCameraUsageDescription"] ["CAMERA" 0] Some("rust-native-kit/camera");
-    "microphone" ["NSMicrophoneUsageDescription"] ["RECORD_AUDIO" 0] None;
+    "microphone" ["NSMicrophoneUsageDescription"] ["RECORD_AUDIO" 0] Some("rust-native-kit/microphone");
     "speech" ["NSSpeechRecognitionUsageDescription"] ["RECORD_AUDIO" 0] None;
     "photos" ["NSPhotoLibraryUsageDescription"]
-        ["READ_MEDIA_IMAGES" 0 "READ_MEDIA_VIDEO" 0 "READ_EXTERNAL_STORAGE" 32] None;
+        ["READ_MEDIA_IMAGES" 0 "READ_MEDIA_VIDEO" 0 "READ_EXTERNAL_STORAGE" 32]
+        Some("rust-native-kit/photos");
     "photos_add" ["NSPhotoLibraryAddUsageDescription"] ["WRITE_EXTERNAL_STORAGE" 28] None;
     "music" ["NSAppleMusicUsageDescription"]
         ["READ_MEDIA_AUDIO" 0 "READ_EXTERNAL_STORAGE" 32] None;
@@ -66,6 +67,9 @@ const KNOWN: &[Known] = known! {
     "biometrics" ["NSFaceIDUsageDescription"] ["USE_BIOMETRIC" 0]
         Some("rust-native-kit/biometrics");
     "notifications" [] ["POST_NOTIFICATIONS" 0] None;
+    "scheduled_notifications" [] ["POST_NOTIFICATIONS" 0 "RECEIVE_BOOT_COMPLETED" 0] None;
+    "connection" [] ["ACCESS_NETWORK_STATE" 0] None;
+    "push" [] ["POST_NOTIFICATIONS" 0 "INTERNET" 0] None;
     "internet" [] ["INTERNET" 0] None;
     "vibration" [] ["VIBRATE" 0] None;
 };

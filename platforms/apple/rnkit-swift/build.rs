@@ -156,7 +156,7 @@ fn main() {
         command.arg("src/Device.swift");
         println!("cargo:rerun-if-changed=src/Screen.swift");
         command.arg("src/Screen.swift");
-        for framework in ["Security", "UserNotifications"] {
+        for framework in ["Network", "Security", "UserNotifications"] {
             println!("cargo:rustc-link-lib=framework={framework}");
         }
         // The App Store looks for a reason in the plist of every app that
@@ -164,6 +164,12 @@ fn main() {
         for (used, define, framework) in [
             (cfg!(feature = "camera"), "RNKIT_CAMERA", "AVFoundation"),
             (cfg!(feature = "location"), "RNKIT_LOCATION", "CoreLocation"),
+            (
+                cfg!(feature = "microphone"),
+                "RNKIT_MICROPHONE",
+                "AVFoundation",
+            ),
+            (cfg!(feature = "photos"), "RNKIT_PHOTOS", "Photos"),
             (
                 cfg!(feature = "biometrics"),
                 "RNKIT_BIOMETRICS",

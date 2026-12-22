@@ -23,6 +23,8 @@ pub struct Build {
     pub windows_msix: bool,
     /// Publish the unpackaged WinUI app and its runtimes as a ZIP.
     pub windows_portable: bool,
+    /// Sign the release for a store or for other computers.
+    pub signed: bool,
     pub features: Vec<String>,
 }
 
@@ -206,6 +208,20 @@ impl Build {
                     && !self.windows_msix
                     && live.is_none()),
             "--windows-portable requires a release build of the windows target without --windows-msix"
+        );
+        ensure!(
+            !self.signed || (self.release && live.is_none()),
+            "--signed requires a release build"
+        );
+        ensure!(
+            !self.signed
+                || match target {
+                    Target::Ios => self.ios_device,
+                    Target::Windows => self.windows_msix,
+                    Target::Android | Target::Macos => true,
+                    Target::Web => false,
+                },
+            "--signed works for iOS devices, Android, macOS and --windows-msix"
         );
         for feature in &self.features {
             ensure!(
@@ -395,7 +411,8 @@ impl HostBuild<'_> {
             .arg(subcommand)
             .arg("--manifest-path")
             .arg(self.host.join("Cargo.toml"))
-            .env("CARGO_TARGET_DIR", self.root.join("target"));
+            .env("CARGO_TARGET_DIR", self.root.join("target"))
+            .env("RNKIT_APP", self.project.facts(self.target));
         if self.options.locked {
             cmd.arg("--locked");
         }
@@ -629,12 +646,27 @@ impl HostBuild<'_> {
             if staged.is_file() {
                 fs::remove_file(&staged)?;
             }
+            if self.options.signed {
+                let file = env::var_os(crate::WINDOWS_CERTIFICATE)
+                    .map(PathBuf::from)
+                    .filter(|file| file.is_file())
+                    .with_context(|| {
+                        format!("set {} to a .pfx file", crate::WINDOWS_CERTIFICATE)
+                    })?;
+                cmd.arg("-p:AppxPackageSigningEnabled=true").arg(format!(
+                    "-p:PackageCertificateKeyFile={}",
+                    msbuild_path(&std::path::absolute(file)?)
+                ));
+                // MSBuild reads a property from the environment as well, which
+                // keeps the password out of the list of processes.
+                if let Some(password) = env::var_os(crate::signing::WINDOWS_PASSWORD) {
+                    cmd.env("PackageCertificatePassword", password);
+                }
+            } else {
+                cmd.arg("-p:AppxPackageSigningEnabled=false");
+            }
             run(cmd
-                .args([
-                    "-p:RnkitMsix=true",
-                    "-p:Platform=x64",
-                    "-p:AppxPackageSigningEnabled=false",
-                ])
+                .args(["-p:RnkitMsix=true", "-p:Platform=x64"])
                 .arg(format!("-p:AppxPackageOutput={}", msbuild_path(&staged))))?;
             ensure!(
                 staged.is_file(),
@@ -642,7 +674,14 @@ impl HostBuild<'_> {
             );
             let package = self.out.join("App.msix");
             fs::rename(staged, &package)?;
-            return Ok((package, "WinUI x64, self-contained MSIX, unsigned"));
+            return Ok((
+                package,
+                if self.options.signed {
+                    "WinUI x64, self-contained MSIX, signed"
+                } else {
+                    "WinUI x64, self-contained MSIX, unsigned"
+                },
+            ));
         }
         run(&mut cmd)?;
         ensure!(
@@ -676,6 +715,7 @@ impl HostBuild<'_> {
         let mut cmd = Command::new("wasm-pack");
         cmd.current_dir(&self.host)
             .env("CARGO_TARGET_DIR", self.root.join("target"))
+            .env("RNKIT_APP", self.project.facts(self.target))
             // Its other messages describe publishing a package to npm.
             .args(["--log-level", "warn"])
             .args(["build", ".", "--target", "web", "--out-dir"])
@@ -721,10 +761,34 @@ impl HostBuild<'_> {
         }
         fs::copy(binary, &exe)?;
         let identity = env::var("RNKIT_MACOS_DEV_IDENTITY").ok();
-        let identity = macos_identity(self.options.release, identity.as_deref());
+        let distributed = if self.options.signed {
+            Some(self.project.macos_identity().context(
+                "--signed needs a certificate. Set identity under [package.metadata.rnkit.macos] to one of security find-identity -v -p codesigning",
+            )?)
+        } else {
+            None
+        };
+        let identity = distributed
+            .as_deref()
+            .unwrap_or_else(|| macos_identity(self.options.release, identity.as_deref()));
         swift_runtime(&exe, &contents, identity)?;
         let plist = contents.join("Info.plist");
         fs::copy(self.host.join("Info.plist"), &plist)?;
+        // Merge keeps what the host already has. Cargo.toml owns these.
+        let mut owned = Vec::new();
+        if self.project.config.id(Target::Macos).is_some() {
+            owned.push("CFBundleIdentifier");
+        }
+        if self.project.config.app.build.is_some() {
+            owned.extend(["CFBundleShortVersionString", "CFBundleVersion"]);
+        }
+        for key in owned {
+            // A host without the entry is fine.
+            let _ = Command::new("/usr/libexec/PlistBuddy")
+                .args(["-c", &format!("Delete :{key}")])
+                .arg(&plist)
+                .output()?;
+        }
         run(Command::new("/usr/libexec/PlistBuddy")
             .current_dir(&self.generated)
             .args(["-c", "Merge Info.plist"])
@@ -739,12 +803,33 @@ impl HostBuild<'_> {
         }
         let mut sign = Command::new("codesign");
         sign.args(["--force", "--sign", identity]);
-        if !self.project.config.macos.entitlements.is_empty() {
-            sign.arg("--entitlements")
-                .arg(self.generated.join("App.entitlements"));
+        if self.options.signed {
+            // Apple only accepts apps with the hardened runtime.
+            sign.args(["--options", "runtime", "--timestamp"]);
+        }
+        let entitlements = self.generated.join("App.entitlements");
+        let granted = if self.options.signed {
+            crate::push::macos_profile(self.project, &contents)?
+        } else {
+            None
+        };
+        if let Some(granted) = &granted {
+            let body = crate::permissions::entries(granted.iter().map(|(k, v)| (k.as_str(), v)));
+            fs::write(&entitlements, crate::permissions::document(&body))?;
+        } else {
+            let old = contents.join("embedded.provisionprofile");
+            if old.is_file() {
+                fs::remove_file(old)?;
+            }
+        }
+        if granted.is_some() || !self.project.config.macos.entitlements.is_empty() {
+            sign.arg("--entitlements").arg(&entitlements);
         }
         run(sign.arg(&bundle))?;
         binaries.push(exe);
+        if self.options.signed {
+            return crate::signing::mac_zip(&bundle, &self.out, run);
+        }
         let description = if identity == "-" {
             "macOS, ad hoc signed"
         } else {
@@ -778,7 +863,7 @@ impl HostBuild<'_> {
             Target::Ios,
             &images.fonts.paths().collect::<Vec<_>>(),
         )?;
-        let (library, _) = self.compile(&graph, None, Some("a"))?;
+        let (library, plan) = self.compile(&graph, None, Some("a"))?;
         let products = self.out.join("products");
         step("Building the iOS app with Xcode");
         let mut cmd = Command::new("xcodebuild");
@@ -809,7 +894,12 @@ impl HostBuild<'_> {
             cmd.arg("CODE_SIGNING_ALLOWED=NO");
         }
         let entitlements = self.generated.join("App.entitlements");
-        if !self.project.config.ios.entitlements.is_empty() {
+        if self.options.signed
+            && self.project.config.ios.distribution != crate::Distribution::Development
+        {
+            crate::push::for_distribution(self.project, &entitlements)?;
+        }
+        if !self.project.capabilities(Target::Ios).is_empty() {
             cmd.arg(format!("CODE_SIGN_ENTITLEMENTS={}", entitlements.display()));
         }
         let mut settings = self.project.config.ios.settings.clone();
@@ -821,6 +911,32 @@ impl HostBuild<'_> {
                 .entry("OTHER_LDFLAGS".into())
                 .or_insert_with(|| "$(inherited)".into());
             flags.insert_str(0, r#"-Xlinker -force_load -Xlinker "$(RNKIT_STATIC_LIB)" "#);
+        }
+        for framework in plan.frameworks() {
+            settings
+                .entry("OTHER_LDFLAGS".into())
+                .or_insert_with(|| "$(inherited)".into())
+                .push_str(&format!(" -framework {framework}"));
+        }
+        if let Some(id) = self.project.config.id(Target::Ios) {
+            // The command line reaches every target of the project.
+            let file = fs::read_to_string(self.host.join("App.xcodeproj/project.pbxproj"))?;
+            ensure!(
+                file.matches("isa = PBXNativeTarget;").count() == 1,
+                "hosts/ios/App.xcodeproj has more than one target. Set the bundle identifiers in the project and leave out app.id and ios.id for iOS"
+            );
+            settings.insert("PRODUCT_BUNDLE_IDENTIFIER".into(), id.into());
+        }
+        if let Some(build) = self.project.config.app.build {
+            settings.insert("MARKETING_VERSION".into(), self.project.plain_version());
+            settings.insert("CURRENT_PROJECT_VERSION".into(), build.to_string());
+        }
+        if self.project.config.splash.is_some() {
+            // Xcode would write an empty screen over the one of the app.
+            settings.insert(
+                "INFOPLIST_KEY_UILaunchScreen_Generation".into(),
+                "NO".into(),
+            );
         }
         for (key, value) in settings {
             cmd.arg(format!("{key}={value}"));
@@ -855,8 +971,20 @@ impl HostBuild<'_> {
             binaries.push(app.join(std::str::from_utf8(&info.stdout)?.trim()));
         }
         images.stage(&app)?;
+        // A host can bring a privacy manifest of its own.
+        let privacy = app.join("PrivacyInfo.xcprivacy");
+        if !fs::read_to_string(self.host.join("App.xcodeproj/project.pbxproj"))?
+            .contains("PrivacyInfo.xcprivacy")
+        {
+            fs::copy(self.generated.join("PrivacyInfo.xcprivacy"), privacy)?;
+        }
         // Whoever signs the app next finds its capabilities beside it.
         fs::copy(&entitlements, app.with_extension("entitlements"))?;
+        if self.options.signed {
+            step("Signing the app with Xcode");
+            let ipa = crate::signing::ipa(self.project, &app, &entitlements, &self.out, run)?;
+            return Ok((ipa, "iOS app, signed"));
+        }
         Ok((app, description))
     }
 
@@ -921,7 +1049,13 @@ impl HostBuild<'_> {
         let mut command = Command::new(gradle);
         crate::android_environment(&mut command);
         let script = self.generated.join("extensions/extensions.gradle");
-        if !plan.installed.is_empty() || android.configure_gradle() || images.any() {
+        if !gradle_memory_is_set(&self.host) {
+            // The 512 MB that Gradle takes by itself run out while R8 and
+            // lint look at a release with a few libraries.
+            command
+                .arg("-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8");
+        }
+        if !plan.installed.is_empty() || self.project.configure_gradle() || images.any() {
             command.arg("--init-script").arg(script);
         }
         if android.abis.is_some() {
@@ -932,11 +1066,39 @@ impl HostBuild<'_> {
                 .join(",");
             command.arg(format!("-PrnkitAbis={filters}"));
         }
+        if let Some(id) = self.project.config.id(Target::Android) {
+            command.arg(format!("-PrnkitId={id}"));
+        }
+        if let Some(build) = self.project.config.app.build {
+            command
+                .arg(format!("-PrnkitBuild={build}"))
+                .arg(format!("-PrnkitVersion={}", self.project.version()));
+        }
         if let Some(min) = self.project.config.android.min_sdk {
             command.arg(format!("-PrnkitMinSdk={min}"));
         }
         if let Some(shrink) = self.project.config.android.shrink {
             command.arg(format!("-PrnkitShrink={shrink}"));
+        }
+        if self.options.signed
+            && let Some(signing) = &android.signing
+        {
+            let store = self.project.keystore().context("keystore path")?;
+            ensure!(
+                store.is_file(),
+                "missing keystore {}. Create one with keytool -genkeypair -keystore {} -alias {} -keyalg RSA -keysize 4096 -validity 10000",
+                store.display(),
+                store.display(),
+                signing.alias
+            );
+            ensure!(
+                env::var_os(crate::STORE_PASSWORD).is_some_and(|text| !text.is_empty()),
+                "set {} to the password of the keystore",
+                crate::STORE_PASSWORD
+            );
+            command
+                .arg(format!("-PrnkitKeystore={}", store.display()))
+                .arg(format!("-PrnkitKeyAlias={}", signing.alias));
         }
         let task = if self.options.android_bundle {
             let init = self.generated.join("bundle.gradle");
@@ -962,6 +1124,10 @@ impl HostBuild<'_> {
             *android_id = Some(id.trim().to_owned());
             let output = self.out.join("App.aab");
             stage_android(&dir.join("App.aab"), &output)?;
+            if self.options.signed {
+                crate::signing::check_android(&output, true)?;
+                return Ok((output, "Android app bundle, signed"));
+            }
             return Ok((output, "Android app bundle, release"));
         }
         let dir = self
@@ -975,6 +1141,10 @@ impl HostBuild<'_> {
             .context("missing Android APK")?;
         let apk = self.out.join("App.apk");
         stage_android(&dir.join(file), &apk)?;
+        if self.options.signed {
+            crate::signing::check_android(&apk, false)?;
+            return Ok((apk, "Android APK, signed"));
+        }
         Ok((
             apk,
             if self.options.release {
@@ -1060,6 +1230,21 @@ fn merge_plan(common: &mut Option<Plan>, next: Plan) -> Result<()> {
 }
 
 /// Keep the previous artifact usable until the replacement is complete.
+/// The app and the person can choose the memory of Gradle themselves.
+fn gradle_memory_is_set(host: &Path) -> bool {
+    let home = env::var_os("GRADLE_USER_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::home_dir().map(|home| home.join(".gradle")));
+    [Some(host.to_owned()), home]
+        .into_iter()
+        .flatten()
+        .filter_map(|dir| fs::read_to_string(dir.join("gradle.properties")).ok())
+        .any(|text| {
+            text.lines()
+                .any(|line| line.trim_start().starts_with("org.gradle.jvmargs"))
+        })
+}
+
 fn android_ndk() -> Result<PathBuf> {
     env::var_os("ANDROID_NDK_HOME")
         .map(PathBuf::from)

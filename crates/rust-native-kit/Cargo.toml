@@ -22,11 +22,13 @@ name = "rust_native"
 workspace = true
 
 [dependencies]
+intl_pluralrules = { version = "7", optional = true }
 rnkit-network = { workspace = true, optional = true }
 rnkit-query = { workspace = true, optional = true }
 rnkit-http = { workspace = true, optional = true }
 rnkit-websocket = { workspace = true, optional = true }
 rnkit-grpc = { workspace = true, optional = true }
+rnkit-crash = { workspace = true, optional = true }
 rnkit-platform.workspace = true
 rnkit-vm-embedded = { workspace=true, optional=true }
 rnkit-image.workspace = true
@@ -134,6 +136,10 @@ canvas = ["dep:rnkit-canvas","rnkit-ios/canvas","rnkit-macos/canvas","rnkit-andr
 camera = ["rnkit-ios/camera", "rnkit-macos/camera"]
 location = ["rnkit-ios/location", "rnkit-macos/location"]
 biometrics = ["rnkit-ios/biometrics", "rnkit-macos/biometrics"]
+microphone = ["rnkit-ios/microphone", "rnkit-macos/microphone"]
+crash = ["dep:rnkit-crash", "rnkit-android/crash"]
+translations = ["rnkit-macros/translations", "dep:intl_pluralrules"]
+photos = ["rnkit-ios/photos", "rnkit-macos/photos"]
 android-folds = ["rnkit-android/folds"]
 android-material = ["rnkit-android/material"]
 windows-controls = ["rnkit-windows/windows-controls"]

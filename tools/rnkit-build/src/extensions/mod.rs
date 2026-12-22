@@ -46,9 +46,23 @@ struct Inputs {
     artifacts: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     keep_classes: Vec<String>,
+    /// Services for the Android manifest, which only the app itself can start.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    services: Vec<Service>,
+    /// Plain values for the application in the Android manifest.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    meta_data: BTreeMap<String, String>,
     frameworks: Vec<String>,
     permissions: Vec<String>,
     minimum: Option<String>,
+}
+
+/// An Android service of the package and the message that it takes.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Service {
+    name: String,
+    action: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -365,6 +379,21 @@ impl Extension {
                     && path.contains('.')
                     && path.split('.').all(|part| part.split('$').all(identifier)),
                 "invalid Android keep_classes entry {class:?}"
+            );
+        }
+        ensure!(
+            target == Target::Android || (input.services.is_empty() && input.meta_data.is_empty()),
+            "services and meta_data are only supported on Android"
+        );
+        let names = input
+            .services
+            .iter()
+            .flat_map(|service| std::iter::once(&service.name).chain(&service.action))
+            .chain(input.meta_data.keys());
+        for name in names {
+            ensure!(
+                name.split('.').all(identifier),
+                "invalid name {name:?} for the Android manifest"
             );
         }
         for name in &input.frameworks {

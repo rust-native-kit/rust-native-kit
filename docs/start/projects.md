@@ -14,7 +14,7 @@ rnkit doctor --target web --tools
 rnkit build web --locked
 ```
 
-Run `rnkit init my-app` in an interactive terminal to choose platforms with the arrow keys, Space and Enter. Passing `--targets` skips the picker. The default app has Home and Docs tabs. For the current directory use `rnkit init . --name reader --targets web`. Every app gets an [AGENTS.md and a connection for AI assistants](ai.md). Pass `--no-ai` to leave them out. Init checks for conflicts before writing. Use `--kit-path <checkout>` when the CLI was built elsewhere. Keep the SDK and app in the same relative locations or update the local workspace dependency paths in Cargo.toml.
+Run `rnkit init my-app` in an interactive terminal to choose platforms with the arrow keys, Space and Enter. Passing `--targets` skips the picker, and `--id com.example.reader` sets the [identifier for the stores](settings.md#identifier-and-version). The default app has Home and Docs tabs. For the current directory use `rnkit init . --name reader --targets web`. Every app gets an [AGENTS.md and a connection for AI assistants](ai.md). Pass `--no-ai` to leave them out. Init checks for conflicts before writing. Use `--kit-path <checkout>` when the CLI was built elsewhere. Keep the SDK and app in the same relative locations or update the local workspace dependency paths in Cargo.toml.
 
 The CLI, generated README and assistant guide suggest the first selected target if its host OS matches. Otherwise it looks for the local desktop and then another selected target supported on this OS. `rnkit doctor <platform>` checks the tools.
 

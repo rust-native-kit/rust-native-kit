@@ -32,6 +32,12 @@ fn note() -> impl View {
 | `pick_file` | yes | yes | yes | no | yes |
 | `take_photo` | yes | yes | no | no | if the browser has it |
 | `notify` | yes | yes | yes | no | if the browser has it |
+| `Notice` now | yes | yes | yes | no | if the browser has it |
+| `Notice` later | yes | yes | yes | no | no |
+| `permission` | yes | yes | yes | no | if the browser has it |
+| `open_settings` | yes | yes | yes | yes | no |
+| `connection` | yes | yes | yes | yes | online or not |
+| `keep_awake` | yes | yes | yes | yes | if the browser has it |
 | `locate` | yes | yes | yes | yes | yes |
 | `authenticate` | yes | yes | yes | yes | no |
 | `Haptic` | yes | yes | no | no | no |
@@ -89,6 +95,41 @@ on Windows. Browser apps supply a browser storage strategy.
 The simulator needs Xcode signing for Keychain. On macOS, a development
 identity can avoid repeat access prompts after native rebuilds.
 See [development signing](../native/apple.md#development-signing).
+
+## Notifications of the device
+
+```rust
+use rust_native::prelude::*;
+use std::time::Duration;
+
+device::Notice::new("water", "Water the plants")
+    .body("The basil looks thirsty.")
+    .link("notes://plants/basil")
+    .after(Duration::from_secs(3600))
+    .send(|answer| {
+        // Answer::Denied after a refusal
+    });
+device::cancel_notice("water");
+```
+
+A second notice with the same name replaces the first. A tap opens the app, and the link reaches [`on_open_url`](navigation.md#opening-a-linked-screen). For a tap that starts the app, an iOS host made before this release needs the call of `rnkit_device_ready` from the [current App.swift](../../tools/rnkit-build/templates/hosts/ios/App.swift) and its line in `App.h`. Name `notifications` under [permissions](permissions.md), or `scheduled_notifications` when you use `after`. Android delivers a later notice within some minutes of its time to save the battery, and keeps it over a restart of the phone.
+
+## Ask before asking
+
+```rust
+device::permission(device::Permission::Microphone, move |status| match status {
+    device::PermissionStatus::Denied => device::open_settings(),
+    _ => {}
+});
+```
+
+A system shows its question only once. After a refusal only the settings of the system can change the answer.
+
+## Network and screen
+
+`device::connection()` returns a state that follows how the device reaches the network: `Offline`, `Wifi`, `Cellular`, `Wired` or `Other`. It is `None` until the system has answered. Android needs `connection = true` under permissions. A connection does not promise that your server answers.
+
+`device::keep_awake(true)` keeps the screen on, as for a recipe. Call it with `false` in `on_dispose`.
 
 ## Touch feedback
 

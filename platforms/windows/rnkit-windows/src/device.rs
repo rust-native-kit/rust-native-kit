@@ -3,7 +3,7 @@
 //! Sharing, notifications, files and the camera need more than this adapter
 //! has, so they answer `Unsupported`.
 use crate::Local;
-use rnkit_platform::device::{Date, Permission, Reply, Request, Response};
+use rnkit_platform::device::{Connection, Date, Permission, Reply, Request, Response};
 use rnkit_windows_sdk::{
     Microsoft::UI::Xaml::{
         Controls::{
@@ -29,11 +29,14 @@ use windows::{
     ApplicationModel::DataTransfer::{Clipboard, DataPackage, StandardDataFormats},
     Devices::Geolocation::{GeolocationAccessStatus, Geolocator},
     Foundation::Uri,
+    Networking::Connectivity::{
+        NetworkConnectivityLevel, NetworkInformation, NetworkStatusChangedEventHandler,
+    },
     Security::Credentials::{
         PasswordCredential, PasswordVault,
         UI::{UserConsentVerificationResult, UserConsentVerifier},
     },
-    System::Launcher,
+    System::{Display::DisplayRequest, Launcher},
 };
 use windows_core::{HSTRING, Interface, Result};
 
@@ -351,7 +354,41 @@ fn run(request: Request, reply: &Once) -> Result<()> {
             }
             answer(reply, Response::Done);
         }
+        Request::Settings => {
+            Launcher::LaunchUriAsync(&Uri::CreateUri(&HSTRING::from("ms-settings:privacy"))?)?;
+            answer(reply, Response::Done);
+        }
+        Request::Awake(on) => {
+            // The request counts how often it was made, so hold one at most.
+            let held = AWAKE.take();
+            if on {
+                let request = match held {
+                    Some(request) => request,
+                    None => {
+                        let request = DisplayRequest::new()?;
+                        request.RequestActive()?;
+                        request
+                    }
+                };
+                AWAKE.set(Some(request));
+            } else if let Some(request) = held {
+                request.RequestRelease()?;
+            }
+            answer(reply, Response::Done);
+        }
+        Request::Connection(known) => {
+            watch_network()?;
+            let reply = reply.clone();
+            rnkit_platform::device::network::wait(
+                known,
+                Box::new(move |response| answer(&reply, response)),
+            );
+        }
         Request::Share(_)
+        | Request::Splash { .. }
+        | Request::Allowed(_)
+        | Request::Notice { .. }
+        | Request::CancelNotice(_)
         | Request::Notify { .. }
         | Request::PickFile
         | Request::Haptic { .. }
@@ -361,6 +398,52 @@ fn run(request: Request, reply: &Once) -> Result<()> {
         | Request::TakePhoto
         | Request::Allow(_) => answer(reply, Response::Unsupported),
     }
+    Ok(())
+}
+
+thread_local! {
+    static AWAKE: RefCell<Option<DisplayRequest>> = const { RefCell::new(None) };
+    static NETWORK: RefCell<Option<rnkit_runtime::dispatch::Subscription>> = const { RefCell::new(None) };
+}
+
+fn connection() -> Result<Connection> {
+    // No profile means no network at all.
+    let Ok(profile) = NetworkInformation::GetInternetConnectionProfile() else {
+        return Ok(Connection::Offline);
+    };
+    if profile.GetNetworkConnectivityLevel()? != NetworkConnectivityLevel::InternetAccess {
+        return Ok(Connection::Offline);
+    }
+    if profile.IsWlanConnectionProfile()? {
+        return Ok(Connection::Wifi);
+    }
+    if profile.IsWwanConnectionProfile()? {
+        return Ok(Connection::Cellular);
+    }
+    // The number that IANA gives to Ethernet.
+    let wired = profile.NetworkAdapter()?.IanaInterfaceType()? == 6;
+    Ok(if wired {
+        Connection::Wired
+    } else {
+        Connection::Other
+    })
+}
+fn watch_network() -> Result<()> {
+    if NETWORK.with_borrow(Option::is_some) {
+        return Ok(());
+    }
+    let tell = || {
+        rnkit_platform::device::network::changed(connection().unwrap_or(Connection::Other));
+    };
+    // Windows reports a change on a worker thread.
+    let subscription = rnkit_runtime::dispatch::Subscription::new(tell);
+    let waker = subscription.waker();
+    NetworkInformation::NetworkStatusChanged(&NetworkStatusChangedEventHandler::new(move |_| {
+        waker.wake_by_ref();
+        Ok(())
+    }))?;
+    NETWORK.set(Some(subscription));
+    tell();
     Ok(())
 }
 

@@ -208,6 +208,7 @@ impl Launch {
                         }
                     });
                     let build = Build {
+                        signed: false,
                         release: self.release,
                         locked: self.locked,
                         ios_device: host.physical_ios(),

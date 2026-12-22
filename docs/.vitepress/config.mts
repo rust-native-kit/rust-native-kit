@@ -131,7 +131,8 @@ export default defineConfig({
           { text: 'Upgrade to 0.3', link: '/start/upgrade' },
           { text: 'Run and edit an app', link: '/start/run' },
           { text: 'Work with an AI assistant', link: '/start/ai' },
-          { text: 'App settings', link: '/start/settings' }
+          { text: 'App settings', link: '/start/settings' },
+          { text: 'Release an app', link: '/start/release-app' }
         ]
       },
       {
@@ -142,6 +143,8 @@ export default defineConfig({
           { text: 'Controls', link: '/guide/controls' },
           { text: 'Device features', link: '/guide/device' },
           { text: 'Permissions and app settings', link: '/guide/permissions' },
+          { text: 'Translations', link: '/guide/translations' },
+          { text: 'Crash reports', link: '/guide/crashes' },
           { text: 'Text input', link: '/guide/text-input' },
           { text: 'Lists', link: '/guide/lists' },
           { text: 'Images', link: '/guide/images' },
@@ -162,6 +165,10 @@ export default defineConfig({
           { text: 'Background work', link: '/guide/background' },
           { text: 'API functions and files', link: '/guide/api-functions' },
           { text: 'Networking', link: '/guide/networking' },
+          { text: 'Web pages', link: '/guide/webview' },
+          { text: 'Video, sound and recording', link: '/guide/media' },
+          { text: 'Push notifications', link: '/guide/push' },
+          { text: 'In-app purchases', link: '/guide/store' },
           { text: 'Accessibility', link: '/guide/accessibility' }
         ]
       },

@@ -9,6 +9,40 @@ pub enum Permission {
     Notifications,
     Location,
     Camera,
+    Microphone,
+    Photos,
+}
+
+/// How the device reaches the network. A connection can still be too weak to
+/// use, so treat it as a hint and let the request decide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+pub enum Connection {
+    Offline,
+    Wifi,
+    Cellular,
+    Wired,
+    /// Online in a way that the platform does not name.
+    Other,
+}
+impl Connection {
+    pub const fn online(self) -> bool {
+        !matches!(self, Self::Offline)
+    }
+    #[doc(hidden)]
+    pub const fn code(self) -> u16 {
+        self as u16
+    }
+    #[doc(hidden)]
+    pub const fn from_code(code: u16) -> Self {
+        match code {
+            0 => Self::Offline,
+            1 => Self::Wifi,
+            2 => Self::Cellular,
+            3 => Self::Wired,
+            _ => Self::Other,
+        }
+    }
 }
 
 /// A day of the Gregorian calendar, without a time zone.
@@ -117,6 +151,30 @@ pub enum Request {
     /// Nobody in the guest listens to this number any more. An `#[api]`
     /// function that still sends to it hears that the listener is gone.
     Hush(u64),
+    /// Leave the launch screen on top of the app, or take it away.
+    Splash {
+        keep: bool,
+    },
+    /// Whether the person has allowed something, without asking. `Nothing`
+    /// means that nobody has asked yet.
+    Allowed(Permission),
+    /// The page of this app in the settings of the system.
+    Settings,
+    /// Keep the screen from going dark.
+    Awake(bool),
+    /// A notification with an identifier, now or after some time.
+    Notice {
+        id: String,
+        title: String,
+        body: String,
+        link: Option<String>,
+        after_ms: u64,
+    },
+    /// Take back a notification, shown or not.
+    CancelNotice(String),
+    /// Answers with the index of a [`Connection`] as soon as it is another
+    /// one than this.
+    Connection(Option<Connection>),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -174,6 +232,37 @@ pub fn request(request: Request, reply: impl FnOnce(Response) + 'static) {
             Some(perform) => perform(request, Box::new(reply)),
             None => reply(Response::Unsupported),
         },
+    }
+}
+
+/// Adapters say here how the device is connected, and requests wait here for
+/// the next change.
+#[doc(hidden)]
+pub mod network {
+    use super::{Connection, Reply, Response};
+    use std::cell::{Cell, RefCell};
+    type Waiting = Vec<(Option<Connection>, Reply)>;
+    thread_local! {
+        static NOW: Cell<Option<Connection>> = const { Cell::new(None) };
+        static WAITING: RefCell<Waiting> = const { RefCell::new(Vec::new()) };
+    }
+    pub fn wait(known: Option<Connection>, reply: Reply) {
+        match NOW.get() {
+            Some(now) if Some(now) != known => reply(Response::Index(now.code())),
+            _ => WAITING.with_borrow_mut(|all| all.push((known, reply))),
+        }
+    }
+    pub fn changed(now: Connection) {
+        NOW.set(Some(now));
+        let (ready, rest) = WAITING
+            .take()
+            .into_iter()
+            .partition::<Waiting, _>(|(known, _)| *known != Some(now));
+        WAITING.set(rest);
+        // An answer can ask again at once.
+        for (_, reply) in ready {
+            reply(Response::Index(now.code()));
+        }
     }
 }
 

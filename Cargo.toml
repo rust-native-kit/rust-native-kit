@@ -27,7 +27,7 @@ members = [
 # `rust-native-kit`, `rnkit` and what an app names next to them are published
 # in every release.
 [workspace.package]
-version = "0.3.0"
+version = "0.3.1"
 edition = "2024"
 homepage = "https://rnkit.dev/"
 repository = "https://github.com/rust-native-kit/rust-native-kit"
@@ -44,8 +44,13 @@ rnkit-network = { version = "0.3.0", path = "crates/rnkit-network" }
 rnkit-query = { version = "0.3.0", path = "crates/rnkit-query" }
 rnkit-http = { version = "0.3.0", path = "crates/rnkit-http" }
 rnkit-websocket = { version = "0.3.0", path = "crates/rnkit-websocket" }
+rnkit-push = { version = "0.3.1", path = "crates/rnkit-push" }
+rnkit-store = { version = "0.3.1", path = "crates/rnkit-store" }
 rnkit-grpc = { version = "0.3.0", path = "crates/rnkit-grpc" }
+rnkit-crash = { version = "0.3.1", path = "crates/rnkit-crash" }
 rnkit-ota = { version = "0.3.0", path = "crates/rnkit-ota" }
+rnkit-webview = { version = "0.3.1", path = "crates/rnkit-webview" }
+rnkit-media = { version = "0.3.1", path = "crates/rnkit-media" }
 rnkit-vm-engine = { version = "0.3.0", path = "vm/engine", default-features=false }
 rnkit-vm-bridge = { version = "0.3.0", path = "vm/bridge" }
 rnkit-vm-embedded = { version = "0.3.0", path = "vm/embedded" }
@@ -53,9 +58,9 @@ rnkit-vm-embedded = { version = "0.3.0", path = "vm/embedded" }
 # lowest one that fits. Any later one with the same first numbers fits too, so
 # a fix in one package is released without the others. `scripts/kit.py` finds
 # the packages that changed and keeps these numbers.
-rnkit-api = { version = "0.3.0", path = "tools/rnkit-api" }
-rnkit-build = { version = "0.3.0", path = "tools/rnkit-build" }
-rnkit-dev = { version = "0.3.0", path = "tools/rnkit-dev" }
+rnkit-api = { version = "0.3.1", path = "tools/rnkit-api" }
+rnkit-build = { version = "0.3.1", path = "tools/rnkit-build" }
+rnkit-dev = { version = "0.3.1", path = "tools/rnkit-dev" }
 rnkit-inspect = { version = "0.3.0", path = "crates/rnkit-inspect" }
 rnkit-inspect-protocol = { version = "0.3.0", path = "crates/rnkit-inspect-protocol" }
 rnkit-task = { version = "0.3.0", path = "crates/rnkit-task" }
@@ -72,25 +77,25 @@ rnkit-android-image = { version = "0.3.0", path = "platforms/android/rnkit-andro
 rnkit-list-bridge = { version = "0.3.0", path = "crates/rnkit-list-bridge" }
 rnkit-list = { version = "0.3.0", path = "crates/rnkit-list" }
 rnkit-thread-bound = { version = "0.3.0", path = "crates/rnkit-thread-bound" }
-rust-native-kit = { version = "0.3.0", path = "crates/rust-native-kit" }
+rust-native-kit = { version = "0.3.1", path = "crates/rust-native-kit" }
 jni = { version = "0.21.1", default-features = false }
 jni-sys = "0.3.1"
 rnkit-jni = { version = "0.3.0", path = "platforms/android/rnkit-jni" }
 rnkit-android-libraries = { version = "0.3.0", path = "platforms/android/rnkit-android-libraries" }
 rnkit-android-sdk = { version = "0.3.0", path = "platforms/android/rnkit-android-sdk" }
-rnkit-android = { version = "0.3.0", path = "platforms/android/rnkit-android" }
+rnkit-android = { version = "0.3.1", path = "platforms/android/rnkit-android" }
 rnkit-windows-sdk = { version = "0.3.0", path = "platforms/windows/rnkit-windows-sdk" }
-rnkit-windows = { version = "0.3.0", path = "platforms/windows/rnkit-windows" }
+rnkit-windows = { version = "0.3.1", path = "platforms/windows/rnkit-windows" }
 rnkit-swift-bindgen = { version = "0.3.0", path = "tools/rnkit-swift-bindgen" }
 rnkit-swift-sdk = { version = "0.3.0", path = "platforms/apple/rnkit-swift-sdk" }
-rnkit-swift = { version = "0.3.0", path = "platforms/apple/rnkit-swift" }
+rnkit-swift = { version = "0.3.1", path = "platforms/apple/rnkit-swift" }
 rnkit-apple = { version = "0.3.0", path = "platforms/apple/rnkit-apple" }
 rnkit-apple-sdk = { version = "0.3.0", path = "platforms/apple/rnkit-apple-sdk" }
-rnkit-ios = { version = "0.3.0", path = "platforms/apple/rnkit-ios" }
-rnkit-macos = { version = "0.3.0", path = "platforms/apple/rnkit-macos" }
-rnkit-web = { version = "0.3.0", path = "platforms/web/rnkit-web" }
+rnkit-ios = { version = "0.3.1", path = "platforms/apple/rnkit-ios" }
+rnkit-macos = { version = "0.3.1", path = "platforms/apple/rnkit-macos" }
+rnkit-web = { version = "0.3.1", path = "platforms/web/rnkit-web" }
 rnkit-web-sdk = { version = "0.3.0", path = "platforms/web/rnkit-web-sdk" }
-rnkit-platform = { version = "0.3.0", path = "crates/rnkit-platform" }
+rnkit-platform = { version = "0.3.1", path = "crates/rnkit-platform" }
 rnkit-core = { version = "0.3.0", path = "crates/rnkit-core" }
 rnkit-lifecycle = { version = "0.3.0", path = "crates/rnkit-lifecycle" }
 rnkit-reactive = { version = "0.3.0", path = "crates/rnkit-reactive" }
@@ -101,10 +106,10 @@ rnkit-renderer = { version = "0.3.0", path = "crates/rnkit-renderer" }
 rnkit-view = { version = "0.3.0", path = "crates/rnkit-view" }
 rnkit-input = { version = "0.3.0", path = "crates/rnkit-input" }
 rnkit-components = { version = "0.3.0", path = "crates/rnkit-components" }
-rnkit-navigation = { version = "0.3.0", path = "crates/rnkit-navigation" }
-rnkit-macros = { version = "0.3.0", path = "crates/rnkit-macros" }
+rnkit-navigation = { version = "0.3.1", path = "crates/rnkit-navigation" }
+rnkit-macros = { version = "0.3.1", path = "crates/rnkit-macros" }
 rnkit-runtime = { version = "0.3.0", path = "crates/rnkit-runtime", default-features = false }
-rnkit-test = { version = "0.3.0", path = "crates/rnkit-test" }
+rnkit-test = { version = "0.3.1", path = "crates/rnkit-test" }
 rnkit-ui-test = { version = "0.3.0", path = "tools/rnkit-ui-test" }
 proc-macro2 = "1"
 quote = "1"

@@ -2,7 +2,7 @@
 //! another event. An answer for a screen that has closed is dropped.
 #[cfg(not(target_family = "wasm"))]
 pub use crate::storage::{AndroidWrappedKey, SecretStore, StorageError, data_dir};
-pub use rnkit_platform::device::{Date, Permission};
+pub use rnkit_platform::device::{Connection, Date, Permission};
 use rnkit_platform::device::{Request, Response, request};
 
 /// The system that owns the window, including when a screen runs in the VM.
@@ -252,6 +252,118 @@ pub fn notify(
 pub fn allow(permission: Permission, read: impl FnOnce(Answer<()>) + 'static) {
     ask(Request::Allow(permission), move |r| read(done(r)));
 }
+/// What the person has said about a permission so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PermissionStatus {
+    Allowed,
+    /// The next `allow` shows the question of the system.
+    NotAsked,
+    /// The system no longer asks. Only its settings can change the answer.
+    Denied,
+    /// This platform has no such permission, or the app does not name it.
+    Unsupported,
+}
+/// Read a permission without asking the person.
+pub fn permission(permission: Permission, read: impl FnOnce(PermissionStatus) + 'static) {
+    ask(Request::Allowed(permission), move |r| {
+        read(match r {
+            Response::Done => PermissionStatus::Allowed,
+            Response::Nothing => PermissionStatus::NotAsked,
+            Response::Denied => PermissionStatus::Denied,
+            _ => PermissionStatus::Unsupported,
+        })
+    });
+}
+/// Open the page of this app in the settings of the system.
+pub fn open_settings() {
+    tell(Request::Settings);
+}
+
+/// Keep the screen on, as during a video or a recipe. Let it go again when
+/// the screen that needs it closes.
+pub fn keep_awake(on: bool) {
+    tell(Request::Awake(on));
+}
+
+/// Follow how the device reaches the network. The value is `None` until the
+/// platform has answered, and where it cannot tell.
+pub fn connection() -> crate::State<Option<Connection>> {
+    let now = crate::transient_state(|| None);
+    follow(now, None);
+    now
+}
+fn follow(now: crate::State<Option<Connection>>, known: Option<Connection>) {
+    ask(Request::Connection(known), move |r| {
+        if let Response::Index(code) = r {
+            let next = Connection::from_code(code);
+            now.set(Some(next));
+            // The platform holds the next answer until something changes.
+            follow(now, Some(next));
+        }
+    });
+}
+
+/// A notification of this device, now or later. A tap opens the app, and a
+/// link reaches `on_open_url` like one from another app.
+#[must_use]
+#[derive(Clone, Debug)]
+pub struct Notice {
+    id: String,
+    title: String,
+    body: String,
+    link: Option<String>,
+    after: std::time::Duration,
+}
+impl Notice {
+    /// A second notification with the same identifier replaces the first.
+    pub fn new(id: impl Into<String>, title: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            body: String::new(),
+            link: None,
+            after: std::time::Duration::ZERO,
+        }
+    }
+    pub fn body(mut self, body: impl Into<String>) -> Self {
+        self.body = body.into();
+        self
+    }
+    pub fn link(mut self, url: impl Into<String>) -> Self {
+        self.link = Some(url.into());
+        self
+    }
+    /// Show it after this time, also when the app is closed. The system may
+    /// wait a few minutes longer to save power.
+    pub fn after(mut self, time: std::time::Duration) -> Self {
+        self.after = time;
+        self
+    }
+    /// Asks for the permission the first time.
+    pub fn send(self, sent: impl FnOnce(Answer<()>) + 'static) {
+        let Self {
+            id,
+            title,
+            body,
+            link,
+            after,
+        } = self;
+        let after_ms = after.as_millis().try_into().unwrap_or(u64::MAX);
+        let request = Request::Notice {
+            id,
+            title,
+            body,
+            link,
+            after_ms,
+        };
+        ask(request, move |r| sent(done(r)));
+    }
+}
+/// Take back a notification that waits or is still shown.
+pub fn cancel_notice(id: impl Into<String>) {
+    tell(Request::CancelNotice(id.into()));
+}
+
 /// Latitude and longitude in degrees.
 pub fn locate(read: impl FnOnce(Answer<(f64, f64)>) + 'static) {
     ask(Request::Locate, move |r| {

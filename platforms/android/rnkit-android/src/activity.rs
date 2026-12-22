@@ -7,7 +7,7 @@ use rnkit_android_sdk::{
     Env, Reference, Subclass,
     android::{
         app::Activity,
-        content::Intent,
+        content::{Intent, pm::PackageManager},
         os::Build_VERSION,
         view::{
             View_OnApplyWindowInsetsListener as ApplyInsets, Window as AndroidWindow,
@@ -73,6 +73,25 @@ pub(super) fn fit_content(root: &FrameLayout, window: &AndroidWindow, overlay: b
     root.request_apply_insets();
 }
 
+/// The manifest starts the activity in the theme of the launch screen and
+/// names the one of the app beside it.
+fn leave_splash(activity: &Activity) {
+    let theme = || -> Option<i32> {
+        let info = activity
+            .get_package_manager()?
+            .get_activity_info(
+                activity.get_component_name()?,
+                PackageManager::GET_META_DATA,
+            )
+            .ok()?;
+        let theme = info.meta_data()?.get_int_string("dev.rnkit.theme");
+        (theme != 0).then_some(theme)
+    };
+    if let Some(theme) = theme() {
+        activity.set_theme(theme);
+    }
+}
+
 fn forward_link(key: u64, intent: &Intent) {
     if intent
         .get_action()
@@ -88,6 +107,7 @@ fn forward_link(key: u64, intent: &Intent) {
 fn class(env: Env<'_>) -> Subclass<Activity, Window> {
     extend_local::<Activity, Window>(env, |class| {
         class.on_create_bundle(|window, this, saved| {
+            leave_splash(this.object());
             this.above().on_create_bundle(saved);
             let root = crate::outside::root(this.env(), this.object());
             if let Some(native_window) = this.get_window() {

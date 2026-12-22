@@ -1,0 +1,84 @@
+[package]
+name = "rnkit-push"
+description = "Push notifications for Rust Native Kit applications"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/push"
+homepage.workspace = true
+keywords = ["rnkit", "push", "notifications"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android", "x86_64-pc-windows-msvc"]
+
+# Apple and Windows need no source of their own.
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.push"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+frameworks = ["UserNotifications"]
+
+[package.metadata.rnkit.extension.macos]
+frameworks = ["UserNotifications"]
+
+[package.metadata.rnkit.extension.android]
+sources = ["android/RnkitPush.kt"]
+entry = "dev.rnkit.push.RnkitPush"
+artifacts = ["com.google.firebase:firebase-messaging:26.0.3"]
+keep_classes = ["dev.rnkit.push.RnkitPush"]
+permissions = ["android.permission.POST_NOTIFICATIONS"]
+services = [{ name = "dev.rnkit.push.RnkitMessages", action = "com.google.firebase.MESSAGING_EVENT" }]
+
+# Nothing is sent to Google before the app asks for a token.
+[package.metadata.rnkit.extension.android.meta_data]
+firebase_messaging_installation_id_enabled = "true"
+firebase_messaging_auto_init_enabled = "false"
+"com.google.firebase.messaging.default_notification_channel_id" = "rnkit"
+
+[package.metadata.rnkit.extension.web]
+sources = ["web/push.js", "web/worker.js"]
+entry = "web/push.js"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[dependencies]
+rust-native-kit.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(not(rnkit_vm_guest))'.dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["sync"] }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+objc2 = "0.6.5"
+block2 = "0.6.2"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSBundle", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSObject", "NSString", "NSValue"] }
+objc2-user-notifications = "0.3.2"
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = ["std", "UIApplication", "UIResponder"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-jni.workspace = true
+rnkit-android-sdk = { workspace = true, features = ["java-util-function"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { workspace = true, features = ["Data_Xml_Dom", "Foundation", "Networking_PushNotifications", "UI_Notifications"] }
+windows-core.workspace = true
+
+[target.'cfg(all(target_arch = "wasm32", not(rnkit_vm_guest)))'.dependencies]
+wasm-bindgen.workspace = true
+js-sys = "0.3"

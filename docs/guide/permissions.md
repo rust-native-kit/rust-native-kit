@@ -33,10 +33,13 @@ notifications = true
 | `tracking` | tracking | `AD_ID` |
 | `biometrics` | Face ID | `USE_BIOMETRIC` |
 | `notifications` | asked at run time | `POST_NOTIFICATIONS` |
+| `scheduled_notifications` | asked at run time | `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` |
+| `push` | asked at run time, adds the capability | `POST_NOTIFICATIONS` |
+| `connection` | | `ACCESS_NETWORK_STATE` |
 | `internet` | | `INTERNET` |
 | `vibration` | | `VIBRATE` |
 
-The code behind `device::take_photo`, `device::locate` and `device::authenticate` is in an Apple app only when `camera`, `location` or `biometrics` is named.
+The code behind `device::take_photo`, `device::locate` and `device::authenticate` is in an Apple app only when `camera`, `location` or `biometrics` is named. The same holds for asking about `microphone` and `photos`.
 
 Android refuses the network to an app without `internet`. `rnkit init` and `rnkit target add android` write `internet = true` for that reason. Take the line out of an app that never goes online.
 
@@ -50,7 +53,7 @@ UIBackgroundModes = ["audio", "voip"]
 
 [package.metadata.rnkit.ios.entitlements]
 aps-environment = "production"
-"com.apple.developer.associated-domains" = ["applinks:example.com"]
+"com.apple.security.application-groups" = ["group.com.example.notes"]
 
 [package.metadata.rnkit.ios.settings]
 MARKETING_VERSION = "1.2.0"
@@ -81,4 +84,5 @@ windowSoftInputMode = "adjustResize"
 - `manifest_xml` and `application_xml` take XML for services, receivers, providers and queries.
 - `rnkit dev ios` and `rnkit run ios` sign with the entitlements that your profile allows and name the ones that it does not.
 - `ios.settings` applies to builds through `rnkit`. Set the version in Xcode as well when you archive there.
+- The [version](../start/settings.md#identifier-and-version) and [web links](../start/settings.md#web-links) have settings of their own.
 - The files under `hosts` still work. An attribute in `Cargo.toml` wins over the same one in the host's manifest.

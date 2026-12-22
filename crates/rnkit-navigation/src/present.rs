@@ -440,7 +440,8 @@ impl<S: Screen> Placement<S> {
     }
 
     /// Pin a tinted handle above the scrolling content of a sized mobile sheet.
-    /// The top edge fades into the sheet background. Dismissal stays native.
+    /// On iOS the top edge fades into the sheet background. Android keeps the
+    /// opaque handle row of Material. Dismissal stays native.
     pub fn floating_grabber(self, tint: rnkit_style::Color) -> Self {
         self.configure_sheet(|o| {
             o.grabber = Some(rnkit_core::SheetGrabber::Floating { tint: tint.argb() });

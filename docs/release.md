@@ -203,16 +203,16 @@ on Windows x64. Choose one package option per build.
 rnkit build --target windows --release --locked --windows-msix --json
 ```
 
-The result is `target/rnkit/windows-msix/release/App.msix`. The CLI neither
-signs the package nor installs it. The package carries .NET, WinUI, the Rust
+The result is `target/rnkit/windows-msix/release/App.msix`. The CLI signs the
+package only with [`--signed`](start/release-app.md#windows) and never installs it. The package carries .NET, WinUI, the Rust
 DLL and the app's resources. The Windows host references the
 [WinUI component](https://learn.microsoft.com/en-us/windows/apps/windows-app-sdk/release-notes/windows-app-sdk-1-8)
 of the Windows App SDK. Add other components in `hosts/windows/App.csproj`
 as needed. A first build may need NuGet access to restore the runtime packs.
 
-* Edit `hosts/windows/Package.template.xml` in source control. Replace the
-  preview identity, publisher, publisher display name and four-part version
-  before distribution. Preserve the display name tokens and the
+* Set the identity and publisher under `[package.metadata.rnkit.windows]` and
+  `build` under `app`, or edit `hosts/windows/Package.template.xml` in source
+  control and replace the preview values there before distribution. Preserve the display name tokens and the
   `<!-- rnkit:protocols -->` marker. The build fills them from
   `app.display_name` and `app.schemes`. Other application extensions survive
   the merge. Windows registers the protocols when the package is installed.
@@ -252,7 +252,7 @@ whose identity matches the manifest. Keep signing material outside the project.
    device build with `--ios-device` needs distribution signing and provisioning.
    For Android, `rnkit build --target android --release --locked` stages an APK.
    Add `--android-bundle` for a [Gradle app bundle](https://developer.android.com/build/building-cmdline)
-   at `target/rnkit/android/release/App.aab`. Both outputs are unsigned by default.
+   at `target/rnkit/android/release/App.aab`. Both outputs are unsigned without [`--signed`](start/release-app.md).
    New Android projects and newly added Android hosts set `shrink = true`
    in `[package.metadata.rnkit.android]` unless configured otherwise. RNKit enables
    [R8 code and resource shrinking](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization)

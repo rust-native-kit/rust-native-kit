@@ -419,6 +419,7 @@ impl AppKit {
     ) -> Self {
         let mtm = MainThreadMarker::new().expect("create AppKit windows on the main thread");
         rnkit_platform::device::install(rnkit_swift::device::perform);
+        rnkit_swift::device::ready();
         NSApplication::sharedApplication(mtm);
         let mut style = NSWindowStyleMask::Titled
             | NSWindowStyleMask::Closable

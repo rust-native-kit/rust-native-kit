@@ -62,17 +62,22 @@ nav.present(presentation).send();
 | `.floating_grabber(tint)` | Pins a tinted handle above scrolling content on a sized mobile sheet. |
 
 Use `.floating_grabber(Color::rgb(28, 27, 26))` in place of `.grabber(true)` to let a
-list slide under a fixed handle. Set `.background(...)` to the list surface
+list scroll below a fixed handle. Set `.background(...)` to the list surface
 and choose a tint with enough contrast. A sized sheet supplies the vertical
-scroll view and the initial 30-unit space for the handle. Pass the rows
+scroll view and the space for the handle. Pass the rows
 directly to the sheet. Adding another scroll view can give both containers
 control of the same gesture.
 
-The top edge fades into the sheet background. UIKit adds a masked blur.
-Android adds blur on hardware-accelerated surfaces from API 31. Older
-devices use the gradient. A title on iOS reserves a separate header.
+On iOS the top edge fades into the sheet background with a masked blur. A
+title reserves a separate header. Android follows Material: the tinted
+handle has its own opaque row and the content scrolls below it.
 An unsized sheet uses the regular visible handle. The last call to
 `.grabber(...)` or `.floating_grabber(...)` wins.
+
+With `android-material` the sheet is edge to edge. It rises with the
+keyboard at its full height and gets shorter only when it would reach the
+status bar. Percentages ignore the keyboard. The sheet slides in and out
+without fading, and the scrim follows its position.
 
 Plain `sheet(picker())` preserves each platform’s native presentation defaults.
 Custom iOS heights require iOS 16 or newer. On iOS 15 the sheet retains the

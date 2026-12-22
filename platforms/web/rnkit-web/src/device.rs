@@ -1,8 +1,12 @@
 //! System features through standard browser APIs. A missing one answers
 //! `Unsupported`, as on a page without HTTPS.
 use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
-use rnkit_platform::device::{Date, FILE_LIMIT, Permission, Reply, Request, Response};
-use std::{cell::RefCell, rc::Rc};
+use rnkit_platform::device::{Connection, Date, FILE_LIMIT, Permission, Reply, Request, Response};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashMap,
+    rc::Rc,
+};
 use wasm_bindgen::{JsCast, JsValue, closure::Closure, prelude::wasm_bindgen};
 use web_sys::{Document, Element, Event, HtmlElement, HtmlInputElement, Window};
 
@@ -198,7 +202,82 @@ pub(super) fn perform(request: Request, reply: Reply) {
             }),
         ),
         // The browser asks when the camera opens.
-        Request::Allow(Permission::Camera) => reply(Response::Done),
+        Request::Allow(Permission::Camera | Permission::Photos) => reply(Response::Done),
+        Request::Allow(Permission::Microphone) => {
+            let sound = get(&navigator, "mediaDevices").and_then(|media| {
+                call(
+                    &media,
+                    "getUserMedia",
+                    &[options(&[("audio", true.into())])],
+                )
+            });
+            then(
+                sound,
+                reply,
+                |stream| {
+                    // Only the question was wanted, not the recording.
+                    if let Some(tracks) = call(&stream, "getTracks", &[]) {
+                        for track in Array::from(&tracks) {
+                            call(&track, "stop", &[]);
+                        }
+                    }
+                    Response::Done
+                },
+                Response::Denied,
+            );
+        }
+        // A person picks each picture, and no permission stands before that.
+        Request::Allowed(Permission::Photos) => reply(Response::Done),
+        Request::Allowed(permission) => {
+            let name = match permission {
+                Permission::Notifications => "notifications",
+                Permission::Location => "geolocation",
+                Permission::Microphone => "microphone",
+                Permission::Camera | Permission::Photos => "camera",
+            };
+            let state = get(&navigator, "permissions")
+                .and_then(|p| call(&p, "query", &[options(&[("name", name.into())])]));
+            then(
+                state,
+                reply,
+                |status| match get(&status, "state").and_then(|s| s.as_string()).as_deref() {
+                    Some("granted") => Response::Done,
+                    Some("denied") => Response::Denied,
+                    _ => Response::Nothing,
+                },
+                // Some browsers do not know every name.
+                Response::Unsupported,
+            );
+        }
+        Request::Awake(on) => awake(&navigator, on, reply),
+        Request::Connection(known) => {
+            watch_connection(&window);
+            rnkit_platform::device::network::wait(known, reply);
+        }
+        // Without a server a page can only show one while it is open.
+        Request::Notice { after_ms: 1.., .. } => reply(Response::Unsupported),
+        Request::Notice {
+            id,
+            title,
+            body,
+            link,
+            ..
+        } => notifications(
+            &window,
+            Box::new(move |r| {
+                reply(if r == Response::Done {
+                    notice(&id, &title, &body, link)
+                } else {
+                    r
+                })
+            }),
+        ),
+        Request::CancelNotice(id) => {
+            if let Some(shown) = NOTICES.with_borrow_mut(|all| all.remove(&id)) {
+                call(&shown, "close", &[]);
+            }
+            reply(Response::Done);
+        }
         Request::Locate => locate(&navigator, reply),
         Request::Appearance { dark } => {
             let scheme = if dark { "dark" } else { "light" };
@@ -214,9 +293,118 @@ pub(super) fn perform(request: Request, reply: Reply) {
         Request::Authenticate(_)
         | Request::Haptic { .. }
         | Request::StatusBar { .. }
+        | Request::Splash { .. }
+        | Request::Settings
         | Request::Wait(_)
         | Request::Hush(_) => reply(Response::Unsupported),
     }
+}
+
+thread_local! {
+    static NOTICES: RefCell<HashMap<String, JsValue>> = RefCell::default();
+    static AWAKE: RefCell<Option<JsValue>> = const { RefCell::new(None) };
+    static KEEP_AWAKE: Cell<bool> = const { Cell::new(false) };
+    static WATCHING: Cell<bool> = const { Cell::new(false) };
+}
+
+fn notice(id: &str, title: &str, body: &str, link: Option<String>) -> Response {
+    let class = web_sys::window()
+        .and_then(|w| get(&w, "Notification"))
+        .and_then(|c| c.dyn_into::<Function>().ok());
+    let args = Array::of2(
+        &title.into(),
+        &options(&[("body", body.into()), ("tag", id.into())]),
+    );
+    // Phones only allow notifications from a service worker.
+    let Some(shown) = class.and_then(|class| Reflect::construct(&class, &args).ok()) else {
+        return Response::Unsupported;
+    };
+    let press = Closure::once_into_js(move || {
+        let Some(window) = web_sys::window() else {
+            return;
+        };
+        let _ = window.focus();
+        if let Some(link) = link.filter(|link| link.starts_with("http") || link.starts_with('/')) {
+            let _ = window.location().set_href(&link);
+        }
+    });
+    let _ = Reflect::set(&shown, &"onclick".into(), &press);
+    NOTICES.with_borrow_mut(|all| all.insert(id.to_owned(), shown));
+    Response::Done
+}
+
+/// The browser lets the lock go with every change to another tab, so it is
+/// taken again when the page comes back.
+fn awake(navigator: &JsValue, on: bool, reply: Reply) {
+    thread_local!(static LISTENING: Cell<bool> = const { Cell::new(false) });
+    KEEP_AWAKE.set(on);
+    if !on {
+        if let Some(lock) = AWAKE.take() {
+            call(&lock, "release", &[]);
+        }
+        return reply(Response::Done);
+    }
+    if !LISTENING.replace(true)
+        && let Some((window, document)) = page()
+    {
+        let navigator: JsValue = window.navigator().into();
+        let again = Closure::<dyn Fn()>::new(move || {
+            let visible = page().is_some_and(|(_, document)| !document.hidden());
+            if visible && KEEP_AWAKE.get() {
+                lock(&navigator, Box::new(|_| {}));
+            }
+        });
+        let _ = document.add_event_listener_with_callback(
+            "visibilitychange",
+            again.into_js_value().unchecked_ref(),
+        );
+    }
+    lock(navigator, reply);
+}
+fn lock(navigator: &JsValue, reply: Reply) {
+    let asked =
+        get(navigator, "wakeLock").and_then(|lock| call(&lock, "request", &["screen".into()]));
+    then(
+        asked,
+        reply,
+        |lock| {
+            if KEEP_AWAKE.get() {
+                AWAKE.set(Some(lock));
+            } else {
+                call(&lock, "release", &[]);
+            }
+            Response::Done
+        },
+        Response::Denied,
+    );
+}
+
+fn watch_connection(window: &Window) {
+    if WATCHING.replace(true) {
+        return;
+    }
+    let read = || {
+        let Some(navigator) = web_sys::window().map(|w| JsValue::from(w.navigator())) else {
+            return;
+        };
+        let online = get(&navigator, "onLine").and_then(|v| v.as_bool());
+        // Only some browsers name the kind.
+        let kind = get(&navigator, "connection")
+            .and_then(|c| get(&c, "type"))
+            .and_then(|t| t.as_string());
+        rnkit_platform::device::network::changed(match (online, kind.as_deref()) {
+            (Some(false), _) => Connection::Offline,
+            (_, Some("wifi")) => Connection::Wifi,
+            (_, Some("cellular")) => Connection::Cellular,
+            (_, Some("ethernet")) => Connection::Wired,
+            _ => Connection::Other,
+        });
+    };
+    let changed = Closure::<dyn Fn()>::new(read).into_js_value();
+    for name in ["online", "offline"] {
+        let _ = window.add_event_listener_with_callback(name, changed.unchecked_ref());
+    }
+    read();
 }
 
 fn notifications(window: &Window, reply: Reply) {
