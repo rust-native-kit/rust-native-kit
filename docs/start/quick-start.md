@@ -13,7 +13,7 @@ rustup target add wasm32-unknown-unknown
 
 Run `rnkit doctor` to see which platform tools are installed. For a missing one it shows the command that adds it and asks whether to run it.
 
-Already have an app? See [Upgrade to 0.3](./upgrade) before moving a
+Already have an app? See [Upgrade to 0.4](./upgrade) before moving a
 project or publishing an OTA update.
 
 ## 2. Create an app

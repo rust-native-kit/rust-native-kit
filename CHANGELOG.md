@@ -5,6 +5,21 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## Unreleased
+
+This release starts the 0.4 line. See [Moving from 0.3](docs/start/upgrade.md#moving-from-03).
+
+- `rnkit upgrade` now updates the native projects in `hosts` too. It merges what
+  the kit changed since the app was made and keeps the changes of the app. Where
+  both changed the same lines, it prints the change instead. `rnkit doctor` and
+  `rnkit upgrade --check` list the files that are behind.
+- Enums and structs that can grow, such as `Permission`, `Connection`, `Curve`
+  and `CrashReport`, are `non_exhaustive`. A later release can add to them
+  without breaking an app.
+- Parts of the kit for renderers and hosts left the documentation of
+  `rust-native-kit`. They still compile.
+- Described [what stays compatible](docs/start/stability.md) between releases.
+
 ## 0.3.2 - 2026-12-22
 
 - `splash` is no longer in the prelude, where 0.3.1 put it. An app with a

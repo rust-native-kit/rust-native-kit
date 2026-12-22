@@ -136,8 +136,8 @@ pub(super) fn interpolate<'env>(
         Curve::Linear => LinearInterpolator::new(env).upcast(),
         Curve::EaseIn => AccelerateInterpolator::new(env).upcast(),
         Curve::EaseOut => DecelerateInterpolator::new(env).upcast(),
-        Curve::EaseInOut => AccelerateDecelerateInterpolator::new(env).upcast(),
         Curve::Spring => OvershootInterpolator::new_float(env, 1.25).upcast(),
+        _ => AccelerateDecelerateInterpolator::new(env).upcast(),
     })
 }
 

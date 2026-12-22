@@ -65,6 +65,7 @@ impl<I, O> Worker<I, O> {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ComputeError {
     /// Both the active work and the bounded waiting list are full.
     Busy,

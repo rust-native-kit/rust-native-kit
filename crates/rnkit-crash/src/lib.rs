@@ -28,6 +28,7 @@ pub enum CrashKind {
 /// One crash. The message can hold what the app put into it, so look at your
 /// own panics before you send them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct CrashReport {
     pub id: String,
     pub kind: CrashKind,

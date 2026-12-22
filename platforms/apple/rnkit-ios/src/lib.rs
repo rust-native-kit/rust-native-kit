@@ -381,6 +381,8 @@ impl Control {
                         Some(SheetHeight::Content) => i32::MAX,
                         Some(SheetHeight::Points(value)) => i32::from(value.max(1)),
                         Some(SheetHeight::Percent(value)) => -i32::from(value.clamp(1, 100)),
+                        // The height of the content, as without a choice.
+                        Some(_) => 0,
                     };
                     binding.sheet(
                         encode(options.height),

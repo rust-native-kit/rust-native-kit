@@ -6,6 +6,7 @@ mod socket;
 pub use socket::{Socket, SocketConnection};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum SocketState {
     Connecting,
     Open,

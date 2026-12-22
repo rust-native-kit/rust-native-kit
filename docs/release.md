@@ -40,6 +40,18 @@ a release on that line, including unchanged leaf dependencies. A retry
 skips the versions that are already available. Publish the CLI last so
 that an upgrade can resolve the app dependencies immediately.
 
+Before a release, check that an app of the last one still builds. The
+[push checks](../.github/workflows/checks.yml) run the same commands.
+
+```sh
+python3 scripts/compat.py prelude  # a new name can hide a module of an app
+python3 scripts/compat.py apps     # examples of the last release, built with this checkout
+python3 scripts/compat.py api      # needs cargo install cargo-semver-checks
+python3 scripts/compat.py hosts    # add --write after a change to a host template
+```
+
+`prelude`, `apps` and `api` fail for a change that needs a new line.
+
 To try a release before anything is sent, run a copy of the registry and
 publish into it. Cargo reads the copy through a `CARGO_HOME` of its own, as
 `scripts/registry_copy.py` describes.

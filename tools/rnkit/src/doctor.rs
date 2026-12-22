@@ -439,13 +439,7 @@ pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
     );
     let global = manifest == Path::new("Cargo.toml") && !Project::is_app(manifest)?;
     let project = (!global).then(|| Project::read(manifest)).transpose()?;
-    let all = [
-        Target::Ios,
-        Target::Android,
-        Target::Macos,
-        Target::Windows,
-        Target::Web,
-    ];
+    let all = Target::ALL;
     let selected = target
         .as_ref()
         .map(std::slice::from_ref)
@@ -471,6 +465,19 @@ pub(crate) fn run(manifest: &Path, options: &Options) -> Result<()> {
             env!("CARGO_PKG_VERSION"),
             rust.split(" (").next().unwrap_or_default()
         );
+    }
+    let outdated = project
+        .as_ref()
+        .map(Project::outdated_hosts)
+        .transpose()?
+        .unwrap_or_default();
+    if !json && !outdated.is_empty() {
+        println!(
+            "\nThe kit changed native files of this app since they were made. Run rnkit upgrade:"
+        );
+        for change in &outdated {
+            println!("  ! {}", change.path.display());
+        }
     }
     let mut rows = vec![];
     let mut ok = true;

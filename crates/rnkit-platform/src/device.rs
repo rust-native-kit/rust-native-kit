@@ -5,6 +5,7 @@ use std::cell::{Cell, RefCell};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum Permission {
     Notifications,
     Location,
@@ -17,6 +18,7 @@ pub enum Permission {
 /// use, so treat it as a hint and let the request decide.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum Connection {
     Offline,
     Wifi,

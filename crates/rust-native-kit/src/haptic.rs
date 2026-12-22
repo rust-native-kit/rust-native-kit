@@ -1,6 +1,7 @@
 /// Tactile feedback for an accepted button press or a changed selection.
 /// Call from a UI activation handler. Unsupported hosts ignore the request.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[non_exhaustive]
 pub enum Haptic {
     Selection,
     Light,

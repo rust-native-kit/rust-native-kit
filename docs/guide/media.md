@@ -12,7 +12,7 @@ The `rnkit-media` package plays films and sounds and records the microphone, wit
 
 ```toml
 [dependencies]
-rnkit-media = "0.3"
+rnkit-media = "0.4"
 ```
 
 ## Play a film

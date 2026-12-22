@@ -97,6 +97,7 @@ const fn code(permission: Permission) -> i64 {
         Permission::Camera => 2,
         Permission::Microphone => 3,
         Permission::Photos => 4,
+        _ => -1,
     }
 }
 

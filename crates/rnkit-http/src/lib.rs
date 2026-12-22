@@ -41,6 +41,7 @@ pub enum TransferDirection {
 /// Bytes submitted to the transport or received, per attempt. Browser
 /// uploads report submission of the complete buffer, not server acknowledgement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct TransferProgress {
     pub direction: TransferDirection,
     pub bytes: u64,

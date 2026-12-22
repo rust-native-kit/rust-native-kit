@@ -9,6 +9,7 @@ use std::cell::OnceCell;
 /// Position and available travel on the active axis in logical units.
 /// Overscroll is clamped to the nearest edge.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ScrollMetrics {
     pub offset: u32,
     pub max_offset: u32,

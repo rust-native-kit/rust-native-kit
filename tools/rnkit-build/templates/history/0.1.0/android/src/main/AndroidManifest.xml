@@ -1,0 +1,13 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          xmlns:tools="http://schemas.android.com/tools">
+    <application android:theme="@style/RnkitAppTheme"
+        android:appComponentFactory="dev.rnkit.Components" tools:replace="android:appComponentFactory">
+        <meta-data android:name="dev.rnkit.library" android:value="rnkit_host_android" />
+        <activity android:name="dev.rnkit.__PACKAGE__.MainActivity" android:exported="true" android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

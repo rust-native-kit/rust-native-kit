@@ -17,6 +17,7 @@ mod emit;
 mod extensions;
 pub use extensions::{Extension, Plan};
 mod fonts;
+mod hosts;
 mod icons;
 mod identity;
 pub use identity::{Environment, choose_environment};
@@ -77,6 +78,14 @@ pub enum Target {
 }
 
 impl Target {
+    pub const ALL: [Self; 5] = [
+        Self::Ios,
+        Self::Android,
+        Self::Macos,
+        Self::Windows,
+        Self::Web,
+    ];
+
     fn required_host(self) -> Option<(&'static str, &'static str)> {
         match self {
             Self::Ios | Self::Macos => Some(("macos", "a Mac with Xcode")),
@@ -378,6 +387,8 @@ struct Manifest {
 }
 #[derive(Deserialize)]
 struct Package {
+    #[serde(default)]
+    name: String,
     version: Option<toml::Value>,
     metadata: Metadata,
 }
@@ -387,6 +398,8 @@ struct Metadata {
 }
 
 pub struct Project {
+    /// The Cargo package of the app.
+    name: String,
     web_profile: bool,
     root: PathBuf,
     config: Config,
@@ -427,6 +440,7 @@ impl Project {
                 manifest.display()
             );
             let parsed = toml::from_str::<Manifest>(&text)?;
+            let package = parsed.package.name.clone();
             let web_profile = parsed.profile.contains_key("rnkit-web");
             let version = identity::version(manifest, parsed.package.version.as_ref())?;
             let mut config = parsed.package.metadata.rnkit;
@@ -519,6 +533,7 @@ impl Project {
             }
             let pictures = splash::Pictures::read(&root, &config)?;
             Ok(Self {
+                name: package,
                 root,
                 config,
                 version,
@@ -604,7 +619,7 @@ impl Project {
             let host = fs::read_to_string(folder.join("App.swift")).unwrap_or_default();
             ensure!(
                 host.contains("NSUserActivity"),
-                "app.domains needs a host that receives web links. Copy the two functions with NSUserActivity from App.swift of a new rnkit init project into hosts/ios/App.swift"
+                "app.domains needs a host that receives web links. Run rnkit upgrade, which updates hosts/ios/App.swift"
             );
         }
         if target == Target::Ios

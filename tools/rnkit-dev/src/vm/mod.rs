@@ -1222,7 +1222,7 @@ mod tests {
     #[test]
     fn what_the_cli_and_an_app_exchange_is_fixed_within_a_line_of_versions() {
         let line = rnkit_build::release_line(env!("CARGO_PKG_VERSION"));
-        assert_eq!(line.as_deref(), Some("0.3"));
+        assert_eq!(line.as_deref(), Some("0.4"));
         assert_eq!(rnkit_vm_engine::BYTECODE_VERSION, 3);
         assert_eq!(rnkit_live_protocol::VERSION, 1);
         assert_eq!(rnkit_live_protocol::tunnel::HELLO, b"RNK-live-1");

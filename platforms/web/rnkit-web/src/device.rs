@@ -226,6 +226,7 @@ pub(super) fn perform(request: Request, reply: Reply) {
                 Response::Denied,
             );
         }
+        Request::Allow(_) => reply(Response::Unsupported),
         // A person picks each picture, and no permission stands before that.
         Request::Allowed(Permission::Photos) => reply(Response::Done),
         Request::Allowed(permission) => {
@@ -233,7 +234,8 @@ pub(super) fn perform(request: Request, reply: Reply) {
                 Permission::Notifications => "notifications",
                 Permission::Location => "geolocation",
                 Permission::Microphone => "microphone",
-                Permission::Camera | Permission::Photos => "camera",
+                Permission::Camera => "camera",
+                _ => return reply(Response::Unsupported),
             };
             let state = get(&navigator, "permissions")
                 .and_then(|p| call(&p, "query", &[options(&[("name", name.into())])]));

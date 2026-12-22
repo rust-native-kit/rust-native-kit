@@ -11,6 +11,7 @@ pub enum GesturePhase {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[non_exhaustive]
 pub struct GestureEvent {
     pub phase: GesturePhase,
     pub source: PointerKind,
@@ -44,6 +45,7 @@ impl GestureEvent {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum GestureSignal {
     Down,
     Move,

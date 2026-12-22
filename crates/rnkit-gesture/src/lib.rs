@@ -42,6 +42,7 @@ macro_rules! prefer {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum PointerKind {
     Unknown,
     Touch,

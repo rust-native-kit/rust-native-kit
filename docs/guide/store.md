@@ -6,7 +6,7 @@ The `rnkit-store` package sells products and subscriptions through the store of 
 
 ```toml
 [dependencies]
-rnkit-store = "0.3"
+rnkit-store = "0.4"
 
 [package.metadata.rnkit.app]
 id = "com.example.notes"

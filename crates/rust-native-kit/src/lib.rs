@@ -84,18 +84,18 @@
 extern crate self as rust_native;
 
 pub use rnkit_animation::{
-    Animatable, AnimateTo, Animation, Clip, Curve, MotionTarget, PagePose, Property, Timeline,
-    Timer, Transition, ViewHandle, animatable, animate, timer,
+    Animatable, AnimateTo, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer,
+    Transition, ViewHandle, animatable, animate, timer,
 };
 #[cfg(feature = "canvas")]
 pub use rnkit_canvas::{Canvas, Drawing, Path, canvas};
 pub use rnkit_components::{Button, IntoTextStyle, Text, button, text};
-pub use rnkit_core::{Hook, ScopeId, ViewId, WindowId};
-pub use rnkit_core::{LevelSpec, SheetGrabber};
+pub use rnkit_core::SheetGrabber;
+pub use rnkit_core::{Hook, ViewId, WindowId};
 pub use rnkit_gesture::{
     Direction, Gesture, GestureEvent, GestureInput, GesturePhase, GestureSet, GestureSignal,
-    IntoGesture, PointerBatch, PointerEvent, PointerKind, PointerPhase, Recognition, Recognizer,
-    double_tap, drag, long_press, pinch, prefer, race, rotation, sequence, swipe, tap, together,
+    IntoGesture, PointerEvent, PointerKind, PointerPhase, Recognition, Recognizer, double_tap,
+    drag, long_press, pinch, prefer, race, rotation, sequence, swipe, tap, together,
 };
 pub use rnkit_image::{Image, ImageCache, ImageCacheStats, ImageFit, asset, icon, image};
 
@@ -126,23 +126,23 @@ pub use rnkit_input::{
     TextFieldHandle, checkbox, date_picker, progress, radio, select, slider, spinner, switch,
     text_area, text_field, time_picker,
 };
+pub use rnkit_layout::Position as Align;
+pub use rnkit_layout::Refreshing;
 pub use rnkit_layout::{
     Alignment, AndroidScroll, Axis, Insets, IosScroll, Layout, MacScroll, OverScrollMode, Point,
     WindowsScroll,
 };
 pub use rnkit_layout::{
-    Appearance, ColorScheme, FoldPosture, FoldReport, Locale, SafeArea, WidthClass, WindowFold,
-    WindowMetrics, WindowOptions, WindowReport, WindowSize, WindowSource,
+    Appearance, ColorScheme, FoldPosture, Locale, SafeArea, WidthClass, WindowFold, WindowMetrics,
+    WindowOptions, WindowSize,
 };
-pub use rnkit_layout::{LIVE_SIZING, Position as Align};
-pub use rnkit_layout::{PULLED, Refreshing};
 pub use rnkit_lifecycle::{Updater, effect, on_appear, on_dispose, updater};
 pub use rnkit_macros::{component, model, screen};
 pub use rnkit_navigation::{
     Back, Finish, Navigation, NavigationError, Navigator, Open, OpenWindow, PageVisit, Placement,
-    PresentationSpec, PresentationStyle, Response, Route, SheetHeight, Tabs, TabsHandle, VisitKind,
-    WindowError, WindowHandle, WindowLease, WindowRequest, link_path, modal, navigation,
-    navigation_stack, on_open_url, open_window, route, sheet, tabs,
+    PresentationStyle, Response, Route, SheetHeight, Tabs, TabsHandle, VisitKind, WindowError,
+    WindowHandle, WindowLease, link_path, modal, navigation, navigation_stack, on_open_url,
+    open_window, route, sheet, tabs,
 };
 #[allow(deprecated)]
 #[doc(hidden)]
@@ -150,9 +150,7 @@ pub use rnkit_reactive::{Derived, derived};
 pub use rnkit_reactive::{
     Memo, Model, State, memo, model, model_by, scoped_model_by, state, transient_state, untracked,
 };
-pub use rnkit_renderer::{Kind, Renderer, ScrollSpec, ScrollTarget};
-pub use rnkit_runtime::{EventSink, Host, LiveCounts, Runtime, ScopeInfo, Stats};
-pub use rnkit_runtime::{PressChange, dispatch};
+pub use rnkit_runtime::Host;
 pub use rnkit_style::{Color, ColorToken, FontWeight, Paint, Rgba, TextAlign, TextStyle, Token};
 pub use rnkit_style::{GradientDirection, LinearGradient};
 #[cfg(not(target_family = "wasm"))]
@@ -188,8 +186,8 @@ pub use rnkit_view::IntoScalar;
 pub use rnkit_view::keyed;
 pub use rnkit_view::{AccessibilityExt, DecorationExt, PaddingExt};
 pub use rnkit_view::{
-    Action, Boundary, InsetLayer, Layer, Native, NativeHook, Node, Overlay, Screen, SizeExt, Stack,
-    StackItem, SurfaceExt, View, col, fit_box, row, spacer, stack, view,
+    Action, Boundary, Native, Overlay, Screen, SizeExt, Stack, SurfaceExt, View, col, fit_box, row,
+    spacer, stack, view,
 };
 pub use rnkit_view::{ButtonColors, ButtonStyle};
 pub use rnkit_view::{CommandHandle, CommandReceiver, command_handle};
@@ -201,6 +199,33 @@ pub use rnkit_view::{ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
 pub use rnkit_websocket::{Socket, SocketConnection};
 #[cfg(feature = "websocket")]
 pub use rnkit_websocket::{SocketError, SocketMessage, SocketState};
+
+// Parts for a renderer or a host. They are outside the promise in
+// docs/start/stability.md and can change in any release.
+#[doc(hidden)]
+pub use rnkit_animation::PagePose;
+#[doc(hidden)]
+pub use rnkit_core::LevelSpec;
+#[doc(hidden)]
+pub use rnkit_core::ScopeId;
+#[doc(hidden)]
+pub use rnkit_gesture::PointerBatch;
+#[doc(hidden)]
+pub use rnkit_layout::LIVE_SIZING;
+#[doc(hidden)]
+pub use rnkit_layout::PULLED;
+#[doc(hidden)]
+pub use rnkit_layout::{FoldReport, WindowReport, WindowSource};
+#[doc(hidden)]
+pub use rnkit_navigation::{PresentationSpec, WindowRequest};
+#[doc(hidden)]
+pub use rnkit_renderer::{Kind, Renderer, ScrollSpec, ScrollTarget};
+#[doc(hidden)]
+pub use rnkit_runtime::{EventSink, LiveCounts, Runtime, ScopeInfo, Stats};
+#[doc(hidden)]
+pub use rnkit_runtime::{PressChange, dispatch};
+#[doc(hidden)]
+pub use rnkit_view::{InsetLayer, Layer, NativeHook, Node, StackItem};
 
 /// Development helpers keep the same source usable in normal and release builds.
 pub mod dev {

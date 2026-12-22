@@ -143,8 +143,8 @@ fn animate(
         }
         Curve::EaseIn => "ease-in",
         Curve::EaseOut => "ease-out",
-        Curve::EaseInOut => "ease-in-out",
         Curve::Spring => "cubic-bezier(0.16, 1.26, 0.33, 1)",
+        _ => "ease-in-out",
     };
     let options = object(&[
         ("duration", motion.animation.duration().into()),

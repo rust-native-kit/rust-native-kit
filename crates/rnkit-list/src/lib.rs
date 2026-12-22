@@ -34,6 +34,7 @@ pub enum Follow {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ListError {
     Duplicate(u64),
     Missing(u64),

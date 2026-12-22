@@ -3,7 +3,7 @@
 Show an app in the language of the person. Turn the feature on in `Cargo.toml`:
 
 ```toml
-rust-native-kit = { version = "0.3", features = ["translations"] }
+rust-native-kit = { version = "0.4", features = ["translations"] }
 
 [package.metadata.rnkit.app]
 languages = ["en", "ko"]

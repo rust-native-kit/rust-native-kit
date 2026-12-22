@@ -52,6 +52,7 @@ struct State<T> {
 /// Decoded thumbnails retained on a single UI thread. Byte counts exclude
 /// views, in-flight decodes and the platform's separate HTTP cache.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ImageCacheStats {
     pub bytes: usize,
     pub budget: usize,

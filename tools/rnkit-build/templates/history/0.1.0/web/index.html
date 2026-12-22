@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- rnkit:head -->
+  <style>
+    :root { color-scheme: light dark; }
+    body { margin: 0; font-family: system-ui, sans-serif; }
+    main { min-height: 100dvh; display: grid; place-items: center; }
+  </style>
+</head>
+<body>
+  <main id="app"></main>
+  <script type="module">
+    const [{ default: init, mount }, binary] = await Promise.all([
+      import(new URL("./pkg/app.js", document.baseURI).href),
+      fetch(new URL("./pkg/app_bg.wasm", document.baseURI)),
+    ]);
+    if (!binary.ok) throw new Error("Could not load app_bg.wasm (" + binary.status + ")");
+    await init({ module_or_path: binary });
+    const app = mount("app");
+    window.addEventListener("pagehide", event => {
+      if (!event.persisted) app.free();
+    });
+  </script>
+</body>
+</html>

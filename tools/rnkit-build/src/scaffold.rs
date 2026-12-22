@@ -24,7 +24,7 @@ macro_rules! templates {
     };
 }
 
-fn host(target: Target) -> &'static [(&'static str, &'static str)] {
+pub(crate) fn host(target: Target) -> &'static [(&'static str, &'static str)] {
     match target {
         Target::Macos => templates!("hosts/macos/entry.rs", "hosts/macos/Info.plist"),
         Target::Web => templates!("hosts/web/entry.rs", "hosts/web/index.html"),
@@ -132,24 +132,26 @@ pub use starter::Starter;
 
 type Sources = Vec<(String, Vec<u8>)>;
 
+/// A template of a host as the app called `name` gets it.
+pub(crate) fn render(text: &str, name: &str) -> String {
+    text.replace("__MSIX_ID__", &crate::msix::preview_identity(name))
+        .replace("__SLUG__", &name.replace('_', "-").to_ascii_lowercase())
+        .replace(
+            "__PACKAGE__",
+            &format!("app_{}", name.replace('-', "_").to_ascii_lowercase()),
+        )
+        .replace("__NAME__", name)
+}
+
 fn host_files(requested: &[Target], name: &str) -> Sources {
     let mut files = Vec::new();
-    let identity = crate::msix::preview_identity(name);
     for &target in requested {
         files.push((
             format!("hosts/{}/Cargo.toml", target.name()),
             host_manifest(target, name).into_bytes(),
         ));
         for &(file, text) in host(target) {
-            let contents = text
-                .replace("__MSIX_ID__", &identity)
-                .replace("__SLUG__", &name.replace('_', "-").to_ascii_lowercase())
-                .replace(
-                    "__PACKAGE__",
-                    &format!("app_{}", name.replace('-', "_").to_ascii_lowercase()),
-                )
-                .replace("__NAME__", name);
-            files.push((file.into(), contents.into_bytes()));
+            files.push((file.into(), render(text, name).into_bytes()));
         }
     }
     files

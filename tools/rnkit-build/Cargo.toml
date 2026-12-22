@@ -18,6 +18,7 @@ rnkit-ota = { workspace = true, features = ["catalog"] }
 rnkit-asset.workspace = true
 rnkit-layout = { workspace = true, features = ["serde"] }
 anyhow = "1"
+diffy = "0.5"
 image = { version = "0.25", default-features = false, features = ["png"] }
 roxmltree = "0.20"
 wasmparser = { version = "0.245.1", default-features = false, features = ["std"] }

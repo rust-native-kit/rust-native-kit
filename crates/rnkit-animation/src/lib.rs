@@ -55,6 +55,7 @@ impl Property {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum Curve {
     Linear,
     EaseIn,

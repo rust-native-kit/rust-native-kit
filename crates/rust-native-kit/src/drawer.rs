@@ -28,6 +28,7 @@ fn mobile_host() -> Option<bool> {
 
 /// Which surface moves when a drawer opens.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum DrawerMode {
     /// AppKit sidebar on macOS, WinUI SplitView on Windows,
     /// overlay on Android and reveal on iOS.

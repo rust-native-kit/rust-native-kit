@@ -254,6 +254,7 @@ pub fn allow(permission: Permission, read: impl FnOnce(Answer<()>) + 'static) {
 }
 /// What the person has said about a permission so far.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PermissionStatus {
     Allowed,
     /// The next `allow` shows the question of the system.

@@ -15,7 +15,7 @@ For a notification that the device plans by itself, no package is needed. See [`
 
 ```toml
 [dependencies]
-rnkit-push = "0.3"
+rnkit-push = "0.4"
 
 [package.metadata.rnkit.app]
 id = "com.example.notes"

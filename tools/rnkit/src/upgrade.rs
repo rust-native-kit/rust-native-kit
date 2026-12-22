@@ -116,6 +116,54 @@ fn install(version: &str, replace: bool) -> Result<()> {
     Ok(())
 }
 
+/// Merge what the kit changed in the native projects of the app.
+fn hosts(manifest: &Path, check: bool) -> Result<()> {
+    let app = Project::read(manifest)?;
+    let changes = if check {
+        app.outdated_hosts()?
+    } else {
+        app.upgrade_hosts()?
+    };
+    for change in &changes {
+        let path = change.path.display();
+        match (&change.merged, check) {
+            (Some(_), true) => println!("rnkit upgrade will update {path}"),
+            (Some(_), false) => {
+                println!("Updated {path} and kept your changes. Review it before you commit.")
+            }
+            (None, _) => println!(
+                "{path} has changes of yours in the same lines. Apply this by hand:\n\n{}",
+                change.patch
+            ),
+        }
+    }
+    Ok(())
+}
+
+/// The release that was just installed knows the hosts it needs, so it does
+/// the rest. None when the new program is not where this one runs from.
+fn continue_with(version: &str, manifest: &Path) -> Result<Option<()>> {
+    let program = std::env::current_exe()?;
+    let same = Command::new(&program)
+        .arg("--version")
+        .output()
+        .is_ok_and(|result| {
+            String::from_utf8_lossy(&result.stdout).trim() == format!("rnkit {version}")
+        });
+    if !same {
+        return Ok(None);
+    }
+    let status = Command::new(program)
+        .args(["upgrade", "--manifest-path"])
+        .arg(manifest)
+        .status()?;
+    ensure!(
+        status.success(),
+        "rnkit {version} could not finish the upgrade"
+    );
+    Ok(Some(()))
+}
+
 pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
     let app = Project::is_app(manifest)?;
     let checkout = rnkit_api::sdk_root().map(|dir| dir.canonicalize().unwrap_or(dir));
@@ -127,14 +175,14 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
             "rnkit {CURRENT} was built from {}.\nUpdate it there with git pull, then run scripts/install.sh. Apps that use this folder follow it.",
             checkout.display()
         );
-        return Ok(());
+        return if app { hosts(manifest, check) } else { Ok(()) };
     }
     let Some(next) = newest()? else {
         bail!("No release of rnkit on crates.io");
     };
     println!("Installed {CURRENT}, newest {next}");
     if check {
-        return Ok(());
+        return if app { hosts(manifest, true) } else { Ok(()) };
     }
     if parse(&next) > parse(CURRENT) {
         install(&next, checkout.is_some())?;
@@ -143,6 +191,9 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
                 "rnkit now comes from crates.io. To use the one of {} again, run scripts/install.sh there.",
                 checkout.display()
             );
+        }
+        if app && continue_with(&next, manifest)?.is_some() {
+            return Ok(());
         }
     }
     if !app {
@@ -153,7 +204,7 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
     let (text, changed) = pin(&text, &next);
     if changed == 0 {
         println!("This app already uses {next}.");
-        return Ok(());
+        return hosts(manifest, false);
     }
     fs::write(manifest, text)?;
     let status = Command::new("cargo")
@@ -162,9 +213,8 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
         .status()
         .context("cannot run cargo update")?;
     ensure!(status.success(), "updating Cargo.lock failed ({status})");
-    println!(
-        "Updated this app to {next}. Restart rnkit dev, and commit Cargo.toml and Cargo.lock."
-    );
+    hosts(manifest, false)?;
+    println!("Updated this app to {next}. Restart rnkit dev, and commit the changed files.");
     Ok(())
 }
 

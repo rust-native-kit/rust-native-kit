@@ -183,14 +183,10 @@ fn runtime_limits_only_evict_decoded_images_and_keep_subscribers() {
     );
     assert_eq!(cache.stats().pending, 1);
     cache.clear();
+    let stats = settings.stats();
     assert_eq!(
-        settings.stats(),
-        rnkit_image::ImageCacheStats {
-            bytes: 0,
-            budget: 10,
-            entries: 0,
-            pending: 1
-        }
+        (stats.bytes, stats.budget, stats.entries, stats.pending),
+        (0, 10, 0, 1)
     );
     cache.set_budget(0);
     pool.finish(5, Some(3), 10, 60_000);

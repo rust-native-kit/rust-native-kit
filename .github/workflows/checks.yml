@@ -1,0 +1,126 @@
+name: Checks
+
+# Every push. The slower checks of real apps and bindings are in ci.yml.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  # Debug information fills the disk of a runner and no check reads it.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add rustfmt clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: sh scripts/ci.sh cargo fmt --all --check
+      - run: sh scripts/ci.sh cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      # ci.yml covers the packages that are left out. They are generated.
+      - run: >-
+          sh scripts/ci.sh cargo test --workspace --locked --no-fail-fast
+          --exclude rnkit-apple-sdk --exclude rnkit-windows-sdk --exclude rnkit-codegen
+
+  target:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-latest, target: aarch64-apple-ios, package: rnkit-ios }
+          - { os: ubuntu-latest, target: aarch64-linux-android, package: rnkit-android }
+          - { os: ubuntu-latest, target: wasm32-unknown-unknown, package: rnkit-web }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Use the NDK for the TLS library
+        if: matrix.target == 'aarch64-linux-android'
+        run: |
+          tools="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "CC_aarch64_linux_android=$tools/aarch64-linux-android28-clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$tools/llvm-ar" >> "$GITHUB_ENV"
+      - run: >-
+          sh scripts/ci.sh cargo check --locked --target ${{ matrix.target }}
+          -p ${{ matrix.package }} -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push
+      - run: >-
+          sh scripts/ci.sh cargo check --locked --target ${{ matrix.target }}
+          -p rust-native-kit --features http,query,grpc,websocket,network
+
+  # An app of the last release has to build with this code.
+  compatibility:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-directories: target/compat
+      - run: sh scripts/ci.sh python3 scripts/compat.py prelude
+      - run: sh scripts/ci.sh python3 scripts/compat.py hosts
+      - run: sh scripts/ci.sh python3 scripts/compat.py apps
+
+  api:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    # The packages for macOS are part of the comparison.
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.part }}
+      - name: Install cargo-semver-checks
+        run: |
+          command -v cargo-semver-checks || curl -fsSL "https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v0.52.0/cargo-semver-checks-aarch64-apple-darwin.tar.gz" | tar -xz -C "$HOME/.cargo/bin"
+      - run: sh scripts/ci.sh python3 scripts/compat.py api --part ${{ matrix.part }} --parts 3
+
+  scripts-and-docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: sh scripts/ci.sh python3 scripts/test_release.py
+      - run: |
+          cd docs
+          npm ci
+          sh ../scripts/ci.sh npm run build

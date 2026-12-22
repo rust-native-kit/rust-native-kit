@@ -13,7 +13,7 @@ To send a person to a website, `device::open_link` is enough and needs no packag
 
 ```toml
 [dependencies]
-rnkit-webview = "0.3"
+rnkit-webview = "0.4"
 ```
 
 ## Show a page

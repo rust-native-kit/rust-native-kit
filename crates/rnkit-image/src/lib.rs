@@ -10,6 +10,7 @@ use std::{cell::Cell, rc::Rc};
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum ImageFit {
     #[default]
     Cover,

@@ -634,6 +634,7 @@ fn names(env: Env<'_>, permission: Permission) -> Option<&'static [&'static str]
             "android.permission.READ_MEDIA_VIDEO",
         ],
         Permission::Photos => &["android.permission.READ_EXTERNAL_STORAGE"],
+        _ => return None,
     })
 }
 

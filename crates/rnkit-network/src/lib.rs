@@ -56,6 +56,7 @@ pub enum Outcome {
 /// payloads observed by the client, without TLS or HTTP framing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct NetworkEvent {
     pub sequence: u64,
     pub id: u64,
@@ -71,6 +72,7 @@ pub struct NetworkEvent {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct NetworkPage {
     pub enabled: bool,
     pub events: Vec<NetworkEvent>,

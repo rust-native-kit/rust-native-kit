@@ -28,6 +28,7 @@ pub fn valid_page_path(path: &str) -> bool {
 /// Describes how a registered page became visible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum VisitKind {
     /// First display or change of tab. Tab selections do not push details.
     Tab,
@@ -287,6 +288,7 @@ impl LevelSpec {
 /// The height of a native sheet, including its title and grabber.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum SheetHeight {
     /// Follow the measured content as it changes.
     Content,
@@ -342,6 +344,7 @@ pub struct SheetOptions {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[repr(u8)]
 #[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[non_exhaustive]
 pub enum PresentationStyle {
     #[default]
     Adaptive,

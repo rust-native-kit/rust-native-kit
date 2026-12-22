@@ -611,6 +611,7 @@ impl<S: Screen, const OBSERVED: bool> Action for Open<S, OBSERVED> {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum NavigationError {
     Unavailable,
 }

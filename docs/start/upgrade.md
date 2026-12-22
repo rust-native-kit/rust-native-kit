@@ -1,8 +1,9 @@
-# Upgrade to 0.3
+# Upgrade to 0.4
 
-Rust Native Kit 0.3 adds optional [network clients and queries](../guide/networking)
+Rust Native Kit 0.4 keeps the native projects of an app up to date and settles
+which parts of the API [stay compatible](./stability). Version 0.3 added optional [network clients and queries](../guide/networking)
 and inspection protocol 3. The app, CLI, DevTools and shared UI crates must
-use the same release line. An existing 0.2 project can stay on its pinned
+use the same release line. An existing 0.3 project can stay on its pinned
 tools until you are ready to rebuild. The screen format is still 7.
 
 ## Upgrade an app from crates.io
@@ -19,22 +20,22 @@ rnkit context --json
 cargo test --locked
 ```
 
-`rnkit upgrade` follows the newest release. To reproduce 0.3.0 exactly,
-install its CLI with `cargo install rnkit --version '=0.3.0' --locked`.
+`rnkit upgrade` follows the newest release. To reproduce 0.4.0 exactly,
+install its CLI with `cargo install rnkit --version '=0.4.0' --locked`.
 In the existing `[workspace.dependencies]` table, change the version of
 each of the following packages that your app already uses. Preserve any
 features such as `canvas`.
 
 ```toml
 [workspace.dependencies]
-rust-native-kit = "=0.3.0"
-rnkit-test = "=0.3.0"
-rnkit-platform = "=0.3.0"
+rust-native-kit = "=0.4.0"
+rnkit-test = "=0.4.0"
+rnkit-platform = "=0.4.0"
 ```
 
 After a manual edit, run `cargo update --workspace`. Review the changes
 to both Cargo files. A shared [UI package](../guide/parts) with a
-`"0.1"` or `"0.2"` requirement needs a 0.3-compatible release too. Run
+`"0.2"` or `"0.3"` requirement needs a 0.4-compatible release too. Run
 `cargo tree -d` to spot two versions of a Rust UI type. Check for
 `lock.status` equal to `matching` in `rnkit context --json` and build
 each target that you ship. Start a fresh `rnkit dev` session.
@@ -42,10 +43,30 @@ each target that you ship. Start a fresh `rnkit dev` session.
 A CLI built with `scripts/install.sh` upgrades such an app too. If the CLI
 is older than the release, the one from crates.io replaces it.
 
+## Native projects
+
+The files in `hosts` belong to your app. `rnkit upgrade` merges what the kit
+changed in them since they were made, and keeps what you changed. Review the
+result like any other merge before you commit. When you and the kit changed the
+same lines, the file stays as it is and the command prints the change to apply.
+
+`rnkit upgrade --check` and `rnkit doctor` list the files that are behind, and
+write nothing. An upgrade to 0.4 from an earlier CLI ends before this step, so
+run `rnkit upgrade` once more.
+
+## Apps with local paths
+
 Apps using local paths follow the checkout. Update those paths or the
 checkout and rebuild its CLI. When upgrading an app generated before
 0.1.7, review the [native host changes](../guide/layout#window-and-page-bounds)
 for rotation and edge-to-edge content.
+
+## Moving from 0.3
+
+| Compiler message | What to change |
+| --- | --- |
+| `non-exhaustive patterns: _ not covered` | Add a `_` arm. It is for values of a later release. This can happen for `Permission`, `PermissionStatus`, `Connection`, `Haptic`, `Curve`, `ImageFit`, `SheetHeight`, `DrawerMode`, `SocketState`, `ListError`, `NavigationError`, `ComputeError`, `PointerKind`, `GestureSignal` and `VisitKind`. |
+| `cannot create non-exhaustive struct` | Compare the fields that you need instead of a whole `GestureEvent`, `ScrollMetrics`, `CrashReport`, `TransferProgress`, `ImageCacheStats`, `NetworkEvent` or `NetworkPage`. |
 
 ## Moving from 0.2
 

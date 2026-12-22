@@ -25,7 +25,7 @@ two examples, edit the existing entry in the workspace root. Keep the app's
 
 ```toml
 [workspace.dependencies]
-rust-native-kit = { version = "=0.3.0", features = ["http", "query"] }
+rust-native-kit = { version = "=0.4.0", features = ["http", "query"] }
 ```
 
 Run `cargo check` once to update the lockfile. Use `rnkit check --target macos

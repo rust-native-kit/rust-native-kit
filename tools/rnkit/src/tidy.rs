@@ -7,13 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const ALL: [Target; 5] = [
-    Target::Ios,
-    Target::Android,
-    Target::Macos,
-    Target::Windows,
-    Target::Web,
-];
+const ALL: [Target; 5] = Target::ALL;
 
 /// Never follow a link. Its destination is not ours to measure or delete.
 fn size(path: &Path) -> io::Result<u64> {
