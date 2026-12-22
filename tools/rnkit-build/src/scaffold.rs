@@ -101,7 +101,7 @@ fn relative_path(root: &Path, kit: &Path) -> PathBuf {
             return path.join(rest);
         }
     }
-    kit.to_owned()
+    crate::build::normal_path(kit).into()
 }
 
 fn check_name(name: &str) -> Result<()> {

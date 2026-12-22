@@ -50,6 +50,10 @@ def verify(work, cli, hybrid=False, profile=False):
         # Direct rustc builds replace the file in deps. Cargo's top-level
         # copy can still point to an older generation.
         wasm = app / "target/rnkit/vm/build/wasm32-unknown-unknown/release/deps/rnkit_vm_guest.wasm"
+        if not wasm.is_file():
+            # Cargo 1.100 gives each package a folder of its own.
+            found = wasm.parents[1].glob("build/rnkit_vm_guest/*/out/rnkit_vm_guest*.wasm")
+            wasm = max(found, key=lambda file: file.stat().st_mtime)
         shutil.copyfile(wasm, work / (name + ".wasm"))
 
     try:

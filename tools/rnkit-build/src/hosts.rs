@@ -39,7 +39,10 @@ fn distance(a: &str, b: &str) -> usize {
 fn upgrade(file: &str, earlier: &[String], current: &str) -> Option<(Option<String>, String)> {
     // Git on Windows can check a file out with other line ends.
     let windows = file.contains("\r\n");
-    let ours = file.replace("\r\n", "\n");
+    let unix = |text: &str| text.replace("\r\n", "\n");
+    let ours = unix(file);
+    let current = &unix(current);
+    let earlier: Vec<_> = earlier.iter().map(|text| unix(text)).collect();
     let mut base = current;
     let mut best = distance(current, &ours);
     for old in earlier.iter().rev() {
@@ -156,7 +159,12 @@ mod tests {
             };
             let render = |text| scaffold::render(text, "notes");
             let (merged, _) = upgrade(&render(old), &[render(old)], &render(current)).unwrap();
-            assert_eq!(merged.as_deref(), Some(render(current).as_str()), "{file}");
+            let text = |text: &str| text.replace("\r\n", "\n");
+            assert_eq!(
+                merged.as_deref().map(text),
+                Some(text(&render(current))),
+                "{file}"
+            );
         }
     }
     #[test]

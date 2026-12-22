@@ -23,6 +23,9 @@ fn parse<'a>(mut buf: &'a [u8], existing: Option<&Nodes>) -> Option<Vec<Op<'a>>>
         if id == 0 {
             return None;
         }
+        // The high bits of a creation record announce a size that fills.
+        let fills = *tag == 1 | 15 << 4;
+        let tag = if fills { &1 } else { tag };
         let kind = || existing.unwrap_or(&created).get(&id);
         ops.push(match *tag {
             1..=4 if existing.is_none() => {
@@ -42,13 +45,19 @@ fn parse<'a>(mut buf: &'a [u8], existing: Option<&Nodes>) -> Option<Vec<Op<'a>>>
                     return None;
                 }
                 let mut length = || Some(u16::from_le_bytes(array(&mut buf)?));
-                let layout = Layout {
+                let mut layout = Layout {
                     min_width: length()?,
                     min_height: length()?,
                     gap: length()?,
                     padding: length()?,
                     ..Layout::default()
                 };
+                if fills {
+                    let [15, fill, 0, 0, 0, 0, 0, 0, 0, 0] = array(&mut buf)? else {
+                        return None;
+                    };
+                    (layout.fill_width, layout.fill_height) = (fill & 16 != 0, fill & 32 != 0);
+                }
                 Op::Create(id, parent, kind, layout)
             }
             5 if matches!(kind(), Some(Kind::Text | Kind::Button)) => {

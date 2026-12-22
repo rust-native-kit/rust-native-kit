@@ -140,6 +140,8 @@ impl<T> Registry<T> {
     pub fn insert(&self, value: T) -> u64 {
         use std::sync::atomic::{AtomicU64, Ordering};
         static NEXT: AtomicU64 = AtomicU64::new(1);
+        // Rust 1.100 has a new name for it, which earlier releases do not know.
+        #[allow(deprecated)]
         let key = NEXT
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |id| id.checked_add(1))
             .expect("host id overflow");

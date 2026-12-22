@@ -24,8 +24,9 @@ defaults:
     shell: bash
 
 jobs:
+  # macOS runners can take long to start, so only what needs one uses it.
   lint:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup component add rustfmt clippy
@@ -46,6 +47,11 @@ jobs:
       - run: >-
           sh scripts/ci.sh cargo test --workspace --locked --no-fail-fast
           --exclude rnkit-apple-sdk --exclude rnkit-windows-sdk --exclude rnkit-codegen
+      - name: Lint the code for Apple platforms
+        if: runner.os == 'macOS'
+        run: |
+          rustup component add clippy
+          sh scripts/ci.sh cargo clippy --locked --all-targets -p rnkit-swift -p rnkit-macos -p rnkit-apple -- -D warnings
 
   target:
     strategy:
@@ -94,8 +100,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3]
-    # The packages for macOS are part of the comparison.
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
@@ -105,7 +110,9 @@ jobs:
           key: ${{ matrix.part }}
       - name: Install cargo-semver-checks
         run: |
-          command -v cargo-semver-checks || curl -fsSL "https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v0.52.0/cargo-semver-checks-aarch64-apple-darwin.tar.gz" | tar -xz -C "$HOME/.cargo/bin"
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL --retry 3 "https://github.com/obi1kenobi/cargo-semver-checks/releases/download/v0.52.0/cargo-semver-checks-x86_64-unknown-linux-gnu.tar.gz" | tar -xz -C "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: sh scripts/ci.sh python3 scripts/compat.py api --part ${{ matrix.part }} --parts 3
 
   scripts-and-docs:

@@ -19,7 +19,9 @@ pub fn encode(old: &ModuleEdit, new: &ModuleEdit) -> Option<Vec<u8>> {
     }
     let lookup = old
         .image
-        .chunks_exact(BLOCK)
+        .as_chunks::<BLOCK>()
+        .0
+        .iter()
         .enumerate()
         .map(|(i, block)| (&block[..16], i * BLOCK))
         .collect::<HashMap<_, _>>();

@@ -77,8 +77,10 @@ fn family(names: &[u8]) -> Option<String> {
             // Windows and Unicode names are UTF-16.
             0 | 3 => {
                 let units: Vec<u16> = raw
-                    .chunks_exact(2)
-                    .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
+                    .as_chunks()
+                    .0
+                    .iter()
+                    .map(|pair| u16::from_be_bytes(*pair))
                     .collect();
                 String::from_utf16(&units).ok()
             }

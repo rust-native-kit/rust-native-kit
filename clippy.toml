@@ -1,0 +1,2 @@
+# The oldest Rust that the kit is checked with. Lints do not suggest newer functions.
+msrv = "1.94"

@@ -169,6 +169,8 @@ pub struct Ids {
 impl Default for Ids {
     fn default() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
+        // Rust 1.100 has a new name for it, which earlier releases do not know.
+        #[allow(deprecated)]
         let window = NEXT
             .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
             .expect("window identifier overflow");

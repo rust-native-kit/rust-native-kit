@@ -86,7 +86,7 @@ impl Heights {
     fn rebuild_from(&mut self, first: usize) {
         self.nodes.truncate(first);
         self.nodes.reserve(self.len() / BLOCK - first);
-        for block in self.rows[first * BLOCK..].chunks_exact(BLOCK) {
+        for block in self.rows[first * BLOCK..].as_chunks::<BLOCK>().0 {
             let mut sum = total(block);
             let mut child = self.nodes.len();
             let start = child & (child + 1);

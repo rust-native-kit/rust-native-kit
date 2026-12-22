@@ -628,17 +628,17 @@ impl HostBuild<'_> {
         };
         cmd.current_dir(&self.host)
             .args([action, "App.csproj", "-c", self.configuration()])
-            .arg(format!("-p:RnkitKit={}", msbuild_path(&kit)))
+            .arg(format!("-p:RnkitKit={}", normal_path(&kit)))
             .arg(format!(
                 "-p:RnkitGenerated={}",
-                msbuild_path(&self.generated)
+                normal_path(&self.generated)
             ))
-            .arg(format!("-p:RnkitLibrary={}", msbuild_path(&library)));
+            .arg(format!("-p:RnkitLibrary={}", normal_path(&library)));
         if self.options.windows_portable {
             let archive = portable_windows(&mut cmd, &self.out)?;
             return Ok((archive, "WinUI x64, self-contained portable ZIP, unsigned"));
         }
-        cmd.arg("-o").arg(msbuild_path(&dir));
+        cmd.arg("-o").arg(normal_path(&dir));
         if self.options.windows_msix {
             // A pre-MSIX or locally edited host can succeed without producing
             // a package. Never report a previous build's file as that result.
@@ -655,7 +655,7 @@ impl HostBuild<'_> {
                     })?;
                 cmd.arg("-p:AppxPackageSigningEnabled=true").arg(format!(
                     "-p:PackageCertificateKeyFile={}",
-                    msbuild_path(&std::path::absolute(file)?)
+                    normal_path(&std::path::absolute(file)?)
                 ));
                 // MSBuild reads a property from the environment as well, which
                 // keeps the password out of the list of processes.
@@ -667,7 +667,7 @@ impl HostBuild<'_> {
             }
             run(cmd
                 .args(["-p:RnkitMsix=true", "-p:Platform=x64"])
-                .arg(format!("-p:AppxPackageOutput={}", msbuild_path(&staged))))?;
+                .arg(format!("-p:AppxPackageOutput={}", normal_path(&staged))))?;
             ensure!(
                 staged.is_file(),
                 "no MSIX produced. Check the RnkitMsix settings in hosts/windows/App.csproj"
@@ -1263,8 +1263,9 @@ fn stage_android(source: &Path, destination: &Path) -> Result<()> {
 }
 
 // std::fs::canonicalize returns verbatim paths on Windows. The '?' in that
-// prefix is treated as a wildcard by MSBuild when expanding Compile items.
-fn msbuild_path(path: &Path) -> String {
+// prefix is treated as a wildcard by MSBuild when expanding Compile items, and
+// Cargo cannot read it once the separators are turned around.
+pub(crate) fn normal_path(path: &Path) -> String {
     let path = path.to_string_lossy();
     if let Some(unc) = path.strip_prefix(r"\\?\UNC\") {
         return format!(r"\\{unc}");
@@ -1284,6 +1285,6 @@ fn msbuild_globs_have_normal_paths() {
         (r"\\?\UNC\share\x", r"\\share\x"),
         (r"C:\Work\프로젝트", r"C:\Work\프로젝트"),
     ] {
-        assert_eq!(msbuild_path(Path::new(input)), expected);
+        assert_eq!(normal_path(Path::new(input)), expected);
     }
 }

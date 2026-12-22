@@ -96,12 +96,7 @@ impl Built {
                 .iter()
                 .filter_map(Value::as_str)
                 .filter(|file| {
-                    // Both target/<triple>/<profile>[/deps] and custom CARGO_TARGET_DIR.
-                    let mut parent = Path::new(file).parent();
-                    if parent.is_some_and(|p| p.ends_with("deps")) {
-                        parent = parent.and_then(Path::parent)
-                    }
-                    parent
+                    profile_folder(Path::new(file))
                         .and_then(Path::parent)
                         .is_some_and(|p| p.ends_with(triple))
                 })
@@ -147,6 +142,20 @@ impl Built {
             .context("Cargo did not produce the expected native host artifact")
     }
 }
+/// The `<triple>/<profile>` folder of an artifact, also with a custom
+/// CARGO_TARGET_DIR. Cargo keeps a library in `deps`, or from 1.100 on in
+/// `build/<package>/<hash>/out`.
+fn profile_folder(file: &Path) -> Option<&Path> {
+    let folder = file.parent()?;
+    if folder.ends_with("deps") {
+        return folder.parent();
+    }
+    match folder.ancestors().nth(3) {
+        Some(build) if folder.ends_with("out") && build.ends_with("build") => build.parent(),
+        _ => Some(folder),
+    }
+}
+
 // Match SDK package identities, not dependency aliases. Protocol crates
 // only provide data types and are safe to use without a developer host.
 fn development_package(name: &str) -> bool {
