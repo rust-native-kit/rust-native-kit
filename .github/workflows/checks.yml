@@ -52,16 +52,21 @@ jobs:
         run: |
           rustup component add clippy
           sh scripts/ci.sh cargo clippy --locked --all-targets -p rnkit-swift -p rnkit-macos -p rnkit-apple -- -D warnings
+      - name: Check the code for iOS
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-ios
+          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push
+          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rust-native-kit --features http,query,grpc,websocket,network
 
   target:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: macos-latest, target: aarch64-apple-ios, package: rnkit-ios }
-          - { os: ubuntu-latest, target: aarch64-linux-android, package: rnkit-android }
-          - { os: ubuntu-latest, target: wasm32-unknown-unknown, package: rnkit-web }
-    runs-on: ${{ matrix.os }}
+          - { target: aarch64-linux-android, package: rnkit-android }
+          - { target: wasm32-unknown-unknown, package: rnkit-web }
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: rustup target add ${{ matrix.target }}

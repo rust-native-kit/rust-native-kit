@@ -238,6 +238,7 @@ mod target {
     }
 }
 
+#[cfg_attr(target_os = "linux", allow(unused_imports))]
 use rust_native::prelude::*;
 
 #[cfg(not(rnkit_vm_guest))]

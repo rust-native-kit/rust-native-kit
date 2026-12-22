@@ -45,7 +45,7 @@ impl Links {
     pub(crate) fn opens_browser(&self) -> bool {
         self.browser
     }
-    #[cfg_attr(rnkit_vm_guest, allow(dead_code))]
+    #[cfg_attr(any(rnkit_vm_guest, target_os = "linux"), allow(dead_code))]
     pub(crate) fn stays(&self, url: &str) -> bool {
         let Some((scheme, rest)) = url.split_once(':') else {
             return true;

@@ -184,9 +184,10 @@ impl Request {
         out["ui"]["driver"] = json!(driver);
         let mut app = Project::read(&self.manifest)?;
         app.check(self.target)?;
+        let (mac, windows) = (cfg!(target_os = "macos"), cfg!(windows));
         let compatible = match self.target {
-            Target::Ios | Target::Macos => cfg!(target_os = "macos"),
-            Target::Windows => cfg!(windows),
+            Target::Ios | Target::Macos => mac,
+            Target::Windows => windows,
             _ => true,
         };
         if !compatible {

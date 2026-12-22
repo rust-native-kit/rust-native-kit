@@ -47,6 +47,8 @@ pub(crate) fn next_token() -> oneshot::Receiver<Registered> {
     hub().waiting.push(send);
     token
 }
+// Linux has no app of the kit, and only runs the tests.
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn registered(result: Registered) {
     let waiting = std::mem::take(&mut hub().waiting);
     for one in waiting {
@@ -56,6 +58,7 @@ pub(crate) fn registered(result: Registered) {
         tell(Event::Token(token));
     }
 }
+#[cfg_attr(target_os = "linux", allow(dead_code))]
 pub(crate) fn tell(event: Event) {
     hub().listeners.retain(|one| one.call(event.clone()));
 }
