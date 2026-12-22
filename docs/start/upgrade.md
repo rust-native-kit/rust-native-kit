@@ -39,6 +39,9 @@ to both Cargo files. A shared [UI package](../guide/parts) with a
 `lock.status` equal to `matching` in `rnkit context --json` and build
 each target that you ship. Start a fresh `rnkit dev` session.
 
+A CLI built with `scripts/install.sh` upgrades such an app too. If the CLI
+is older than the release, the one from crates.io replaces it.
+
 Apps using local paths follow the checkout. Update those paths or the
 checkout and rebuild its CLI. When upgrading an app generated before
 0.1.7, review the [native host changes](../guide/layout#window-and-page-bounds)

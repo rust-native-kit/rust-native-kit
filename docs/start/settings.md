@@ -89,6 +89,8 @@ image = "assets/mark.png"
 Keep it while the first screen loads its data:
 
 ```rust
+use rust_native::{prelude::*, splash};
+
 #[screen]
 fn home() -> impl View {
     splash::keep();

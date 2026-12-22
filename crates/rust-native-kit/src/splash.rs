@@ -1,7 +1,7 @@
 //! Keep the launch screen until the first screen has something to show.
 //!
 //! ```no_run
-//! use rust_native::prelude::*;
+//! use rust_native::{prelude::*, splash};
 //!
 //! #[screen]
 //! fn home() -> impl View {

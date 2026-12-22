@@ -508,7 +508,6 @@ pub mod prelude {
     #[cfg(not(target_family = "wasm"))]
     pub use crate::Service;
     pub use crate::device;
-    pub use crate::splash;
     pub use crate::{
         AccessibilityExt, Align, BrowserAddress, BrowserHistory, BrowserHistoryExt, DecorationExt,
         GradientDirection, LinearGradient, PaddingExt,

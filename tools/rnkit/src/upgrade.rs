@@ -80,7 +80,14 @@ fn pin(manifest: &str, next: &str) -> (String, usize) {
     (text, changed)
 }
 
-fn install(version: &str) -> Result<()> {
+/// Whether the app takes the kit from crates.io and not from a folder.
+fn from_registry(manifest: &str) -> bool {
+    pin(manifest, "0.0.0").1 > 0
+}
+
+/// `replace` is for a CLI that Cargo did not install, such as one built from
+/// a checkout.
+fn install(version: &str, replace: bool) -> Result<()> {
     // Windows cannot overwrite a running program, but it can rename one.
     let moved = if cfg!(windows) {
         let program = std::env::current_exe()?;
@@ -93,11 +100,10 @@ fn install(version: &str) -> Result<()> {
     };
     let result = Command::new("cargo")
         .args(["install", "--locked", "rnkit", "--version", version])
+        .args(replace.then_some("--force"))
         .status()
         .context("cannot run cargo install");
-    let installed = matches!(&result, Ok(status) if status.success());
     if let Some((program, old)) = moved
-        && !installed
         && !program.exists()
     {
         fs::rename(old, program)?;
@@ -111,8 +117,12 @@ fn install(version: &str) -> Result<()> {
 }
 
 pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
-    if let Some(checkout) = rnkit_api::sdk_root() {
-        let checkout = checkout.canonicalize().unwrap_or(checkout);
+    let app = Project::is_app(manifest)?;
+    let checkout = rnkit_api::sdk_root().map(|dir| dir.canonicalize().unwrap_or(dir));
+    // An app that names versions moves with crates.io, whatever built the CLI.
+    if let Some(checkout) = &checkout
+        && !(app && from_registry(&fs::read_to_string(manifest)?))
+    {
         println!(
             "rnkit {CURRENT} was built from {}.\nUpdate it there with git pull, then run scripts/install.sh. Apps that use this folder follow it.",
             checkout.display()
@@ -127,9 +137,15 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
         return Ok(());
     }
     if parse(&next) > parse(CURRENT) {
-        install(&next)?;
+        install(&next, checkout.is_some())?;
+        if let Some(checkout) = &checkout {
+            println!(
+                "rnkit now comes from crates.io. To use the one of {} again, run scripts/install.sh there.",
+                checkout.display()
+            );
+        }
     }
-    if !Project::is_app(manifest)? {
+    if !app {
         println!("rnkit is up to date. Run this in an app folder to update the app too.");
         return Ok(());
     }
@@ -174,6 +190,15 @@ mod tests {
         assert!(after.contains("rust-native-kit = \"=0.1.5\"\nrnkit-platform = \"=0.1.5\""));
         assert!(after.contains("rnkit-canvas = \"0.1\"\nrnkit-list = \"0.1\"\n"));
         assert_eq!(pin(&after, "0.1.5").1, 0);
+    }
+    #[test]
+    fn an_app_that_uses_a_folder_does_not_follow_the_registry() {
+        assert!(from_registry(
+            "rust-native-kit = { version = \"=0.3.0\" }\n"
+        ));
+        assert!(!from_registry(
+            "rust-native-kit = { path = \"../kit\" }\nserde = \"=1.0.0\"\n"
+        ));
     }
     #[test]
     fn reads_the_search_result_and_orders_versions() {

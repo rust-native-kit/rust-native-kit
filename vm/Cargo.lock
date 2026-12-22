@@ -367,14 +367,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-android-sdk"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-jni",
 ]
 
 [[package]]
 name = "rnkit-animation"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-lifecycle",
  "rnkit-reactive",
@@ -383,7 +383,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-apple"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "objc2",
  "objc2-app-kit",
@@ -398,18 +398,18 @@ dependencies = [
 
 [[package]]
 name = "rnkit-apple-sdk"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "objc2",
 ]
 
 [[package]]
 name = "rnkit-asset"
-version = "0.3.1"
+version = "0.3.2"
 
 [[package]]
 name = "rnkit-components"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-reactive",
  "rnkit-view",
@@ -417,28 +417,28 @@ dependencies = [
 
 [[package]]
 name = "rnkit-core"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rnkit-dispatch"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "dispatch2",
 ]
 
 [[package]]
 name = "rnkit-gesture"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rnkit-image"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "js-sys",
  "rnkit-asset",
@@ -452,7 +452,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-input"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-platform",
  "rnkit-reactive",
@@ -461,7 +461,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-jni"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "jni-sys 0.3.1",
  "rnkit-thread-bound",
@@ -469,14 +469,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-layout"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rnkit-lifecycle"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-core",
  "rnkit-reactive",
@@ -484,7 +484,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-list"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-core",
  "rnkit-lifecycle",
@@ -495,7 +495,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-list-bridge"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-android-sdk",
  "rnkit-jni",
@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-macos"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "objc2",
  "objc2-app-kit",
@@ -524,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-macros"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -534,7 +534,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-navigation"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -548,7 +548,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-platform"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-core",
  "rnkit-dispatch",
@@ -558,7 +558,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-reactive"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "postcard",
  "rnkit-core",
@@ -568,7 +568,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-renderer"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -579,7 +579,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-runtime"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -597,14 +597,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-scheduler"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-core",
 ]
 
 [[package]]
 name = "rnkit-style"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-layout",
  "serde",
@@ -612,7 +612,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-swift"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -625,11 +625,11 @@ dependencies = [
 
 [[package]]
 name = "rnkit-thread-bound"
-version = "0.3.1"
+version = "0.3.2"
 
 [[package]]
 name = "rnkit-view"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -670,7 +670,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-vm-bridge"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "postcard",
  "rnkit-core",
@@ -693,7 +693,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-vm-engine"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "crc32fast",
  "postcard",

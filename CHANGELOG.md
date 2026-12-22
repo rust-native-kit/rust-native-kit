@@ -5,6 +5,13 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## 0.3.2 - 2026-12-22
+
+- `splash` is no longer in the prelude, where 0.3.1 put it. An app with a
+  module of that name did not compile. Write `use rust_native::splash`.
+- `rnkit upgrade` of a CLI built from a checkout now updates an app that uses
+  crates.io. Apps that use the checkout by path still follow it.
+
 ## 0.3.1 - 2026-12-22
 
 ### Set up an app in Cargo.toml
