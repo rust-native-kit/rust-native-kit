@@ -5,7 +5,7 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## Unreleased
+## 0.4.1 - 2026-12-23
 
 - DevTools, `rnkit inspect` and the assistant keep their selected view when an edit only changes a text, color or size.
 
