@@ -198,10 +198,26 @@ pub fn add_targets(manifest: &Path, targets: &[Target]) -> Result<Vec<Target>> {
             manifest.symlink_metadata()?.is_file() && fs::read_to_string(&manifest)? == original,
             "Cargo.toml changed while adding hosts. Retry with the updated file"
         );
-        pending
-            .persist(&manifest)
-            .context("cannot update Cargo.toml")?;
-        Ok(())
+        replace(pending, &manifest).context("cannot update Cargo.toml")
     })?;
     Ok(added)
+}
+
+/// Windows refuses to replace a file while another program reads it, which
+/// takes a moment at most.
+fn replace(mut file: tempfile::NamedTempFile, path: &Path) -> std::io::Result<()> {
+    let mut tries = if cfg!(windows) { 20 } else { 0 };
+    loop {
+        match file.persist(path) {
+            Ok(_) => return Ok(()),
+            Err(refused)
+                if tries > 0 && refused.error.kind() == std::io::ErrorKind::PermissionDenied =>
+            {
+                tries -= 1;
+                file = refused.file;
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(refused) => return Err(refused.error),
+        }
+    }
 }

@@ -51,7 +51,7 @@ module.exports = async function checkStdio(cli, root, profile) {
     const [image,list] = by(2).result.content;
     assert.equal(image.mimeType,'image/jpeg');
     assert.match(list.text,/button #\d+ "Next page" .*reader\.rs:\d+/);
-    assert.match(by(3).result.content[0].text,/Pressed button #\d+ "Next page"[\s\S]*\d+ \/ 12/);
+    assert.match(by(3).result.content[0].text,/Pressed via event button #\d+ "Next page"[\s\S]*\d+ \/ 12/);
     assert.equal(by(4).result.isError,false);
     assert.equal(by(5).result.isError,true);
     assert.match(by(5).result.content[0].text,/"Next page"/);
