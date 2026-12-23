@@ -21,7 +21,8 @@ pub struct HostChange {
     pub path: PathBuf,
     /// The merged file, or none when the app and the kit changed the same lines.
     pub merged: Option<String>,
-    /// What the kit changed, as a patch.
+    /// What the kit changed, as a patch. Without a merged file it goes from the
+    /// file of the app to the one with the lines of the kit.
     pub patch: String,
 }
 
@@ -33,6 +34,50 @@ fn distance(a: &str, b: &str) -> usize {
         .flat_map(|hunk| hunk.lines())
         .filter(|line| !matches!(line, diffy::Line::Context(_)))
         .count()
+}
+
+/// The lines of a file that a compiler reads.
+fn code(lines: &[&str]) -> Vec<String> {
+    lines
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| {
+            let comment =
+                line.starts_with("//") || (line.starts_with("<!--") && line.ends_with("-->"));
+            !line.is_empty() && !comment
+        })
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Close the conflicts of a merge. Where both sides have the same code and only
+/// a comment differs, the app keeps its own. The rest takes the lines of the
+/// kit, and false says that a person has to choose.
+fn settle(conflicted: &str) -> (String, bool) {
+    let (mut text, mut settled) = (String::new(), true);
+    let (mut ours, mut theirs) = (Vec::new(), Vec::new());
+    let mut side = 0;
+    for line in conflicted.split_inclusive('\n') {
+        let start = line.get(..7).unwrap_or_default();
+        match (side, start) {
+            (0, "<<<<<<<") => side = 1,
+            (1, "|||||||") => side = 2,
+            (1 | 2, "=======") => side = 3,
+            (3, ">>>>>>>") => {
+                let same = code(&ours) == code(&theirs);
+                settled &= same;
+                text.extend(if same { &ours } else { &theirs }.iter().copied());
+                ours.clear();
+                theirs.clear();
+                side = 0;
+            }
+            (0, _) => text.push_str(line),
+            (1, _) => ours.push(line),
+            (3, _) => theirs.push(line),
+            _ => {}
+        }
+    }
+    (text, settled)
 }
 
 /// None when the file has everything of the current template.
@@ -54,8 +99,15 @@ fn upgrade(file: &str, earlier: &[String], current: &str) -> Option<(Option<Stri
     if base == current {
         return None;
     }
-    let patch = diffy::create_patch(base, current).to_string();
-    let merged = diffy::merge(base, &ours, current).ok();
+    let (merged, patch) = match diffy::merge(base, &ours, current) {
+        Ok(text) => (Some(text), diffy::create_patch(base, current).to_string()),
+        Err(text) => {
+            let (text, settled) = settle(&text);
+            // Only what the app still lacks, and not what it has already.
+            let patch = diffy::create_patch(&ours, &text).to_string();
+            (settled.then_some(text), patch)
+        }
+    };
     if merged.as_ref() == Some(&ours) {
         return None;
     }
@@ -144,6 +196,25 @@ mod tests {
     #[test]
     fn the_same_lines_are_left_to_a_person() {
         assert_eq!(run(&OLD.replace("b\nc\n", "b\nmine\nc\n")), Some(None));
+    }
+    #[test]
+    fn a_comment_of_the_app_is_no_conflict() {
+        // The app took the change by hand and wrote its own comment.
+        let old = "a\nb\nc\nd\ne\nf\ng\nh\n";
+        let new = "a\nb\n// why\nnew\nc\nd\ne\nf\ng\nmore\nh\n";
+        let mine = "a\nb\n// 이유\nnew\nc\nd\ne\nf\ng\nh\n";
+        let (merged, _) = upgrade(mine, &[old.into()], new).unwrap();
+        assert_eq!(merged.unwrap(), mine.replace("g\n", "g\nmore\n"));
+    }
+    #[test]
+    fn a_conflict_shows_only_what_is_missing() {
+        let old = "a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\n";
+        let new = "a\nkit 1\nkit 2\nkit 3\nc\nd\ne\nf\ng\nh\ni\nj\nadded\nk\nl\n";
+        let mine = "a\nmine\nc\nd\ne\nf\ng\nh\ni\nj\nadded\nk\nl\n";
+        let (merged, patch) = upgrade(mine, &[old.into()], new).unwrap();
+        assert!(merged.is_none());
+        assert!(patch.contains("-mine\n+kit 1\n+kit 2\n+kit 3\n"), "{patch}");
+        assert!(!patch.contains("added"), "{patch}");
     }
     #[test]
     fn every_earlier_host_arrives_at_the_current_one() {

@@ -20,7 +20,12 @@ rnkit context --json
 cargo test --locked
 ```
 
-`rnkit upgrade` follows the newest release. To reproduce 0.4.0 exactly,
+`rnkit upgrade` moves the app, and the crates of the same Git repository
+that it uses by path with the workspace they belong to. A requirement such
+as `"0.3"` becomes `"0.4"`, and a range such as `">=0.3, <0.5"` stays.
+`rnkit upgrade --check` lists the files and writes nothing.
+
+The command follows the newest release. To reproduce 0.4.0 exactly,
 install its CLI with `cargo install rnkit --version '=0.4.0' --locked`.
 In the existing `[workspace.dependencies]` table, change the version of
 each of the following packages that your app already uses. Preserve any
@@ -48,7 +53,8 @@ is older than the release, the one from crates.io replaces it.
 The files in `hosts` belong to your app. `rnkit upgrade` merges what the kit
 changed in them since they were made, and keeps what you changed. Review the
 result like any other merge before you commit. When you and the kit changed the
-same lines, the file stays as it is and the command prints the change to apply.
+same lines, the file stays as it is and the command prints what it still lacks.
+A comment of yours beside the same code is kept and is no conflict.
 
 `rnkit upgrade --check` and `rnkit doctor` list the files that are behind, and
 write nothing. An upgrade to 0.4 from an earlier CLI ends before this step, so

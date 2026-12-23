@@ -3,7 +3,8 @@
 set -eu
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 bin=${CARGO_INSTALL_ROOT:-${CARGO_HOME:-"$HOME/.cargo"}}/bin
-cargo install --locked --path "$root/tools/rnkit" --root "${bin%/bin}"
+# --force replaces a program that Cargo did not install, such as a link to a build.
+cargo install --force --locked --path "$root/tools/rnkit" --root "${bin%/bin}"
 case ":${PATH:-}:" in
   *":$bin:"*) ;;
   *)

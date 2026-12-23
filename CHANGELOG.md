@@ -5,6 +5,19 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## Unreleased
+
+- `rnkit upgrade` moves every version of the kit in a project: open requirements
+  such as `rnkit-renderer = "0.3"`, and the crates of the same repository that
+  the app uses by path, with their workspace. Before, those stayed behind and a
+  second copy of a package could end up in the app. `--check` lists the files.
+- `rnkit upgrade` merges a native file where the app and the kit have the same
+  code and only a comment differs. When a person has to choose, it prints only
+  what the file still lacks.
+- `scripts/install.sh` replaces an `rnkit` that Cargo did not install.
+- The first app of the documentation starts from the project that `rnkit init`
+  makes, without warnings about unused code.
+
 ## 0.4.1 - 2026-12-23
 
 - DevTools, `rnkit inspect` and the assistant keep their selected view when an edit only changes a text, color or size.

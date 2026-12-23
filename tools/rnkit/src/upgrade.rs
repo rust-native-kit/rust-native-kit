@@ -2,7 +2,13 @@
 //! together, the CLI first.
 use anyhow::{Context, Result, bail, ensure};
 use rnkit_build::Project;
-use std::{fs, path::Path, process::Command};
+use std::{
+    collections::BTreeSet,
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+use toml_edit::{DocumentMut, Item, TableLike};
 
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 
@@ -42,47 +48,162 @@ fn newest() -> Result<Option<String>> {
 /// app names these with an exact version.
 const ALWAYS: [&str; 3] = ["rust-native-kit", "rnkit-test", "rnkit-platform"];
 
-/// Change only exact versions of the kit's own crates. Another package of the
-/// kit is published only in a release in which it changed, so it may have no
-/// version with this number: it follows `rust-native-kit` instead.
-fn pin(manifest: &str, next: &str) -> (String, usize) {
-    let line_of = rnkit_build::release_line(next).unwrap_or_else(|| next.to_owned());
-    let mut changed = 0;
-    let mut text = manifest
-        .lines()
-        .map(|line| {
-            let name = line.split('=').next().unwrap_or_default().trim();
-            let ours = name == "rust-native-kit" || name.starts_with("rnkit-");
-            let Some((before, after)) = line.split_once("\"=").filter(|_| ours) else {
-                return line.to_owned();
-            };
-            match after.split_once('"') {
-                Some((version, rest)) if parse(version).is_some() => {
-                    let wanted = if ALWAYS.contains(&name) {
-                        format!("={next}")
-                    } else {
-                        line_of.clone()
-                    };
-                    if wanted == format!("={version}") {
-                        return line.to_owned();
-                    }
-                    changed += 1;
-                    format!("{before}\"{wanted}\"{rest}")
-                }
-                _ => line.to_owned(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    if manifest.ends_with('\n') {
-        text.push('\n');
+/// What to write in place of a requirement of one of the kit's own crates, or
+/// None to leave it. Another package of the kit is published only in a release
+/// in which it changed, so it may have no version with this number: it follows
+/// the release line and `rust-native-kit`.
+fn requirement(name: &str, found: &str, next: &str) -> Option<String> {
+    let line = rnkit_build::release_line(next).unwrap_or_else(|| next.to_owned());
+    if let Some(version) = found.strip_prefix('=').map(str::trim) {
+        parse(version)?;
+        let wanted = if ALWAYS.contains(&name) {
+            format!("={next}")
+        } else {
+            line
+        };
+        return (wanted != found).then_some(wanted);
     }
-    (text, changed)
+    // `"0.3"` never reaches 0.4. Beside the new kit it would add a second copy
+    // of the package, whose types and running host are not the ones of the app.
+    let mut parts = found
+        .trim_start_matches('^')
+        .split('.')
+        .map(str::parse::<u64>);
+    let old_major = parts.next()?.ok()?;
+    let (major, minor, _) = parse(next)?;
+    let behind = match parts.next() {
+        Some(old_minor) => old_major < major || (major == 0 && old_minor.ok()? < minor),
+        // `"0"` takes every release before 1.0.
+        None => old_major < major,
+    };
+    behind.then_some(line)
+}
+
+/// Move the versions of the kit in every table of dependencies and leave the
+/// rest of the file as it was written.
+fn pin(manifest: &str, next: &str) -> Result<(String, usize)> {
+    let mut document: DocumentMut = manifest.parse().context("cannot read Cargo.toml")?;
+    let mut changed = 0;
+    tables(document.as_table_mut(), next, &mut changed);
+    Ok((document.to_string(), changed))
+}
+
+fn tables(table: &mut dyn TableLike, next: &str, changed: &mut usize) {
+    for (key, item) in table.iter_mut() {
+        let Some(inner) = item.as_table_like_mut() else {
+            continue;
+        };
+        match key.get() {
+            "dependencies" | "dev-dependencies" | "build-dependencies" => {
+                for (name, dependency) in inner.iter_mut() {
+                    *changed += usize::from(move_one(name.get(), dependency, next));
+                }
+            }
+            // [target.'cfg(…)'.dependencies]
+            "workspace" | "target" => tables(inner, next, changed),
+            _ if key.get().starts_with("cfg(") || key.get().contains('-') => {
+                tables(inner, next, changed)
+            }
+            _ => {}
+        }
+    }
+}
+
+fn move_one(key: &str, dependency: &mut Item, next: &str) -> bool {
+    let renamed = dependency
+        .get("package")
+        .and_then(Item::as_str)
+        .map(str::to_owned);
+    let name = renamed.as_deref().unwrap_or(key);
+    if name != "rust-native-kit" && !name.starts_with("rnkit-") {
+        return false;
+    }
+    let value = if dependency.is_str() {
+        dependency.as_value_mut()
+    } else {
+        dependency
+            .as_table_like_mut()
+            .and_then(|table| table.get_mut("version"))
+            .and_then(Item::as_value_mut)
+    };
+    let Some(value) = value else { return false };
+    let Some(wanted) = value
+        .as_str()
+        .and_then(|found| requirement(name, found, next))
+    else {
+        return false;
+    };
+    let decor = value.decor().clone();
+    *value = wanted.into();
+    *value.decor_mut() = decor;
+    true
+}
+
+/// The other manifests of the project that can name a version of the kit: the
+/// crates that the app uses by path, and the workspaces that they belong to.
+/// A folder outside the repository of the app is somebody else's to change.
+fn neighbors(manifest: &Path) -> Vec<PathBuf> {
+    let Some(top) = manifest
+        .ancestors()
+        .find(|folder| folder.join(".git").exists())
+    else {
+        return Vec::new();
+    };
+    let output = Command::new("cargo")
+        .args(["metadata", "--format-version", "1", "--manifest-path"])
+        .arg(manifest)
+        .output();
+    let Some(data) = output
+        .ok()
+        .filter(|result| result.status.success())
+        .and_then(|result| serde_json::from_slice::<serde_json::Value>(&result.stdout).ok())
+    else {
+        return Vec::new();
+    };
+    let mut found = BTreeSet::new();
+    for package in data["packages"].as_array().into_iter().flatten() {
+        let Some(path) = package["manifest_path"]
+            .as_str()
+            .filter(|_| package["source"].is_null())
+            .map(Path::new)
+        else {
+            continue;
+        };
+        found.insert(path.to_owned());
+        let root = path
+            .ancestors()
+            .skip(2)
+            .take_while(|folder| folder.starts_with(top))
+            .map(|folder| folder.join("Cargo.toml"))
+            .find(|file| {
+                fs::read_to_string(file)
+                    .ok()
+                    .and_then(|text| text.parse::<DocumentMut>().ok())
+                    .is_some_and(|document| document.contains_key("workspace"))
+            });
+        found.extend(root);
+    }
+    found.remove(manifest);
+    found.retain(|path| path.starts_with(top));
+    found.into_iter().collect()
+}
+
+/// The manifests of a project that name an earlier version, with their new text.
+fn behind(manifest: &Path, next: &str) -> Result<Vec<(PathBuf, String)>> {
+    let mut found = Vec::new();
+    for path in std::iter::once(manifest.to_owned()).chain(neighbors(manifest)) {
+        let (text, changed) = pin(&fs::read_to_string(&path)?, next)
+            .with_context(|| format!("cannot update {}", path.display()))?;
+        if changed > 0 {
+            found.push((path, text));
+        }
+    }
+    Ok(found)
 }
 
 /// Whether the app takes the kit from crates.io and not from a folder.
 fn from_registry(manifest: &str) -> bool {
-    pin(manifest, "0.0.0").1 > 0
+    pin(manifest, "0.0.0").is_ok_and(|(_, changed)| changed > 0)
 }
 
 /// `replace` is for a CLI that Cargo did not install, such as one built from
@@ -132,7 +253,7 @@ fn hosts(manifest: &Path, check: bool) -> Result<()> {
                 println!("Updated {path} and kept your changes. Review it before you commit.")
             }
             (None, _) => println!(
-                "{path} has changes of yours in the same lines. Apply this by hand:\n\n{}",
+                "You and the kit changed the same lines of {path}, so it stays as it is. Lines with + are new in the kit, and lines with - are yours:\n\n{}",
                 change.patch
             ),
         }
@@ -164,6 +285,20 @@ fn continue_with(version: &str, manifest: &Path) -> Result<Option<()>> {
     Ok(Some(()))
 }
 
+fn update_lock(manifest: &Path) -> Result<()> {
+    let status = Command::new("cargo")
+        .args(["update", "--workspace", "--manifest-path"])
+        .arg(manifest)
+        .status()
+        .context("cannot run cargo update")?;
+    ensure!(
+        status.success(),
+        "updating the Cargo.lock of {} failed ({status})",
+        manifest.display()
+    );
+    Ok(())
+}
+
 pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
     let app = Project::is_app(manifest)?;
     let checkout = rnkit_api::sdk_root().map(|dir| dir.canonicalize().unwrap_or(dir));
@@ -182,7 +317,16 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
     };
     println!("Installed {CURRENT}, newest {next}");
     if check {
-        return if app { hosts(manifest, true) } else { Ok(()) };
+        if !app {
+            return Ok(());
+        }
+        for (path, _) in behind(&manifest.canonicalize()?, &next)? {
+            println!(
+                "rnkit upgrade will update the versions in {}",
+                path.display()
+            );
+        }
+        return hosts(manifest, true);
     }
     if parse(&next) > parse(CURRENT) {
         install(&next, checkout.is_some())?;
@@ -200,19 +344,26 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
         println!("rnkit is up to date. Run this in an app folder to update the app too.");
         return Ok(());
     }
-    let text = fs::read_to_string(manifest)?;
-    let (text, changed) = pin(&text, &next);
-    if changed == 0 {
+    // Look before the first change. Cargo cannot read a half-moved project.
+    let manifest = &manifest.canonicalize()?;
+    let moved = behind(manifest, &next)?;
+    if moved.is_empty() {
         println!("This app already uses {next}.");
         return hosts(manifest, false);
     }
-    fs::write(manifest, text)?;
-    let status = Command::new("cargo")
-        .args(["update", "--workspace", "--manifest-path"])
-        .arg(manifest)
-        .status()
-        .context("cannot run cargo update")?;
-    ensure!(status.success(), "updating Cargo.lock failed ({status})");
+    for (path, text) in &moved {
+        fs::write(path, text)?;
+        if path != manifest {
+            println!("Updated the versions in {}", path.display());
+        }
+    }
+    // Only a workspace has a lock file, and the one of the app always follows.
+    for (path, _) in &moved {
+        if path != manifest && path.with_file_name("Cargo.lock").exists() {
+            update_lock(path)?;
+        }
+    }
+    update_lock(manifest)?;
     hosts(manifest, false)?;
     println!("Updated this app to {next}. Restart rnkit dev, and commit the changed files.");
     Ok(())
@@ -224,30 +375,93 @@ mod tests {
     #[test]
     fn only_exact_kit_versions_move() {
         let before = "[workspace.dependencies]\nrust-native-kit = \"=0.1.0\"\nrnkit-test = { version = \"=0.1.0\", features = [\"a\"] }\nserde = \"=1.0.0\"\nrnkit-local = { path = \"../kit\" }\n";
-        let (after, changed) = pin(before, "0.2.0");
+        let (after, changed) = pin(before, "0.2.0").unwrap();
         assert_eq!(changed, 2);
         assert!(after.contains("rust-native-kit = \"=0.2.0\""));
         assert!(after.contains("rnkit-test = { version = \"=0.2.0\", features = [\"a\"] }"));
         assert!(after.contains("serde = \"=1.0.0\""));
         assert!(after.ends_with("../kit\" }\n"));
-        assert_eq!(pin(&after, "0.2.0").1, 0);
+        assert_eq!(pin(&after, "0.2.0").unwrap().1, 0);
     }
     #[test]
     fn a_package_that_is_not_in_every_release_follows_the_kit() {
-        let before = "rust-native-kit = \"=0.1.2\"\nrnkit-platform = \"=0.1.2\"\nrnkit-canvas = \"=0.1.2\"\nrnkit-list = \"0.1\"\n";
-        let (after, changed) = pin(before, "0.1.5");
+        let before = "[dependencies]\nrust-native-kit = \"=0.1.2\"\nrnkit-platform = \"=0.1.2\"\nrnkit-canvas = \"=0.1.2\"\nrnkit-list = \"0.1\"\n";
+        let (after, changed) = pin(before, "0.1.5").unwrap();
         assert_eq!(changed, 3);
         assert!(after.contains("rust-native-kit = \"=0.1.5\"\nrnkit-platform = \"=0.1.5\""));
         assert!(after.contains("rnkit-canvas = \"0.1\"\nrnkit-list = \"0.1\"\n"));
-        assert_eq!(pin(&after, "0.1.5").1, 0);
+        assert_eq!(pin(&after, "0.1.5").unwrap().1, 0);
+    }
+    #[test]
+    fn an_open_requirement_moves_to_a_new_line_only() {
+        let before = "# mine\n[dependencies]\nrnkit-renderer = \"0.3\"  # drawing\nnet = { package = \"rnkit-http\", version = \"^0.3.1\", optional = true }\nother = \"0.3\"\nrnkit-wide = \">=0.3, <0.5\"\n\n[target.'cfg(unix)'.dependencies.rnkit-list]\nversion = \"0.3\"\nfeatures = [\"a\"]\n\n[package.metadata.rnkit]\nrnkit-x = \"0.3\"\n";
+        let (after, changed) = pin(before, "0.4.1").unwrap();
+        assert_eq!(changed, 3, "{after}");
+        assert_eq!(
+            after,
+            before
+                .replace("rnkit-renderer = \"0.3\"", "rnkit-renderer = \"0.4\"")
+                .replace("^0.3.1", "0.4")
+                .replace("version = \"0.3\"", "version = \"0.4\"")
+        );
+        assert_eq!(pin(&after, "0.4.2").unwrap().1, 0);
+        assert_eq!(
+            pin("[dependencies]\nrnkit-a = \"0.4\"\n", "0.3.9")
+                .unwrap()
+                .1,
+            0
+        );
+        assert_eq!(
+            pin("[dependencies]\nrnkit-a = \"0.9\"\n", "1.0.0")
+                .unwrap()
+                .0,
+            "[dependencies]\nrnkit-a = \"1\"\n"
+        );
+    }
+    #[test]
+    fn finds_the_crates_of_the_same_repository() {
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path().canonicalize().unwrap();
+        let write = |path: &str, text: &str| {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, text).unwrap();
+        };
+        let package = |name: &str, rest: &str| {
+            format!("[package]\nname = \"{name}\"\nversion = \"0.1.0\"\nedition = \"2024\"\n{rest}")
+        };
+        fs::create_dir_all(root.join("repo/.git")).unwrap();
+        write(
+            "repo/Cargo.toml",
+            "[workspace]\nmembers = [\"crates/core\"]\nresolver = \"3\"\n",
+        );
+        write("repo/crates/core/Cargo.toml", &package("core-part", ""));
+        write("repo/crates/core/src/lib.rs", "");
+        write("away/Cargo.toml", &package("away", "[workspace]\n"));
+        write("away/src/lib.rs", "");
+        write(
+            "repo/app/Cargo.toml",
+            &package(
+                "app",
+                "[dependencies]\ncore-part = { path = \"../crates/core\" }\naway = { path = \"../../away\" }\n[workspace]\n",
+            ),
+        );
+        write("repo/app/src/lib.rs", "");
+        assert_eq!(
+            neighbors(&root.join("repo/app/Cargo.toml")),
+            [
+                root.join("repo/Cargo.toml"),
+                root.join("repo/crates/core/Cargo.toml")
+            ]
+        );
     }
     #[test]
     fn an_app_that_uses_a_folder_does_not_follow_the_registry() {
         assert!(from_registry(
-            "rust-native-kit = { version = \"=0.3.0\" }\n"
+            "[dependencies]\nrust-native-kit = { version = \"=0.3.0\" }\n"
         ));
         assert!(!from_registry(
-            "rust-native-kit = { path = \"../kit\" }\nserde = \"=1.0.0\"\n"
+            "[dependencies]\nrust-native-kit = { path = \"../kit\" }\nserde = \"=1.0.0\"\n"
         ));
     }
     #[test]
