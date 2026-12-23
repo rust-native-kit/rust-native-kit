@@ -1109,9 +1109,11 @@ test("logical layout, font scaling and styled native buttons", async t => {
       await page.evaluate(font => { document.documentElement.style.fontSize = font + "px"; }, size);
       const boxes = await measure(page);
       const context = width + "x" + height + " at " + size + "px";
-      if (size === 32 && height === 180) {
-        // The grown row makes the content taller than this window.
-        assert.deepEqual(boxes.root, [0, 0, width, 188], context);
+      // How far larger text grows a styled button depends on the font.
+      const content = 176 + boxes.row2[3] - 48;
+      if (content > height) {
+        assert.ok(size > 16, context);
+        assert.deepEqual(boxes.root, [0, 0, width, content], context);
         continue;
       }
       await layout(page);
@@ -1120,11 +1122,11 @@ test("logical layout, font scaling and styled native buttons", async t => {
       assert.equal(boxes["row1.plus"][0] - boxes["row1.label"][0] - boxes["row1.label"][2], 12);
       assert.ok(await styled.evaluate(el => el === document.activeElement));
       baseline ??= boxes;
-      // A minimum height lets a styled button grow around larger text. Its row
+      // A minimum size lets a styled button grow around larger text. Its row
       // stays centered, and every other box stays where it was.
       const row = boxes.row2, before = baseline.row2;
-      if (row[3] > before[3]) {
-        assert.equal(size, 32, context);
+      if (row[2] > before[2] || row[3] > before[3]) {
+        assert.ok(size > 16, context);
         assert.ok(Math.abs(row[0] + row[2] / 2 - before[0] - before[2] / 2) <= 0.5, context);
         assert.ok(await styled.evaluate(el => el.scrollHeight <= el.clientHeight), context);
         assert.equal(boxes["row2.plus"][0] - boxes["row2.label"][0] - boxes["row2.label"][2], 12, context);

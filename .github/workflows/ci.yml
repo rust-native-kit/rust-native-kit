@@ -111,6 +111,7 @@ jobs:
 
   browser:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
@@ -132,21 +133,21 @@ jobs:
           npm install --prefix target/browser-tests --no-save playwright@1.62.1 ws@8.23.1
           NODE_PATH="$PWD/target/browser-tests/node_modules" sh scripts/ci.sh node --test tools/rnkit/check-network.cjs
       - name: Build, launch, patch and restart the generated reader
-        run: NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 RNKIT_CHECK_LAYOUT=1 RNKIT_CHECK_SNAPSHOTS=1 sh tools/rnkit/check-build.sh web
-      - run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test examples/counter/hosts/web/check.cjs
+        run: NODE_PATH="$PWD/target/browser-tests/node_modules" RNKIT_CHECK_BROWSER=1 RNKIT_CHECK_UI=1 RNKIT_CHECK_FIELDS=1 RNKIT_CHECK_LAYOUT=1 RNKIT_CHECK_SNAPSHOTS=1 sh scripts/ci.sh sh tools/rnkit/check-build.sh web
+      - run: NODE_PATH="$PWD/target/browser-tests/node_modules" sh scripts/ci.sh node --test examples/counter/hosts/web/check.cjs
       - name: Exercise direct links and browser history
-        run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test examples/counter/hosts/web/check-history.cjs
+        run: NODE_PATH="$PWD/target/browser-tests/node_modules" sh scripts/ci.sh node --test examples/counter/hosts/web/check-history.cjs
       - name: Call one of each kind of generated binding of the web in Chromium
-        run: NODE_PATH="$PWD/target/browser-tests/node_modules" node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
+        run: NODE_PATH="$PWD/target/browser-tests/node_modules" sh scripts/ci.sh node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
       - name: Check the JavaScript catalog in Firefox and WebKit
         if: runner.os == 'Linux'
         run: |
           target/browser-tests/node_modules/.bin/playwright install --with-deps firefox webkit
           export NODE_PATH="$PWD/target/browser-tests/node_modules"
-          RNKIT_JS_BROWSER=firefox node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
-          RNKIT_JS_BROWSER=webkit node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
-          RNKIT_BROWSER=firefox node --test examples/counter/hosts/web/check-history.cjs
-          RNKIT_BROWSER=webkit node --test examples/counter/hosts/web/check-history.cjs
+          RNKIT_JS_BROWSER=firefox sh scripts/ci.sh node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
+          RNKIT_JS_BROWSER=webkit sh scripts/ci.sh node --test platforms/web/rnkit-web-sdk/tests/browser/check.cjs
+          RNKIT_BROWSER=firefox sh scripts/ci.sh node --test examples/counter/hosts/web/check-history.cjs
+          RNKIT_BROWSER=webkit sh scripts/ci.sh node --test examples/counter/hosts/web/check-history.cjs
       - name: Check the same RNKit and wasmi reader in real browsers
         run: |
           export NODE_PATH="$PWD/target/browser-tests/node_modules"
@@ -156,7 +157,7 @@ jobs:
           if [ "$RUNNER_OS" = Linux ]; then browsers="$browsers firefox webkit"; fi
           for browser in $browsers
           do
-            node vm/browser/check.cjs "$browser" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release" "target/vm-$browser.json"
+            sh scripts/ci.sh node vm/browser/check.cjs "$browser" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release" "target/vm-$browser.json"
           done
       - uses: actions/upload-artifact@v4
         with:
