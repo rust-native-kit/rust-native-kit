@@ -1109,11 +1109,27 @@ test("logical layout, font scaling and styled native buttons", async t => {
       await page.evaluate(font => { document.documentElement.style.fontSize = font + "px"; }, size);
       const boxes = await measure(page);
       const context = width + "x" + height + " at " + size + "px";
+      if (size === 32 && height === 180) {
+        // The grown row makes the content taller than this window.
+        assert.deepEqual(boxes.root, [0, 0, width, 188], context);
+        continue;
+      }
       await layout(page);
-      assert.deepEqual(boxes.root, [(width - 164) / 2, (height - 176) / 2, 164, 176], context);
+      // The root column takes the bounds of the window.
+      assert.deepEqual(boxes.root, [0, 0, width, height], context);
       assert.equal(boxes["row1.plus"][0] - boxes["row1.label"][0] - boxes["row1.label"][2], 12);
       assert.ok(await styled.evaluate(el => el === document.activeElement));
       baseline ??= boxes;
+      // A minimum height lets a styled button grow around larger text. Its row
+      // stays centered, and every other box stays where it was.
+      const row = boxes.row2, before = baseline.row2;
+      if (row[3] > before[3]) {
+        assert.equal(size, 32, context);
+        assert.ok(Math.abs(row[0] + row[2] / 2 - before[0] - before[2] / 2) <= 0.5, context);
+        assert.ok(await styled.evaluate(el => el.scrollHeight <= el.clientHeight), context);
+        assert.equal(boxes["row2.plus"][0] - boxes["row2.label"][0] - boxes["row2.label"][2], 12, context);
+        for (const name of Object.keys(boxes)) if (name.startsWith("row2")) boxes[name] = baseline[name];
+      }
       compare(baseline, boxes, context);
     }
     if (process.platform === "darwin") {

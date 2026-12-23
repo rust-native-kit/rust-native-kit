@@ -155,7 +155,8 @@ async function round(){
   const list=await ask('window.list');
   const now=JSON.stringify(list.windows.map(w=>[w.window,w.revision,w.changes]));
   if(now!==seen||pressed.length||fresh){
-    fresh=false;const before=image,places=new Map([...nodes.values()].map(n=>[n.id,n]));
+    // An edit of a literal keeps the run and changes the source.
+    fresh=false;files.clear();const before=image,places=new Map([...nodes.values()].map(n=>[n.id,n]));
     const next=await model(chosen);
     if(next.main){
       const picker=$('window'),tops=next.windows.filter(w=>!w.embedded);picker.hidden=tops.length<2;

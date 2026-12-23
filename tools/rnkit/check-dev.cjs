@@ -95,6 +95,17 @@ async function test(dev) {
     }
     throw Error("Timeout " + regex + " " + logs.join("").slice(-500));
   };
+  // Literals are patched. Other edits replace the screen in the running app.
+  const count = (words) => logs.join("").split(words).length - 1;
+  const PATCHED = "Patched web in ", RELOADED = "Hot reloaded web in ";
+  const reach = async (words, number) => {
+    const start = Date.now();
+    while (count(words) < number) {
+      if (p.exitCode !== null || Date.now() - start > 60000)
+        throw Error(`Missing ${words}#${number} ` + logs.join("").slice(-900));
+      await delay(85);
+    }
+  };
   let browser;
   try {
     const url = (await wait(/Local (http:\/\/127\.0\.0\.1:\d+\/)/))[1];
@@ -125,6 +136,22 @@ async function test(dev) {
     await next.waitFor();
     assert.equal(await page.evaluate(() => typeof globalThis.__rnkitInspect), dev ? "function" : "undefined");
     const profile = dev ? await inspectStart(page) : null;
+    // The browser collects a module after the CLI has published it.
+    if (dev) await page.evaluate(() => {
+      const apply = globalThis.__rnkitApply;
+      globalThis.__rnkitTestModules = 0;
+      globalThis.__rnkitApply = (update) => {
+        const accepted = apply(update);
+        if (accepted && update.startsWith("RNKVM1:")) globalThis.__rnkitTestModules++;
+        return accepted;
+      };
+    });
+    const reloaded = async (number) => {
+      await reach(RELOADED, number);
+      await page.waitForFunction((n) => globalThis.__rnkitTestModules >= n, number);
+      await page.evaluate(() => new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done))));
+    };
     await next.click();
     await page.getByText("2 / 12").waitFor();
     if (dev) {
@@ -144,7 +171,7 @@ async function test(dev) {
       console.log("Compiler error, old window still interactive");
       fs.writeFileSync(file + ".tmp", edited);
       fs.renameSync(file + ".tmp", file);
-      await wait(/Patched web #1/);
+      await reach(PATCHED, 1);
       await page.getByRole("button", { name: "Keep reading" }).waitFor();
       await page.getByRole("status").waitFor({ state: "detached" });
       assert.equal(await button.textContent(), "Keep reading");
@@ -157,7 +184,7 @@ async function test(dev) {
         .waitFor({ timeout: 6500 });
       await other.getByText("1 / 12", { exact: true }).waitFor();
       fs.writeFileSync(file, original);
-      await wait(/Patched web #2/);
+      await reach(PATCHED, 2);
       await next.waitFor();
       assert.equal(await button.textContent(), "Next page");
       await other
@@ -175,17 +202,18 @@ async function test(dev) {
         file,
         original.replace("page.get(), 1)", "page.get(), 2)"),
       );
-      await wait(/Ready web #2/);
-      await page.getByText("1 / 12", { exact: true }).waitFor();
+      await reloaded(1);
+      // The new behavior runs on the page that was open.
+      await page.getByText("5 / 12", { exact: true }).waitFor();
       await next.click();
-      await page.getByText("3 / 12", { exact: true }).waitFor();
+      await page.getByText("7 / 12", { exact: true }).waitFor();
       fs.writeFileSync(file, original);
-      await wait(/Ready web #3/);
-      await page.getByText("1 / 12", { exact: true }).waitFor();
+      await reloaded(2);
+      await page.getByText("7 / 12", { exact: true }).waitFor();
       await next.click();
-      await page.getByText("2 / 12", { exact: true }).waitFor();
+      await page.getByText("8 / 12", { exact: true }).waitFor();
       await delay(900);
-      assert(!logs.join("").includes("Ready web #4"));
+      assert.equal(count(RELOADED), 2);
       // Start a real browser IME composition, change only presentation
       // literals, and keep both native focus and the uncommitted range.
       const draft = `
@@ -199,7 +227,7 @@ async function test(dev) {
             }.gap(4).padding(6).radius(9).background(Color::rgb(239,243,254))
         }`;
       fs.writeFileSync(file, "use rust_native::prelude::*;\n" + draft);
-      await wait(/Ready web #4/);
+      await reloaded(3);
       const editor = page.getByRole("textbox");
       await editor.focus();
       const input = await editor.elementHandle();
@@ -269,7 +297,7 @@ async function test(dev) {
       await page.getByText("입력 · 오늘 한글", { exact: true }).waitFor();
       assert.equal((await selection())[4], "true");
       await ime.detach();
-      assert(!logs.join("").includes("Ready web #5"));
+      assert.equal(count(RELOADED), 3);
       console.log(
         "Patched while composing Korean, committed once on the original input",
       );
@@ -279,7 +307,7 @@ async function test(dev) {
       );
       assert.notEqual(saved, original);
       fs.writeFileSync(file, saved);
-      await wait(/Ready web #5/);
+      await reloaded(4);
       await page.getByText("1 / 12", { exact: true }).waitFor();
       await next.click();
       await next.click();
@@ -287,8 +315,8 @@ async function test(dev) {
       await page.evaluate(() => (globalThis.__rnkitTestBefore = true));
       const double = saved.replace("page.get(), 1)", "page.get(), 2)");
       fs.writeFileSync(file, double);
-      await wait(/Ready web #6/);
-      await page.waitForFunction(() => !globalThis.__rnkitTestBefore);
+      await reloaded(5);
+      assert.equal(await page.evaluate(() => globalThis.__rnkitTestBefore), true);
       await page.getByText("3 / 12", { exact: true }).waitFor();
       await next.click();
       await page.getByText("5 / 12", { exact: true }).waitFor();
@@ -296,16 +324,18 @@ async function test(dev) {
         file,
         double.replace('"reader.page", 1', '"reader.page", 2'),
       );
-      await wait(/Ready web #7/);
+      await reloaded(6);
       await page.getByText("1 / 12", { exact: true }).waitFor();
       assert.equal(
         await page.evaluate(() => sessionStorage.getItem("rnkit-dev:restart")),
         null,
       );
       console.log(
-        "Recompiled button behavior, restored page 3, reset on schema change",
+        "Reloaded button behavior in place, kept page 3, reset on schema change",
       );
-      assert.equal(logs.join("").split("Build or launch failed").length, 2);
+      assert.equal(count("Could not update preview"), 1);
+      assert.equal(count("Build or launch failed"), 0);
+      assert.equal(count("Ready web #"), 1);
       assert(
         !fs
           .readFileSync(

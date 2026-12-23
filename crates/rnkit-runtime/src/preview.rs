@@ -102,6 +102,9 @@ pub(super) struct Preview {
     link: Option<Rc<dyn rnkit_inspect::Guest>>,
     #[cfg(all(feature = "live", debug_assertions))]
     mounted: Rc<Cell<bool>>,
+    /// Set for a new module and not for a property patch, which keeps every view.
+    #[cfg(all(feature = "live", debug_assertions))]
+    fresh: Rc<Cell<bool>>,
     #[cfg(feature = "embedded")]
     pub fallback: Option<Node>,
 }
@@ -165,6 +168,8 @@ impl Preview {
             true
         });
         let ready = pending.clone();
+        let fresh = Rc::new(Cell::new(false));
+        let renewed = fresh.clone();
         live.on_module(move |image| {
             let Some(s) = weak.upgrade() else {
                 return Err(rnkit_live::Refused::Unsupported);
@@ -181,6 +186,7 @@ impl Preview {
             match s.stage(image) {
                 Ok(()) => {
                     ready.set(true);
+                    renewed.set(true);
                     Ok(())
                 }
                 Err(_) if s.stopped() => Err(rnkit_live::Refused::Stopped),
@@ -206,6 +212,7 @@ impl Preview {
             initial: None,
             link: Some(link),
             mounted,
+            fresh,
             session,
             pending,
             source: None,
@@ -287,7 +294,9 @@ impl<R: Renderer> Runtime<R> {
             #[cfg(all(feature = "live", debug_assertions))]
             {
                 slot.mounted.set(slot.link.is_some());
-                rnkit_inspect::replaced();
+                if slot.fresh.replace(false) {
+                    rnkit_inspect::replaced();
+                }
             }
         }
         if slot.active
@@ -370,6 +379,8 @@ pub(super) fn take_launch(ids: Rc<Ids>) -> Option<Preview> {
         link: None,
         #[cfg(all(feature = "live", debug_assertions))]
         mounted: Rc::default(),
+        #[cfg(all(feature = "live", debug_assertions))]
+        fresh: Rc::new(Cell::new(true)),
         fallback: None,
     })
 }
