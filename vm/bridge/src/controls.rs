@@ -312,6 +312,13 @@ impl Controls {
         } else {
             r.create(id, parent, kind, layout);
         }
+        // Only now does the view exist. Android and Windows tell its class later.
+        #[cfg(all(feature = "inspect", debug_assertions))]
+        if self.scope.is_some()
+            && let Some(name) = r.native_class(id)
+        {
+            rnkit_inspect::native_class(id.window(), id.generation(), name);
+        }
     }
 
     // Restore only an unambiguous scroller on the same tab and axis. Guest

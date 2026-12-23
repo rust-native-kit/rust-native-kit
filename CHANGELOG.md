@@ -77,6 +77,7 @@ New packages for apps that draw on their own:
 ### Fixed
 
 - A button that opens a sheet no longer looks pressed after the sheet is gone.
+- `rnkit inspect` names the native view behind each view during hot reload.
 
 ## 0.3.2 - 2026-12-22
 
