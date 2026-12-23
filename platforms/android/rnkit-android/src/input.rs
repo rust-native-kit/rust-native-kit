@@ -60,6 +60,24 @@ impl State {
         self.composing.set(false);
         (self.edited)(text.env(), self.id, Edit::Commit(text.to_string()));
     }
+
+    /// Finish a composition, and then say where the caret is.
+    fn tell(&self, field: &EditText) {
+        if self.writing.get() {
+            return;
+        }
+        if self.composing.get()
+            && let Some(text) = field.get_text()
+        {
+            BaseInputConnection::remove_composing_spans(text.env(), text.upcast::<Spannable>());
+            self.report(text);
+        }
+        let ends = [field.get_selection_start(), field.get_selection_end()];
+        let [a, b] = ends.map(|at| at.max(0) as u32);
+        let known = field.is_focused() || a.max(b) > 0;
+        let at = known.then_some((a.min(b), a.max(b)));
+        (self.edited)(field.env(), self.id, Edit::Selected(at));
+    }
 }
 
 struct Changes(Rc<State>);
@@ -138,6 +156,7 @@ pub(super) struct Field {
     changes: Global<TextWatcher>,
     spans: Global<SpanWatcher>,
     check: Global<Runnable>,
+    tell: Global<Runnable>,
     state: Rc<State>,
 }
 impl Field {
@@ -165,6 +184,14 @@ impl Field {
                 })
             })
             .global();
+        let (asked, source) = (state.clone(), view.clone());
+        let tell = owner
+            .install(|| {
+                Runnable::from_fn_local(env, move |this| {
+                    asked.tell(source.get(this.env()));
+                })
+            })
+            .global();
         let spans = owner
             .install(|| {
                 SpanWatcher::implement_local(
@@ -186,6 +213,7 @@ impl Field {
             changes,
             spans,
             check,
+            tell,
             state,
         };
         this.observe(env);
@@ -259,12 +287,26 @@ impl Field {
         use rnkit_renderer::FieldCommand;
         let field = self.view.get(env);
         let view: &View = field.upcast();
-        if action == FieldCommand::Blur {
-            if view.is_focused() {
-                dismiss_keyboard(view);
-                view.clear_focus();
+        match action {
+            FieldCommand::Blur => {
+                if view.is_focused() {
+                    dismiss_keyboard(view);
+                    view.clear_focus();
+                }
+                return;
             }
-            return;
+            // The runtime is still busy with this change.
+            FieldCommand::Tell => {
+                view.post(self.tell.get(env));
+                return;
+            }
+            FieldCommand::Select(from, to) => {
+                let long = field.length();
+                let [from, to] = [from, to].map(|at| i32::try_from(at).unwrap_or(long).min(long));
+                field.set_selection_int_int(from, to);
+                return;
+            }
+            _ => {}
         }
         if view.request_focus() {
             if action == FieldCommand::SelectAll && !self.state.composing.get() {
@@ -298,6 +340,7 @@ impl Field {
         self.state.writing.set(true);
         let field = self.view.get(env);
         field.remove_callbacks(self.check.get(env));
+        field.remove_callbacks(self.tell.get(env));
         field.set_on_editor_action_listener(Null);
         field.remove_text_changed_listener(self.changes.get(env));
         self.unobserve(env);

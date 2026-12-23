@@ -1,0 +1,59 @@
+[package]
+name = "rnkit-output"
+description = "The print window, pictures on the clipboard and pictures of the screen for Rust Native Kit apps"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/output"
+homepage.workspace = true
+keywords = ["rnkit", "print", "clipboard", "screenshot", "pdf"]
+categories = ["gui"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android"]
+
+# The windows of the system answer to blocks and listeners.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.output"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+
+[package.metadata.rnkit.extension.android]
+sources = ["android/RnkitPictures.kt"]
+providers = [{ name = "dev.rnkit.output.RnkitPictures", authority = "rnkit.pictures" }]
+minimum = "28"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+rust-native-kit.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSArray", "NSData", "NSEnumerator", "NSError", "NSSet", "NSString", "NSURL",
+] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "block2", "objc2-core-foundation", "UIApplication", "UIDevice", "UIGeometry", "UIGraphicsImageRenderer",
+    "UIGraphicsRenderer", "UIImage", "UIPasteboard", "UIPrintInfo", "UIPrintInteractionController", "UIResponder",
+    "UIScene", "UISceneDefinitions", "UITraitCollection", "UIView", "UIViewController", "UIWindow", "UIWindowScene",
+] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android-sdk = { workspace = true, features = [
+    "android-app", "android-content", "android-content-pm", "android-graphics", "android-graphics-pdf", "android-net",
+    "android-os", "android-print", "android-view", "java-io", "java-lang",
+] }

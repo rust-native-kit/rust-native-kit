@@ -57,7 +57,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           rustup target add aarch64-apple-ios
-          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push
+          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
           sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rust-native-kit --features http,query,grpc,websocket,network
 
   target:
@@ -82,7 +82,7 @@ jobs:
           echo "AR_aarch64_linux_android=$tools/llvm-ar" >> "$GITHUB_ENV"
       - run: >-
           sh scripts/ci.sh cargo check --locked --target ${{ matrix.target }}
-          -p ${{ matrix.package }} -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push
+          -p ${{ matrix.package }} -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
       - run: >-
           sh scripts/ci.sh cargo check --locked --target ${{ matrix.target }}
           -p rust-native-kit --features http,query,grpc,websocket,network

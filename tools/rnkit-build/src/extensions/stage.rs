@@ -1,6 +1,6 @@
 //! Only stage selected files. Every output is below an owned directory and
 //! stale generated files are removed on the build which disables the feature.
-use super::{Plan, Project, Target};
+use super::{Plan, Project, Provider, Target};
 use anyhow::{Context, Result, ensure};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -314,6 +314,11 @@ impl super::Inputs {
             all.push_str(&format!(
                 r#"<service android:name="{}" android:exported="false">{action}</service>"#,
                 service.name
+            ));
+        }
+        for Provider { name, authority } in &self.providers {
+            all.push_str(&format!(
+                r#"<provider android:name="{name}" android:authorities="${{applicationId}}.{authority}" android:exported="false" android:grantUriPermissions="true"/>"#
             ));
         }
         for (name, value) in &self.meta_data {

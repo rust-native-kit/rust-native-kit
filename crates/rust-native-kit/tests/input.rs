@@ -261,3 +261,69 @@ fn submission_after_reconnect_keeps_the_handler_and_uses_the_accepted_value() {
     assert!(host.close(next));
     assert!(host.press(next, id).is_none());
 }
+
+thread_local! {
+    static INPUT: Cell<Option<TextFieldHandle>> = const { Cell::new(None) };
+    static SEEN: RefCell<Vec<Option<std::ops::Range<usize>>>> = RefCell::default();
+}
+
+#[screen]
+fn templates() -> impl View {
+    let text = state(|| "수식 ab".to_owned());
+    let input = text_field().value(text).placeholder("equation");
+    let field = input.handle();
+    INPUT.set(Some(field));
+    col! {
+        input,
+        text_field().placeholder("password").secret(),
+        button("insert").on_press(move || field.selection(move |at| {
+            SEEN.with_borrow_mut(|seen| seen.push(at.clone()));
+            let at = at.unwrap_or_else(|| text.with(|text| text.len()..text.len()));
+            text.update(|text| text.replace_range(at.clone(), "가🙂"));
+            field.select(at.start + 3..at.start + 7);
+        }))
+    }
+}
+
+#[test]
+fn a_selection_is_in_bytes_and_counts_what_was_just_typed() {
+    use rnkit_core::FieldCommand::{Select, Tell};
+    let host = Connections::default();
+    let (key, first) = host.open(templates());
+    let find = |wanted: &dyn Fn(&Kind) -> bool| {
+        first
+            .iter()
+            .find_map(|c| match c {
+                Command::Create(id, _, kind, _) if wanted(kind) => Some(*id),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let id = find(&|k| matches!(k, Kind::TextField(_)));
+    find(&|k| matches!(k, Kind::SecretField(hint) if &**hint == "password"));
+    let insert = find(&|k| matches!(k, Kind::Button | Kind::StyledButton { .. }));
+    assert_eq!(host.press(key, insert).unwrap(), [Command::Field(id, Tell)]);
+    // The host ends the composition before it answers.
+    host.edit(key, id, Edit::Composing).unwrap();
+    host.edit(key, id, Edit::Commit("수식 abc".into())).unwrap();
+    assert_eq!(
+        host.edit(key, id, Edit::Selected(Some((3, 5)))).unwrap(),
+        [
+            Command::Text(id, "수식 가🙂c".into()),
+            Command::Field(id, Select(4, 6)),
+        ]
+    );
+    assert_eq!(SEEN.take(), [Some(7..9)]);
+    // Nobody was there, so it goes to the end.
+    host.press(key, insert).unwrap();
+    let written = host.edit(key, id, Edit::Selected(None)).unwrap();
+    assert_eq!(written[0], Command::Text(id, "수식 가🙂c가🙂".into()));
+    assert_eq!(SEEN.take(), [None]);
+    // An answer that nobody waits for changes nothing.
+    let late = host.edit(key, id, Edit::Selected(Some((0, 99)))).unwrap();
+    assert!(late.is_empty() && SEEN.take().is_empty());
+    // A caret never moves out of a word that is still put together.
+    host.edit(key, id, Edit::Composing).unwrap();
+    INPUT.get().unwrap().select(0..0);
+    assert!(host.flush(key).unwrap().is_empty());
+}

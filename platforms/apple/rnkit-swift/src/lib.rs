@@ -143,7 +143,8 @@ pub unsafe fn editor_font(view: *mut std::ffi::c_void, word: u64, family: Option
     unsafe { rnkit_editor_font(view, word, pointer) }
 }
 
-/// Give a label a family, a line height and the space between its letters.
+/// Give a label a family, a line height, the space between its letters and
+/// the lines under (1) and through (2) them.
 /// Call it again after the text, style or color of the label changed.
 ///
 /// # Safety
@@ -155,6 +156,7 @@ pub unsafe fn font(
     family: Option<&str>,
     line_height: u16,
     letter_spacing: i16,
+    lines: u8,
 ) {
     unsafe extern "C" {
         fn rnkit_label_font(
@@ -162,12 +164,13 @@ pub unsafe fn font(
             family: *const std::ffi::c_char,
             line_height: u16,
             letter_spacing: i16,
+            lines: u8,
         );
     }
     let name = family.and_then(|family| std::ffi::CString::new(family).ok());
     let pointer = name.as_ref().map_or(std::ptr::null(), |name| name.as_ptr());
     // SAFETY: The caller holds the label, and the name lives until the call returns.
-    unsafe { rnkit_label_font(view, pointer, line_height, letter_spacing) }
+    unsafe { rnkit_label_font(view, pointer, line_height, letter_spacing, lines) }
 }
 
 #[cfg(feature = "area")]

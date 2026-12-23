@@ -57,6 +57,16 @@ The callback decides whether to clear the draft. A `text_area` keeps the
 native newline behavior. See the [conversation](../../tools/rnkit-build/templates/conversation/src/screens/inbox.rs)
 for a send button and keyboard action sharing the same validation.
 
+## Passwords
+
+`text_field().secret()` hides what is typed and tells the platform that it is a password. Value, `on_change`, `on_submit` and the handle work as in any other field.
+
+```rust
+text_field().secret().placeholder("Password").value(password)
+```
+
+Use it for a single line. Store the value with `device::secrets` or in a [native service](api-functions.md#open-a-native-service-once), not in `device::storage`.
+
 ## Focus and selection
 
 [The focus screen](../../examples/counter/src/focus.rs) moves between a single-line field and a note. Take a copy of a field's handle before placing the declaration into a container.
@@ -90,6 +100,26 @@ the focused editor. No screen handler is needed. A tap inside the editor
 keeps focus. Tapping another editor transfers focus, and a button can
 act on the first tap. On mobile, dragging to scroll does not count as a
 tap. On the web, the browser handles focus changes.
+
+`selection(answer)` tells which part of the text is selected, and `select(range)` sets it. Both count in bytes of the committed text, like a range of a `String`. An empty range is the place of the caret, and `None` means that nobody has been in the field yet. The field first commits a composition and reports what was typed, so the range always fits the value that your state has.
+
+```rust
+#[screen]
+fn formula() -> impl View {
+    let text = state(String::new);
+    let input = text_field().value(text);
+    let field = input.handle();
+    col! {
+        input,
+        button("SUM").on_press(move || field.selection(move |at| {
+            let Some(at) = at else { return };
+            let end = at.start + "SUM()".len();
+            text.update(|text| text.replace_range(at, "SUM()"));
+            field.select(end - 1..end - 1);
+        })),
+    }
+}
+```
 
 Within one batch, content changes run first. Actions across fields then run in call order, including multiple requests for the same field. Reconnecting a host restores content without replaying those actions. For a custom control, use `rust_native::command_handle::<ActionType>()`, attach the receiver to the control's attributes, and implement the action in the native renderer. The byte transport supports the built-in field commands. Custom Rust payloads require a Rust-owned host. Run `cargo test --locked -p rust-native-kit --test commands` for lifetime and delivery checks.
 

@@ -1,0 +1,56 @@
+[package]
+name = "rnkit-raster"
+description = "Letters and pictures as pixels for Rust Native Kit apps that draw on their own, with the fonts and codecs of the system"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/raster"
+homepage.workspace = true
+keywords = ["rnkit", "text", "glyph", "image", "rendering"]
+categories = ["gui", "rendering", "multimedia::images"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android"]
+
+# Pixels go through memory that the system writes.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.raster"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+frameworks = ["CoreGraphics", "CoreText", "ImageIO"]
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6.5"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "CFArray", "CFAttributedString", "CFCGTypes", "CFData", "CFDictionary", "CFNumber", "CFString",
+] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = [
+    "std", "CGAffineTransform", "CGBitmapContext", "CGColorSpace", "CGContext", "CGImage", "CGPath",
+] }
+objc2-core-text = { version = "0.3.2", default-features = false, features = [
+    "std", "CTFont", "CTFontTraits", "CTLine", "CTRun", "CTStringAttributes", "objc2-core-graphics",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSAttributedString", "NSDictionary", "NSString", "NSValue",
+] }
+objc2-image-io = { version = "0.3.2", default-features = false, features = [
+    "std", "CGImageSource", "objc2-core-graphics",
+] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "UIFont", "UIFontDescriptor",
+] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android-sdk = { workspace = true, features = ["android-graphics"] }

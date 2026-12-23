@@ -38,7 +38,7 @@ use rnkit_layout::Axis;
 pub use rnkit_layout::{Alignment, BoundSize, Insets, LIVE_SIZING, Point, Position, Refreshing};
 use rnkit_lifecycle::Dismiss;
 pub use rnkit_style::{Font, FontWeight, TextAlign, TextStyle};
-pub use scroll::{ScrollEvents, ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
+pub use scroll::{InScrollExt, ScrollEvents, ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
 pub use web::{WebOptions, WebProperty};
 
 pub trait View: 'static {
@@ -288,6 +288,7 @@ pub enum Node {
     },
     TextField {
         multiline: bool,
+        secret: bool,
         placeholder: std::rc::Rc<str>,
         value: Option<rnkit_reactive::State<String>>,
         change: Option<Box<dyn Fn(String)>>,

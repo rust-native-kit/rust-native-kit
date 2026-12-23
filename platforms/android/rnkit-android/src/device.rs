@@ -9,9 +9,9 @@ use rnkit_android_sdk::{
             PendingIntent, TimePickerDialog, TimePickerDialog_OnTimeSetListener,
         },
         content::{
-            ClipData, ClipboardManager, Context, DialogInterface, DialogInterface_OnCancelListener,
-            DialogInterface_OnClickListener, Intent, SharedPreferences, pm::PackageManager,
-            res::Configuration,
+            ClipData, ClipboardManager, ContentResolver, Context, DialogInterface,
+            DialogInterface_OnCancelListener, DialogInterface_OnClickListener, Intent,
+            SharedPreferences, pm::PackageManager, res::Configuration,
         },
         graphics::{Bitmap, Bitmap_CompressFormat},
         location::{Location, LocationManager},
@@ -21,18 +21,28 @@ use rnkit_android_sdk::{
             Gravity, HapticFeedbackConstants, View, WindowInsets_Type, WindowInsetsController,
             WindowManager_LayoutParams,
         },
+        webkit::MimeTypeMap,
         widget::{
             FrameLayout, PopupMenu, PopupMenu_OnDismissListener, PopupMenu_OnMenuItemClickListener,
             Toast,
         },
     },
     attach, catch,
-    java::{io::ByteArrayOutputStream, lang::CharSequence, util::function::Consumer},
+    java::{
+        io::{ByteArrayOutputStream, InputStream},
+        lang::{CharSequence, Long, String as JavaString},
+        util::function::{BiFunction, Consumer},
+    },
 };
-use rnkit_platform::device::{Date, FILE_LIMIT, Permission, Reply, Request, Response};
+use rnkit_platform::{
+    device::{Date, Permission, Reply, Request, Response},
+    files::{self, Source},
+};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
+    io::{self, Read},
+    path::PathBuf,
     rc::Rc,
 };
 
@@ -56,6 +66,16 @@ thread_local! {
     static NEXT: Cell<i32> = const { Cell::new(0x4b00) };
     static SCREENS: RefCell<HashMap<i32, Screen>> = RefCell::default();
     static GRANTS: RefCell<HashMap<i32, Granted>> = RefCell::default();
+}
+/// Read something of the system with the context of the app in sight. `None`
+/// before the first screen opens, and on another thread than that of the UI.
+pub fn with_context<T>(read: impl FnOnce(&Context) -> T) -> Option<T> {
+    let context = CONTEXT.with_borrow(|context| {
+        let context = context.as_ref()?;
+        Some(attach(|env| context.get(env).global()))
+    })?;
+    // Nothing stays borrowed, so `read` may open a screen.
+    Some(attach(|env| read(context.get(env))))
 }
 fn code() -> i32 {
     // Android only accepts codes of 16 bits here.
@@ -146,12 +166,64 @@ pub(super) fn finished(
     true
 }
 pub(super) fn granted(activity: &Activity, code: i32, results: &PrimitiveArray<i32>) {
+    let ok = results
+        .to_vec()
+        .contains(&PackageManager::PERMISSION_GRANTED);
+    allowed(activity, code, ok);
+}
+fn allowed(activity: &Activity, code: i32, ok: bool) {
     if let Some(run) = GRANTS.with_borrow_mut(|all| all.remove(&code)) {
-        let ok = results
-            .to_vec()
-            .contains(&PackageManager::PERMISSION_GRANTED);
         run(activity.env(), activity, ok);
     }
+}
+
+/// Who asks the system in an Activity that another app wrote around the kit.
+/// That Activity would keep the answers to itself, but a fragment gets its own.
+/// The Activity of the kit asks by itself, and so does any other in an app that
+/// has not packaged the class.
+#[allow(
+    deprecated,
+    reason = "androidx has another one, which not every Activity takes"
+)]
+fn asks(activity: &Activity) -> Option<&rnkit_android_sdk::android::app::Fragment> {
+    use rnkit_android_sdk::android::app::Fragment;
+    const CLASS: &str = "dev.rnkit.RnkitResults";
+    if crate::activity::own(activity) {
+        return None;
+    }
+    let env = activity.env();
+    let fragments = activity.get_fragment_manager()?;
+    let there = fragments.find_fragment_by_tag(CLASS);
+    let fragment = there.or_else(|| {
+        let new = catch(|| Fragment::instantiate_context_string(env, activity, CLASS)).ok()??;
+        let change = fragments.begin_transaction()?;
+        change.add_fragment_string(new, CLASS);
+        change.commit_now_allowing_state_loss();
+        Some(new)
+    })?;
+    let hear = |answer: i64, intent: Option<&Intent>| {
+        let (code, result) = ((answer >> 32) as i32, answer as i32);
+        with_context(|context| {
+            let Some(activity) = context.as_any().cast::<Activity>() else {
+                return;
+            };
+            // Both kinds of questions take their numbers from the same row.
+            if !finished(activity, code, result, intent) {
+                allowed(activity, code, result == 1);
+            }
+        });
+    };
+    let hear = BiFunction::from_fn_local(env, move |_, answer, intent| {
+        if let Some(answer) = answer.and_then(|answer| answer.cast::<Long>()) {
+            hear(
+                answer.long_value(),
+                intent.and_then(|intent| intent.cast::<Intent>()),
+            );
+        }
+        None
+    });
+    fragment.as_any().cast::<Consumer>()?.accept(hear);
+    Some(fragment)
 }
 
 pub(super) fn perform(request: Request, reply: Reply) {
@@ -446,16 +518,34 @@ fn run(env: Env<'_>, context: &Context, request: Request, reply: Once) {
             };
             answer(&reply, response);
         }
-        Request::PickFile => {
+        Request::PickFile { types, copy } => {
             let intent = Intent::new_string(env, Intent::ACTION_OPEN_DOCUMENT);
             intent.add_category(Intent::CATEGORY_OPENABLE);
             intent.set_type("*/*");
-            screen(activity, intent, reply, |activity, ok, intent| {
-                let uri = intent.filter(|_| ok).and_then(|intent| intent.get_data());
-                uri.map_or(Response::Nothing, |uri| {
-                    read(activity, uri).unwrap_or(Response::Unsupported)
-                })
-            });
+            if let Some(kinds) = kinds(env, &types) {
+                if let [only] = &*kinds {
+                    intent.set_type(&**only);
+                } else {
+                    let list = ObjectArray::<JavaString>::new(env, kinds.len());
+                    for (n, kind) in kinds.iter().enumerate() {
+                        list.set(n, &**kind);
+                    }
+                    intent.put_extra_string_string_array(Intent::EXTRA_MIME_TYPES, list);
+                }
+            }
+            visit(
+                activity,
+                intent,
+                reply,
+                move |activity, ok, intent, reply| {
+                    let uri = intent.filter(|_| ok).and_then(|intent| intent.get_data());
+                    let reply: Reply = Box::new(move |response| answer(&reply, response));
+                    match uri {
+                        Some(uri) => collect(activity, uri, copy, reply),
+                        None => reply(Response::Nothing),
+                    }
+                },
+            );
         }
         // An app that names the camera permission needs it for the camera app
         // as well. Others open that app without asking.
@@ -689,13 +779,28 @@ fn screen(
     reply: Once,
     read: impl for<'a> FnOnce(&'a Activity, bool, Option<&'a Intent>) -> Response + 'static,
 ) {
+    visit(activity, intent, reply, |activity, ok, intent, reply| {
+        answer(&reply, read(activity, ok, intent))
+    });
+}
+/// Open a screen of another app. `done` answers when it has what is asked.
+fn visit(
+    activity: Option<&Activity>,
+    intent: &Intent,
+    reply: Once,
+    done: impl for<'a> FnOnce(&'a Activity, bool, Option<&'a Intent>, Once) + 'static,
+) {
     let Some(activity) = activity else {
         return answer(&reply, Response::Unsupported);
     };
     let code = code();
-    activity.start_activity_for_result(intent, code);
+    #[allow(deprecated)] // Of the fragment, as in `asks`.
+    match asks(activity) {
+        Some(fragment) => fragment.start_activity_for_result(intent, code),
+        None => activity.start_activity_for_result(intent, code),
+    }
     let run: Screen = Box::new(move |_, activity, ok, intent| {
-        answer(&reply, read(activity, ok, intent));
+        done(activity, ok, intent, reply);
     });
     SCREENS.with_borrow_mut(|all| all.insert(code, run));
 }
@@ -724,7 +829,7 @@ fn allow(
     if names.iter().any(has) {
         return then(env, activity, true);
     }
-    let list = ObjectArray::<rnkit_android_sdk::java::lang::String>::new(env, names.len());
+    let list = ObjectArray::<JavaString>::new(env, names.len());
     for (index, name) in names.iter().enumerate() {
         list.set(index, *name);
     }
@@ -735,7 +840,11 @@ fn allow(
     let code = code();
     GRANTS.with_borrow_mut(|all| all.insert(code, Box::new(then) as Granted));
     // A permission that the manifest does not name is refused at once.
-    activity.request_permissions(list, code);
+    #[allow(deprecated)] // Of the fragment, as in `asks`.
+    match asks(activity) {
+        Some(fragment) => fragment.request_permissions(list, code),
+        None => activity.request_permissions(list, code),
+    }
 }
 
 /// One with an identifier replaces an earlier one that has the same.
@@ -830,9 +939,34 @@ fn unsigned(bytes: &PrimitiveArray<i8>) -> Vec<u8> {
     bytes.to_vec().into_iter().map(|b| b as u8).collect()
 }
 
-fn read(activity: &Activity, uri: &Uri) -> Option<Response> {
-    let env = activity.env();
-    let resolver = activity.get_content_resolver()?;
+/// The bytes of a stream of Java.
+struct Stream(Global<InputStream>);
+impl Read for Stream {
+    fn read(&mut self, to: &mut [u8]) -> io::Result<usize> {
+        attach(|env| {
+            let part = PrimitiveArray::<i8>::new(env, to.len().min(256 * 1024));
+            let read = self.0.get(env).read_byte_array(part);
+            let n = read.map_err(|e| io::Error::other(format!("{e:?}")))?;
+            // The end is -1.
+            let n = usize::try_from(n).unwrap_or(0);
+            let mut bytes = vec![0_i8; n];
+            part.read(0, &mut bytes);
+            for (to, from) in to.iter_mut().zip(bytes) {
+                *to = from as u8
+            }
+            Ok(n)
+        })
+    }
+}
+impl Drop for Stream {
+    fn drop(&mut self) {
+        attach(|env| {
+            let _ = self.0.get(env).close();
+        })
+    }
+}
+
+fn name_of(resolver: &ContentResolver, uri: &Uri) -> String {
     let name = catch(|| {
         let rows =
             resolver.query_uri_string_array_bundle_cancellation_signal(uri, Null, Null, Null)?;
@@ -843,24 +977,63 @@ fn read(activity: &Activity, uri: &Uri) -> Option<Response> {
         let name = name.flatten().map(|name| name.to_string());
         rows.close();
         name
-    })
-    .ok()
-    .flatten()
-    .or_else(|| uri.get_last_path_segment().map(|name| name.to_string()))
-    .unwrap_or_default();
-    let input = resolver.open_input_stream(uri).ok()??;
-    let buffer = PrimitiveArray::<i8>::new(env, 64 * 1024);
-    let mut bytes = Vec::new();
-    while let Ok(n) = input.read_byte_array(buffer) {
-        let Ok(n) = usize::try_from(n) else { break };
-        let mut part = vec![0_i8; n];
-        buffer.read(0, &mut part);
-        bytes.extend(part.into_iter().map(|b| b as u8));
-        if bytes.len() > FILE_LIMIT {
-            let _ = input.close();
-            return None;
-        }
+    });
+    name.ok()
+        .flatten()
+        .or_else(|| uri.get_last_path_segment().map(|name| name.to_string()))
+        .unwrap_or_default()
+}
+
+/// Read what the person picked on a thread. Other apps can fetch it from
+/// their servers first.
+fn collect(activity: &Activity, uri: &Uri, copy: bool, reply: Reply) {
+    let folder = activity
+        .get_cache_dir()
+        .and_then(|dir| dir.get_absolute_path())
+        .map(|path| PathBuf::from(path.to_string()).join("rnkit-files"));
+    let Some(resolver) = activity.get_content_resolver().map(Reference::global) else {
+        return reply(Response::Unsupported);
+    };
+    if copy && folder.is_none() {
+        return reply(Response::Unsupported);
     }
-    let _ = input.close();
-    Some(Response::File { name, bytes })
+    let folder = folder.filter(|_| copy);
+    let uri = uri.global();
+    let work = move || {
+        let opened = attach(|env| {
+            let (resolver, uri) = (resolver.get(env), uri.get(env));
+            // The file itself is much faster. A part of one is only a stream.
+            let file = catch(|| resolver.open_file_descriptor(uri, "r").ok().flatten())
+                .ok()
+                .flatten()
+                .and_then(|file| file.into_file())
+                .map(Source::Open);
+            let from = file.or_else(|| {
+                let stream = catch(|| resolver.open_input_stream(uri).ok().flatten());
+                let stream = stream.ok().flatten()?.global();
+                Some(Source::Stream(Box::new(Stream(stream))))
+            });
+            Some((name_of(resolver, uri), from?))
+        });
+        opened.map_or(Response::Unsupported, |(name, from)| {
+            files::collect(name, from, folder.as_deref())
+        })
+    };
+    files::elsewhere(work, reply)
+}
+
+/// The kinds of file for the picker. Without a name for one of them the
+/// picker shows every file, since it would hide those that are meant.
+fn kinds(env: Env<'_>, types: &[String]) -> Option<Vec<String>> {
+    let names = MimeTypeMap::get_singleton(env)?;
+    let kind = |name: &String| {
+        if name.contains('/') {
+            return Some(name.clone());
+        }
+        let kind = names.get_mime_type_from_extension(&*name.to_lowercase())?;
+        Some(kind.to_string())
+    };
+    (!types.is_empty())
+        .then(|| types.iter().map(kind).collect())
+        .flatten()
 }

@@ -4,8 +4,9 @@ use objc2::{
     runtime::{AnyObject, ProtocolObject, Sel},
 };
 use objc2_app_kit::{
-    NSColor, NSControl, NSControlTextEditingDelegate, NSEvent, NSFocusRingType, NSFont, NSText,
-    NSTextField, NSTextFieldCell, NSTextFieldDelegate, NSTextInputClient, NSTextView, NSView,
+    NSColor, NSControl, NSControlTextEditingDelegate, NSEvent, NSFocusRingType, NSFont,
+    NSSecureTextField, NSSecureTextFieldCell, NSText, NSTextField, NSTextFieldCell,
+    NSTextFieldDelegate, NSTextInputClient, NSTextView, NSView,
 };
 use objc2_foundation::{
     MainThreadMarker, NSNotification, NSObject, NSObjectProtocol, NSRange, NSRect, NSString,
@@ -17,65 +18,71 @@ use std::cell::Cell;
 // AppKit's single-line cell normally starts text at the top of a tall
 // control. Keep its native drawing, focus ring and field editor, and only
 // adjust the text rectangle. Never replace the process-wide cell class.
-define_class!(
-    // SAFETY: NSTextFieldCell supports subclassing. There are no new ivars.
-    #[unsafe(super = NSTextFieldCell)]
-    #[thread_kind = MainThreadOnly]
-    #[name = "RNKitSingleLineCell"]
-    struct SingleLineCell;
+macro_rules! centered {
+    ($cell:ident, $above:ty, $name:literal) => {
+        define_class!(
+            // SAFETY: Both cells support subclassing. There are no new ivars.
+            #[unsafe(super = $above)]
+            #[thread_kind = MainThreadOnly]
+            #[name = $name]
+            struct $cell;
 
-    impl SingleLineCell {
-        #[unsafe(method(drawingRectForBounds:))]
-        fn drawing_rect(&self, bounds:NSRect) -> NSRect {
-            // SAFETY: Same selector, argument and return type as NSCell.
-            let mut rect:NSRect=unsafe {msg_send![super(self),drawingRectForBounds: bounds]};
-            // The cell keeps two points on each side for its bezel.
-            rect.origin.x -= 2.0;
-            rect.size.width += 4.0;
-            if let Some(font)=self.font() {
-                let height=(font.ascender()-font.descender()+font.leading()).ceil();
-                if rect.size.height > height {
-                    rect.origin.y += ((rect.size.height-height)/2.0).floor();
-                    rect.size.height=height;
+            impl $cell {
+                #[unsafe(method(drawingRectForBounds:))]
+                fn drawing_rect(&self, bounds:NSRect) -> NSRect {
+                    // SAFETY: Same selector, argument and return type as NSCell.
+                    let mut rect:NSRect=unsafe {msg_send![super(self),drawingRectForBounds: bounds]};
+                    // The cell keeps two points on each side for its bezel.
+                    rect.origin.x -= 2.0;
+                    rect.size.width += 4.0;
+                    if let Some(font)=self.font() {
+                        let height=(font.ascender()-font.descender()+font.leading()).ceil();
+                        if rect.size.height > height {
+                            rect.origin.y += ((rect.size.height-height)/2.0).floor();
+                            rect.size.height=height;
+                        }
+                    }
+                    rect
+                }
+                // AppKit puts the editor of a focused field at the top of the frame
+                // it gets. Hand it the centered line, so the text stays in place.
+                #[unsafe(method(editWithFrame:inView:editor:delegate:event:))]
+                fn edit(
+                    &self,
+                    frame: NSRect,
+                    view: &NSView,
+                    editor: &NSText,
+                    delegate: Option<&AnyObject>,
+                    event: Option<&NSEvent>,
+                ) {
+                    let frame = self.drawingRectForBounds(frame);
+                    // SAFETY: Same selector and arguments as NSCell.
+                    unsafe {
+                        msg_send![super(self), editWithFrame: frame, inView: view, editor: editor, delegate: delegate, event: event]
+                    }
+                }
+                #[unsafe(method(selectWithFrame:inView:editor:delegate:start:length:))]
+                fn select(
+                    &self,
+                    frame: NSRect,
+                    view: &NSView,
+                    editor: &NSText,
+                    delegate: Option<&AnyObject>,
+                    start: isize,
+                    length: isize,
+                ) {
+                    let frame = self.drawingRectForBounds(frame);
+                    // SAFETY: Same selector and arguments as NSCell.
+                    unsafe {
+                        msg_send![super(self), selectWithFrame: frame, inView: view, editor: editor, delegate: delegate, start: start, length: length]
+                    }
                 }
             }
-            rect
-        }
-        // AppKit puts the editor of a focused field at the top of the frame
-        // it gets. Hand it the centered line, so the text stays in place.
-        #[unsafe(method(editWithFrame:inView:editor:delegate:event:))]
-        fn edit(
-            &self,
-            frame: NSRect,
-            view: &NSView,
-            editor: &NSText,
-            delegate: Option<&AnyObject>,
-            event: Option<&NSEvent>,
-        ) {
-            let frame = self.drawingRectForBounds(frame);
-            // SAFETY: Same selector and arguments as NSCell.
-            unsafe {
-                msg_send![super(self), editWithFrame: frame, inView: view, editor: editor, delegate: delegate, event: event]
-            }
-        }
-        #[unsafe(method(selectWithFrame:inView:editor:delegate:start:length:))]
-        fn select(
-            &self,
-            frame: NSRect,
-            view: &NSView,
-            editor: &NSText,
-            delegate: Option<&AnyObject>,
-            start: isize,
-            length: isize,
-        ) {
-            let frame = self.drawingRectForBounds(frame);
-            // SAFETY: Same selector and arguments as NSCell.
-            unsafe {
-                msg_send![super(self), selectWithFrame: frame, inView: view, editor: editor, delegate: delegate, start: start, length: length]
-            }
-        }
-    }
-);
+        );
+    };
+}
+centered!(SingleLineCell, NSTextFieldCell, "RNKitSingleLineCell");
+centered!(SecretCell, NSSecureTextFieldCell, "RNKitSecretCell");
 
 define_class!(
     // SAFETY: NSTextField supports subclassing. Its cell remains an NSTextFieldCell.
@@ -87,6 +94,19 @@ define_class!(
     impl SingleLineField {
         #[unsafe(method(cellClass))]
         fn cell_class() -> &'static objc2::runtime::AnyClass { SingleLineCell::class() }
+    }
+);
+
+define_class!(
+    // SAFETY: NSSecureTextField supports subclassing. Its cell remains a secure one.
+    #[unsafe(super = NSSecureTextField)]
+    #[thread_kind = MainThreadOnly]
+    #[name = "RNKitSecretField"]
+    struct SecretField;
+
+    impl SecretField {
+        #[unsafe(method(cellClass))]
+        fn cell_class() -> &'static objc2::runtime::AnyClass { SecretCell::class() }
     }
 );
 
@@ -183,10 +203,23 @@ pub(super) struct Field {
 }
 
 impl Field {
-    pub fn new(mtm: MainThreadMarker, hint: &str, id: ViewId, sink: EventSink) -> Self {
-        // SAFETY: The subclass adds no state and inherits the designated initializer.
-        let field: Retained<SingleLineField> = unsafe { msg_send![SingleLineField::class(), new] };
-        let view = field.into_super();
+    pub fn new(
+        mtm: MainThreadMarker,
+        hint: &str,
+        id: ViewId,
+        sink: EventSink,
+        secret: bool,
+    ) -> Self {
+        let view: Retained<NSTextField> = if secret {
+            // SAFETY: The subclass adds no state and inherits the designated initializer.
+            let field: Retained<SecretField> = unsafe { msg_send![SecretField::class(), new] };
+            field.into_super().into_super()
+        } else {
+            // SAFETY: As above.
+            let field: Retained<SingleLineField> =
+                unsafe { msg_send![SingleLineField::class(), new] };
+            field.into_super()
+        };
         view.setUsesSingleLineMode(true);
         view.setBezeled(false);
         view.setBordered(false);

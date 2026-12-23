@@ -67,6 +67,11 @@ for rotation and edge-to-edge content.
 | --- | --- |
 | `non-exhaustive patterns: _ not covered` | Add a `_` arm. It is for values of a later release. This can happen for `Permission`, `PermissionStatus`, `Connection`, `Haptic`, `Curve`, `ImageFit`, `SheetHeight`, `DrawerMode`, `SocketState`, `ListError`, `NavigationError`, `ComputeError`, `PointerKind`, `GestureSignal` and `VisitKind`. |
 | `cannot create non-exhaustive struct` | Compare the fields that you need instead of a whole `GestureEvent`, `ScrollMetrics`, `CrashReport`, `TransferProgress`, `ImageCacheStats`, `NetworkEvent` or `NetworkPage`. |
+| `match` or a struct literal of `FieldCommand`, `Edit`, `SheetOptions` or `Font` in a custom host | Add `FieldCommand::Tell` and `Select`, `Edit::Selected`, `SheetOptions::max_width`, and `Font::underline` and `strikethrough`. |
+| `expected Kind::SecretField` in a custom renderer | Draw it like `Kind::TextField` and hide the letters. Its create opcode is 37. `Command::Around` is 38. |
+
+Build and ship the native host together with the screens. A 0.3 host cannot
+read the new commands.
 
 ## Moving from 0.2
 

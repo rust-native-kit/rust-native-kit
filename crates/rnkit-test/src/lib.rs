@@ -159,6 +159,7 @@ impl Renderer for TestRenderer {
                 | Kind::Pressable { .. }
                 | Kind::TextField(_)
                 | Kind::TextArea(_)
+                | Kind::SecretField(_)
         ));
         value.clone_into(&mut control.text);
         self.changes.push(Change::Text(id, value.to_owned()));

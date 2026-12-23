@@ -30,6 +30,8 @@ pub enum Kind {
     },
     TextField(std::rc::Rc<str>),
     TextArea(std::rc::Rc<str>),
+    /// A single line that shows dots instead of its letters.
+    SecretField(std::rc::Rc<str>),
     /// A view that the platform adapter makes from the closure inside.
     Native(#[cfg_attr(feature = "vm-wire", serde(with = "crate::opaque"))] Hook),
 }

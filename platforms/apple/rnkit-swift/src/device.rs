@@ -1,8 +1,11 @@
 //! Encode a request for Swift and find its reply again by number.
-use rnkit_platform::device::{Date, Permission, Reply, Request, Response};
+use rnkit_platform::{
+    device::{Date, Permission, Reply, Request, Response},
+    files::{Source, collect, elsewhere},
+};
 use std::{
     cell::{Cell, RefCell},
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     ffi::c_int,
 };
 
@@ -28,6 +31,8 @@ pub fn ready() {
 }
 thread_local! {
     static WAITING: RefCell<HashMap<u64, Reply>> = RefCell::default();
+    /// Picked files whose path is asked for, not what is in them.
+    static COPIES: RefCell<HashSet<u64>> = RefCell::default();
     static NEXT: Cell<u64> = const { Cell::new(1) };
 }
 
@@ -38,7 +43,25 @@ extern "C" fn report(token: u64, code: u8, bytes: *const u8, len: usize, x: f64,
         // SAFETY: Swift lends this buffer for the duration of the call.
         unsafe { std::slice::from_raw_parts(bytes, len) }
     };
+    let copy = COPIES.with_borrow_mut(|all| all.remove(&token));
     let response = match code {
+        // The contents of a picked file take their time.
+        10 => {
+            let (name, path) = bytes.split_at((x as usize).min(len));
+            let name = String::from_utf8_lossy(name).into_owned();
+            let path = String::from_utf8_lossy(path).into_owned().into();
+            // The picker of a phone hands over a copy of its own.
+            let from = if cfg!(target_os = "ios") {
+                Source::Copy(path)
+            } else {
+                Source::Path(path)
+            };
+            let folder = copy.then(|| std::env::temp_dir().join("rnkit-files"));
+            if let Some(reply) = WAITING.with_borrow_mut(|all| all.remove(&token)) {
+                elsewhere(move || collect(name, from, folder.as_deref()), reply);
+            }
+            return;
+        }
         0 => Response::Done,
         1 => Response::Text(String::from_utf8_lossy(bytes).into_owned()),
         3 => Response::Index(x as u16),
@@ -104,6 +127,7 @@ const fn code(permission: Permission) -> i64 {
 /// Call on the main thread.
 pub fn perform(request: Request, reply: Reply) {
     let none = String::new;
+    let mut picks = false;
     missing(&request);
     let (op, a, b, number) = match request {
         // The kit keeps the time itself and never asks a platform to wait.
@@ -129,7 +153,10 @@ pub fn perform(request: Request, reply: Reply) {
         Request::PickTime(minutes) => (12, none(), none(), minutes.into()),
         Request::Toast(text) => (13, text, none(), 0),
         Request::Notify { title, body } => (14, title, body, 0),
-        Request::PickFile => (15, none(), none(), 0),
+        Request::PickFile { types, copy } => {
+            picks = copy;
+            (15, types.join("\u{1f}"), none(), 0)
+        }
         Request::TakePhoto => (16, none(), none(), 0),
         Request::Allow(permission) => (17, none(), none(), code(permission)),
         Request::Locate => (18, none(), none(), 0),
@@ -173,6 +200,9 @@ pub fn perform(request: Request, reply: Reply) {
     };
     let token = NEXT.replace(NEXT.get() + 1);
     WAITING.with_borrow_mut(|all| all.insert(token, reply));
+    if picks {
+        COPIES.with_borrow_mut(|all| all.insert(token));
+    }
     // SAFETY: Called on the main thread. Swift copies both strings before it returns.
     unsafe {
         rnkit_device_call(

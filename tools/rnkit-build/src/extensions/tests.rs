@@ -614,6 +614,7 @@ fn android_services_and_values_reach_the_manifest_of_an_active_package() -> Resu
     let inputs = json!({
         "sources":["Push.kt"], "entry":"org.example.Push",
         "services":[{"name":"org.example.Messages","action":"org.example.EVENT"}],
+        "providers":[{"name":"org.example.Pictures","authority":"pictures"}],
         "meta_data":{"org.example.channel":"news"}
     });
     let mut plan = Plan::new(Target::Android);
@@ -627,6 +628,7 @@ fn android_services_and_values_reach_the_manifest_of_an_active_package() -> Resu
     plan.stage(&project, &out)?;
     let manifest = fs::read_to_string(out.join("generated/AndroidManifest.xml"))?;
     assert!(manifest.contains(r#"<service android:name="org.example.Messages" android:exported="false"><intent-filter><action android:name="org.example.EVENT"/></intent-filter></service>"#));
+    assert!(manifest.contains(r#"<provider android:name="org.example.Pictures" android:authorities="${applicationId}.pictures" android:exported="false" android:grantUriPermissions="true"/>"#));
     assert!(
         manifest
             .contains(r#"<meta-data android:name="org.example.channel" android:value="news"/>"#)

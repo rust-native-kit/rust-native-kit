@@ -170,7 +170,11 @@ impl Row {
         }
         if matches!(
             kind,
-            Kind::TextArea(_) | Kind::Level(_) | Kind::TextField(_) | Kind::Scroll(_)
+            Kind::TextArea(_)
+                | Kind::Level(_)
+                | Kind::TextField(_)
+                | Kind::SecretField(_)
+                | Kind::Scroll(_)
         ) || matches!(kind, Kind::Native(hook) if hook.get::<rnkit_image::Frame>().is_none())
         {
             self.discard();

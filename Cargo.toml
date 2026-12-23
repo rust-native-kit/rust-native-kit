@@ -51,6 +51,11 @@ rnkit-crash = { version = "0.4.0", path = "crates/rnkit-crash" }
 rnkit-ota = { version = "0.4.0", path = "crates/rnkit-ota" }
 rnkit-webview = { version = "0.4.0", path = "crates/rnkit-webview" }
 rnkit-media = { version = "0.4.0", path = "crates/rnkit-media" }
+rnkit-gl = { version = "0.4.0", path = "crates/rnkit-gl" }
+rnkit-raster = { version = "0.4.0", path = "crates/rnkit-raster" }
+rnkit-av = { version = "0.4.0", path = "crates/rnkit-av" }
+rnkit-editor = { version = "0.4.0", path = "crates/rnkit-editor" }
+rnkit-output = { version = "0.4.0", path = "crates/rnkit-output" }
 rnkit-vm-engine = { version = "0.4.0", path = "vm/engine", default-features=false }
 rnkit-vm-bridge = { version = "0.4.0", path = "vm/bridge" }
 rnkit-vm-embedded = { version = "0.4.0", path = "vm/embedded" }

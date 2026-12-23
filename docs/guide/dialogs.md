@@ -56,6 +56,7 @@ nav.present(presentation).send();
 | `.height(SheetHeight::Percent(60))` | Requests 60% of the available height. Percentages are clamped to 1–100. |
 | `.height(SheetHeight::Content)` | Measures the children as they change. |
 | `.max_height(420)` | Caps any requested size. Setting only a cap measures content first. |
+| `.max_width(420)` | Keeps the sheet that narrow in a wide window, such as a phone on its side or a tablet. It stands at the bottom in the middle. Without it Android stops at 560 dp and iOS decides. |
 | `.background(color)` | Colors the native surface, including the area behind the handle. |
 | `.radius(26)` | Requests a corner radius in logical units. Omit this on iOS to keep UIKit’s device-matched bottom corners. |
 | `.grabber(false)` | Hides the handle. Use `.dismissible(false)` separately to block interactive dismissal. |
@@ -67,6 +68,10 @@ and choose a tint with enough contrast. A sized sheet supplies the vertical
 scroll view and the space for the handle. Pass the rows
 directly to the sheet. Adding another scroll view can give both containers
 control of the same gesture.
+
+The rows go on behind the bar of the system at the bottom, and the last one
+stops above it. When the content changes its height, a sheet that measures
+its content follows it.
 
 On iOS the top edge fades into the sheet background with a masked blur. A
 title reserves a separate header. Android follows Material: the tinted

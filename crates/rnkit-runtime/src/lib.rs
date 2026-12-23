@@ -548,10 +548,13 @@ impl<R: Renderer> Runtime<R> {
             Node::TextField {
                 placeholder,
                 multiline,
+                secret,
                 attributes,
                 ..
             } => (
-                if *multiline {
+                if *secret {
+                    Kind::SecretField(placeholder.clone())
+                } else if *multiline {
                     Kind::TextArea(placeholder.clone())
                 } else {
                     Kind::TextField(placeholder.clone())
@@ -1244,7 +1247,13 @@ impl<R: Renderer> Runtime<R> {
             return self.preview_event(rnkit_platform::Event::Interaction(id, change));
         }
 
-        if !self.routes.accepts(id) {
+        // The press comes before the finger leaves. A sheet that opens on it
+        // covers the button, which would otherwise look held for good.
+        let ends = matches!(
+            change,
+            PressChange::Up | PressChange::Leave | PressChange::Blur
+        );
+        if !ends && !self.routes.accepts(id) {
             return false;
         }
         let Some((owner, i)) = self
@@ -1431,15 +1440,17 @@ impl<R: Renderer> Runtime<R> {
         // Interleaved calls on several inputs must keep their original order.
         actions.sort_unstable_by_key(|(order, ..)| *order);
         for (_, view, command) in actions {
-            // A programmatic selection must not replace marked IME text.
-            if command.get::<rnkit_renderer::FieldCommand>()
-                == Some(&rnkit_renderer::FieldCommand::SelectAll)
-                && let Some((_, id)) = self.fields.get(&view)
-                && let Property::Field(editor) = &self.bindings[id].property
-                && editor.is_composing()
+            let field = self.fields.get(&view).map(|(_, id)| *id);
+            let command = if let Some(id) = field
+                && let Property::Field(editor) = &mut self.bindings.get_mut(&id).unwrap().property
             {
-                continue;
-            }
+                match editor.command(command) {
+                    Some(command) => command,
+                    None => continue,
+                }
+            } else {
+                command
+            };
             #[cfg(all(feature = "live", debug_assertions))]
             rnkit_inspect::command(view);
             self.renderer.perform(view, &command);

@@ -198,6 +198,7 @@ impl Controls {
                             | Kind::Pressable { .. }
                             | Kind::TextField(_)
                             | Kind::TextArea(_)
+                            | Kind::SecretField(_)
                             | Kind::Presentation(_)
                             | Kind::Level(_)
                     ),
@@ -214,7 +215,10 @@ impl Controls {
                         Kind::Overlay | Kind::Stack(_) | Kind::Button | Kind::StyledButton { .. }
                     ),
                     C::Scroll(..) => matches!(kind, Kind::Scroll(_)),
-                    C::Field(..) => matches!(kind, Kind::TextField(_) | Kind::TextArea(_)),
+                    C::Field(..) => matches!(
+                        kind,
+                        Kind::TextField(_) | Kind::TextArea(_) | Kind::SecretField(_)
+                    ),
                     C::Show(..) => matches!(kind, Kind::Presentation(_)),
                     C::Remove(..) => {
                         if history.is_some_and(|(deck, _)| deck == key) {
@@ -549,6 +553,7 @@ impl Controls {
                     C::Refreshing(_, on) => {
                         r.configure(id(), 0, &Hook::new(rnkit_layout::Refreshing(on)))
                     }
+                    C::Around(_, ask) => r.configure(id(), 0, &Hook::new(ask)),
                     C::Decoration(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Content(_, v) => r.configure(id(), 0, &Hook::new(v)),
                     C::Accessibility(_, v) => r.configure(id(), 0, &Hook::from_shared(v)),

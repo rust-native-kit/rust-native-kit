@@ -232,9 +232,83 @@ fn file(response: Response) -> Answer<File> {
         _ => None,
     })
 }
-/// Read one file of at most 3 MB that the person picks.
+/// Read one file that the person picks. It can be of any size: the screen goes
+/// on while the file is read. [`files`] can ask for some kinds of file only and
+/// give the path of a copy instead of the bytes.
 pub fn pick_file(read: impl FnOnce(Answer<File>) + 'static) {
-    ask(Request::PickFile, move |r| read(file(r)));
+    files().read(read)
+}
+
+/// A copy of a picked file in the folder for temporary files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct FileCopy {
+    /// What the person calls it.
+    pub name: String,
+    /// It belongs to the app. Move it to keep it: the system can empty the
+    /// folder, and the kit removes a copy after a day.
+    pub path: std::path::PathBuf,
+    pub size: u64,
+}
+
+/// What the person can pick. Finish it with [`read`](Self::read) or
+/// [`copy`](Self::copy).
+#[must_use]
+#[derive(Debug, Clone, Default)]
+pub struct FilePicker {
+    types: Vec<String>,
+}
+
+/// Let the person pick a file.
+///
+/// ```no_run
+/// use rust_native::device::{self, Answer};
+///
+/// device::files().types(["pdf", "docx", "image/*"]).copy(|answer| {
+///     if let Answer::Ok(file) = answer {
+///         println!("{} is at {}", file.name, file.path.display());
+///     }
+/// });
+/// ```
+pub fn files() -> FilePicker {
+    FilePicker::default()
+}
+impl FilePicker {
+    /// Show only these: endings such as `pdf`, or kinds such as `image/*`. A
+    /// system that does not know one of them shows every file, so look at the
+    /// name before you use what comes.
+    pub fn types<T: Into<String>>(mut self, types: impl IntoIterator<Item = T>) -> Self {
+        let plain = |name: String| name.trim_start_matches('.').to_owned();
+        self.types = types.into_iter().map(|name| plain(name.into())).collect();
+        self
+    }
+    /// The whole file in memory.
+    pub fn read(self, read: impl FnOnce(Answer<File>) + 'static) {
+        let request = Request::PickFile {
+            types: self.types,
+            copy: false,
+        };
+        ask(request, move |r| read(file(r)));
+    }
+    /// The path of a copy. Hand it to an [`api`](macro@crate::api) function to
+    /// work with a large file: neither memory nor hot reload has to carry it.
+    /// A browser has no such path and answers [`Answer::Unsupported`].
+    pub fn copy(self, read: impl FnOnce(Answer<FileCopy>) + 'static) {
+        let request = Request::PickFile {
+            types: self.types,
+            copy: true,
+        };
+        ask(request, move |r| {
+            read(answer(r, |r| match r {
+                Response::Copy { name, path, size } => Some(FileCopy {
+                    name,
+                    path: path.into(),
+                    size,
+                }),
+                _ => None,
+            }))
+        });
+    }
 }
 /// Take a picture with the system's camera screen. The answer is a JPEG.
 pub fn take_photo(read: impl FnOnce(Answer<File>) + 'static) {

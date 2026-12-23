@@ -274,3 +274,45 @@ fn a_list_can_be_pulled_and_shows_work_while_it_loads() {
     let plain = list(0..2u64).key(|id| *id).render(|id| format!("{id}"));
     assert!(!plain.source().can_pull());
 }
+
+thread_local! {
+    static CHOSEN: Cell<Option<State<u32>>> = const { Cell::new(None) };
+}
+
+#[screen]
+fn rows() -> impl View {
+    let chosen = state(|| 0);
+    CHOSEN.set(Some(chosen));
+    scroll_view(col! {
+        view().size(1).scroll_to_start_on(move || chosen.get() / 10),
+        view().size(2).reveal(move || chosen.get() == 1),
+        view().size(3).hold_scroll(move || chosen.get() == 2),
+    })
+}
+
+#[test]
+fn a_view_asks_the_scroll_view_around_it_only_when_something_changes() {
+    use rust_native::Around::{Rest, Show, Start, Still};
+    let host = Connections::default();
+    let (key, first) = host.open(rows());
+    let asks = |commands: &[Command]| {
+        let ask = |command: &Command| match command {
+            Command::Around(id, ask) => Some((*id, *ask)),
+            _ => None,
+        };
+        commands.iter().filter_map(ask).collect::<Vec<_>>()
+    };
+    let start = asks(&first);
+    let [top, row, held] = [start[0].0, start[1].0, start[2].0];
+    assert_eq!(start, [(top, Start), (row, Rest), (held, Rest)]);
+    let chosen = CHOSEN.get().unwrap();
+    let next = |value| {
+        chosen.set(value);
+        asks(&host.flush(key).unwrap())
+    };
+    assert_eq!(next(1), [(row, Show)]);
+    assert_eq!(next(2), [(row, Rest), (held, Still)]);
+    assert_eq!(next(3), [(held, Rest)]);
+    assert_eq!(next(4), []);
+    assert_eq!(next(10), [(top, Start)]);
+}

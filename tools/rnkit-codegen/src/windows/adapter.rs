@@ -39,6 +39,7 @@ const HOST_CLASSES: &[&str] = &[
     "MenuFlyout",
     "MenuFlyoutItem",
     "Panel",
+    "PasswordBox",
     "Popup",
     "ProgressBar",
     "RadioButton",

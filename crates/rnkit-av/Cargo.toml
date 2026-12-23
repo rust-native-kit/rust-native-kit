@@ -1,0 +1,66 @@
+[package]
+name = "rnkit-av"
+description = "Raw sound in and out, and films made from pixels and samples, for Rust Native Kit apps"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/av"
+homepage.workspace = true
+keywords = ["rnkit", "audio", "microphone", "video", "encoder"]
+categories = ["gui", "multimedia::encoding"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android", "aarch64-apple-darwin"]
+
+# The codecs write into memory of their own.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.av"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+frameworks = ["AVFAudio", "AVFoundation", "CoreMedia", "CoreVideo"]
+
+[package.metadata.rnkit.extension.macos]
+frameworks = ["AVFAudio", "AVFoundation", "CoreMedia", "CoreVideo"]
+
+[dependencies]
+rust-native-kit.workspace = true
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+block2 = "0.6.2"
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "block2", "NSArray", "NSDictionary", "NSError", "NSNotification", "NSObject", "NSOperation", "NSString", "NSURL",
+    "NSValue",
+] }
+objc2-av-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-media", "objc2-core-video", "AVAsset", "AVAssetReader", "AVAssetReaderOutput", "AVAssetTrack",
+    "AVAssetWriter", "AVAssetWriterInput", "AVMediaFormat", "AVVideoSettings",
+] }
+objc2-avf-audio = { version = "0.3.2", default-features = false, features = [
+    "std", "block2", "objc2-core-audio-types", "AVAudioEngine", "AVAudioFormat", "AVAudioIONode", "AVAudioMixerNode",
+    "AVAudioNode", "AVAudioRecorder", "AVAudioSession", "AVAudioSessionRoute", "AVAudioSessionTypes", "AVAudioSettings",
+    "AVAudioSourceNode", "AVAudioTypes",
+] }
+objc2-core-audio-types = { version = "0.3.2", default-features = false, features = ["std", "CoreAudioBaseTypes"] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std"] }
+objc2-core-media = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2", "objc2-core-audio-types", "CMBlockBuffer", "CMFormatDescription", "CMSampleBuffer", "CMTime",
+] }
+objc2-core-video = { version = "0.3.2", default-features = false, features = [
+    "std", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn",
+] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android-sdk = { workspace = true, features = ["android-content", "android-media"] }

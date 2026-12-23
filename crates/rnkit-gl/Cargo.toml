@@ -1,0 +1,52 @@
+[package]
+name = "rnkit-gl"
+description = "A view for Rust Native Kit apps that an engine of the app draws into with OpenGL ES 3"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/gl"
+homepage.workspace = true
+keywords = ["rnkit", "opengl", "gles", "rendering", "canvas"]
+categories = ["gui", "rendering::graphics-api"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android"]
+
+# Contexts and framebuffers are those of the system.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.gl"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+frameworks = ["OpenGLES", "QuartzCore"]
+
+[dependencies]
+rust-native-kit.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6.5"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSNotification", "NSObject", "NSRunLoop", "NSString", "NSThread",
+] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "CADisplayLink", "CAFrameRateRange", "CALayer",
+] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "objc2-quartz-core", "UIApplication", "UIResponder", "UIScreen", "UIView", "UIWindow",
+] }
+rnkit-apple-sdk = { workspace = true, features = ["OpenGLES", "QuartzCore"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android-sdk = { workspace = true, features = ["android-graphics", "android-view"] }

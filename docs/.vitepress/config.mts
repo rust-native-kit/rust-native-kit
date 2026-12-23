@@ -174,6 +174,16 @@ export default defineConfig({
         ]
       },
       {
+        text: 'Editors, players and games',
+        items: [
+          { text: 'An engine of your own', link: '/guide/gl' },
+          { text: 'An editor of your own', link: '/guide/editor' },
+          { text: 'Letters and pictures as pixels', link: '/guide/raster' },
+          { text: 'Samples and film files', link: '/guide/av' },
+          { text: 'Printing and the clipboard', link: '/guide/output' }
+        ]
+      },
+      {
         text: 'Platform APIs',
         items: [
           { text: 'Overview', link: '/native/' },

@@ -8,7 +8,10 @@ use rnkit_android_sdk::{
         content::Context,
         graphics::drawable::{ColorDrawable, GradientDrawable},
         os::Build_VERSION,
-        view::{Gravity, View, View_MeasureSpec as Measure, Window, WindowInsets_Type as Insets},
+        view::{
+            Gravity, View, View_MeasureSpec as Measure, ViewGroup_MarginLayoutParams, Window,
+            WindowInsets_Type as Insets,
+        },
         widget::{FrameLayout, LinearLayout, LinearLayout_LayoutParams, ScrollView, TextView},
     },
     extend_local,
@@ -40,14 +43,18 @@ mod material {
             graphics::drawable::{ColorDrawable, Drawable},
             os::Build_VERSION,
             view::{
-                ContextThemeWrapper, View, View_OnLayoutChangeListener,
-                ViewTreeObserver_OnPreDrawListener, WindowInsetsController,
-                WindowManager_LayoutParams, animation::PathInterpolator,
+                ContextThemeWrapper, View, View_OnLayoutChangeListener, ViewGroup,
+                ViewGroup_MarginLayoutParams, ViewTreeObserver_OnPreDrawListener,
+                WindowInsetsController, WindowManager_LayoutParams, animation::PathInterpolator,
             },
+            widget::ScrollView,
         },
-        java::lang::r#ref::WeakReference,
+        java::lang::{Runnable, r#ref::WeakReference},
     };
-    use std::sync::atomic::{AtomicI32, Ordering};
+    use std::{
+        rc::Rc,
+        sync::atomic::{AtomicI32, Ordering},
+    };
 
     /// Black at the 32% of the Material scrim.
     const SCRIM: i32 = 0x5200_0000;
@@ -208,6 +215,63 @@ mod material {
         ));
     }
 
+    /// The surface keeps the height of the bar, or of the keyboard, as its
+    /// padding. The rows take it over: they are seen behind the bar, and the
+    /// last one still stops above it.
+    pub(super) fn pass_bar(surface: &View, panel: &View, rows: &ScrollView, owner: &ListenerScope) {
+        rows.set_clip_to_padding(false);
+        if let Some(group) = surface.as_any().cast::<ViewGroup>() {
+            group.set_clip_to_padding(false);
+        }
+        take_bar(surface, panel, rows);
+        let (panel, rows) = (Rc::new(panel.global()), Rc::new(rows.global()));
+        let env = surface.env();
+        // The keyboard and a turn of the screen change the padding.
+        let changed = owner.install(|| {
+            View_OnLayoutChangeListener::from_fn_local(
+                env,
+                move |this, surface, _, _, _, _, _, _, _, _| {
+                    let Some(surface) = surface else { return };
+                    let env = this.env();
+                    if surface.get_padding_bottom() == rows.get(env).get_padding_bottom() {
+                        return;
+                    }
+                    // Not while everything is being laid out.
+                    let late = (surface.global(), panel.clone(), rows.clone());
+                    surface.post(Runnable::from_fn_local(env, move |this| {
+                        let env = this.env();
+                        take_bar(late.0.get(env), late.1.get(env), late.2.get(env));
+                    }));
+                },
+            )
+        });
+        surface.add_on_layout_change_listener(changed);
+    }
+    fn take_bar(surface: &View, panel: &View, rows: &ScrollView) {
+        let bar = surface.get_padding_bottom();
+        let margins = panel.get_layout_params();
+        let Some(margins) = margins.and_then(|p| p.as_any().cast::<ViewGroup_MarginLayoutParams>())
+        else {
+            return;
+        };
+        if rows.get_padding_bottom() == bar && margins.bottom_margin() == -bar {
+            return;
+        }
+        rows.set_padding(
+            rows.get_padding_left(),
+            rows.get_padding_top(),
+            rows.get_padding_right(),
+            bar,
+        );
+        margins.set_margins(
+            margins.left_margin(),
+            margins.top_margin(),
+            margins.right_margin(),
+            -bar,
+        );
+        panel.set_layout_params(margins);
+    }
+
     fn parent(view: &View) -> Option<&View> {
         view.get_parent().and_then(|v| v.as_any().cast::<View>())
     }
@@ -266,9 +330,11 @@ struct Size {
 
 impl Size {
     /// The room below the status bar, now and without the keyboard. The
-    /// parent of the panel already pads its bottom by the bar or keyboard.
-    fn room(&self, panel: &View, given: i32) -> (i32, i32) {
+    /// parent of the panel already pads its bottom by the bar or keyboard,
+    /// and `under` of it is behind that.
+    fn room(&self, panel: &View, given: i32, under: i32) -> (i32, i32) {
         let env = panel.env();
+        let given = (given - under).max(0);
         let insets = panel.get_root_window_insets();
         let Some(insets) = insets.filter(|_| self.edge) else {
             return (given, given);
@@ -319,8 +385,15 @@ fn viewport<'a>(
             }
             // Resolve against the height without the keyboard, so the sheet
             // rises with it instead of shrinking, as long as there is room.
-            let (available, whole) =
-                size.room(this.object().upcast(), Measure::get_size(env, height));
+            let under = this
+                .get_layout_params()
+                .and_then(|p| p.as_any().cast::<ViewGroup_MarginLayoutParams>())
+                .map_or(0, |margins| (-margins.bottom_margin()).max(0));
+            let (available, whole) = size.room(
+                this.object().upcast(),
+                Measure::get_size(env, height),
+                under,
+            );
             let units = |px: i32| (px as f32 / size.density).round() as u16;
             let maximum = units(whole);
             let requested = size.options.height.unwrap_or(SheetHeight::Content);
@@ -329,9 +402,9 @@ fn viewport<'a>(
                 if requested == SheetHeight::Content || limit == Some(SheetHeight::Content) {
                     this.above().on_measure(
                         width,
-                        Measure::make_measure_spec(env, available, Measure::AT_MOST),
+                        Measure::make_measure_spec(env, available + under, Measure::AT_MOST),
                     );
-                    units(this.get_measured_height())
+                    units(this.get_measured_height() - under)
                 } else {
                     maximum
                 };
@@ -368,7 +441,7 @@ fn viewport<'a>(
             }
             this.above().on_measure(
                 width,
-                Measure::make_measure_spec(env, pixels, Measure::EXACTLY),
+                Measure::make_measure_spec(env, pixels + under, Measure::EXACTLY),
             );
         });
     });
@@ -433,9 +506,11 @@ pub(super) fn create<'a>(
 ) -> Content<'a> {
     let options = spec.sheet_options();
     let bottom = spec.style != PresentationStyle::Modal;
+    // The widest that Material makes a sheet.
+    let widest = options.and_then(|o| o.max_width).unwrap_or(560);
     #[cfg(feature = "material")]
     let sheet = bottom
-        .then(|| material::create(env, context, spec.dismissible, dp(560)))
+        .then(|| material::create(env, context, spec.dismissible, dp(widest)))
         .flatten();
     #[cfg(feature = "material")]
     let (dialog, using_material) = (
@@ -519,6 +594,8 @@ pub(super) fn create<'a>(
     body.add_view_view(heading);
     let frame = FrameLayout::new_context(env, theme);
     body.add_view_view(frame);
+    #[cfg(feature = "material")]
+    let mut rows = None;
     let outer: &View = if let Some(options) = options.filter(|_| sized) {
         let panel = viewport(env, theme, options, handle_padding, using_material);
         let scroll = ScrollView::new_context(env, theme);
@@ -531,11 +608,22 @@ pub(super) fn create<'a>(
             LinearLayout_LayoutParams::new_int_int_float(env, -1, 0, 1.),
         );
         panel.add_view_view(column);
+        #[cfg(feature = "material")]
+        {
+            rows = Some(scroll);
+        }
         panel
     } else {
         body
     };
     dialog.set_content_view_view(outer);
+    #[cfg(feature = "material")]
+    if using_material
+        && let Some(scroll) = rows
+        && let Some(surface) = outer.get_parent().and_then(|p| p.as_any().cast::<View>())
+    {
+        material::pass_bar(surface, outer, scroll, owner);
+    }
     if let Some(options) = options {
         if let Some(params) = outer.get_layout_params() {
             params.set_height(-2);
@@ -568,7 +656,7 @@ pub(super) fn create<'a>(
         let width = context
             .get_resources()
             .and_then(|r| r.get_display_metrics())
-            .map_or(dp(440), |metrics| metrics.width_pixels().min(dp(560)));
+            .map_or(dp(440), |metrics| metrics.width_pixels().min(dp(widest)));
         window.set_layout(width, -2);
     }
     Content {

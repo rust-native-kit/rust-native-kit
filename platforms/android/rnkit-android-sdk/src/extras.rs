@@ -22,6 +22,18 @@ impl crate::android::content::Context {
     }
 }
 
+#[cfg(all(feature = "android-os", target_os = "android"))]
+impl crate::android::os::ParcelFileDescriptor {
+    /// Take the open file out of it, to read or write it with Rust.
+    pub fn into_file(&self) -> Option<std::fs::File> {
+        use std::os::fd::FromRawFd;
+        let descriptor = self.detach_fd();
+        // SAFETY: `detachFd` gives the descriptor away and closes the object.
+        // A second call throws and never comes this far.
+        (descriptor >= 0).then(|| unsafe { std::fs::File::from_raw_fd(descriptor) })
+    }
+}
+
 impl JavaString {
     /// Creates a Java string from Rust text.
     pub fn from_rust<'env>(env: Env<'env>, text: &str) -> &'env Self {

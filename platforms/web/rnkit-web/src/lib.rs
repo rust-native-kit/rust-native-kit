@@ -536,7 +536,7 @@ impl Dom {
                 "textarea",
                 "display:block;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:1.0625rem;appearance:none;resize:none;overflow:auto",
             ),
-            Kind::TextField(_) => (
+            Kind::TextField(_) | Kind::SecretField(_) => (
                 "input",
                 "display:block;margin:0;padding:0;border:0;border-radius:0;outline:0;background:transparent;color:inherit;font:inherit;font-size:1.0625rem;appearance:none",
             ),
@@ -790,8 +790,12 @@ impl Dom {
             });
             element.add_event_listener_with_callback("scroll", handler.as_ref().unchecked_ref())?;
             Some(handler)
-        } else if let Kind::TextField(hint) | Kind::TextArea(hint) = kind {
-            element.set_attribute("placeholder", &hint)?;
+        } else if let Kind::TextField(hint) | Kind::TextArea(hint) | Kind::SecretField(hint) = &kind
+        {
+            element.set_attribute("placeholder", hint)?;
+            if matches!(kind, Kind::SecretField(_)) {
+                element.set_attribute("type", "password")?;
+            }
             let input = element.clone();
             if layout.min_width > 0
                 && let Some(field) = input.dyn_ref::<HtmlInputElement>()
@@ -1177,7 +1181,7 @@ impl Renderer for Dom {
             return;
         }
         if let Some(font) = hook.get::<rnkit_renderer::Font>() {
-            // The inner line box of a label inherits all three.
+            // The inner line box of a label takes all of them over.
             let element = &self.controls[&id].element;
             let style = element.unchecked_ref::<HtmlElement>().style();
             let family = font.family.as_ref().map(|family| {
@@ -1190,16 +1194,28 @@ impl Renderer for Dom {
             let height = (font.line_height > 0).then(|| format!("{}px", font.line_height));
             let spacing = (font.letter_spacing != 0)
                 .then(|| format!("{}px", f32::from(font.letter_spacing) / 100.0));
+            let lines = match font.lines() {
+                0 => None,
+                1 => Some("underline"),
+                2 => Some("line-through"),
+                _ => Some("underline line-through"),
+            }
+            .map(String::from);
             for (name, value) in [
                 ("font-family", family),
                 ("line-height", height),
                 ("letter-spacing", spacing),
+                ("text-decoration", lines),
             ] {
                 match value {
                     Some(value) => style.set_property(name, &value).expect("font style"),
                     None => drop(style.remove_property(name)),
                 }
             }
+            return;
+        }
+        if let Some(&ask) = hook.get::<rnkit_layout::Around>() {
+            around(&self.controls[&id].element, ask);
             return;
         }
         if let Some(command) = hook.get::<rnkit_renderer::FieldCommand>() {
@@ -1221,6 +1237,22 @@ impl Renderer for Dom {
                 }
                 FieldCommand::Blur => {
                     let _ = field.blur();
+                }
+                FieldCommand::Tell => {
+                    let ends = chosen(element);
+                    let focused = element
+                        .owner_document()
+                        .and_then(|document| document.active_element())
+                        .is_some_and(|active| active == *element);
+                    let at = ends.filter(|(_, to)| focused || *to > 0);
+                    self.events.edit(id, rnkit_platform::Edit::Selected(at));
+                }
+                FieldCommand::Select(from, to) => {
+                    if let Some(area) = element.dyn_ref::<HtmlTextAreaElement>() {
+                        let _ = area.set_selection_range(*from, *to);
+                    } else if let Some(input) = element.dyn_ref::<HtmlInputElement>() {
+                        let _ = input.set_selection_range(*from, *to);
+                    }
                 }
                 FieldCommand::Focus => {
                     let _ = field.focus();
@@ -1588,5 +1620,66 @@ impl Renderer for Dom {
         #[cfg(all(debug_assertions, not(doctest)))]
         self.tools.removed(id);
         self.controls.remove(&id).expect("missing DOM control");
+    }
+}
+
+/// The two ends of what is chosen in a field, in UTF-16.
+fn chosen(element: &Element) -> Option<(u32, u32)> {
+    let ends = if let Some(area) = element.dyn_ref::<HtmlTextAreaElement>() {
+        [area.selection_start(), area.selection_end()]
+    } else {
+        let input = element.dyn_ref::<HtmlInputElement>()?;
+        [input.selection_start(), input.selection_end()]
+    };
+    let [from, to] = ends.map(|end| end.ok().flatten());
+    from.zip(to)
+}
+
+/// What a view asks of the scroll view around it.
+fn around(element: &Element, ask: rnkit_layout::Around) {
+    use rnkit_layout::Around;
+    const HELD: &str = "data-rnkit-held";
+    let scroll = |element: &Element| {
+        let above = element.parent_element()?;
+        above.closest("[data-rnkit-scroll]").ok().flatten()
+    };
+    match ask {
+        // The view has its place after the changes of this turn.
+        Around::Show => {
+            let element = element.clone();
+            let show = Closure::once_into_js(move || {
+                let options = web_sys::ScrollIntoViewOptions::new();
+                options.set_block(web_sys::ScrollLogicalPosition::Nearest);
+                options.set_inline(web_sys::ScrollLogicalPosition::Nearest);
+                element.scroll_into_view_with_scroll_into_view_options(&options);
+            });
+            let window = web_sys::window().expect("window");
+            let _ = window.request_animation_frame(show.unchecked_ref());
+        }
+        Around::Start => {
+            if let Some(scroll) = scroll(element) {
+                scroll.set_scroll_top(0);
+                scroll.set_scroll_left(0);
+            }
+        }
+        Around::Still => {
+            if let Some(scroll) = scroll(element) {
+                let style = scroll.unchecked_ref::<HtmlElement>().style();
+                let before = style.get_property_value("overflow").unwrap_or_default();
+                if !scroll.has_attribute(HELD) {
+                    let _ = scroll.set_attribute(HELD, &before);
+                    let _ = style.set_property("overflow", "hidden");
+                }
+            }
+        }
+        Around::Rest => {
+            if let Some(scroll) = scroll(element)
+                && let Some(before) = scroll.get_attribute(HELD)
+            {
+                let style = scroll.unchecked_ref::<HtmlElement>().style();
+                let _ = style.set_property("overflow", &before);
+                let _ = scroll.remove_attribute(HELD);
+            }
+        }
     }
 }

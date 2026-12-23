@@ -19,6 +19,7 @@ const ANDROID: &[&str] = &[
     "kotlin/dev/rnkit/RnkitImages.kt",
     "kotlin/dev/rnkit/RnkitList.kt",
     "kotlin/dev/rnkit/RnkitNotices.kt",
+    "kotlin/dev/rnkit/RnkitResults.kt",
 ];
 const ANDROID_SDK: &[&str] = &["java/dev/rnkit/Components.java"];
 

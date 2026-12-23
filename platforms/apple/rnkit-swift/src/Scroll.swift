@@ -202,6 +202,47 @@ public func refreshViewport(_ raw: UnsafeMutableRawPointer, _ on: Bool) {
     #endif
 }
 
+/// What a view asks of the scroll view around it: 1 to be shown, 2 to keep
+/// still, 3 to go to the start, and 0 for nothing any more.
+@MainActor @_cdecl("rnkit_scroll_around")
+public func scrollAround(_ raw: UnsafeMutableRawPointer, _ ask: UInt8) {
+    #if os(macOS)
+    let view = Unmanaged<NSView>.fromOpaque(raw).takeUnretainedValue()
+    guard ask & 1 == 1 else { return }
+    // The view has its place after the changes of this turn.
+    DispatchQueue.main.async { [weak view] in
+        guard let view, let scroll = view.enclosingScrollView else { return }
+        view.window?.layoutIfNeeded()
+        if ask == 1 { view.scrollToVisible(view.bounds) }
+        else if let content = scroll.documentView {
+            content.scroll(NSPoint(x: 0, y: content.isFlipped ? 0 : content.bounds.maxY))
+        }
+    }
+    #else
+    let view = Unmanaged<UIView>.fromOpaque(raw).takeUnretainedValue()
+    func around(_ view: UIView) -> UIScrollView? {
+        var above = view.superview
+        while let now = above, !(now is UIScrollView) { above = now.superview }
+        return above as? UIScrollView
+    }
+    switch ask {
+    case 1:
+        // The view has its place after the changes of this turn.
+        DispatchQueue.main.async { [weak view] in
+            guard let view, view.window != nil, let scroll = around(view) else { return }
+            scroll.layoutIfNeeded()
+            scroll.scrollRectToVisible(view.convert(view.bounds, to: scroll), animated: true)
+        }
+    case 3:
+        guard let scroll = around(view) else { return }
+        let inset = scroll.adjustedContentInset
+        scroll.setContentOffset(CGPoint(x: -inset.left, y: -inset.top), animated: false)
+    default:
+        around(view)?.isScrollEnabled = ask != 2
+    }
+    #endif
+}
+
 @_cdecl("rnkit_scroll_to")
 public func jumpViewport(_ raw: UnsafeMutableRawPointer, _ target: Int64) {
     let view = Unmanaged<Viewport>.fromOpaque(raw).takeUnretainedValue()

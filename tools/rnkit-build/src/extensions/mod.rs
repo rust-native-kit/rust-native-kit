@@ -49,6 +49,10 @@ struct Inputs {
     /// Services for the Android manifest, which only the app itself can start.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     services: Vec<Service>,
+    /// Content providers for the Android manifest. Another app reads from them
+    /// only what this one lends it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    providers: Vec<Provider>,
     /// Plain values for the application in the Android manifest.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     meta_data: BTreeMap<String, String>,
@@ -63,6 +67,15 @@ struct Inputs {
 struct Service {
     name: String,
     action: Option<String>,
+}
+
+/// A content provider of the package. Its authority stands behind the
+/// identifier of the app, since no two apps may have the same one.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Provider {
+    name: String,
+    authority: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -382,13 +395,17 @@ impl Extension {
             );
         }
         ensure!(
-            target == Target::Android || (input.services.is_empty() && input.meta_data.is_empty()),
-            "services and meta_data are only supported on Android"
+            target == Target::Android
+                || (input.services.is_empty()
+                    && input.providers.is_empty()
+                    && input.meta_data.is_empty()),
+            "services, providers and meta_data are only supported on Android"
         );
         let names = input
             .services
             .iter()
             .flat_map(|service| std::iter::once(&service.name).chain(&service.action))
+            .chain(input.providers.iter().flat_map(|p| [&p.name, &p.authority]))
             .chain(input.meta_data.keys());
         for name in names {
             ensure!(

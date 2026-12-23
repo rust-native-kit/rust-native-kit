@@ -48,7 +48,10 @@ use rnkit_platform::EventSink;
 use rnkit_renderer::{Color, Hook, Kind, Layout, Paint, Renderer};
 pub use rnkit_swift::image::image_cache;
 use rnkit_view::{Native, NativeHook, SizeExt};
-use std::{collections::HashMap, rc::Rc};
+use std::{
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
 /// Use the UIKit selection or light impact generator from a UI action.
 pub fn press_feedback(selection: bool) {
@@ -397,6 +400,7 @@ impl Control {
                                 (Some(false), Some(tint))
                             }
                         },
+                        options.max_width,
                     );
                 }
                 // SAFETY: The Swift constructor returns a retained platform view.
@@ -485,6 +489,12 @@ impl Control {
                 Self::Label(label)
             }
             Kind::TextField(hint) => Self::Field(input::Field::new(mtm, &hint, id, events.clone())),
+            Kind::SecretField(hint) => {
+                use objc2_ui_kit::UITextInputTraits;
+                let field = input::Field::new(mtm, &hint, id, events.clone());
+                field.view.setSecureTextEntry(true);
+                Self::Field(field)
+            }
             Kind::Button => {
                 let button = UIButton::buttonWithType(UIButtonType::Custom, mtm);
                 plain_button(&button);
@@ -598,6 +608,8 @@ pub struct UIKit {
     /// Labels with a face of their own. It is given again after the text,
     /// style or color of such a label changes.
     fonts: HashMap<ViewId, rnkit_renderer::Font>,
+    /// Views that hold the scroll view around them still.
+    still: HashSet<ViewId>,
     timers: HashMap<ViewId, rnkit_swift::pointer::Timer>,
     pages: HashMap<ViewId, rnkit_swift::page::Binding>,
     swap: Option<(ViewId, rnkit_swift::page::Swap)>,
@@ -623,6 +635,7 @@ impl UIKit {
                 font.family.as_deref(),
                 font.line_height,
                 font.letter_spacing,
+                font.lines(),
             )
         }
     }
@@ -657,6 +670,7 @@ impl UIKit {
             swap: None,
             motions: HashMap::new(),
             fonts: HashMap::new(),
+            still: HashSet::new(),
             timers: HashMap::new(),
             groups: Default::default(),
             #[cfg(all(debug_assertions, not(doctest)))]
@@ -695,6 +709,7 @@ extern "C" fn bind_row(token: u64, index: i32, ptr: *mut std::ffi::c_void) -> u6
             swap: None,
             motions: HashMap::new(),
             fonts: HashMap::new(),
+            still: HashSet::new(),
             timers: HashMap::new(),
             groups: Default::default(),
             #[cfg(all(debug_assertions, not(doctest)))]
@@ -1264,8 +1279,21 @@ impl Renderer for UIKit {
             }
             return;
         }
+        if let Some(&ask) = hook.get::<rnkit_layout::Around>() {
+            use rnkit_layout::Around;
+            let changed = match ask {
+                Around::Still => self.still.insert(id),
+                Around::Rest => self.still.remove(&id),
+                Around::Show | Around::Start => true,
+            };
+            if changed {
+                self.around(id, ask);
+            }
+            return;
+        }
         if let Some(&command) = hook.get::<rnkit_renderer::FieldCommand>() {
-            if command == rnkit_renderer::FieldCommand::EnableSubmit {
+            use rnkit_renderer::FieldCommand;
+            if command == FieldCommand::EnableSubmit {
                 if let Some(Control::Field(field)) = self.controls.get_mut(&id) {
                     field.enable_submit();
                 }
@@ -1274,14 +1302,28 @@ impl Renderer for UIKit {
             let view = std::ptr::from_ref(self.controls[&id].view())
                 .cast_mut()
                 .cast();
-            if command != rnkit_renderer::FieldCommand::Blur {
+            match command {
+                FieldCommand::Tell => {
+                    // SAFETY: The renderer owns this native view on the UI thread.
+                    let at = unsafe { rnkit_swift::area::selection(view) };
+                    self.events.edit(id, rnkit_platform::Edit::Selected(at));
+                    return;
+                }
+                FieldCommand::Select(from, to) => {
+                    // SAFETY: As above.
+                    unsafe { rnkit_swift::area::select(view, from, to) };
+                    return;
+                }
+                _ => {}
+            }
+            if command != FieldCommand::Blur {
                 self.focus_request = Some(id);
             } else if self.focus_request == Some(id) {
                 self.focus_request = None;
             }
             self.editing_changed = true;
             // SAFETY: The renderer owns this native view on the UI thread.
-            unsafe { rnkit_swift::area::field_command(view, command as u8) };
+            unsafe { rnkit_swift::area::field_command(view, command.code()) };
             return;
         }
         if let Some(&probe) = hook.get::<rnkit_renderer::MotionProbe>() {
@@ -1469,8 +1511,8 @@ impl Renderer for UIKit {
                 Control::Image { binding, .. } => binding.tint(argb),
                 Control::Level { binding, .. } => binding.tint(argb),
                 Control::Area { binding, .. } => binding.ink(argb),
-                // SAFETY: UILabel requires a non-nil UIColor. This is a retained color.
                 Control::Label(label) => {
+                    // SAFETY: UILabel requires a non-nil UIColor. This is a retained color.
                     unsafe { label.setTextColor(Some(&color)) };
                     self.refont(id);
                 }
@@ -1569,7 +1611,15 @@ impl Renderer for UIKit {
 }
 
 impl UIKit {
+    fn around(&self, id: ViewId, ask: rnkit_layout::Around) {
+        let view = std::ptr::from_ref(self.controls[&id].view());
+        // SAFETY: The renderer owns this native view on the UI thread.
+        unsafe { rnkit_swift::scroll::around(view.cast_mut().cast(), ask) };
+    }
     fn unmount(&mut self, id: ViewId, reuse: bool) -> Option<Hook> {
+        if self.still.remove(&id) {
+            self.around(id, rnkit_layout::Around::Rest);
+        }
         self.fonts.remove(&id);
         self.motions.remove(&id);
         self.pages.remove(&id);

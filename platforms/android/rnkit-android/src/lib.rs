@@ -46,6 +46,7 @@ pub use press::request_click_feedback;
 mod typography;
 mod views;
 pub use activity::activity;
+pub use device::with_context;
 pub use host::{close, disconnect, open, open_url, system_back};
 pub use pointer::{PointerBinding, watch_pointer};
 /// The bindings that the view types in this crate come from.
@@ -90,7 +91,8 @@ pub fn send(
                     ],
                 )?;
                 if let rnkit_renderer::Kind::TextField(hint)
-                | rnkit_renderer::Kind::TextArea(hint) = kind
+                | rnkit_renderer::Kind::TextArea(hint)
+                | rnkit_renderer::Kind::SecretField(hint) = kind
                 {
                     let string = env.auto_local(env.new_string(hint.as_ref())?);
                     env.call_method(
@@ -192,7 +194,7 @@ pub fn send(
             Command::Font(..) => {}
             // The views that Kotlin makes have no pull to load again. An app
             // from `rnkit init` makes its views in Rust.
-            Command::Refreshing(..) => {}
+            Command::Refreshing(..) | Command::Around(..) => {}
             Command::Typography(_, style) => {
                 env.call_method(
                     target,
@@ -206,7 +208,7 @@ pub fn send(
                     target,
                     "fieldCommand",
                     "(JI)V",
-                    &[id, JValue::Int(*action as i32)],
+                    &[id, JValue::Int(action.code().into())],
                 )?;
             }
             Command::Level(_, n) => {

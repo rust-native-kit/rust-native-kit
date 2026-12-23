@@ -47,6 +47,12 @@ text("Wide letters and tall lines")
 Both are in points and work with any font, also without `.font(...)`. A
 negative letter space brings letters closer.
 
+## Lines under and through
+
+`.underline()` draws a line under the letters and `.strikethrough()` one
+through them. A screen reader does not tell of either. Say in the words
+around it when crossed out text means that it is gone.
+
 ## Rules for the files
 
 - TrueType and OpenType files with one face: `.ttf` and `.otf`. A collection

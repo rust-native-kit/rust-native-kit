@@ -340,7 +340,12 @@ impl Control {
                 text.setTextColor(Some(&objc2_app_kit::NSColor::textColor()));
                 Self::Label(text)
             }
-            Kind::TextField(hint) => Self::Field(input::Field::new(mtm, &hint, id, sink.clone())),
+            Kind::TextField(hint) => {
+                Self::Field(input::Field::new(mtm, &hint, id, sink.clone(), false))
+            }
+            Kind::SecretField(hint) => {
+                Self::Field(input::Field::new(mtm, &hint, id, sink.clone(), true))
+            }
             Kind::Native(create) => {
                 #[cfg(feature = "canvas")]
                 if let Some(surface) = create.get::<rnkit_canvas::Surface>() {
@@ -546,6 +551,7 @@ impl AppKit {
                 font.family.as_deref(),
                 font.line_height,
                 font.letter_spacing,
+                font.lines(),
             )
         }
     }
@@ -985,12 +991,20 @@ impl Renderer for AppKit {
             self.refont(id);
             return;
         }
+        if let Some(&ask) = hook.get::<rnkit_layout::Around>() {
+            // Here no finger scrolls, so nothing has to be held.
+            let view = std::ptr::from_ref(self.controls[&id].view());
+            // SAFETY: The renderer owns this native view on the UI thread.
+            unsafe { rnkit_swift::scroll::around(view.cast_mut().cast(), ask) };
+            return;
+        }
         // A Mac has no pull to load again.
         if hook.get::<rnkit_layout::Refreshing>().is_some() {
             return;
         }
         if let Some(&command) = hook.get::<rnkit_renderer::FieldCommand>() {
-            if command == rnkit_renderer::FieldCommand::EnableSubmit {
+            use rnkit_renderer::FieldCommand;
+            if command == FieldCommand::EnableSubmit {
                 if let Some(Control::Field(field)) = self.controls.get_mut(&id) {
                     field.enable_submit();
                 }
@@ -999,8 +1013,22 @@ impl Renderer for AppKit {
             let view = std::ptr::from_ref(self.controls[&id].view())
                 .cast_mut()
                 .cast();
+            match command {
+                FieldCommand::Tell => {
+                    // SAFETY: The renderer owns this native view on the UI thread.
+                    let at = unsafe { rnkit_swift::area::selection(view) };
+                    self.events.edit(id, rnkit_platform::Edit::Selected(at));
+                    return;
+                }
+                FieldCommand::Select(from, to) => {
+                    // SAFETY: As above.
+                    unsafe { rnkit_swift::area::select(view, from, to) };
+                    return;
+                }
+                _ => {}
+            }
             // SAFETY: The renderer owns this native view on the UI thread.
-            unsafe { rnkit_swift::area::field_command(view, command as u8) };
+            unsafe { rnkit_swift::area::field_command(view, command.code()) };
             return;
         }
         if let Some(&probe) = hook.get::<rnkit_renderer::MotionProbe>() {

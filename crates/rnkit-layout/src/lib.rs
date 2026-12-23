@@ -271,6 +271,21 @@ pub struct ScrollSpec {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Refreshing(pub bool);
 
+/// What a view asks of the scroll view around it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "vm-wire", derive(serde::Serialize, serde::Deserialize))]
+#[repr(u8)]
+pub enum Around {
+    /// Nothing for now.
+    Rest,
+    /// Scroll by the least that brings the view into sight.
+    Show,
+    /// No finger moves it, until the next `Rest`.
+    Still,
+    /// Go to where the content starts, at once.
+    Start,
+}
+
 /// A platform says with this offset and this maximum that the person pulled
 /// the content down to load it again. No content is this long.
 pub const PULLED: u32 = u32::MAX;

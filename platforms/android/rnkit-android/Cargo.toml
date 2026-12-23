@@ -93,6 +93,7 @@ rnkit-android-sdk = { workspace = true, features = [
     "android-window",
     "android-text",
     "android-view-inputmethod",
+    "android-webkit",
     "android-widget",
     "extend",
     "java-lang",

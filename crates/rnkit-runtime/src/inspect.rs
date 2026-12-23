@@ -23,6 +23,7 @@ pub(super) fn control(kind: &Kind) -> &'static str {
         Kind::Text => "text",
         Kind::TextField(_) => "text_field",
         Kind::TextArea(_) => "text_area",
+        Kind::SecretField(_) => "secret_field",
         Kind::Button | Kind::StyledButton { .. } => "button",
         Kind::Pressable { .. } => "pressable",
         Kind::Native(_) => "native",

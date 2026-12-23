@@ -29,7 +29,8 @@ fn note() -> impl View {
 | `platform`, `development`, `today` | yes | yes | yes | yes | yes |
 | `secrets` | yes | yes | yes | yes | no |
 | `data_dir`, `SecretStore` (native code) | yes | yes | yes | yes | no |
-| `pick_file` | yes | yes | yes | no | yes |
+| `pick_file`, `files().read` | yes | yes | yes | no | yes |
+| `files().copy` | yes | yes | yes | no | no |
 | `take_photo` | yes | yes | no | no | if the browser has it |
 | `notify` | yes | yes | yes | no | if the browser has it |
 | `Notice` now | yes | yes | yes | no | if the browser has it |
@@ -44,6 +45,26 @@ fn note() -> impl View {
 | `StatusBar` | yes | yes | no | no | no |
 
 `Answer::Unsupported` means that the device or platform does not have the feature. `Answer::Denied` means that the person refused.
+
+## Pick a file of any size
+
+`pick_file` and `files().read` give the name and the bytes. There is no limit
+on the size, and the screen goes on while the file is read. The bytes need
+that much memory, so take a path for a video or a large document:
+
+```rust
+device::files().types(["pdf", "docx", "image/*"]).copy(move |answer| {
+    if let Answer::Ok(file) = answer {
+        opened.set(Some((file.name, file.path)));
+    }
+})
+```
+
+A type is an extension or a MIME type. The person can pick nothing else where
+the platform supports that, so check what you got.
+
+The copy is in the folder for temporary files and belongs to your app. Move it
+to keep it. The kit removes copies that are older than a day.
 
 ## The current host
 

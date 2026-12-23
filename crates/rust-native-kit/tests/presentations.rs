@@ -255,6 +255,7 @@ fn configured_dialog() -> impl View {
             sheet(choose())
                 .height(320)
                 .max_height(SheetHeight::Percent(80))
+                .max_width(390)
                 .background(Color::rgb(23, 23, 26))
                 .radius(26)
                 .grabber(true)
@@ -281,6 +282,7 @@ fn sheet_settings_survive_a_reconnect_and_do_not_change_dismissal() {
     let sheet = spec.sheet_options().unwrap();
     assert_eq!(sheet.height, Some(SheetHeight::Points(320)));
     assert_eq!(sheet.max_height, Some(SheetHeight::Percent(80)));
+    assert_eq!(sheet.max_width, Some(390));
     assert_eq!(sheet.background, Some(0xff17171a));
     assert_eq!(sheet.radius, Some(26));
     assert_eq!(sheet.grabber, Some(rnkit_core::SheetGrabber::System));
@@ -301,4 +303,29 @@ fn sheet_heights_stay_in_the_available_viewport() {
     assert_eq!(Percent(120).resolve(500, 200), 500);
     assert_eq!(Percent(0).resolve(500, 200), 5);
     assert_eq!(Points(0).resolve(0, 0), 0);
+}
+
+#[screen]
+fn opener(seen: Rc<RefCell<Vec<bool>>>) -> impl View {
+    let nav = navigation();
+    button("open")
+        .on_interaction(move |now| seen.borrow_mut().push(now.pressed))
+        .on_press(move || nav.present(sheet(choose()).title("Inner")))
+}
+
+#[test]
+fn a_button_that_opens_a_sheet_hears_that_the_finger_left() {
+    use rust_native::PressChange::{Down, Enter, Up};
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let mut ui = Ui::new(Default::default());
+    ui.mount(opener(seen.clone()));
+    let open = button_id(&ui, "open");
+    assert!(ui.interaction(open, Down));
+    assert!(ui.press(open));
+    assert!(ui.active_presentation().is_some());
+    assert!(ui.interaction(open, Up));
+    assert_eq!(*seen.borrow(), [true, false]);
+    // Nothing new starts below the sheet.
+    assert!(!ui.interaction(open, Down) && !ui.interaction(open, Enter));
+    assert!(!ui.press(open));
 }

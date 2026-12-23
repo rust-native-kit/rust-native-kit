@@ -3,6 +3,9 @@ pub mod api;
 pub mod bars;
 pub mod browser;
 pub mod device;
+#[cfg(not(target_family = "wasm"))]
+#[doc(hidden)]
+pub mod files;
 #[cfg(debug_assertions)]
 pub mod screen;
 use rnkit_core::ViewId;
@@ -48,6 +51,9 @@ pub struct DrawerAction(pub Rc<dyn Fn()>);
 pub enum Edit {
     Composing,
     Commit(String),
+    /// Where the caret is, or the two ends of what is chosen, in UTF-16. None
+    /// when nobody has been in the field.
+    Selected(Option<(u32, u32)>),
 }
 
 /// Stable codes for optional interaction reporting. Clicks use Event::Press.

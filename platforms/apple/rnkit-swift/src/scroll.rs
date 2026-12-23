@@ -23,6 +23,17 @@ unsafe extern "C" {
     );
     fn rnkit_scroll_to(view: *mut c_void, target: i64);
     fn rnkit_scroll_refreshing(view: *mut c_void, on: bool);
+    fn rnkit_scroll_around(view: *mut c_void, ask: u8);
+}
+
+/// What a view asks of the scroll view around it. Send `Rest` only after
+/// `Still`: it lets every finger scroll again.
+///
+/// # Safety
+/// The pointer must borrow a live NSView or UIView on the main thread.
+pub unsafe fn around(view: *mut c_void, ask: rnkit_layout::Around) {
+    // SAFETY: Swift uses the borrowed view synchronously or captures it weakly.
+    unsafe { rnkit_scroll_around(view, ask as u8) }
 }
 
 extern "C" fn report(token: u64, offset: f64, max: f64) {

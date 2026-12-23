@@ -7,7 +7,10 @@ use rnkit_android_sdk::{
     android::{
         content::{Context, res::ColorStateList},
         graphics::drawable::{GradientDrawable, RippleDrawable},
-        view::{Gravity, View, View_OnClickListener, ViewGroup, ViewGroup_LayoutParams},
+        view::{
+            Gravity, View, View_OnClickListener, View_OnTouchListener, ViewGroup,
+            ViewGroup_LayoutParams,
+        },
         widget::{
             Button, EditText, FrameLayout, FrameLayout_LayoutParams, LinearLayout,
             LinearLayout_LayoutParams, TextView,
@@ -155,6 +158,70 @@ fn jump(view: &View, horizontal: bool, target: ScrollTarget, density: f32) -> Sc
         }
     }
     ScrollPosition::Free
+}
+
+/// Text that is longer than its field moves under a finger. A scroll view around
+/// the field would take the finger first.
+fn scrolls_alone<'a>(env: Env<'a>) -> &'a View_OnTouchListener {
+    use rnkit_android_sdk::android::view::MotionEvent;
+    View_OnTouchListener::from_fn_local(env, |_, view, event| {
+        if let (Some(view), Some(event)) = (view, event)
+            && event.get_action_masked() == MotionEvent::ACTION_DOWN
+            && (view.can_scroll_vertically(1) || view.can_scroll_vertically(-1))
+            && let Some(parent) = view.get_parent()
+        {
+            parent.request_disallow_intercept_touch_event(true);
+        }
+        // The field does with it what it always does.
+        false
+    })
+}
+
+/// What a view asks of the scroll view around it.
+fn around(view: &View, ask: rnkit_layout::Around) {
+    use rnkit_android_sdk::{
+        android::{
+            graphics::Rect,
+            widget::{HorizontalScrollView, ScrollView},
+        },
+        java::lang::Runnable,
+    };
+    use rnkit_layout::Around;
+    let env = view.env();
+    match ask {
+        // A held list lets go by itself once the finger leaves.
+        Around::Rest => {}
+        Around::Still => {
+            if let Some(parent) = view.get_parent() {
+                parent.request_disallow_intercept_touch_event(true);
+            }
+        }
+        // The view has its place after the next layout, which comes first.
+        Around::Show => {
+            let own = view.global();
+            view.post(Runnable::from_fn_local(env, move |this| {
+                let view = own.get(this.env());
+                let (width, height) = (view.get_width(), view.get_height());
+                let all = Rect::new_int_int_int_int(view.env(), 0, 0, width, height);
+                view.request_rectangle_on_screen_rect(all);
+            }));
+        }
+        Around::Start => {
+            let mut above = view.get_parent();
+            while let Some(parent) = above {
+                let object = parent.as_any();
+                if object.cast::<ScrollView>().is_some()
+                    || object.cast::<HorizontalScrollView>().is_some()
+                {
+                    if let Some(scroll) = object.cast::<View>() {
+                        scroll.scroll_to(0, 0);
+                    }
+                    return;
+                }
+                above = parent.get_parent();
+            }
+        }
+    }
 }
 
 enum Native {
@@ -727,6 +794,7 @@ impl Inner {
                     hook.get::<rnkit_image::Source>().unwrap(),
                 );
             }
+            Command::Around(id, ask) => around(self.controls[&id].native.view(env), ask),
             Command::Configure(id, hook) => {
                 let configure = hook.get::<Configure>();
                 let configure = configure.expect("a closure over an Android view");
@@ -1115,8 +1183,18 @@ impl Inner {
                 text.set_max_lines(1);
                 Native::Text(text.global())
             }
-            Kind::TextField(hint) | Kind::TextArea(hint) => {
+            Kind::TextField(ref hint) | Kind::TextArea(ref hint) | Kind::SecretField(ref hint) => {
                 let view = EditText::new_context(env, context);
+                if matches!(kind, Kind::SecretField(_)) {
+                    use rnkit_android_sdk::android::text::InputType;
+                    // The face of a typewriter comes with it. The next line
+                    // sets the ordinary one.
+                    view.set_input_type(
+                        InputType::TYPE_CLASS_TEXT | InputType::TYPE_TEXT_VARIATION_PASSWORD,
+                    );
+                    // The system would write it down to bring it back later.
+                    view.set_save_enabled(false);
+                }
                 crate::typography::plain(view.upcast());
                 let faint = (view.get_current_text_color() & 0x00ff_ffff) | 0x4d00_0000;
                 view.set_hint_text_color_int(faint);
@@ -1133,8 +1211,11 @@ impl Inner {
                     view.set_gravity(Gravity::START | Gravity::TOP);
                     view.set_vertical_scroll_bar_enabled(true);
                 }
-                view.set_hint_char_sequence(&*hint);
+                view.set_hint_char_sequence(&**hint);
                 let owner = ListenerScope::default();
+                if multiline {
+                    view.set_on_touch_listener(owner.install(|| scrolls_alone(env)));
+                }
                 let field = Field::new(view, id, self.edited.clone(), &owner);
                 listeners = Some(owner);
                 Native::Field(field)

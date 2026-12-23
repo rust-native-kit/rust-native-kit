@@ -33,7 +33,7 @@ location = ["device"]
 biometrics = ["device"]
 microphone = ["device"]
 photos = ["device"]
-scroll = ["dep:rnkit-platform"]
+scroll = ["dep:rnkit-platform", "dep:rnkit-layout"]
 image = ["dep:rnkit-image"]
 list = ["dep:rnkit-list-bridge","dep:rnkit-list","accessibility"]
 

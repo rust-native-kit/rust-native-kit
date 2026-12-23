@@ -13,7 +13,11 @@ use rnkit_view::{
     SizeExt, SurfaceExt, View,
 };
 use rnkit_view::{CommandHandle, CommandReceiver, FieldCommand, command_handle};
-use std::{cell::OnceCell, rc::Rc};
+use std::{
+    cell::{Cell, OnceCell},
+    ops::Range,
+    rc::Rc,
+};
 
 /// A weak, UI-thread handle to a single native input. Removed or hidden
 /// controls cannot take focus away from the active screen.
@@ -32,6 +36,26 @@ impl TextFieldHandle {
     pub fn select_all(self) {
         self.0.send(FieldCommand::SelectAll);
     }
+    /// Read which part of the value is chosen, in bytes. An empty range is the
+    /// caret. It is `None` while nobody has been in the field. A word that the
+    /// keyboard still puts together is finished first, so the value has it.
+    ///
+    /// ```ignore
+    /// let field = input.handle();
+    /// button("Name").on_press(move || field.selection(move |at| {
+    ///     let at = at.unwrap_or(draft.with(|text| text.len()..text.len()));
+    ///     draft.update(|text| text.replace_range(at.clone(), "{name}"));
+    ///     field.select(at.start + 6..at.start + 6);
+    /// }))
+    /// ```
+    pub fn selection(self, read: impl FnOnce(Option<Range<usize>>) + 'static) {
+        self.0.pass(Hook::new(Ask(Cell::new(Some(Box::new(read))))));
+    }
+    /// Choose a part of the value, in bytes. An empty range places the caret.
+    /// The focus stays where it is, and a running composition too.
+    pub fn select(self, range: Range<usize>) {
+        self.0.pass(Hook::new(Choose(range)));
+    }
     pub fn is_attached(self) -> bool {
         self.0.is_attached()
     }
@@ -40,10 +64,31 @@ impl TextFieldHandle {
     }
 }
 
+type Read = Box<dyn FnOnce(Option<Range<usize>>)>;
+struct Ask(Cell<Option<Read>>);
+struct Choose(Range<usize>);
+
+/// Where a place in UTF-16 is in bytes.
+fn bytes(text: &str, units: usize) -> usize {
+    let mut passed = 0;
+    for (at, c) in text.char_indices() {
+        if passed >= units {
+            return at;
+        }
+        passed += c.len_utf16();
+    }
+    text.len()
+}
+fn units(text: &str, bytes: usize) -> u32 {
+    let text = &text[..text.floor_char_boundary(bytes)];
+    u32::try_from(text.encode_utf16().count()).unwrap_or(u32::MAX)
+}
+
 #[derive(Default)]
 #[must_use]
 pub struct TextField {
     multiline: bool,
+    secret: bool,
     style: Option<rnkit_view::TextStyle>,
     family: Option<String>,
     handle: OnceCell<(TextFieldHandle, CommandReceiver)>,
@@ -123,6 +168,14 @@ impl TextField {
         self.change = Some(Box::new(change));
         self
     }
+    /// Show dots instead of the letters, as for a password. The keyboard does
+    /// not learn what is typed. A text_area ignores this setting.
+    #[doc(alias = "password")]
+    #[doc(alias = "secure")]
+    pub fn secret(mut self) -> Self {
+        self.secret = !self.multiline;
+        self
+    }
     /// Handle Return or the keyboard action in a single-line field.
     /// The callback sees the last committed text, including edits accepted
     /// by an on_change filter. Marked input cannot submit. A text_area
@@ -181,6 +234,7 @@ impl View for TextField {
         }
         let editor = Node::TextField {
             multiline: self.multiline,
+            secret: self.secret,
             placeholder: self.placeholder,
             value: self.value,
             change: self.change,
@@ -207,6 +261,7 @@ pub struct Editor {
     submit: Option<rnkit_view::SubmitHandler>,
     displayed: String,
     composing: bool,
+    asked: Vec<Read>,
 }
 
 impl Editor {
@@ -217,6 +272,7 @@ impl Editor {
             submit: None,
             displayed: String::new(),
             composing: false,
+            asked: Vec::new(),
         }
     }
 
@@ -254,6 +310,23 @@ impl Editor {
         changed.then_some(&self.displayed)
     }
 
+    /// What the control has to do for a request, if anything.
+    pub fn command(&mut self, request: Hook) -> Option<Hook> {
+        if let Some(Ask(read)) = request.get::<Ask>() {
+            self.asked.extend(read.take());
+            return Some(Hook::new(FieldCommand::Tell));
+        }
+        // A programmatic selection must not replace marked IME text.
+        if let Some(Choose(range)) = request.get::<Choose>() {
+            let place = |at| units(&self.displayed, at);
+            let to = place(range.end.max(range.start));
+            return (!self.composing)
+                .then(|| Hook::new(FieldCommand::Select(place(range.start), to)));
+        }
+        let all = request.get::<FieldCommand>() == Some(&FieldCommand::SelectAll);
+        (!(all && self.composing)).then_some(request)
+    }
+
     pub fn is_composing(&self) -> bool {
         self.composing
     }
@@ -263,9 +336,20 @@ impl Editor {
 
     /// Return true when the model must be checked even if it did not change.
     pub fn receive(&mut self, edit: Edit, remember: impl FnOnce(&str)) -> bool {
-        let Edit::Commit(next) = edit else {
-            self.composing = true;
-            return false;
+        let next = match edit {
+            Edit::Commit(next) => next,
+            Edit::Composing => {
+                self.composing = true;
+                return false;
+            }
+            Edit::Selected(at) => {
+                let place = |at| bytes(&self.displayed, at as usize);
+                let at = at.map(|(from, to)| place(from)..place(to.max(from)));
+                for read in std::mem::take(&mut self.asked) {
+                    read(at.clone());
+                }
+                return false;
+            }
         };
         let was_composing = self.cancel_composition();
         if self.displayed == next {

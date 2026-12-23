@@ -3786,6 +3786,23 @@ name = "rnkit-asset"
 version = "0.4.0"
 
 [[package]]
+name = "rnkit-av"
+version = "0.4.0"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-av-foundation",
+ "objc2-avf-audio",
+ "objc2-core-audio-types",
+ "objc2-core-foundation",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-foundation",
+ "rnkit-android-sdk",
+ "rust-native-kit",
+]
+
+[[package]]
 name = "rnkit-build"
 version = "0.4.0"
 dependencies = [
@@ -3888,6 +3905,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "rnkit-editor"
+version = "0.4.0"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-ui-kit",
+ "rnkit-android-sdk",
+ "rust-native-kit",
+ "serde",
+]
+
+[[package]]
 name = "rnkit-example-rating"
 version = "0.0.0"
 dependencies = [
@@ -3900,6 +3930,20 @@ name = "rnkit-gesture"
 version = "0.4.0"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "rnkit-gl"
+version = "0.4.0"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-quartz-core",
+ "objc2-ui-kit",
+ "rnkit-android-sdk",
+ "rnkit-apple-sdk",
+ "rust-native-kit",
 ]
 
 [[package]]
@@ -4200,6 +4244,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "rnkit-output"
+version = "0.4.0"
+dependencies = [
+ "block2",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "objc2-ui-kit",
+ "rnkit-android-sdk",
+ "rust-native-kit",
+ "serde",
+]
+
+[[package]]
 name = "rnkit-platform"
 version = "0.4.0"
 dependencies = [
@@ -4241,6 +4299,20 @@ dependencies = [
  "rnkit-task",
  "serde",
  "web-time",
+]
+
+[[package]]
+name = "rnkit-raster"
+version = "0.4.0"
+dependencies = [
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-core-text",
+ "objc2-foundation",
+ "objc2-image-io",
+ "objc2-ui-kit",
+ "rnkit-android-sdk",
 ]
 
 [[package]]

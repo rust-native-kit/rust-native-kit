@@ -11,3 +11,6 @@
     public static void cancel(long);
     private native <methods>;
 }
+-keep class dev.rnkit.RnkitResults {
+    public <init>();
+}

@@ -1,0 +1,50 @@
+[package]
+name = "rnkit-editor"
+description = "The keyboard for text that a Rust Native Kit app draws itself, with words that are still being put together"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/editor"
+homepage.workspace = true
+keywords = ["rnkit", "editor", "keyboard", "ime", "text"]
+categories = ["gui", "text-editors"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android"]
+
+# A text view of the system does the typing.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.editor"
+optional = true
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+rust-native-kit.workspace = true
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6.5"
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSArray", "NSDictionary", "NSNotification", "NSObject", "NSRange", "NSRunLoop", "NSString", "NSValue",
+] }
+objc2-ui-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "objc2-core-foundation", "UIAccessibility", "UIColor", "UIFont", "UIGeometry", "UIResponder", "UIScrollView",
+    "UITextInput", "UITextInputTraits", "UITextView", "UIView", "UIWindow",
+] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-android-sdk = { workspace = true, features = [
+    "android-content", "android-content-res", "android-graphics", "android-os", "android-text", "android-util",
+    "android-view", "android-view-inputmethod", "android-widget", "java-lang",
+] }

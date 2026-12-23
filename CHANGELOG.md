@@ -5,7 +5,7 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## Unreleased
+## 0.4.0 - 2026-12-23
 
 This release starts the 0.4 line. See [Moving from 0.3](docs/start/upgrade.md#moving-from-03).
 
@@ -24,6 +24,59 @@ This release starts the 0.4 line. See [Moving from 0.3](docs/start/upgrade.md#mo
 - `rnkit init` on Windows works when the checkout of the kit is on another drive.
 - The `list-tabs` example of `rnkit init` compiles again.
 - Described [what stays compatible](docs/start/stability.md) between releases.
+
+### Files
+
+- A picked file can be of any size. It was 3 MB, and the screen stood still
+  while the file was read. `device::files()` asks for some types only and can
+  give [the path of a copy](docs/guide/device.md#pick-a-file-of-any-size).
+- A screen that runs in the VM can use 1 GB of memory instead of 64 MB.
+
+### Text
+
+- Added [`.secret()`](docs/guide/text-input.md#passwords) for passwords.
+- Added `selection` and `select` to the handle of a text field.
+- Added `.underline()` and `.strikethrough()` to `text`.
+
+### Scrolling and sheets
+
+- Added [`.reveal`, `.hold_scroll` and `.scroll_to_start_on`](docs/guide/scrolling.md#ask-from-a-view-inside)
+  for a view that has no handle of the scroll view around it.
+- A `text_area` in a scroll view scrolls its own text on Android. Before, the
+  scroll view took the finger.
+- Added `.max_width` for a sheet on a phone on its side or on a tablet.
+- The rows of a sheet go on behind the bar of the system, and a sheet that
+  measures its content follows it when it changes.
+
+### Toolbar
+
+- Added [`toolbar_action`](docs/guide/navigation.md#toolbar-actions), a button
+  with words that is of glass on iOS.
+
+### Editors, players and games
+
+New packages for apps that draw on their own:
+
+- `rnkit-gl`, [a view for an engine of your own](docs/guide/gl.md) with OpenGL
+  ES 3.
+- `rnkit-raster`, [letters and pictures as pixels](docs/guide/raster.md) with
+  the fonts and codecs of the system.
+- `rnkit-editor`, [the keyboard for text that the app draws](docs/guide/editor.md).
+- `rnkit-av`, [samples and film files](docs/guide/av.md): the microphone, a
+  speaker for sound that the app makes, and an MP4 from pixels.
+- `rnkit-output`, [printing and pictures of the clipboard](docs/guide/output.md).
+
+### Packages and hosts
+
+- A package can declare Android content providers.
+- Added `rust_native::android::with_context` for a package that asks something
+  of the Android system.
+- On Android, picking a file and asking for a permission work in a screen that
+  another app shows in an Activity of its own.
+
+### Fixed
+
+- A button that opens a sheet no longer looks pressed after the sheet is gone.
 
 ## 0.3.2 - 2026-12-22
 

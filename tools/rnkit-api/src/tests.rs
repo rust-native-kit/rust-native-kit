@@ -51,6 +51,7 @@ fn device_models_and_native_services_are_discoverable_on_supported_targets() {
             "task_queue",
             "TaskQueue::push",
             "toolbar_button",
+            "toolbar_action",
             "back_button",
             "bar_material",
         ] {

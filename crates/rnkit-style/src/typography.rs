@@ -52,19 +52,34 @@ pub struct Font {
     pub line_height: u16,
     /// Hundredths of a point between two letters.
     pub letter_spacing: i16,
+    /// A line under the letters.
+    pub underline: bool,
+    /// A line through the letters, as for words that were taken out.
+    pub strikethrough: bool,
 }
 
 impl Font {
     /// Family, line height and letter spacing in the order that a host
-    /// reads them: `family`, a unit separator and two numbers.
+    /// reads them: `family`, a unit separator and two numbers. The lines
+    /// follow as a third number if there are any.
     #[doc(hidden)]
     pub fn wire(&self) -> String {
-        format!(
+        let mut wire = format!(
             "{}\u{1f}{}\u{1f}{}",
             self.family.as_deref().unwrap_or_default(),
             self.line_height,
             self.letter_spacing
-        )
+        );
+        if self.lines() != 0 {
+            wire.push('\u{1f}');
+            wire.push_str(&self.lines().to_string());
+        }
+        wire
+    }
+    /// One for a line under the letters, and two for one through them.
+    #[doc(hidden)]
+    pub fn lines(&self) -> u8 {
+        u8::from(self.underline) | (u8::from(self.strikethrough) << 1)
     }
 }
 

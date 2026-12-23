@@ -177,6 +177,14 @@ fn class(env: Env<'_>) -> Subclass<Activity, Window> {
     })
 }
 
+thread_local! {
+    static MADE: Cell<bool> = const { Cell::new(false) };
+}
+/// Whether the kit wrote the class of this Activity.
+pub(super) fn own(activity: &Activity) -> bool {
+    MADE.get() && class(activity.env()).state(activity).is_some()
+}
+
 /// A new Activity that shows `screen`.
 ///
 /// The object is for Android to take, as the answer of
@@ -199,5 +207,6 @@ pub fn activity<'env, V: View>(env: Env<'env>, screen: impl Fn() -> V + 'static)
         open: Box::new(move |root, previous| open(root, previous, &screen)),
         key: Cell::new(0),
     };
+    MADE.set(true);
     class(env).new(env, window)
 }

@@ -109,4 +109,6 @@ On Windows the privacy settings of the system decide about the microphone. `star
 - **Android**: The player pauses. It also pauses for a call, for another player and when headphones are pulled out. Android silences the microphone for an app that stays behind others.
 - **macOS, Windows, Web**: The sound goes on.
 
+For the samples of the microphone, sound that the app makes and films from pixels, see [`rnkit-av`](./av.md).
+
 Playing on behind other apps, controls on the lock screen, captions, picture-in-picture of your own and protected films are not part of this package. Which files play depends on the system. MP4 with H.264 and AAC is the safe choice. HLS plays on iOS, macOS and Android; on Windows and in a browser, test your stream first.

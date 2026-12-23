@@ -29,6 +29,17 @@ pub(super) fn font(env: Env<'_>, text: &TextView, font: &Font) {
     let Some(context) = text.get_context() else {
         return;
     };
+    let lines = [
+        (font.underline, Paint::UNDERLINE_TEXT_FLAG),
+        (font.strikethrough, Paint::STRIKE_THRU_TEXT_FLAG),
+    ];
+    text.set_paint_flags(
+        lines
+            .iter()
+            .fold(text.get_paint_flags(), |flags, (on, bit)| {
+                if *on { flags | bit } else { flags & !bit }
+            }),
+    );
     let assets = context.get_assets();
     let base = font.family.as_deref().and_then(|family| {
         let file = FONTS.with(|files| {

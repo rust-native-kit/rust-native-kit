@@ -223,11 +223,12 @@ fn missing_anchor(app: &App) {
                 check_snapshots(cli, args, app, entry, screen)
             entry.write_text((files / "fill.rs").read_text(encoding="utf-8"), encoding="utf-8")
             ui.write_text((files / "fill_ui.rs").read_text(encoding="utf-8"), encoding="utf-8")
-            stretch = expect("fill_bounds", None, 18)
+            stretch = expect("fill_bounds", None, 26)
             assert [m["expected"] for m in stretch] == [
-                 248, 32, 192, 32, 80, 52, 80, 32, 228, 32, 192, 32, 80, 52, 248, 32
+                 248, 32, 192, 32, 80, 52, 80, 32, 248, 28, 0, 64,
+                 228, 32, 192, 32, 80, 52, 228, 28, 0, 64, 248, 32
             ], stretch
-            assert abs(stretch[0]["actual"] - stretch[8]["actual"] - 20) <= 1, stretch
+            assert abs(stretch[0]["actual"] - stretch[12]["actual"] - 20) <= 1, stretch
             assert abs(stretch[0]["actual"] - stretch[-2]["actual"]) <= 1, stretch
             entry.write_text((files / "viewport.rs").read_text(encoding="utf-8"), encoding="utf-8")
             ui.write_text((files / "viewport_ui.rs").read_text(encoding="utf-8"), encoding="utf-8")

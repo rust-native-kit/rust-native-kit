@@ -130,7 +130,8 @@ pub struct Limits {
 impl Default for Limits {
     fn default() -> Self {
         Self {
-            pages: 1024,
+            // A gigabyte. A screen gets it only as it asks for more.
+            pages: 16384,
             frames: 1024,
             registers: 131072,
             fuel: 10_000_000,

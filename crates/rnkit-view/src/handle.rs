@@ -53,6 +53,11 @@ impl<C: 'static> CommandHandle<C> {
     /// Discard requests made before attachment or after disposal. The host
     /// executes accepted requests after the current batch of property changes.
     pub fn send(self, command: C) {
+        self.pass(Hook::new(command));
+    }
+    /// A request that the runtime answers before it reaches the control.
+    #[doc(hidden)]
+    pub fn pass(self, command: Hook) {
         if !self.is_attached() {
             return;
         }
@@ -62,7 +67,7 @@ impl<C: 'static> CommandHandle<C> {
             next
         });
         self.0
-            .update(|m| m.pending.get_mut().push((order, Hook::new(command))));
+            .update(|m| m.pending.get_mut().push((order, command)));
     }
     /// Preserve the standard timeline API on controls with typed handles.
     pub fn motion(self) -> rnkit_animation::MotionTarget {

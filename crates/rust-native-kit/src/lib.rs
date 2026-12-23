@@ -127,7 +127,6 @@ pub use rnkit_input::{
     text_area, text_field, time_picker,
 };
 pub use rnkit_layout::Position as Align;
-pub use rnkit_layout::Refreshing;
 pub use rnkit_layout::{
     Alignment, AndroidScroll, Axis, Insets, IosScroll, Layout, MacScroll, OverScrollMode, Point,
     WindowsScroll,
@@ -136,6 +135,7 @@ pub use rnkit_layout::{
     Appearance, ColorScheme, FoldPosture, Locale, SafeArea, WidthClass, WindowFold, WindowMetrics,
     WindowOptions, WindowSize,
 };
+pub use rnkit_layout::{Around, Refreshing};
 pub use rnkit_lifecycle::{Updater, effect, on_appear, on_dispose, updater};
 pub use rnkit_macros::{component, model, screen};
 pub use rnkit_navigation::{
@@ -193,8 +193,8 @@ pub use rnkit_view::{ButtonColors, ButtonStyle};
 pub use rnkit_view::{CommandHandle, CommandReceiver, command_handle};
 pub use rnkit_view::{Conditional, Region, switch_view, when};
 pub use rnkit_view::{Environment, Theme, Themed, environment};
+pub use rnkit_view::{InScrollExt, ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
 pub use rnkit_view::{IntoFace, PressState, WebOptions};
-pub use rnkit_view::{ScrollHandle, ScrollMetrics, ScrollView, scroll_view};
 #[cfg(all(feature = "websocket", not(rnkit_vm_guest)))]
 pub use rnkit_websocket::{Socket, SocketConnection};
 #[cfg(feature = "websocket")]
@@ -319,7 +319,9 @@ pub use native_view::NativeProp;
 pub use rnkit_macros::{api, native_view, worker};
 #[cfg(not(rnkit_vm_guest))]
 pub use rnkit_platform::api::ReloadGuard;
-pub use toolbar::{ToolbarButton, back_button, bar_material, toolbar_button};
+pub use toolbar::{
+    ToolbarAction, ToolbarButton, back_button, bar_material, toolbar_action, toolbar_button,
+};
 
 /// What `#[api]` leaves of a function: the function itself in the app, or
 /// the call to it in a screen that runs in the interpreter.
@@ -440,6 +442,7 @@ pub mod __private {
                 crate::crash::register_forget();
             }
             crate::toolbar::register_glass_action();
+            crate::toolbar::register_glass_title();
             crate::toolbar::register_thin_material();
             rnkit_task::calls::serve();
         }
@@ -539,14 +542,14 @@ pub mod prelude {
     };
     pub use crate::{
         Action, Alignment, Button, ButtonColors, ButtonStyle, Color, Follow, Grid, GridHandle,
-        List, ListError, ListHandle, Model, Native, Navigation, NavigationError, Navigator,
-        OverScrollMode, Overlay, Point, PointerEvent, PointerKind, PointerPhase, PressState,
-        Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SheetHeight, SizeExt,
-        Slider, Spinner, Stack, State, SurfaceExt, Switch, Text, TextField, TextFieldHandle,
-        Updater, View, button, col, component, fit_box, grid, list, modal, model, model_by,
-        navigation, on_appear, on_dispose, progress, row, scoped_model_by, screen, scroll_view,
-        sheet, slider, spacer, spinner, stack, state, switch, text, text_area, text_field,
-        transient_state, updater, view,
+        InScrollExt, List, ListError, ListHandle, Model, Native, Navigation, NavigationError,
+        Navigator, OverScrollMode, Overlay, Point, PointerEvent, PointerKind, PointerPhase,
+        PressState, Progress, Rgba, Screen, ScrollHandle, ScrollMetrics, ScrollView, SheetHeight,
+        SizeExt, Slider, Spinner, Stack, State, SurfaceExt, Switch, Text, TextField,
+        TextFieldHandle, Updater, View, button, col, component, fit_box, grid, list, modal, model,
+        model_by, navigation, on_appear, on_dispose, progress, row, scoped_model_by, screen,
+        scroll_view, sheet, slider, spacer, spinner, stack, state, switch, text, text_area,
+        text_field, transient_state, updater, view,
     };
     pub use crate::{
         Animatable, Animation, Clip, Curve, MotionTarget, Property, Timeline, Timer, Transition,
@@ -599,7 +602,9 @@ pub mod prelude {
     pub use crate::{SocketError, SocketMessage, SocketState};
     pub use crate::{TaskQueue, task_queue};
     pub use crate::{ToastMotion, Toaster, toaster};
-    pub use crate::{ToolbarButton, back_button, bar_material, toolbar_button};
+    pub use crate::{
+        ToolbarAction, ToolbarButton, back_button, bar_material, toolbar_action, toolbar_button,
+    };
 
     /// `with_native`, for the view types of the platform being built for.
     #[cfg(target_os = "android")]

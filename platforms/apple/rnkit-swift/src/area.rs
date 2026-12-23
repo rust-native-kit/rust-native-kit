@@ -15,6 +15,8 @@ unsafe extern "C" {
     fn rnkit_area_ink(owner: *mut c_void, color: u32);
     fn rnkit_area_release(owner: *mut c_void);
     fn rnkit_field_command(view: *mut c_void, command: u8);
+    fn rnkit_field_selection(view: *mut c_void, ends: *mut u32) -> bool;
+    fn rnkit_field_select(view: *mut c_void, from: u32, to: u32);
     #[cfg(target_os = "ios")]
     fn rnkit_field_handoff(view: *mut c_void);
 }
@@ -67,6 +69,25 @@ impl Drop for Binding {
 pub unsafe fn field_command(view: *mut c_void, action: u8) {
     // SAFETY: Swift uses the borrowed view synchronously or captures it weakly.
     unsafe { rnkit_field_command(view, action) }
+}
+
+/// The chosen part in UTF-16, or None when nobody has been in the field. A
+/// composition is finished and reported first.
+///
+/// # Safety
+/// The pointer must borrow a live editor on the main thread.
+pub unsafe fn selection(view: *mut c_void) -> Option<(u32, u32)> {
+    let mut ends = [0; 2];
+    // SAFETY: Swift writes the two numbers during this synchronous call.
+    let known = unsafe { rnkit_field_selection(view, ends.as_mut_ptr()) };
+    known.then_some((ends[0], ends[1]))
+}
+
+/// # Safety
+/// The pointer must borrow a live editor on the main thread.
+pub unsafe fn select(view: *mut c_void, from: u32, to: u32) {
+    // SAFETY: Swift uses the borrowed view synchronously.
+    unsafe { rnkit_field_select(view, from, to) }
 }
 
 /// # Safety

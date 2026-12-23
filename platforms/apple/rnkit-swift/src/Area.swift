@@ -240,6 +240,11 @@ private typealias InputView = UIView
 // until it actually enters the window, without retaining a detached screen.
 @MainActor private final class PendingFocus: UIView {
     var action: UInt8 = 1
+    var range: NSRange?
+    fileprivate func apply(_ field: UIView) {
+        applyFieldCommand(field, action)
+        if let range { choose(field, range) }
+    }
     // A presentation may be dismissing while its replacement is mounted.
     // Transfer focus in the same run-loop turn, before the keyboard starts
     // hiding. Interactive transitions must wait for a committed dismissal.
@@ -251,7 +256,7 @@ private typealias InputView = UIView
                !transition.isInteractive,
                let from = transition.viewController(forKey: .from),
                from.isBeingDismissed, from !== controller {
-                applyFieldCommand(field, action)
+                apply(field)
                 if field.isFirstResponder {
                     removeFromSuperview()
                     return true
@@ -282,7 +287,7 @@ private typealias InputView = UIView
     func finish(_ accepted: Bool) {
         guard let field = superview else { return }
         removeFromSuperview()
-        if accepted && field.window != nil { applyFieldCommand(field, action) }
+        if accepted && field.window != nil { apply(field) }
     }
 }
 
@@ -293,7 +298,7 @@ public func fieldHandoff(_ raw: UnsafeMutableRawPointer) {
     let field = Unmanaged<UIView>.fromOpaque(raw).takeUnretainedValue()
     guard let request = field.subviews.first(where: { $0 is PendingFocus }) as? PendingFocus,
           field.window?.rootViewController?.transitionCoordinator?.isInteractive != true else { return }
-    applyFieldCommand(field, request.action)
+    request.apply(field)
     if field.isFirstResponder { request.removeFromSuperview() }
 }
 
@@ -313,6 +318,72 @@ private func applyFieldCommand(_ root: UIView, _ action: UInt8) {
     }
 }
 #endif
+
+#if os(macOS)
+/// The view that edits the words. A single line has one only with the focus.
+@MainActor
+private func words(_ root: NSView) -> NSTextView? {
+    (root as? NSTextField)?.currentEditor() as? NSTextView ?? (root as? NSScrollView)?.documentView as? NSTextView
+}
+#endif
+
+/// Finish a composition and tell which part is chosen, or that nobody has
+/// been in the field.
+@MainActor @_cdecl("rnkit_field_selection")
+public func fieldSelection(_ raw: UnsafeMutableRawPointer, _ ends: UnsafeMutablePointer<UInt32>) -> Bool {
+    let root = Unmanaged<InputView>.fromOpaque(raw).takeUnretainedValue()
+    #if os(macOS)
+    guard let field = words(root) else { return false }
+    if field.hasMarkedText() {
+        field.unmarkText()
+        field.inputContext?.discardMarkedText()
+        // A field hears of its editor only through this.
+        field.didChangeText()
+    }
+    let range = field.selectedRange()
+    let (from, to) = (range.location, NSMaxRange(range))
+    let focused = field.window?.firstResponder === field
+    #else
+    guard let field = root as? UITextInput else { return false }
+    if field.markedTextRange != nil { field.unmarkText() }
+    guard let range = field.selectedTextRange else { return false }
+    let from = field.offset(from: field.beginningOfDocument, to: range.start)
+    let to = field.offset(from: field.beginningOfDocument, to: range.end)
+    let focused = root.isFirstResponder
+    #endif
+    ends[0] = UInt32(clamping: from)
+    ends[1] = UInt32(clamping: to)
+    return focused || to > 0
+}
+
+@MainActor @_cdecl("rnkit_field_select")
+public func fieldSelect(_ raw: UnsafeMutableRawPointer, _ from: UInt32, _ to: UInt32) {
+    let root = Unmanaged<InputView>.fromOpaque(raw).takeUnretainedValue()
+    let range = NSRange(location: Int(from), length: Int(max(from, to) - from))
+    #if os(iOS)
+    // The focus that is still to come would put the caret at the end.
+    if let request = root.subviews.first(where: { $0 is PendingFocus }) as? PendingFocus {
+        request.range = range
+    }
+    #endif
+    choose(root, range)
+}
+@MainActor
+private func choose(_ root: InputView, _ range: NSRange) {
+    #if os(macOS)
+    guard let field = words(root), !field.hasMarkedText() else { return }
+    let long = (field.string as NSString).length
+    let from = min(range.location, long)
+    field.setSelectedRange(NSRange(location: from, length: min(range.length, long - from)))
+    field.scrollRangeToVisible(field.selectedRange())
+    #else
+    guard let field = root as? UITextInput, field.markedTextRange == nil else { return }
+    let (start, end) = (field.beginningOfDocument, field.endOfDocument)
+    let from = field.position(from: start, offset: range.location) ?? end
+    let to = field.position(from: from, offset: range.length) ?? end
+    field.selectedTextRange = field.textRange(from: from, to: to)
+    #endif
+}
 
 @MainActor @_cdecl("rnkit_field_command")
 public func fieldCommand(_ raw: UnsafeMutableRawPointer, _ action: UInt8) {

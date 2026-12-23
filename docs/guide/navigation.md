@@ -28,6 +28,16 @@ let back = back_button("assets/arrow-left.png", "Back")
     .on_press(move || { nav.back().send(); });
 ```
 
+`toolbar_action("Save")` is the main action of the bar, in words. On iOS it is
+a prominent system button, of glass where the system has it. The other hosts
+draw a filled button. `.tint(color)` sets the color of its surface.
+
+```rust
+let save = toolbar_action("Save")
+    .tint(Color::rgb(24, 90, 189))
+    .on_press(move || keep());
+```
+
 Use `.ios_symbol("gearshape")` to prefer a system symbol on iOS and
 `.foreground(color)` to tint an icon. `bar_material(active, background)`
 provides a non-interactive layer for a scrolling header. It uses thin

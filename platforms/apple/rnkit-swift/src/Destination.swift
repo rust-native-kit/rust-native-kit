@@ -75,6 +75,11 @@ private final class Destination: NSObject, NSWindowDelegate {
 }
 #else
 private final class SheetViewport: UIScrollView {
+    // Another page in the sheet changes nothing outside of this view.
+    var resized: (() -> Void)?
+    override var contentSize: CGSize {
+        didSet { if contentSize != oldValue { resized?() } }
+    }
     override func touchesShouldCancel(in view: UIView) -> Bool {
         (view is UIControl && !(view is UISlider)) || super.touchesShouldCancel(in: view)
     }
@@ -135,7 +140,7 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
 
     // Positive values are points, negative values are percentages. Int32.max
     // follows measured content. Zero leaves the corresponding option unset.
-    func configureSheet(_ height: Int32, _ limit: Int32, _ color: Int64, _ radius: Int32, _ grabber: Int32, _ tint: Int64) {
+    func configureSheet(_ height: Int32, _ limit: Int32, _ color: Int64, _ radius: Int32, _ grabber: Int32, _ tint: Int64, _ width: Int32) {
         func rgba(_ value: Int64) -> UIColor {
             let byte: (Int) -> CGFloat = { CGFloat((value >> $0) & 255) / 255 }
             return UIColor(red: byte(16), green: byte(8), blue: byte(0), alpha: byte(24))
@@ -151,6 +156,7 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
         }
         guard #available(iOS 15.0, *), let sheet = sheetPresentationController else { return }
         if radius >= 0 { sheet.preferredCornerRadius = CGFloat(radius) }
+        if width > 0 { narrow(sheet, CGFloat(width)) }
         if tint >= 0 && (height != 0 || limit != 0) {
             floating = SheetHandle(background: background, tint: rgba(tint))
             sheet.prefersGrabberVisible = false
@@ -168,6 +174,19 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
         } else {
             sheet.detents = [.medium(), .large()]
         }
+    }
+
+    // On its side a phone would fill the window with the sheet, and a tablet
+    // would put a card in the middle of it.
+    @available(iOS 15.0, *)
+    private func narrow(_ sheet: UISheetPresentationController, _ width: CGFloat) {
+        preferredContentSize = CGSize(width: width, height: preferredContentSize.height)
+        sheet.prefersEdgeAttachedInCompactHeight = true
+        sheet.widthFollowsPreferredContentSizeWhenEdgeAttached = true
+        // Otherwise UIKit takes the width of a page for reading. Before iOS 17
+        // it has no such choice.
+        if #available(iOS 17.0, *) { sheet.prefersPageSizing = false }
+        sheet.overrideTraitCollection = UITraitCollection(horizontalSizeClass: .compact)
     }
 
     private func resolvedHeight(_ maximum: CGFloat) -> CGFloat {
@@ -192,12 +211,23 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
         let titleHeight = header.sizeThatFits(CGSize(width: max(1, width - 32), height: .greatestFiniteMagnitude)).height
         let height = ceil(headerTop.constant + titleHeight + extent.height)
         guard height > 0, measuredHeight != height else { return }
+        let shown = measuredHeight > 0 && viewIfLoaded?.window != nil && !isBeingPresented
         measuredHeight = height
-        if #available(iOS 16.0, *) { sheetPresentationController?.invalidateDetents() }
+        guard #available(iOS 16.0, *), let sheet = sheetPresentationController else { return }
+        if shown { sheet.animateChanges { sheet.invalidateDetents() } }
+        else { sheet.invalidateDetents() }
+    }
+
+    // Rows go on behind the bar of the system, and the last one stops above it.
+    private func passBar() {
+        guard #available(iOS 17.0, *), let viewport else { return }
+        let bar = viewport.frame.maxY - (container.bounds.height - container.safeAreaInsets.bottom)
+        if viewport.contentInset.bottom != max(0, bar) { viewport.contentInset.bottom = max(0, bar) }
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        passBar()
         if let viewport { measureSheet(width: viewport.bounds.width) }
     }
 
@@ -241,8 +271,8 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
     // All keyboard guides in the window must agree about the bottom
     // inset. Otherwise presenting a non-editing sheet can leave the
     // underlying page shortened by the home indicator after dismissal.
-    private func pinBottom(_ edge: NSLayoutYAxisAnchor) {
-        let safe = container.safeAreaLayoutGuide.bottomAnchor
+    private func pinBottom(_ edge: NSLayoutYAxisAnchor, behindBar: Bool = false) {
+        let safe = behindBar ? container.bottomAnchor : container.safeAreaLayoutGuide.bottomAnchor
         if #available(iOS 17.0, *) {
             let keyboard = container.keyboardLayoutGuide
             keyboard.usesBottomSafeArea = false
@@ -288,7 +318,12 @@ private final class Destination: UIViewController, UIAdaptivePresentationControl
             // Resolve the viewport before UIKit computes multiline intrinsic
             // heights. Only an explicit width can override this constraint.
             width.priority = UILayoutPriority(999)
-            pinBottom(scroll.bottomAnchor)
+            if #available(iOS 17.0, *) { pinBottom(scroll.bottomAnchor, behindBar: true) }
+            else { pinBottom(scroll.bottomAnchor) }
+            scroll.resized = { [weak self, weak scroll] in
+                guard let self, let scroll else { return }
+                self.measureSheet(width: scroll.bounds.width)
+            }
             NSLayoutConstraint.activate([
                 scroll.leadingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.leadingAnchor),
                 scroll.trailingAnchor.constraint(equalTo: container.safeAreaLayoutGuide.trailingAnchor),
@@ -399,7 +434,8 @@ public func destinationRelease(_ ptr: UnsafeMutableRawPointer) {
 #if os(iOS)
 @_cdecl("rnkit_destination_sheet")
 public func destinationSheet(_ ptr: UnsafeMutableRawPointer, _ height: Int32, _ limit: Int32,
-                             _ color: Int64, _ radius: Int32, _ grabber: Int32, _ tint: Int64) {
-    owner(ptr).configureSheet(height, limit, color, radius, grabber, tint)
+                             _ color: Int64, _ radius: Int32, _ grabber: Int32, _ tint: Int64,
+                             _ width: Int32) {
+    owner(ptr).configureSheet(height, limit, color, radius, grabber, tint, width)
 }
 #endif

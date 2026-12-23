@@ -20,16 +20,37 @@ import UserNotifications
 import AppKit
 #else
 import UIKit
-import UniformTypeIdentifiers
 #endif
+import UniformTypeIdentifiers
 
 public typealias DeviceReport = @convention(c) (UInt64, UInt8, UnsafePointer<UInt8>?, Int, Double, Double) -> Void
 
 private enum Answer {
     case done, text(String), nothing, index(Int), days(Int), minutes(Int), point(Double, Double)
     case file(String, Data), denied, unsupported
+    /// Where a picked file stands. Rust reads it on a thread.
+    case path(String, String)
 }
-private let fileLimit = 3 * 1024 * 1024
+
+/// The kinds of file that an app asks for, or nil for every file.
+@available(iOS 14, macOS 11, *)
+private func contents(_ types: String) -> [UTType]? {
+    let kinds = types.split(separator: "\u{1f}").flatMap { name -> [UTType] in
+        switch name {
+        case "image/*": return [.image]
+        case "video/*": return [.movie]
+        case "audio/*": return [.audio]
+        case "text/*": return [.text]
+        case let name where name.contains("/"): return UTType(mimeType: String(name)).map { [$0] } ?? []
+        // An ending that no app has declared gets a type of its own, which
+        // is another one for a file than for something without contents.
+        default:
+            return UTType.types(tag: String(name), tagClass: .filenameExtension, conformingTo: nil)
+                + (UTType(filenameExtension: String(name)).map { [$0] } ?? [])
+        }
+    }
+    return kinds.isEmpty ? nil : kinds
+}
 
 @MainActor
 private final class Device: NSObject {
@@ -54,6 +75,8 @@ private final class Device: NSObject {
         case .file(let name, let data):
             // The name comes first. Its length is the number.
             bytes(7, Array(name.utf8) + [UInt8](data), Double(name.utf8.count))
+        case .path(let name, let path):
+            bytes(10, Array((name + path).utf8), Double(name.utf8.count))
         case .denied: report(token, 8, nil, 0, 0, 0)
         case .unsupported: report(token, 9, nil, 0, 0, 0)
         }
@@ -79,7 +102,7 @@ private final class Device: NSObject {
         case 12: pick(Date(timeIntervalSince1970: Double(n) * 60), time: true, token)
         case 13: toast(a); send(token, .done)
         case 14: notify(a, b, token)
-        case 15: file(token)
+        case 15: file(a, token)
         #if RNKIT_CAMERA
         case 16: photo(token)
         #endif
@@ -287,15 +310,6 @@ private final class Device: NSObject {
         }
     }
     #endif
-    fileprivate func read(_ url: URL, _ token: UInt64) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-        guard size <= fileLimit, let data = try? Data(contentsOf: url), data.count <= fileLimit else {
-            return send(token, .unsupported)
-        }
-        send(token, .file(url.lastPathComponent, data))
-    }
 }
 
 #if RNKIT_LOCATION
@@ -507,13 +521,14 @@ extension Device {
         }
         if let window { alert.beginSheetModal(for: window, completionHandler: finish) } else { finish(alert.runModal()) }
     }
-    private func file(_ token: UInt64) {
+    private func file(_ types: String, _ token: UInt64) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
+        if #available(macOS 11, *), let types = contents(types) { panel.allowedContentTypes = types }
         let finish = { (response: NSApplication.ModalResponse) in
             guard response == .OK, let url = panel.url else { return self.send(token, .nothing) }
-            self.read(url, token)
+            self.send(token, .path(url.lastPathComponent, url.path))
         }
         if let window { panel.beginSheetModal(for: window, completionHandler: finish) } else { finish(panel.runModal()) }
     }
@@ -699,9 +714,9 @@ extension Device {
         if #available(iOS 15, *), let sheet = nav.sheetPresentationController { sheet.detents = [.medium(), .large()] }
         _ = show(nav, token)
     }
-    private func file(_ token: UInt64) {
+    private func file(_ types: String, _ token: UInt64) {
         let picker: UIDocumentPickerViewController
-        if #available(iOS 14, *) { picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true) }
+        if #available(iOS 14, *) { picker = UIDocumentPickerViewController(forOpeningContentTypes: contents(types) ?? [.item], asCopy: true) }
         else { picker = UIDocumentPickerViewController(documentTypes: ["public.item"], in: .import) }
         let owner = FilePicker(token)
         keep(owner)
@@ -801,8 +816,7 @@ private final class FilePicker: NSObject, UIDocumentPickerDelegate {
     }
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
         guard let url = urls.first else { return finish(.nothing) }
-        Device.shared.read(url, token)
-        Device.shared.drop(self)
+        finish(.path(url.lastPathComponent, url.path))
     }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(.nothing) }
 }
@@ -815,13 +829,13 @@ extension FilePicker: UIImagePickerControllerDelegate, UINavigationControllerDel
     func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
         picker.dismiss(animated: true)
         guard let image = info[.originalImage] as? UIImage else { return finish(.nothing) }
-        // A full picture is larger than an answer may be.
+        // A full picture is more than most apps send or show.
         let scale = min(1, 1600 / max(image.size.width, image.size.height))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let small = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-        guard let data = small.jpegData(compressionQuality: 0.85), data.count <= fileLimit else { return finish(.unsupported) }
+        guard let data = small.jpegData(compressionQuality: 0.85) else { return finish(.unsupported) }
         finish(.file("photo.jpg", data))
     }
 }

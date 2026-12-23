@@ -84,6 +84,23 @@ pub enum FieldCommand {
     /// Opt in to the platform's single-line return action. Unlike focus
     /// commands this configuration is restored on a host reconnect.
     EnableSubmit = 4,
+    /// Finish a composition and report where the caret is.
+    Tell = 5,
+    /// Choose what is between two places, counted in UTF-16.
+    Select(u32, u32) = 6,
+}
+impl FieldCommand {
+    /// The number that hosts in another language know it by.
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Focus => 1,
+            Self::Blur => 2,
+            Self::SelectAll => 3,
+            Self::EnableSubmit => 4,
+            Self::Tell => 5,
+            Self::Select(..) => 6,
+        }
+    }
 }
 
 /// A value that only the adapter of one platform can open, such as a closure
@@ -340,6 +357,7 @@ pub struct SheetOptions {
     pub background: Option<u32>,
     pub radius: Option<u16>,
     pub grabber: Option<SheetGrabber>,
+    pub max_width: Option<u16>,
 }
 
 /// A transient destination. Adaptive uses a sheet on mobile and a modal on desktop.

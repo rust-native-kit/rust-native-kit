@@ -474,7 +474,15 @@ abstract class AndroidViews(private val root: FrameLayout) {
                 gravity = Gravity.CENTER
                 textSize = 17f
             }
-            9, 20 -> Editor(context, kind == 20) { edited(id, it) }
+            9, 20, 37 -> Editor(context, kind == 20) { edited(id, it) }.apply {
+                if (kind == 37) {
+                    val face = typeface
+                    inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    typeface = face
+                    isSaveEnabled = false
+                }
+            }
             4, 23 -> (if (kind == 23) StyledButton(context) else Button(context)).apply {
                 if (this is StyledButton && ((layout ushr 32) and 1L) != 0L) notify = { code -> interaction(id,code) }
                 isAllCaps = false
@@ -651,7 +659,7 @@ abstract class AndroidViews(private val root: FrameLayout) {
             val op = if (tag == 15) input.get().toInt() and 0xff else tag and 15
             when (op) {
                 22 -> showPresentation(id)
-                in 1..4, 9, 10, 12, 14, 16, 17, 18, 20, 21, 23 -> {
+                in 1..4, 9, 10, 12, 14, 16, 17, 18, 20, 21, 23, 37 -> {
                     val parent = input.long
                     val layout = input.long
                     if (tag == 15 || tag ushr 4 == 15) {
@@ -665,7 +673,7 @@ abstract class AndroidViews(private val root: FrameLayout) {
                         val kind = if (tag == 15) (op shl 12) or 15 else op
                         create(kind or (placement shl 4) or (fillBits shl 20), id, parent, layout, input.long)
                     } else create(tag, id, parent, layout)
-                    if (op != 9 && op != 20) continue
+                    if (op != 9 && op != 20 && op != 37) continue
                 }
                 28 -> {
                     val flags = input.get().toInt() and 255
@@ -687,7 +695,16 @@ abstract class AndroidViews(private val root: FrameLayout) {
                 }
                 26 -> decorate(id, input.long, input.long, input.long)
                 25 -> typography(id, input.long)
-                24 -> fieldCommand(id, input.get().toInt())
+                24 -> when (val action = input.get().toInt()) {
+                    // This host reports no caret.
+                    5 -> Unit
+                    6 -> {
+                        val field = controls[id] as Editor
+                        val (from, to) = input.int to input.int
+                        field.setSelection(from.coerceIn(0, field.length()), to.coerceIn(0, field.length()))
+                    }
+                    else -> fieldCommand(id, action)
+                }
                 19 -> setLevel(id, input.short.toInt() and 0xffff)
                 13 -> jump(id, input.long)
                 11 -> translate(id, input.float, input.float)

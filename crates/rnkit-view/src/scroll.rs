@@ -1,7 +1,7 @@
 use super::{Attributes, Node, SizeExt, View};
 use rnkit_layout::{
-    AndroidScroll, Axis, IosScroll, MacScroll, PULLED, Refreshing, ScrollSpec, ScrollTarget,
-    WindowsScroll,
+    AndroidScroll, Around, Axis, IosScroll, MacScroll, PULLED, Refreshing, ScrollSpec,
+    ScrollTarget, WindowsScroll,
 };
 use rnkit_reactive::{State, state};
 use std::cell::OnceCell;
@@ -281,3 +281,41 @@ impl View for ScrollView {
         }
     }
 }
+
+/// For a view inside of a scroll view, a list or a sheet that scrolls: ask the
+/// nearest one around it. Without one these do nothing.
+pub trait InScrollExt: SizeExt {
+    /// Scroll to this view when `when` turns true, by the least that brings it
+    /// into sight. It waits until the view has its place.
+    ///
+    /// ```ignore
+    /// row! { text(name) }.reveal(move || chosen.get() == id)
+    /// ```
+    fn reveal(self, when: impl Fn() -> bool + 'static) -> Self {
+        self.around(when, |on| if *on { Around::Show } else { Around::Rest })
+    }
+    /// Keep the scroll view still while `when` is true, also under a finger
+    /// that is already down. A row that a finger carries needs this.
+    fn hold_scroll(self, when: impl Fn() -> bool + 'static) -> Self {
+        self.around(when, |on| if *on { Around::Still } else { Around::Rest })
+    }
+    /// Go back to the start each time `page` changes, for content that takes
+    /// the place of another.
+    fn scroll_to_start_on<T: PartialEq + 'static>(self, page: impl Fn() -> T + 'static) -> Self {
+        self.around(page, |_| Around::Start)
+    }
+    #[doc(hidden)]
+    fn around<T: PartialEq + 'static>(
+        mut self,
+        value: impl Fn() -> T + 'static,
+        ask: impl Fn(&T) -> Around + 'static,
+    ) -> Self {
+        self.attributes()
+            .native
+            .push(super::NativeHook::bound(value, move |value| {
+                rnkit_core::Hook::new(ask(&value))
+            }));
+        self
+    }
+}
+impl<V: SizeExt> InScrollExt for V {}

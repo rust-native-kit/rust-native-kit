@@ -52,6 +52,24 @@ fn notes() -> impl View {
 
 A button inside a scroll view shows its press at once on iOS and Android, and lets go when the finger starts to scroll. On iOS, `delays_content_touches(true)` brings back the short wait of UIKit, and `can_cancel_content_touches(false)` prevents the scroll view from cancelling a control already tracking a touch. A fast flick can start and end within one control. The native pan recognizer resolves before delivering the touch-up to prevent an unintended button action.
 
+## Ask from a view inside
+
+A row does not always know the handle of the scroll view around it. These modifiers ask the nearest one, which can also be the scroll view that a sheet with a height brings along.
+
+```rust
+row! { text(name) }
+    .reveal(move || chosen.get() == id)
+    .hold_scroll(move || carried.get() == Some(id))
+```
+
+| Modifier | Effect |
+| --- | --- |
+| `.reveal(when)` | Scrolls by the least that brings the view into sight, each time `when` turns true. It waits until the view has its place, so it works for a row that was just added. |
+| `.hold_scroll(when)` | Keeps the content still while `when` is true, also under a finger that is already down. Use it for a row that the finger carries. |
+| `.scroll_to_start_on(value)` | Goes back to the start each time `value` changes. Use it when another page takes the place of the content. |
+
+Without a scroll view around the view they do nothing. A Mac and Windows have no finger to hold, so `.hold_scroll` does nothing there.
+
 ## Pull to load again
 
 `.refresh(refreshing, load)` lets the person pull the content down. `load` runs when they do, and the platform shows its own sign of work for as long as `refreshing` is true.

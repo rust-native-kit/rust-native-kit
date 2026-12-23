@@ -118,6 +118,14 @@ cargo run -p rnkit-codegen --release -- android libraries "$ANDROID_HOME/platfor
 cargo check --locked -p rnkit-android-libraries --features all --target aarch64-linux-android
 ```
 
+## A screen in another app
+
+`rust_native::android::open(root, 0, view)` puts a kit screen into a `FrameLayout` of an app that is not made with the kit, such as one of Expo or Kotlin. It returns a key. Pass the back button to `system_back(env, key)`, which tells whether the screen had something to go back from, and call `close(env, key)` when the view goes.
+
+Copy the Kotlin files that the kit adds to its own apps too. Picking a file and asking for a permission need an answer from the Activity, which belongs to the other app here. The kit then adds `dev.rnkit.RnkitResults`, a fragment without a view, and hears the answer there. The Activity needs no code for it.
+
+A package reads something of the system with `rust_native::android::with_context(|context| ...)`. It answers `None` before the first screen opens and on any thread but the one of the UI.
+
 ## Native dependencies and storage
 
 `rnkit check` and `rnkit build` configure the selected NDK's target-specific

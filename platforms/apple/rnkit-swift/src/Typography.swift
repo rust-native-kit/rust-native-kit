@@ -146,13 +146,13 @@ public func editorFont(_ raw: UnsafeMutableRawPointer, _ word: UInt64, _ family:
     #endif
 }
 
-/// Give a label a family of the app or the system, a line height and the
-/// space between its letters. Call it again after the text, the style or the
+/// Give a label a family of the app or the system, a line height, the space
+/// between its letters and the lines under and through them. Call it again after the text, the style or the
 /// color of the label changed: a line height and letter space live in an
 /// attributed string, which those replace.
 @MainActor @_cdecl("rnkit_label_font")
 public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CChar>?,
-                      _ lineHeight: UInt16, _ spacing: Int16) {
+                      _ lineHeight: UInt16, _ spacing: Int16, _ lines: UInt8) {
     let view = Unmanaged<Label>.fromOpaque(raw).takeUnretainedValue()
     let asked = objc_getAssociatedObject(view, &askedKey) as? Asked
     let plain = face(asked, family)
@@ -165,7 +165,7 @@ public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CC
     let scale = metrics.scaledValue(for: 1, compatibleWith: view.traitCollection)
     #endif
     view.font = font
-    guard lineHeight > 0 || spacing != 0 else {
+    guard lineHeight > 0 || spacing != 0 || lines != 0 else {
         view.invalidateIntrinsicContentSize()
         return
     }
@@ -178,6 +178,9 @@ public func labelFont(_ raw: UnsafeMutableRawPointer, _ family: UnsafePointer<CC
     var attributes: [NSAttributedString.Key: Any] = [
         .font: font, .paragraphStyle: paragraph, .kern: CGFloat(spacing) / 100 * scale,
     ]
+    let line = NSUnderlineStyle.single.rawValue
+    if lines & 1 != 0 { attributes[.underlineStyle] = line }
+    if lines & 2 != 0 { attributes[.strikethroughStyle] = line }
     #if os(macOS)
     paragraph.alignment = view.alignment
     if let color = view.textColor { attributes[.foregroundColor] = color }

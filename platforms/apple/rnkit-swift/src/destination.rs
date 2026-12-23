@@ -26,6 +26,7 @@ unsafe extern "C" {
         radius: i32,
         grabber: i32,
         tint: i64,
+        width: i32,
     );
     fn rnkit_destination_title(owner: *mut c_void, ptr: *const u8, len: usize);
     fn rnkit_destination_mount(owner: *mut c_void, child: *mut c_void);
@@ -59,6 +60,7 @@ impl Binding {
         color: Option<u32>,
         radius: Option<u16>,
         (grabber, tint): (Option<bool>, Option<u32>),
+        width: Option<u16>,
     ) {
         // SAFETY: The binding owns a live UIKit destination on the main thread.
         unsafe {
@@ -70,6 +72,7 @@ impl Binding {
                 radius.map_or(-1, i32::from),
                 grabber.map_or(-1, i32::from),
                 tint.map_or(-1, i64::from),
+                width.map_or(-1, i32::from),
             )
         }
     }

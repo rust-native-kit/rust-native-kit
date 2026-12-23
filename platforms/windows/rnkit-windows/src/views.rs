@@ -3,9 +3,9 @@
 //! control it changes.
 #[path = "decoration.rs"]
 mod decoration;
-use crate::Local;
+use crate::{Local, field::Words};
 use rnkit_layout::{Axis, Position};
-use rnkit_platform::{Edit, PressChange, selection_after};
+use rnkit_platform::{Edit, PressChange};
 use rnkit_renderer::{Color, Hook, Kind, Layout, Paint, commands::Command};
 use rnkit_view::{Native as NativeView, NativeHook, SizeExt};
 use rnkit_windows_sdk::{
@@ -97,6 +97,40 @@ fn cast<T: Interface>(element: &FrameworkElement) -> T {
         .unwrap_or_else(|_| panic!("this view is not a {name}"))
 }
 impl<V: SizeExt> NativeExt for V {}
+
+/// What a view asks of the scroll view around it.
+fn around(view: FrameworkElement, ask: rnkit_layout::Around) -> Result<()> {
+    use rnkit_layout::Around;
+    use rnkit_windows_sdk::Microsoft::UI::Dispatching::DispatcherQueueHandler;
+    let scroll = |view: &FrameworkElement| {
+        let mut above = VisualTreeHelper::GetParent(view).ok()?;
+        loop {
+            if let Ok(scroll) = above.cast::<ScrollViewer>() {
+                return Some(scroll);
+            }
+            above = VisualTreeHelper::GetParent(&above).ok()?;
+        }
+    };
+    match ask {
+        // WinUI takes a pan away from a finger that something else follows.
+        Around::Rest | Around::Still => {}
+        Around::Start => {
+            if let Some(scroll) = scroll(&view) {
+                scroll.ScrollToVerticalOffset(0.0)?;
+            }
+        }
+        // The view has its place after the changes of this turn.
+        Around::Show => {
+            let queue = view.DispatcherQueue()?;
+            let own = Local::new(view);
+            queue.TryEnqueue(&DispatcherQueueHandler::new(move || match own.try_get() {
+                Some(view) => view.StartBringIntoView(),
+                None => Ok(()),
+            }))?;
+        }
+    }
+    Ok(())
+}
 
 fn jump(view: &ScrollViewer, horizontal: bool, target: rnkit_renderer::ScrollTarget) -> Result<()> {
     view.UpdateLayout()?;
@@ -534,8 +568,9 @@ enum Native {
     // grid handles the extra height and participates in parent layout.
     Text(TextBlock, Option<FrameworkElement>),
     Field {
-        view: TextBox,
-        _events: [EventRevoker; 4],
+        view: Control,
+        words: Words,
+        _events: Vec<EventRevoker>,
         marked: Rc<Cell<bool>>,
         submit: Option<EventRevoker>,
     },
@@ -944,9 +979,11 @@ impl Views {
                 }
                 // A pull to load again is a gesture of phones.
                 Command::Refreshing(..) => {}
+                Command::Around(id, ask) => around(self.control(*id).element.clone(), *ask)?,
                 Command::Font(id, font) => {
-                    use rnkit_windows_sdk::Microsoft::UI::Xaml::{
-                        LineStackingStrategy, Media::FontFamily,
+                    use rnkit_windows_sdk::{
+                        Microsoft::UI::Xaml::{LineStackingStrategy, Media::FontFamily},
+                        Windows::UI::Text::TextDecorations,
                     };
                     if let Native::Field { view, .. } = &self.control(*id).native
                         && let Some(family) = &font.family
@@ -972,12 +1009,15 @@ impl Views {
                         let size = text.FontSize()?.max(1.0);
                         let space = f64::from(font.letter_spacing) / 100.0 / size * 1000.0;
                         text.SetCharacterSpacing(space.round() as i32)?;
+                        // The numbers of WinUI are the same: 1 under and 2 through.
+                        text.SetTextDecorations(TextDecorations(font.lines().into()))?;
                     }
                 }
                 Command::Field(id, command) => {
                     use rnkit_renderer::FieldCommand;
                     let Native::Field {
                         view,
+                        words,
                         marked,
                         submit,
                         ..
@@ -1002,6 +1042,20 @@ impl Views {
                                 }
                             }
                         })?);
+                    } else if *command == FieldCommand::Tell {
+                        use rnkit_windows_sdk::Microsoft::UI::Dispatching::DispatcherQueueHandler;
+                        // The runtime is still busy with this change.
+                        let ask = Local::new((words.clone(), self.edited.clone()));
+                        let id = *id;
+                        let tell = DispatcherQueueHandler::new(move || {
+                            if let Some(ask) = ask.try_get() {
+                                (ask.1)(id, ask.0.selected()?);
+                            }
+                            Ok(())
+                        });
+                        view.DispatcherQueue()?.TryEnqueue(&tell)?;
+                    } else if let FieldCommand::Select(from, to) = *command {
+                        words.select(from, to)?;
                     } else if *command == FieldCommand::Blur {
                         if view.FocusState()? != FocusState::Unfocused {
                             crate::outside::blur(&self.root)?;
@@ -1009,7 +1063,7 @@ impl Views {
                     } else if view.Focus(FocusState::Programmatic)?
                         && *command == FieldCommand::SelectAll
                     {
-                        view.SelectAll()?;
+                        words.select_all()?;
                     }
                 }
                 Command::Level(id, n) => {
@@ -1037,21 +1091,7 @@ impl Views {
                             button.SetContent(&PropertyValue::CreateString(&value)?)?;
                         }
                         Native::Text(text, _) => text.SetText(&value)?,
-                        Native::Field { view, .. } => {
-                            let old = view.Text()?;
-                            if old != value {
-                                let start = view.SelectionStart()?.max(0) as usize;
-                                let end = start + view.SelectionLength()?.max(0) as usize;
-                                let (a, b) = selection_after(
-                                    &old.to_string_lossy(),
-                                    &value.to_string_lossy(),
-                                    start,
-                                    end,
-                                );
-                                view.SetText(&value)?;
-                                view.Select(a as i32, (b - a) as i32)?;
-                            }
-                        }
+                        Native::Field { words, .. } => words.write(&value)?,
                         #[cfg(feature = "canvas")]
                         Native::Canvas(_) => unreachable!("text on a canvas"),
                         Native::Scroll { .. }
@@ -1323,11 +1363,17 @@ impl Views {
                     (Native::Text(text, None), element)
                 }
             }
-            Kind::TextField(hint) | Kind::TextArea(hint) => {
+            Kind::TextField(hint) | Kind::TextArea(hint) | Kind::SecretField(hint) => {
                 if self.outside.is_none() {
                     self.outside = Some(crate::outside::OutsideTap::watch(&self.root)?);
                 }
-                let view = TextBox::new()?;
+                let secret = matches!(kind, Kind::SecretField(_));
+                let words = if secret {
+                    Words::secret(hint)?
+                } else {
+                    Words::Open(TextBox::new()?)
+                };
+                let view = words.control()?;
                 view.cast::<FrameworkElement>()?
                     .SetResources(&field_resources()?)?;
                 view.SetFontSize(17.0)?;
@@ -1335,73 +1381,67 @@ impl Views {
                 view.SetBorderThickness(Thickness::default())?;
                 view.SetMinWidth(0.0)?;
                 view.SetMinHeight(0.0)?;
-                view.SetPlaceholderText(&HSTRING::from(hint.as_ref()))?;
-                if matches!(kind, Kind::TextArea(_)) {
-                    use rnkit_windows_sdk::Microsoft::UI::Xaml::TextWrapping;
-                    view.SetAcceptsReturn(true)?;
-                    view.SetTextWrapping(TextWrapping::Wrap)?;
-                    view.SetVerticalContentAlignment(VerticalAlignment::Top)?;
+                view.SetVerticalContentAlignment(if matches!(kind, Kind::TextArea(_)) {
+                    VerticalAlignment::Top
                 } else {
-                    view.SetVerticalContentAlignment(VerticalAlignment::Center)?;
-                }
-                let loaded = view.Loaded(|sender, _| {
+                    VerticalAlignment::Center
+                })?;
+                let marked = Rc::new(Cell::new(false));
+                // The words as they are now, once no letter is put together.
+                let report = || {
+                    let input = Local::new((words.clone(), marked.clone(), self.edited.clone()));
+                    move || {
+                        if let Some(input) = input.try_get()
+                            && !input.1.get()
+                            && let Ok(value) = input.0.text()
+                        {
+                            (input.2)(id, Edit::Commit(value));
+                        }
+                    }
+                };
+                let mut events = vec![view.Loaded(|sender, _| {
                     if let Some(sender) = sender.as_ref()
                         && let Ok(node) = sender.cast::<DependencyObject>()
                     {
                         let _ = hide_clear_button(&node);
                     }
-                })?;
-                let marked = Rc::new(Cell::new(false));
-                let start = Local::new((marked.clone(), self.edited.clone()));
-                let started = view.TextCompositionStarted(move |_, _| {
-                    if let Some(editor) = start.try_get() {
-                        editor.0.set(true);
-                        (editor.1)(id, Edit::Composing);
-                    }
-                })?;
-                let finish = Local::new((marked.clone(), self.edited.clone()));
-                let ended = view.TextCompositionEnded(move |sender, _| {
-                    if let Some(editor) = finish.try_get() {
-                        editor.0.set(false);
-                        if let Some(sender) = sender.as_ref()
-                            && let Ok(value) = sender.Text()
-                        {
-                            (editor.1)(
-                                id,
-                                Edit::Commit(
-                                    value
-                                        .to_string_lossy()
-                                        .replace("\r\n", "\n")
-                                        .replace('\r', "\n"),
-                                ),
-                            );
+                })?];
+                match &words {
+                    Words::Open(view) => {
+                        view.SetPlaceholderText(&HSTRING::from(hint.as_ref()))?;
+                        if matches!(kind, Kind::TextArea(_)) {
+                            use rnkit_windows_sdk::Microsoft::UI::Xaml::TextWrapping;
+                            view.SetAcceptsReturn(true)?;
+                            view.SetTextWrapping(TextWrapping::Wrap)?;
                         }
+                        let start = Local::new((marked.clone(), self.edited.clone()));
+                        events.push(view.TextCompositionStarted(move |_, _| {
+                            if let Some(editor) = start.try_get() {
+                                editor.0.set(true);
+                                (editor.1)(id, Edit::Composing);
+                            }
+                        })?);
+                        let (finish, tell) = (Local::new(marked.clone()), report());
+                        events.push(view.TextCompositionEnded(move |_, _| {
+                            if let Some(marked) = finish.try_get() {
+                                marked.set(false);
+                                tell();
+                            }
+                        })?);
+                        let tell = report();
+                        events.push(view.TextChanged(move |_, _| tell())?);
                     }
-                })?;
-                let input = Local::new((marked.clone(), self.edited.clone()));
-                let changed = view.TextChanged(move |sender, _| {
-                    if let Some(editor) = input.try_get()
-                        && !editor.0.get()
-                        && let Some(sender) = sender.as_ref()
-                        && let Ok(view) = sender.cast::<TextBox>()
-                        && let Ok(value) = view.Text()
-                    {
-                        (editor.1)(
-                            id,
-                            Edit::Commit(
-                                value
-                                    .to_string_lossy()
-                                    .replace("\r\n", "\n")
-                                    .replace('\r', "\n"),
-                            ),
-                        );
+                    Words::Secret(view) => {
+                        let tell = report();
+                        events.push(view.PasswordChanged(move |_, _| tell())?);
                     }
-                })?;
+                }
                 let element = view.cast()?;
                 (
                     Native::Field {
                         view,
-                        _events: [started, ended, changed, loaded],
+                        words,
+                        _events: events,
                         marked,
                         submit: None,
                     },

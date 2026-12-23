@@ -128,7 +128,13 @@ pub enum Request {
         title: String,
         body: String,
     },
-    PickFile,
+    PickFile {
+        /// Endings such as `pdf` and kinds such as `image/*`. None allows
+        /// every file.
+        types: Vec<String>,
+        /// The path of a copy instead of the contents.
+        copy: bool,
+    },
     TakePhoto,
     Allow(Permission),
     Locate,
@@ -193,6 +199,7 @@ pub enum Response {
     },
     File {
         name: String,
+        #[cfg_attr(feature = "vm-wire", serde(with = "whole"))]
         bytes: Vec<u8>,
     },
     /// Nothing was stored, chosen or found.
@@ -202,11 +209,41 @@ pub enum Response {
     /// This platform or device cannot do it.
     Unsupported,
     /// What a function of the app gave back, in its own encoding.
-    Bytes(Vec<u8>),
+    Bytes(#[cfg_attr(feature = "vm-wire", serde(with = "whole"))] Vec<u8>),
+    /// A copy of the picked file, which belongs to the app.
+    Copy {
+        name: String,
+        path: String,
+        size: u64,
+    },
 }
 
-/// The largest file that an answer carries.
-pub const FILE_LIMIT: usize = 3 * 1024 * 1024;
+/// Bytes cross to a development guest in one piece. One by one, a file of
+/// some megabytes would use up the steps that a guest may take.
+#[cfg(feature = "vm-wire")]
+mod whole {
+    use serde::{Deserializer, Serializer, de};
+    pub fn serialize<S: Serializer>(bytes: &[u8], to: S) -> Result<S::Ok, S::Error> {
+        to.serialize_bytes(bytes)
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<u8>, D::Error> {
+        struct Whole;
+        impl de::Visitor<'_> for Whole {
+            type Value = Vec<u8>;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("bytes")
+            }
+            fn visit_bytes<E: de::Error>(self, bytes: &[u8]) -> Result<Vec<u8>, E> {
+                Ok(bytes.to_vec())
+            }
+            fn visit_byte_buf<E: de::Error>(self, bytes: Vec<u8>) -> Result<Vec<u8>, E> {
+                Ok(bytes)
+            }
+        }
+        from.deserialize_byte_buf(Whole)
+    }
+}
+
 pub type Reply = Box<dyn FnOnce(Response)>;
 type Perform = fn(Request, Reply);
 

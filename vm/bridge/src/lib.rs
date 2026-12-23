@@ -397,9 +397,12 @@ mod tests {
                 grabber: Some(grabber),
                 ..Default::default()
             };
-            let old = [0, 0, 0, 0, 1, byte];
-            assert_eq!(postcard::to_allocvec(&options).unwrap(), old);
-            assert_eq!(postcard::from_bytes::<SheetOptions>(&old).unwrap(), options);
+            let bytes = [0, 0, 0, 0, 1, byte, 0];
+            assert_eq!(postcard::to_allocvec(&options).unwrap(), bytes);
+            assert_eq!(
+                postcard::from_bytes::<SheetOptions>(&bytes).unwrap(),
+                options
+            );
         }
         spec.style = PresentationStyle::ConfiguredSheet(SheetOptions {
             height: Some(SheetHeight::Content),
@@ -407,6 +410,7 @@ mod tests {
             background: Some(0xfff6f5f2),
             radius: Some(26),
             grabber: Some(SheetGrabber::Hidden),
+            max_width: Some(420),
         });
         let mut floating = spec.sheet_options().unwrap();
         floating.grabber = Some(SheetGrabber::Floating { tint: 0xff1c1b1a });

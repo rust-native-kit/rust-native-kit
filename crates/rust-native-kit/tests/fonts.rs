@@ -19,6 +19,21 @@ fn a_text_names_its_family_line_height_and_letter_space() {
     assert_eq!(font.family.as_deref(), Some("Pretendard"));
     assert_eq!((font.line_height, font.letter_spacing), (28, -50));
     assert_eq!(font.wire(), "Pretendard\u{1f}28\u{1f}-50");
+    let lined = |text: Text| {
+        let (_, tree) = Connections::default().open(text);
+        let font = tree.iter().find_map(|op| match op {
+            Command::Font(_, font) => Some((font.lines(), font.wire())),
+            _ => None,
+        });
+        font.unwrap()
+    };
+    let wire = |lines| format!("\u{1f}0\u{1f}0\u{1f}{lines}");
+    assert_eq!(lined(text("under").underline()), (1, wire(1)));
+    assert_eq!(lined(text("gone").strikethrough()), (2, wire(2)));
+    assert_eq!(
+        lined(text("both").underline().strikethrough()),
+        (3, wire(3))
+    );
     // The style comes first: a host takes the size and weight from it.
     let order: Vec<u8> = tree
         .iter()

@@ -1,7 +1,7 @@
 //! System features through standard browser APIs. A missing one answers
 //! `Unsupported`, as on a page without HTTPS.
 use js_sys::{Array, Function, Object, Promise, Reflect, Uint8Array};
-use rnkit_platform::device::{Connection, Date, FILE_LIMIT, Permission, Reply, Request, Response};
+use rnkit_platform::device::{Connection, Date, Permission, Reply, Request, Response};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -189,8 +189,10 @@ pub(super) fn perform(request: Request, reply: Reply) {
                 Box::new(move |r| reply(if r == Response::Done { show() } else { r })),
             );
         }
-        Request::PickFile => file(&document, false, reply),
-        Request::TakePhoto => file(&document, true, reply),
+        // A page has no files of its own whose path it could name.
+        Request::PickFile { copy: true, .. } => reply(Response::Unsupported),
+        Request::PickFile { types, .. } => file(&document, Some(&types), reply),
+        Request::TakePhoto => file(&document, None, reply),
         Request::Allow(Permission::Notifications) => notifications(&window, reply),
         Request::Allow(Permission::Location) => locate(
             &navigator,
@@ -607,7 +609,8 @@ fn toast(document: &Document, text: &str) {
     });
 }
 
-fn file(document: &Document, camera: bool, reply: Reply) {
+/// One file of these kinds, or a new picture.
+fn file(document: &Document, types: Option<&[String]>, reply: Reply) {
     let Some(input) = document
         .create_element("input")
         .ok()
@@ -616,7 +619,14 @@ fn file(document: &Document, camera: bool, reply: Reply) {
         return reply(Response::Unsupported);
     };
     input.set_type("file");
-    if camera {
+    if let Some(types) = types {
+        // An ending has a dot here, a kind such as `image/*` has none.
+        let types = types.iter().map(|name| match name.contains('/') {
+            true => name.clone(),
+            false => format!(".{name}"),
+        });
+        input.set_accept(&types.collect::<Vec<_>>().join(","));
+    } else {
         input.set_accept("image/*");
         let _ = input.set_attribute("capture", "environment");
     }
@@ -632,10 +642,6 @@ fn file(document: &Document, camera: bool, reply: Reply) {
         let name = get(&picked, "name")
             .and_then(|n| n.as_string())
             .unwrap_or_default();
-        let size = get(&picked, "size").and_then(|n| n.as_f64()).unwrap_or(0.);
-        if size > FILE_LIMIT as f64 {
-            return answer(&reply, Response::Unsupported);
-        }
         let Some(reply) = reply.borrow_mut().take() else {
             return;
         };

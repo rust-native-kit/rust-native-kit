@@ -2,7 +2,7 @@
 //! on a focusable control. Let WinUI handle pointer cancellation and pans.
 use crate::Local;
 use rnkit_windows_sdk::Microsoft::UI::Xaml::{
-    Controls::{Panel, TextBox},
+    Controls::{Control, Panel, PasswordBox, TextBox},
     DependencyObject, FocusState,
     Input::FocusManager,
     Media::VisualTreeHelper,
@@ -19,9 +19,14 @@ pub(super) fn blur(panel: &Panel) -> Result<()> {
     Ok(())
 }
 
+fn editor(node: &impl Interface) -> Option<Control> {
+    let known = node.cast::<TextBox>().is_ok() || node.cast::<PasswordBox>().is_ok();
+    known.then(|| node.cast().ok()).flatten()
+}
+
 fn editor_hit(mut node: DependencyObject) -> bool {
     loop {
-        if node.cast::<TextBox>().is_ok() {
+        if editor(&node).is_some() {
             return true;
         }
         let Ok(parent) = VisualTreeHelper::GetParent(&node) else {
@@ -38,7 +43,7 @@ pub(super) struct OutsideTap {
 
 impl OutsideTap {
     pub(super) fn watch(root: &Panel) -> Result<Self> {
-        let pending = Rc::new(Cell::new(None::<Weak<TextBox>>));
+        let pending = Rc::new(Cell::new(None::<Weak<Control>>));
         let contact = Local::new(pending.clone());
         let down = root.PointerPressed(move |sender, args| {
             let Some(contact) = contact.try_get() else {
@@ -55,7 +60,7 @@ impl OutsideTap {
                 && !editor_hit(node)
                 && let Ok(window) = panel.XamlRoot()
                 && let Ok(focus) = FocusManager::GetFocusedElementWithRoot(&window)
-                && let Ok(field) = focus.cast::<TextBox>()
+                && let Some(field) = editor(&focus)
             {
                 contact.set(field.downgrade().ok());
             }

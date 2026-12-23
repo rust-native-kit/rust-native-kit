@@ -84,6 +84,41 @@ pub fn toolbar_button(
 }
 
 #[doc(hidden)]
+pub fn toolbar_action(
+    title: String,
+    color: impl Fn() -> (u8, u8, u8) + 'static,
+    action: impl Fn() + 'static,
+) -> Native {
+    let action = std::rc::Rc::new(action);
+    native(move |mtm| {
+        let button = UIButton::new(mtm);
+        let action = action.clone();
+        on_event(
+            &*button,
+            UIControlEvents::PrimaryActionTriggered,
+            move |_| action(),
+        );
+        button
+    })
+    .bind_native(color, move |button: &UIButton, (r, g, b)| {
+        let mtm = button.mtm();
+        let style = if objc2::available!(ios = 26.0) {
+            UIButtonConfiguration::prominentGlassButtonConfiguration(mtm)
+        } else {
+            UIButtonConfiguration::filledButtonConfiguration(mtm)
+        };
+        let color = native_color(Color(*r, *g, *b));
+        style.setCornerStyle(UIButtonConfigurationCornerStyle::Capsule);
+        style.setBaseBackgroundColor(Some(&color));
+        style.setBaseForegroundColor(Some(&UIColor::whiteColor()));
+        style.setTitle(Some(&NSString::from_str(&title)));
+        button.setConfiguration(Some(&style));
+        // SAFETY: UIKit bindings run on the main thread of this button.
+        unsafe { button.setTintColor(Some(&color)) };
+    })
+}
+
+#[doc(hidden)]
 pub fn bar_material(active: impl Fn() -> bool + 'static) -> Native {
     native(|mtm| UIVisualEffectView::initWithEffect(UIVisualEffectView::alloc(mtm), None))
         .bind_native(active, |view: &UIVisualEffectView, active| {

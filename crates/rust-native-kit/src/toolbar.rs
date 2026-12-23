@@ -144,6 +144,101 @@ fn glass_action(
     }
 }
 
+/// The main action of a toolbar, in words.
+#[must_use]
+pub struct ToolbarAction {
+    title: String,
+    tint: Prop<Color>,
+    action: Option<Box<dyn Fn()>>,
+    attributes: Attributes,
+}
+
+/// A button with words for the main action of a toolbar. iOS makes a prominent
+/// system button, of glass where it has that. The others fill its surface.
+#[cfg_attr(debug_assertions, track_caller)]
+pub fn toolbar_action(title: impl Into<String>) -> ToolbarAction {
+    ToolbarAction {
+        title: title.into(),
+        tint: Prop::Fixed(Color::rgb(0, 122, 255)),
+        action: None,
+        attributes: Attributes::at_caller(),
+    }
+}
+impl ToolbarAction {
+    /// The color of the surface. The words are white.
+    pub fn tint(mut self, color: impl IntoColor) -> Self {
+        self.tint = color.into_color();
+        self
+    }
+    pub fn on_press(mut self, action: impl Fn() + 'static) -> Self {
+        self.action = Some(Box::new(action));
+        self
+    }
+}
+impl SizeExt for ToolbarAction {
+    fn attributes(&mut self) -> &mut Attributes {
+        &mut self.attributes
+    }
+}
+impl View for ToolbarAction {
+    fn into_node(self) -> Node {
+        let Self {
+            title,
+            tint,
+            action,
+            mut attributes,
+        } = self;
+        if device::platform() == device::Platform::Ios {
+            let tint = NativeProp::ephemeral(move || {
+                let Color(r, g, b) = read(&tint);
+                (r, g, b)
+            });
+            let pressed = NativeEvent::new(move |()| {
+                if let Some(action) = &action {
+                    action()
+                }
+            });
+            let mut control = glass_title(tint, title.clone(), pressed);
+            let bindings = std::mem::take(&mut control.attributes().native);
+            attributes.native.splice(0..0, bindings);
+            *control.attributes() = attributes;
+            return control.accessibility_label(title).into_node();
+        }
+        let words = text(title.clone())
+            .font_size(14)
+            .bold()
+            .foreground(Color::WHITE);
+        let mut control = button(words).label(title);
+        *control.attributes() = attributes;
+        if let Some(action) = action {
+            control = control.on_press(action);
+        }
+        control
+            .padding_x(14)
+            .padding_y(7)
+            .radius(16)
+            .background(move || read(&tint))
+            .into_node()
+    }
+}
+
+#[rnkit_macros::builtin(1)]
+fn glass_title(color: NativeProp<(u8, u8, u8)>, title: String, pressed: NativeEvent<()>) -> Native {
+    #[cfg(target_os = "ios")]
+    return rnkit_ios::toolbar::toolbar_action(
+        title,
+        move || color.get(),
+        move || {
+            pressed.send(());
+        },
+    );
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = (color, title, pressed);
+        unreachable!("glass titles are only constructed on iOS")
+    }
+}
+
 /// A non-interactive background for a header over scrolling content.
 /// On iOS the system supplies thin material. Elsewhere it uses the chosen
 /// background color. Pass a boolean, a state or a reactive closure.

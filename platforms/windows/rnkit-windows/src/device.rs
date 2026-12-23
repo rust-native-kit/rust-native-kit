@@ -390,7 +390,7 @@ fn run(request: Request, reply: &Once) -> Result<()> {
         | Request::Notice { .. }
         | Request::CancelNotice(_)
         | Request::Notify { .. }
-        | Request::PickFile
+        | Request::PickFile { .. }
         | Request::Haptic { .. }
         | Request::StatusBar { .. }
         | Request::Wait(_)

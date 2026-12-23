@@ -40,6 +40,17 @@ impl Text {
         self.font.get_or_insert_default().letter_spacing = hundredths as i16;
         self
     }
+    /// Draw a line under the letters.
+    pub fn underline(mut self) -> Self {
+        self.font.get_or_insert_default().underline = true;
+        self
+    }
+    /// Draw a line through the letters. A screen reader does not tell of it,
+    /// so say in the words around it that they are gone.
+    pub fn strikethrough(mut self) -> Self {
+        self.font.get_or_insert_default().strikethrough = true;
+        self
+    }
     /// Mark this text as a document heading without changing its typography.
     /// The level is one through six, with one representing the page title.
     pub fn heading(mut self, level: u8) -> Self {

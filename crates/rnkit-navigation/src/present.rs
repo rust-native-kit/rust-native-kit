@@ -423,6 +423,12 @@ impl<S: Screen> Placement<S> {
         self.configure_sheet(|o| o.max_height = Some(height.into()))
     }
 
+    /// Keep a mobile sheet as narrow as this in a wide window, such as a phone
+    /// on its side or a tablet. It stands at the bottom, in the middle.
+    pub fn max_width(self, width: u16) -> Self {
+        self.configure_sheet(|o| o.max_width = Some(width.max(1)))
+    }
+
     /// Set the entire sheet surface, including the grabber area.
     pub fn background(self, color: rnkit_style::Color) -> Self {
         self.configure_sheet(|o| o.background = Some(color.argb()))
