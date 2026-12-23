@@ -1,6 +1,7 @@
 name: Checks
 
-# Every push. The slower checks of real apps and bindings are in ci.yml.
+# Every push. The slower checks of real apps and bindings are in ci.yml, and
+# what needs a Mac is in mac.yml.
 on:
   push:
     # A release/... branch runs ci.yml for a commit that was checked here.
@@ -25,7 +26,6 @@ defaults:
     shell: bash
 
 jobs:
-  # macOS runners can take long to start, so only what needs one uses it.
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -48,17 +48,6 @@ jobs:
       - run: >-
           sh scripts/ci.sh cargo test --workspace --locked --no-fail-fast
           --exclude rnkit-apple-sdk --exclude rnkit-windows-sdk --exclude rnkit-codegen
-      - name: Lint the code for Apple platforms
-        if: runner.os == 'macOS'
-        run: |
-          rustup component add clippy
-          sh scripts/ci.sh cargo clippy --locked --all-targets -p rnkit-swift -p rnkit-macos -p rnkit-apple -- -D warnings
-      - name: Check the code for iOS
-        if: runner.os == 'macOS'
-        run: |
-          rustup target add aarch64-apple-ios
-          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
-          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rust-native-kit --features http,query,grpc,websocket,network
 
   target:
     strategy:
@@ -133,7 +122,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: docs/package-lock.json
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-directories: target/docs-code
       - run: sh scripts/ci.sh python3 scripts/test_release.py
+      - name: Compile the code of the documentation
+        run: sh scripts/ci.sh python3 scripts/docs.py
       - run: |
           cd docs
           npm ci

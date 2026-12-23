@@ -49,4 +49,4 @@ An item that is going away is deprecated for at least one line first, and the co
 
 ## How it is checked
 
-Every push compares the public API with the last release, and builds and tests the example apps of that release with the new code. See the [checks](../../.github/workflows/checks.yml).
+Every push compares the public API with the last release, and builds and tests the example apps of that release with the new code. It also compiles the Rust code of this documentation. See the [checks](../../.github/workflows/checks.yml).

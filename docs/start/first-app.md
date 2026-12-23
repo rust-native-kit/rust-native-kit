@@ -4,13 +4,13 @@ This page builds a counter and changes it while it runs. Start with a project fr
 
 ## Write a screen
 
-Replace `src/app.rs` with this:
+`src/app.rs` holds the tabs of the app, and each screen has a folder in `src/screens`. Replace `src/screens/home/mod.rs` with this:
 
 ```rust
 use rust_native::prelude::*;
 
 #[screen]
-pub fn app() -> impl View {
+pub fn home() -> impl View {
     let count = state(|| 0);
     col! {
         text(move || count.get().to_string()).font_size(48),
@@ -25,7 +25,7 @@ pub fn app() -> impl View {
 }
 ```
 
-Run `rnkit dev web` and press the buttons.
+Run `rnkit dev web` and press the buttons. The tests of the new project look for the screen you replaced, so change or remove them when you write your own.
 
 - `#[screen]` marks a function that returns a screen. It runs once, when the screen opens.
 - `state(|| 0)` creates a value that belongs to the screen. You can copy `count` into as many closures as you need.

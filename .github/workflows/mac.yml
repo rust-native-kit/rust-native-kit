@@ -1,0 +1,42 @@
+name: Mac checks
+
+# A macOS runner is often not available, and GitHub then cancels the run and
+# reports a failure. So this does not run on a push. It runs for a pull request,
+# each week, for a branch named release/... and from the Actions tab.
+on:
+  pull_request:
+  schedule:
+    - cron: "0 12 * * 0"
+  push:
+    branches: ["release/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add clippy
+      - run: rustup target add aarch64-apple-ios
+      - uses: Swatinem/rust-cache@v2
+      - run: >-
+          sh scripts/ci.sh cargo test --workspace --locked --no-fail-fast
+          --exclude rnkit-apple-sdk --exclude rnkit-windows-sdk --exclude rnkit-codegen
+      - name: Lint the code for Apple platforms
+        run: sh scripts/ci.sh cargo clippy --locked --all-targets -p rnkit-swift -p rnkit-macos -p rnkit-apple -- -D warnings
+      - name: Check the code for iOS
+        run: |
+          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
+          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rust-native-kit --features http,query,grpc,websocket,network

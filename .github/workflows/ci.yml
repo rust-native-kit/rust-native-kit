@@ -1,7 +1,8 @@
 name: Full checks
 
 # Real apps, browsers and every generated binding. Each week, for a branch named
-# release/..., and from the Actions tab. checks.yml runs on every push.
+# release/..., and from the Actions tab. checks.yml runs on every push
+# and mac.yml has the tests on a Mac.
 on:
   schedule:
     - cron: "0 18 * * 0"

@@ -67,6 +67,18 @@ python3 scripts/kit.py publish
 # upgrade an app made with the release before, and build it
 ```
 
+### Before and after a release
+
+- One person or session publishes at a time. A version that reached the registry
+  cannot be replaced, so others keep their work on a branch until it is done.
+- Collect small changes and release them together. Publish a correction alone
+  when an app cannot build or loses data without it.
+- Before: run the checks above and the tests on a Mac, then build a real app
+  with the checkout for each target that it ships.
+- After, with the CLI from the registry: make a new app and build it, and run
+  `rnkit upgrade` and `rnkit dev` in an app of the last release. Do this on a
+  Mac and on Windows.
+
 ## Build from the packaged crates
 
 Use Python 3.11 or later and the Rust toolchain in the [project](../README.md).

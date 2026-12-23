@@ -11,6 +11,10 @@ cargo test --workspace --locked
 cargo test --workspace --release --locked
 ```
 
+Run `python3 scripts/docs.py` after a change to the documentation or the public API. It compiles the Rust code of every page. When a block needs a name from the text around it, add that to `CONTEXT` in the script.
+
+GitHub runs the [push checks](.github/workflows/checks.yml) on Linux and Windows for every push. The [Mac checks](.github/workflows/mac.yml) run for a pull request, each week and for a `release/...` branch, because a Mac runner is often not available. Run the tests on a Mac before you merge a change to `platforms/apple`.
+
 The test commands include compile-fail documentation examples. The [workflow](.github/workflows/ci.yml) defines cross-target compilation, native host builds and a browser test. The other interactive checks run separately. A successful `cargo check` covers type checking only. Frame timing and comparisons with other frameworks are pending.
 
 ## Workspace
