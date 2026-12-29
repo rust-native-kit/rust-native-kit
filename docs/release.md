@@ -47,6 +47,7 @@ Before a release, check that an app of the last one still builds. The
 python3 scripts/compat.py prelude  # a new name can hide a module of an app
 python3 scripts/compat.py apps     # examples of the last release, built with this checkout
 python3 scripts/compat.py starters # every app that rnkit init makes
+sh scripts/newest.sh               # the newest outside packages, as a new app gets them
 python3 scripts/compat.py api      # needs cargo install cargo-semver-checks
 python3 scripts/compat.py hosts    # add --write after a change to a host template
 ```

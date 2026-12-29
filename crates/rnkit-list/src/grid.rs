@@ -126,7 +126,7 @@ impl<I, K> GridItems<I, K> {
     }
     fn validate(&self) -> Result<u16, ListError> {
         let t = self.tracks;
-        if t.columns == 0 || t.width == 0 || t.height == 0 || t.stride() > u16::MAX.into() {
+        if t.columns == 0 || t.width == 0 || t.height == 0 || t.stride() > u64::from(u16::MAX) {
             return Err(ListError::InvalidGrid);
         }
         t.span(t.columns).ok_or(ListError::InvalidGrid)

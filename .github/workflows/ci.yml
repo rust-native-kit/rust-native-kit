@@ -72,6 +72,17 @@ jobs:
           cargo test --locked -p rnkit-windows-sdk --features _rnkit_controls --test controls
           cargo test --locked -p rnkit-windows-sdk --features UI_Xaml_Controls --test controls
 
+  # A new app gets the newest version of every package, not the ones of our lock
+  # file. A new trait in one of them can stop the kit from compiling.
+  newest-packages:
+    runs-on: ubuntu-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - run: sh scripts/ci.sh sh scripts/newest.sh
+
   quality:
     runs-on: ubuntu-latest
     steps:
