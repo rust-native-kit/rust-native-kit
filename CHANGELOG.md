@@ -5,6 +5,11 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## 0.4.3 - 2026-12-29
+
+- `rnkit dev web` builds with `wasm-bindgen` 0.2.131. A new app that got this
+  version stopped with `type annotations needed` in `rnkit-list`.
+
 ## 0.4.2 - 2026-12-29
 
 - `rnkit upgrade` moves every version of the kit in a project: open requirements
