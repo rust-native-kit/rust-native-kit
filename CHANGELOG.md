@@ -5,7 +5,7 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## Unreleased
+## 0.4.2 - 2026-12-29
 
 - `rnkit upgrade` moves every version of the kit in a project: open requirements
   such as `rnkit-renderer = "0.3"`, and the crates of the same repository that
