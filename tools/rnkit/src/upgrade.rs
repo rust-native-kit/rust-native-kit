@@ -85,7 +85,11 @@ fn pin(manifest: &str, next: &str) -> Result<(String, usize)> {
     let mut document: DocumentMut = manifest.parse().context("cannot read Cargo.toml")?;
     let mut changed = 0;
     tables(document.as_table_mut(), next, &mut changed);
-    Ok((document.to_string(), changed))
+    let mut text = document.to_string();
+    if manifest.contains("\r\n") {
+        text = text.replace("\r\n", "\n").replace('\n', "\r\n");
+    }
+    Ok((text, changed))
 }
 
 fn tables(table: &mut dyn TableLike, next: &str, changed: &mut usize) {
@@ -139,6 +143,20 @@ fn move_one(key: &str, dependency: &mut Item, next: &str) -> bool {
     true
 }
 
+/// One spelling for each file. Windows starts a canonical path with `\\?\`,
+/// which Cargo does not print and some programs do not read.
+fn plain(path: &Path) -> Result<PathBuf> {
+    let path = path
+        .canonicalize()
+        .with_context(|| format!("missing {}", path.display()))?;
+    Ok(
+        match path.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+            Some(rest) if rest.as_bytes().get(1) == Some(&b':') => rest.into(),
+            _ => path,
+        },
+    )
+}
+
 /// The other manifests of the project that can name a version of the kit: the
 /// crates that the app uses by path, and the workspaces that they belong to.
 /// A folder outside the repository of the app is somebody else's to change.
@@ -165,11 +183,10 @@ fn neighbors(manifest: &Path) -> Vec<PathBuf> {
         let Some(path) = package["manifest_path"]
             .as_str()
             .filter(|_| package["source"].is_null())
-            .map(Path::new)
+            .and_then(|path| plain(Path::new(path)).ok())
         else {
             continue;
         };
-        found.insert(path.to_owned());
         let root = path
             .ancestors()
             .skip(2)
@@ -182,6 +199,7 @@ fn neighbors(manifest: &Path) -> Vec<PathBuf> {
                     .is_some_and(|document| document.contains_key("workspace"))
             });
         found.extend(root);
+        found.insert(path);
     }
     found.remove(manifest);
     found.retain(|path| path.starts_with(top));
@@ -320,7 +338,7 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
         if !app {
             return Ok(());
         }
-        for (path, _) in behind(&manifest.canonicalize()?, &next)? {
+        for (path, _) in behind(&plain(manifest)?, &next)? {
             println!(
                 "rnkit upgrade will update the versions in {}",
                 path.display()
@@ -345,7 +363,7 @@ pub(crate) fn run(manifest: &Path, check: bool) -> Result<()> {
         return Ok(());
     }
     // Look before the first change. Cargo cannot read a half-moved project.
-    let manifest = &manifest.canonicalize()?;
+    let manifest = &plain(manifest)?;
     let moved = behind(manifest, &next)?;
     if moved.is_empty() {
         println!("This app already uses {next}.");
@@ -419,9 +437,16 @@ mod tests {
         );
     }
     #[test]
+    fn line_ends_of_windows_stay() {
+        let before =
+            "# mine\r\n\r\n[dependencies]\r\nrnkit-list = \"0.3\" # list\r\nserde = \"1\"\r\n";
+        let (after, _) = pin(before, "0.4.2").unwrap();
+        assert_eq!(after, before.replace("0.3", "0.4"));
+    }
+    #[test]
     fn finds_the_crates_of_the_same_repository() {
         let folder = tempfile::tempdir().unwrap();
-        let root = folder.path().canonicalize().unwrap();
+        let root = plain(folder.path()).unwrap();
         let write = |path: &str, text: &str| {
             let path = root.join(path);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
