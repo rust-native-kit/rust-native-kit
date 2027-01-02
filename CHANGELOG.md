@@ -7,6 +7,12 @@ release.
 
 ## 0.4.9 - unreleased
 
+- A checkbox, radio button and spinner without `.tint` are the same gray as a
+  switch on every platform. `.tint` also colors the first two on a Mac.
+- A `select`, `date_picker` and `time_picker` with a border or background have
+  room around their words. On an iPhone the words of a wide `select` begin at the
+  start, and on the web its arrow follows the padding.
+- A screen that is only a `list` keeps clear of the clock.
 - A build on a computer without `wasm-pack` or the Rust target of the platform
   says so first, with the command that installs it. It stopped at
   `cannot run wasm-pack` or `can't find crate for core`.
