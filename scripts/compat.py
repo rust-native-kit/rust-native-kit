@@ -96,8 +96,17 @@ def apps(options):
         archive = subprocess.check_output(["git", "archive", commit, "examples"], cwd=ROOT)
         with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
             tar.extractall(root, filter="data")
+        for path in root.glob("examples/*/Cargo.toml"):
+            # An example with a workspace of its own is not an app of this one.
+            if "workspace" in read(path):
+                shutil.rmtree(path.parent)
+                continue
+            # Some name a package of the kit by its place beside them.
+            text = re.sub(r'path = "\.\./\.\./(?!examples/)', f'path = "{ROOT.as_posix()}/', path.read_text())
+            path.write_text(text)
         write_workspace(root, tomllib.loads(shown(commit, "Cargo.toml")))
-        shutil.copy(ROOT / "Cargo.lock", root / "Cargo.lock")
+        for name in ("Cargo.lock", "rust-toolchain.toml"):
+            shutil.copy(ROOT / name, root / name)
         target = os.environ.get("CARGO_TARGET_DIR", str(ROOT / "target" / "compat"))
         names = [read(path)["package"]["name"] for path in sorted(root.glob("examples/*/Cargo.toml"))]
         print(f"Building {', '.join(names)} of {version} ({commit[:7]}) with this checkout", flush=True)
@@ -116,11 +125,15 @@ def write_workspace(root, old):
     dependencies = {}
     for name, entry in old["workspace"]["dependencies"].items():
         if isinstance(entry, dict) and "path" in entry:
-            check(name in now["dependencies"], f"{name} is gone from this checkout")
+            if name not in now["dependencies"]:
+                # A package that was never released cannot be missed by an app.
+                check(not kit.published(name), f"{name} is gone from this checkout")
+                continue
             entry = {key: value for key, value in entry.items() if key != "version"}
             entry["path"] = (ROOT / now["dependencies"][name]["path"]).as_posix()
         dependencies[name] = entry
-    text = ['[workspace]', 'resolver = "3"', 'members = ["examples/*"]', '[workspace.package]']
+    members = [path.parent.relative_to(root).as_posix() for path in sorted(root.glob("examples/*/Cargo.toml"))]
+    text = ['[workspace]', 'resolver = "3"', f'members = {toml(members)}', '[workspace.package]']
     text += [f"{key} = {toml(value)}" for key, value in old["workspace"]["package"].items()]
     text += ["[workspace.lints.rust]"]
     text += [f"{key} = {toml(value)}" for key, value in old["workspace"]["lints"]["rust"].items()]
