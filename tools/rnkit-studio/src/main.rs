@@ -35,7 +35,7 @@ fn main() -> Result<()> {
         feature = "desktop",
         any(target_os = "macos", windows)
     ))]
-    anyhow::ensure!(!options.play, "Use rnkit game studio --with-game --play");
+    anyhow::ensure!(!options.play, "Use rnkit studio --with-game --play");
     #[cfg(all(
         feature = "desktop",
         target_os = "macos",

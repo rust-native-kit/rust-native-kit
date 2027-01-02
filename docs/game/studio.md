@@ -3,9 +3,9 @@
 Studio is the editor. It runs on macOS and Windows.
 
 ```sh
-rnkit studio                    # your projects, or a new one
-rnkit game studio               # the scene
-rnkit game studio --with-game   # and the Rust code of the project
+rnkit studio                     # your projects, or a new one
+rnkit studio walk                # the scenes of one game
+rnkit studio walk --with-game    # and its Rust code
 ```
 
 ![Studio with a 2D scene: the list of objects on the left, the scene in the middle and the settings on the right](/game/studio-2d.webp)

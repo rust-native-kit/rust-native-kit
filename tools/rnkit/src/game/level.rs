@@ -125,10 +125,7 @@ impl Level {
         }
         saved.with_context(|| format!("update {}", list.path.display()))?;
         println!("Created {}", file.display());
-        println!(
-            "Edit it with rnkit game studio --project \"{}\"",
-            file.display()
-        );
+        println!("Edit it with rnkit studio \"{}\"", file.display());
         println!(
             "To get there, give a sensor body a Level exit with Open level set to {name}, or call open_level(\"{name}\")."
         );

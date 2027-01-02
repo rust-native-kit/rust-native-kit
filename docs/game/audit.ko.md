@@ -19,4 +19,5 @@
 | 01-02 | `rnkit game add --net` | 3D 게임에서 쓰지 않는 `native`, `2d`까지 켰다 | 0.4.5에서 고침 |
 | 01-02 | `rnkit game doctor` 첫 실행 | 도구를 설치하느라 97초가 걸린다. 얼마나 걸리는지, 왜 걸리는지 충분히 알리는지 볼 것 | 볼 것 |
 | 01-02 | `rnkit game test` 첫 실행 | 새 게임에서 186초 | 볼 것 |
-| 01-02 | `rnkit game studio --check` 첫 실행 | 설치가 오래 걸린다 | 볼 것 |
+| 01-02 | Studio 첫 실행 | crates.io에서 설치하면 15분을 컴파일했다 | 고침: 완성본을 내려받는다. 명령은 `rnkit studio` 하나만 남겼다 (0.4.6) |
+| 01-02 | 새 게임의 전체 길 | 설치 → 만들기 → `doctor` → `test` → `build --target macos`까지 막힘 없음. 앱 빌드 457초 | 확인 |

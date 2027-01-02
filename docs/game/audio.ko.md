@@ -102,7 +102,7 @@ fn attach_bell(
 - **상태 조회**. `sounds.voice(node)` 또는 `audio.is_live(voice)`는 대기·재생·일시정지 중인 요청을 추적한다. 장치가 소리를 냈다는 뜻은 아니다. `audio.stop(voice)`는 큐 순서를 따른다. `audio.cancel(voice)`는 포화 시에도 대기 중인 시작 명령을 무효화한다. 이미 재생 중이면 다음 출력 블록에서 짧게 감쇠한다. 제어 핸들 세대가 달라지면 예전 핸들이 새 소리를 중지할 수 없다.
 - **메모리**. [ClipBudget](../../crates/rnkit-game-assets/src/sounds.rs)은 기본 256개, PCM 합계 32MiB, 한 파일 16MiB, 한 클립 480,000프레임이다. 디코더와 압축 해제에 쓰이는 임시 버퍼는 별도다. 같은 ID는 한 번 디코딩한다. 준비 실패 시 전달한 음원 묶음을 수정하지 않는다. 긴 파일은 스트리밍 API를 사용한다.
 
-`rnkit game studio --project 경로 --check`와 템플릿의 `rnkit game build`가 같은 형식과 기본 예산을 검사한다. [씬에서 읽는 값](../../crates/rnkit-game-scene/src/sounds.rs)과 [음량·거리 기준](../../crates/rnkit-game-assets/src/sounds/settings.rs)을 런타임과 공유한다. 원본의 채널 수와 관계없이 한 스테레오 프레임당 8바이트를 계산한다. `--check --import-assets`와 `build`에서 짧은 클립 검증에 실패하면 이전 번들을 보존한다. 직접 호출하는 범용 `rnkit_asset_compiler::build`는 사용자 정의 스트리밍 정책을 유지한다.
+`rnkit studio 경로 --check`와 템플릿의 `rnkit game build`가 같은 형식과 기본 예산을 검사한다. [씬에서 읽는 값](../../crates/rnkit-game-scene/src/sounds.rs)과 [음량·거리 기준](../../crates/rnkit-game-assets/src/sounds/settings.rs)을 런타임과 공유한다. 원본의 채널 수와 관계없이 한 스테레오 프레임당 8바이트를 계산한다. `--check --import-assets`와 `build`에서 짧은 클립 검증에 실패하면 이전 번들을 보존한다. 직접 호출하는 범용 `rnkit_asset_compiler::build`는 사용자 정의 스트리밍 정책을 유지한다.
 
 [생성 프로젝트의 실제 연결 코드](../../tools/rnkit/src/game/common.rs.in) · [씬 음향 테스트](../../crates/rnkit-game/src/scene_sound/tests.rs)
 

@@ -128,7 +128,7 @@ pub(super) fn setup(ui: Ui) -> impl View {
         (
             "Run your Rust game",
             "Save your edits. In a terminal in the project folder, run",
-            "rnkit game studio --with-game",
+            "rnkit studio --with-game",
             "This builds and runs local Rust code. Only use it with a trusted project. In the new window, press F5 to run your game.",
         )
     } else {

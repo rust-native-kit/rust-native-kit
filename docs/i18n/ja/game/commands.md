@@ -1,4 +1,4 @@
-<!-- english: a39b5c599d8e -->
+<!-- english: ee5f4dad9e09 -->
 # コマンド
 
 すべて `rnkit game` で始まります。プロジェクトのフォルダの中では、そのプロジェクトを使います。外では `--project PATH` を渡してください。`--help` を付けると、すべてのオプションを表示します。
@@ -8,7 +8,7 @@
 | `init NAME` | プロジェクトを作ります。`--dimension 3d`、`--player`、`--touch`、`--tiles`、`--landscape`、`--hz 120` |
 | `add` | アプリにエンジンを追加します |
 | `run` | 保存したシーンをプレイします |
-| `studio` | エディタを開きます。`--with-game` は自分の Rust コードを含め、`--check` はウィンドウなしでシーンを検査します。 |
+| `rnkit studio` | エディタを開きます。`--with-game` は自分の Rust コードを含め、`--check` はウィンドウなしでシーンを検査します。 |
 | `level NAME` | シーンを追加します。`--from main` はシーンをコピーし、名前を省くとすべてを一覧表示します。 |
 | `test` | テストを実行します。`--input-script FILE` は、記録した入力を再生します。 |
 | `doctor` | 足りないものや間違いを見つけます。`--target android`、`--json` |

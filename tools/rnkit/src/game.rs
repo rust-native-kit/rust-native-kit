@@ -45,8 +45,6 @@ enum Action {
     Level(level::Level),
     /// Run a project or the built-in sample games.
     Demo(DemoArgs),
-    /// Open RNKit Studio or check an authored project headlessly.
-    Studio(project::Studio),
     /// Check a Cargo game dependency or validate a game.json project before building.
     Doctor {
         /// A package directory, Cargo.toml or game.json.
@@ -338,11 +336,6 @@ impl Options {
         if let Action::Level(ref level) = self.action {
             return level.run();
         }
-        if let Action::Studio(ref args) = self.action
-            && !args.sample
-        {
-            return args.run(self.kit_path);
-        }
         if let Action::Init(InitArgs {
             directory,
             player,
@@ -542,7 +535,6 @@ impl Options {
             return Ok(());
         }
         let project = match &self.action {
-            Action::Studio(args) => args.project.as_deref(),
             Action::Demo(DemoArgs { project, .. })
             | Action::Profile(ProfileArgs { project, .. }) => project.as_deref(),
             _ => None,
@@ -557,7 +549,7 @@ impl Options {
             );
             if matches!(
                 self.action,
-                Action::Studio(_) | Action::Profile(_) | Action::Demo(DemoArgs { sfx: true, .. })
+                Action::Profile(_) | Action::Demo(DemoArgs { sfx: true, .. })
             ) {
                 ensure!(
                     path.join("src/editor.rs").is_file(),
@@ -682,9 +674,6 @@ impl Options {
                 }
                 cargo.arg("--");
                 match action {
-                    Action::Studio(_) => {
-                        cargo.arg("--studio");
-                    }
                     Action::Demo(DemoArgs {
                         dimension: Some(Dimension::Deep),
                         ..
@@ -709,9 +698,7 @@ impl Options {
     }
 }
 /// `rnkit studio`, which works in any folder.
-pub fn studio(project: Option<PathBuf>, kit: Option<PathBuf>) -> Result<()> {
-    project::start(project, kit)
-}
+pub use project::Studio;
 // A shared, lower-case identifier for Apple and Android. Escape punctuation,
 // upper-case letters and the escape byte so two projects never share saves.
 fn application_id(name: &str) -> String {

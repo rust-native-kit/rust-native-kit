@@ -1,4 +1,4 @@
-<!-- english: a39b5c599d8e -->
+<!-- english: ee5f4dad9e09 -->
 # Comandos
 
 Todos empiezan con `rnkit game`. Dentro de la carpeta de un proyecto usan ese proyecto; si no, pasa `--project PATH`. Añade `--help` para ver todas las opciones.
@@ -8,7 +8,7 @@ Todos empiezan con `rnkit game`. Dentro de la carpeta de un proyecto usan ese pr
 | `init NAME` | Crea un proyecto. `--dimension 3d`, `--player`, `--touch`, `--tiles`, `--landscape`, `--hz 120` |
 | `add` | Añade el motor a una app |
 | `run` | Ejecuta la escena guardada |
-| `studio` | Abre el editor. `--with-game` incluye tu código Rust, `--check` comprueba la escena sin ventana. |
+| `rnkit studio` | Abre el editor. `--with-game` incluye tu código Rust, `--check` comprueba la escena sin ventana. |
 | `level NAME` | Añade una escena. `--from main` copia una; sin nombre, las lista todas. |
 | `test` | Ejecuta las pruebas. `--input-script FILE` reproduce una entrada grabada. |
 | `doctor` | Encuentra lo que falta o está mal. `--target android`, `--json` |

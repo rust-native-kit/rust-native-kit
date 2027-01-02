@@ -308,7 +308,7 @@ ctx.feel(Feel::Heavy);
 
 ## Studio에서 버튼 하나로 시작하기
 
-1. `rnkit game init --dimension 2d workshop`으로 빈 프로젝트를 만든다. 3D라면 `--dimension 3d`를 쓴다. `rnkit game studio --project workshop`에서 편집한다.
+1. `rnkit game init --dimension 2d workshop`으로 빈 프로젝트를 만든다. 3D라면 `--dimension 3d`를 쓴다. `rnkit studio workshop`에서 편집한다.
 2. 왼쪽 **Create**를 열고 **Add HUD button**을 선택한다. 새 노드의 이름은 `Interact`다. 화면 아래쪽에 생긴 버튼을 드래그해 옮기거나 오른쪽 아래 손잡이를 잡아 크기를 조절한다. **Apply**와 **Save**로 속성과 문서를 저장한다.
 3. 프로젝트의 `src/lib.rs`를 연다. `ProjectScene`에 `start: WidgetId,` 필드를 선언한다. `from_document`에서 `player`를 만든 뒤 `let start = player.button("Interact")?;`를 추가하고 `Self` 초기화 목록에 `start,`를 넣는다.
 4. 생성된 `update`의 `self.player.step_context(ctx);` 다음에 아래 코드를 넣는다. `step_context`는 게임 시뮬레이션도 한 틱 진행한다. 같은 틱에 `step`을 또 호출하면 시간이 두 번 진행된다.
@@ -322,7 +322,7 @@ if self.player.ui().clicked(self.start) {
 }
 ```
 
-5. 신뢰하는 프로젝트에서 `rnkit game studio --project workshop --with-game --play`로 앱의 실제 코드를 실행한다. 버튼을 한 번 누르면 문구가 바뀌고 이벤트 수가 하나 증가한다. 실행을 중지하고 편집으로 돌아가면 원래 문구가 보인다. Rust 코드를 바꾼 경우 명령을 다시 실행한다.
+5. 신뢰하는 프로젝트에서 `rnkit studio workshop --with-game --play`로 앱의 실제 코드를 실행한다. 버튼을 한 번 누르면 문구가 바뀌고 이벤트 수가 하나 증가한다. 실행을 중지하고 편집으로 돌아가면 원래 문구가 보인다. Rust 코드를 바꾼 경우 명령을 다시 실행한다.
 6. 생성된 3D 앱을 Cargo에서 단독 실행할 때는 `cargo run --manifest-path workshop/Cargo.toml --profile play --features scene-ui`를 쓴다. Studio의 프로젝트 실행은 새 프로젝트가 선언한 `scene-ui`를 켠다. `rnkit game build`는 컴파일한 씬 또는 프리팹에 HUD가 있을 때 해당 기능을 켠다. 이전 템플릿은 자동으로 덮어쓰지 않는다. 기존 3D 앱은 `rnkit-game/2d`를 켜고 `GameScene`에 `CANVAS = true`, `OVERLAY = true`와 `present`의 `self.player.draw_ui(canvas);`를 추가한다.
 
 이름 조회는 씬 트리의 노드 이름을 기준으로 한다. 표시 문구는 번역하거나 게임 도중 변경할 수 있다. 중복 이름 또는 잘못된 역할을 시작 단계에서 알려 준다. 새로 불러온 씬에서는 ID도 다시 구한다. 별도의 숫자 슬롯을 지정하지 않고 개별 버튼의 클릭을 읽을 수 있다. `actions().held(Action::INTERACT)`처럼 여러 버튼을 하나의 논리 입력으로 묶어도 된다.

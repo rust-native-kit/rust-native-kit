@@ -6,12 +6,12 @@ Open a terminal in this directory. The project uses RNKit and a __DIMENSION__ sc
 
 Use `rnkit game run` to play the saved scene, including any HUD and sound you have assigned. Use `rnkit game run --build-only` to compile without opening a window.
 
-1. Start `rnkit game studio --with-game` for this trusted project. The first build can take a while. Opening with `--with-game` compiles and runs project Rust code.
+1. Start `rnkit studio --with-game` for this trusted project. The first build can take a while. Opening with `--with-game` compiles and runs project Rust code.
 2. Select a node in **Hierarchy**, change its properties in **Inspector**, and click **Apply**. **Run game** or **F5** starts `ProjectScene` with your unsaved edits. **Play** previews scene components only.
 3. Click **Pause game** and **Step game** to advance one tick. **Restart game** creates a fresh world. **Stop game** returns to your edits. **Save** writes `scenes/main.scene`.
 4. Change gameplay in `src/lib.rs`. Close Studio and repeat the first command after changing Rust code. Add `--play` to go straight into the game or `--check` to run one simulated second without a window.
 
-To edit without linking game code, use `rnkit game studio`. Press **F5** in an unlinked window to see the setup command. In a narrow window the two buttons at the top left switch between Hierarchy and Inspector.
+To edit without linking game code, use `rnkit studio .`. Press **F5** in an unlinked window to see the setup command. In a narrow window the two buttons at the top left switch between Hierarchy and Inspector.
 
 __ROOM__
 
@@ -46,7 +46,7 @@ For gameplay, look up IDs once in `from_document`. Use `self.player.apply_impuls
 
 ## Add more scenes
 
-Run `rnkit game level cave` to add an empty scene, or `rnkit game level cave --from main` to start with a copy. Edit it with `rnkit game studio --project scenes/cave.scene --with-game`. `rnkit game level` lists all of them.
+Run `rnkit game level cave` to add an empty scene, or `rnkit game level cave --from main` to start with a copy. Edit it with `rnkit studio scenes/cave.scene --with-game`. `rnkit game level` lists all of them.
 
 To go there, give a fixed sensor body a **Level exit** and enter `cave` in **Open level**, or call `self.open_level("cave")` in `src/lib.rs`. An empty name starts the current scene again. Fields you add to `ProjectScene` keep their values. Every listed scene is checked and packaged by `rnkit game build`.
 
@@ -123,6 +123,6 @@ The test at the bottom of `src/lib.rs` runs `ProjectScene::update` for one simul
 
 Run `rnkit game doctor` in this directory to check the project without launching your game. Add `--target android` or your target to check its tools. Fix the first reported path and repeat. Use `--json` for a machine-readable result.
 
-- Use `rnkit game test` to run the project tests with the saved scene features. Use `rnkit game studio --check --import-assets` to verify the saved scene and its assets.
+- Use `rnkit game test` to run the project tests with the saved scene features. Use `rnkit studio --check --import-assets` to verify the saved scene and its assets.
 - For audio, register a WAV or Ogg Vorbis clip of kind `audio` in `assets.json` and assign it in the Audio inspector. For direct Cargo use with sound and HUD, run `cargo run --profile play --features scene-audio,scene-ui`.
 - Use `rnkit game build --target macos` or choose `windows`, `ios-sim`, `ios` or `android` with the matching toolchain. The builder selects HUD and sound features from the main scene. Pass `--kit-path` with the SDK checkout if the CLI cannot find it.

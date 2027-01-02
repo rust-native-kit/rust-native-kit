@@ -4,11 +4,11 @@
 
 ## 공을 바닥에 떨어뜨리기
 
-1. `rnkit game studio`에서 **2D** 또는 **3D**를 고른다. 두 개체를 만들 때까지 뷰와 카메라 중심을 유지한다.
+1. `rnkit studio`에서 **2D** 또는 **3D**를 고른다. 두 개체를 만들 때까지 뷰와 카메라 중심을 유지한다.
 2. **Create**에서 **Add fixed floor**와 **Add dynamic ball**을 차례로 고른다. 첫 페이지에 없으면 다음 페이지로 이동하거나 명령 검색에 `floor`와 `ball`을 입력한다.
 3. **Play**를 누르고 Hierarchy에서 **Ball**을 선택한다. Inspector의 **Live values**에서 위치와 초당 속도, **Last**에서 바닥과 부딪힌 틱을 확인한다.
 4. **Pause**로 멈추면 민트색 윤곽으로 충돌 범위를 볼 수 있다. **Step**은 한 틱을 진행한다. **Stop**하면 처음 편집한 위치로 돌아간다.
-5. **Save**하고 `rnkit game doctor`와 `rnkit game test`를 실행한다. 게임 코드도 같이 보려면 신뢰하는 프로젝트에서 `rnkit game studio --with-game`을 실행해 **Run game**을 누른다. Rust 코드를 바꾸면 다시 빌드한다.
+5. **Save**하고 `rnkit game doctor`와 `rnkit game test`를 실행한다. 게임 코드도 같이 보려면 신뢰하는 프로젝트에서 `rnkit studio --with-game`을 실행해 **Run game**을 누른다. Rust 코드를 바꾸면 다시 빌드한다.
 
 ![2D에서 Pause를 누르면 오른쪽에 충돌한 시각과 바닥 이름, 현재 Y -0.75와 시작 Y 1.50이 함께 보인다](screenshots/studio-physics-step.png)
 

@@ -7,6 +7,7 @@ use anyhow::{Context, Result, ensure};
 use clap::Args;
 use serde_json::json;
 use std::{
+    ffi::OsString,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -77,12 +78,12 @@ impl Action {
 }
 
 #[derive(Args)]
-pub(super) struct Studio {
-    /// Project directory, game.json, Cargo.toml, .scene or .prefab file. Defaults to this folder.
+pub struct Studio {
+    /// The folder of a game, or one of its .scene or .prefab files. Without it
+    /// Studio shows your projects. An option below means the game in this folder.
+    project: Option<PathBuf>,
+    /// Compile the code of this trusted game and enable Run game.
     #[arg(long)]
-    pub project: Option<PathBuf>,
-    /// Compile this trusted project's ProjectScene and enable Run game.
-    #[arg(long, conflicts_with = "sample")]
     with_game: bool,
     /// Enter the linked game as soon as Studio opens. Stop returns to editing.
     #[arg(long, requires = "with_game", conflicts_with_all = ["build_host","check"])]
@@ -97,7 +98,7 @@ pub(super) struct Studio {
     #[arg(long)]
     check: bool,
     /// Build desktop files and print their location without opening Studio.
-    #[arg(long, conflicts_with_all = ["sample", "create", "recover", "import_assets", "check"])]
+    #[arg(long, conflicts_with_all = ["create", "recover", "import_assets", "check"])]
     build_host: bool,
     /// Create the first document in an existing project.
     #[arg(long, conflicts_with = "recover")]
@@ -108,39 +109,23 @@ pub(super) struct Studio {
     /// Check and reimport the project's asset manifest.
     #[arg(long)]
     import_assets: bool,
-    /// Open the legacy sample-specific map editor.
-    #[arg(long,conflicts_with_all=["check","create","recover","import_assets","dimension","hz"])]
-    pub sample: bool,
+    /// Local Rust Native Kit checkout to build Studio from.
+    #[arg(long)]
+    kit_path: Option<PathBuf>,
 }
 impl Studio {
-    pub fn run(&self, path: Option<PathBuf>) -> Result<()> {
-        let project = std::path::absolute(self.project.as_deref().unwrap_or(Path::new(".")))?;
-        let kit = Kit::of(path.clone(), &project)?;
-        // The host of Windows is a library of its own, which an installed Studio
-        // cannot build. The one that is linked with a game can.
-        let linked = cfg!(windows) && kit == Kit::Published && !self.check;
-        let mut c = if self.with_game || linked {
-            linked::build(&kit, &project, self.check)?
-        } else {
-            let options: &[&str] = if self.check {
-                &["--no-default-features"]
-            } else {
-                &["--profile", "play"]
+    /// Options of Studio itself, for the game that is open.
+    fn flags(&self) -> Vec<OsString> {
+        let mut all: Vec<OsString> = Vec::new();
+        if let Some(dimension) = self.dimension {
+            let name = match dimension {
+                Dimension::Flat => "2d",
+                Dimension::Deep => "3d",
             };
-            kit.tool("rnkit-studio", options)?
-        };
-        c.arg("--project").arg(project);
-        if let Some(d) = self.dimension {
-            c.args([
-                "--dimension",
-                match d {
-                    Dimension::Flat => "2d",
-                    Dimension::Deep => "3d",
-                },
-            ]);
+            all.extend(["--dimension".into(), name.into()]);
         }
         if let Some(hz) = &self.hz {
-            c.arg("--hz").arg(hz);
+            all.extend(["--hz".into(), hz.into()]);
         }
         for (on, flag) in [
             (self.check, "--check"),
@@ -151,52 +136,79 @@ impl Studio {
             (self.import_assets, "--import-assets"),
         ] {
             if on {
-                c.arg(flag);
+                all.push(flag.into());
             }
         }
+        all
+    }
+    pub fn run(&self) -> Result<()> {
+        let path = self.kit_path.clone();
+        let flags = self.flags();
+        // The list of projects needs none. Everything else is about one game.
+        let project = match &self.project {
+            Some(project) => Some(std::path::absolute(project)?),
+            None if self.with_game || !flags.is_empty() => Some(std::env::current_dir()?),
+            None => None,
+        };
+        let kit = match &project {
+            Some(project) => Kit::of(path, project)?,
+            None => Kit::find(path)?,
+        };
+        let mut args = match &project {
+            Some(project) => vec!["--project".into(), project.clone().into_os_string()],
+            None => vec!["--start".into()],
+        };
+        args.extend(flags);
+        // Studio makes projects with this same program.
+        let cli = std::env::current_exe()?;
+        let window = !self.check && !self.build_host;
+        // The program of the Mac app also checks a scene, without a window.
+        let ready = window || (self.check && cfg!(target_os = "macos"));
+        let mut studio = if self.with_game
+            && let Some(project) = &project
+        {
+            linked::build(&kit, project, self.check)?
+        } else if kit == Kit::Published && ready {
+            match finished(&cli)? {
+                Some(program) if window => return super::app::open(&program, &args),
+                Some(program) => Command::new(program),
+                None => kit.tool("rnkit-studio", &[])?,
+            }
+        } else if self.check {
+            kit.tool("rnkit-studio", &["--no-default-features"])?
+        } else {
+            kit.tool("rnkit-studio", &["--profile", "play"])?
+        };
+        studio.env("RNKIT_CLI", cli).args(args);
         ensure!(
-            c.status().context("launch RNKit Studio")?.success(),
+            studio.status().context("launch RNKit Studio")?.success(),
             "Studio exited with an error"
         );
         Ok(())
     }
 }
 
-/// Studio with the list of projects, or with the one that is named.
-pub(super) fn start(project: Option<PathBuf>, path: Option<PathBuf>) -> Result<()> {
-    let kit = Kit::find(path)?;
-    let args = match project {
-        Some(dir) => vec![
-            "--project".into(),
-            std::path::absolute(dir)?.into_os_string(),
-        ],
-        None => vec!["--start".into()],
-    };
-    let cli = std::env::current_exe()?;
-    if kit == Kit::Published {
-        let home = super::kit::home()?;
-        match super::app::find(&home) {
-            Ok(program) => {
-                // An icon that is missing is no reason to keep Studio closed.
-                if let Err(error) = super::app::register(&home, &program) {
-                    eprintln!("Studio has no icon among the applications: {error:#}");
-                }
-                fs::write(home.join("studio/cli"), cli.as_os_str().as_encoded_bytes())?;
-                return super::app::open(&program, &args);
-            }
-            // Its Windows window is a library that only a checkout can build.
-            Err(error) if cfg!(windows) => return Err(error.context("Cannot download Studio")),
-            Err(error) => eprintln!("No finished Studio to download: {error:#}\nBuilding it here."),
+/// The downloaded Studio, with its icon among the applications. None when it
+/// has to be built here, after saying why.
+fn finished(cli: &Path) -> Result<Option<PathBuf>> {
+    let home = super::kit::home()?;
+    let program = match super::app::find(&home) {
+        Ok(program) => program,
+        // The window of Windows is a library that only a checkout can build.
+        Err(error) if cfg!(windows) => return Err(error.context("Cannot download Studio")),
+        Err(error) => {
+            eprintln!(
+                "No finished Studio to download: {error:#}\nBuilding it here. The first time takes 10 minutes or more."
+            );
+            return Ok(None);
         }
+    };
+    // An icon that is missing is no reason to keep Studio closed.
+    if let Err(error) = super::app::register(&home, &program) {
+        eprintln!("Studio has no icon among the applications: {error:#}");
     }
-    let mut studio = kit.tool("rnkit-studio", &["--profile", "play"])?;
-    // Studio makes projects with this same program.
-    studio.env("RNKIT_CLI", cli).args(args);
-    ensure!(
-        studio.status().context("launch RNKit Studio")?.success(),
-        "Studio exited with an error"
-    );
-    Ok(())
+    fs::write(home.join("studio/cli"), cli.as_os_str().as_encoded_bytes())?;
+    Ok(Some(program))
 }
 
 pub(super) struct Starter<'a> {
@@ -418,7 +430,7 @@ impl Starter<'_> {
             std::io::Write::write_all(&mut f, contents.as_bytes())?;
         }
         println!(
-            "Created {dimension} RNKit project at {}. Run rnkit game studio --project \"{}\" --with-game and press Run game. See README.md for editing and profiling.",
+            "Created {dimension} RNKit project at {}. Run rnkit studio \"{}\" --with-game and press Run game. See README.md for editing and profiling.",
             dir.display(),
             dir.display()
         );

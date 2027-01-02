@@ -9,7 +9,7 @@ fn cli_startup_and_game_subcommands_fit_the_platform_main_stack() {
         &["--version"][..],
         &["game", "init", "--help"],
         &["game", "run", "--help"],
-        &["game", "studio", "--help"],
+        &["studio", "--help"],
         &["game", "test", "--help"],
         &["game", "profile", "--help"],
         &["game", "lifetime", "--help"],

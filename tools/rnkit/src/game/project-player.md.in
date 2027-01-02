@@ -18,7 +18,7 @@ Use `game.play_input_with(&script, |tick, scene| { ... })` in a test to inspect 
 
 ### Repeat the same input on each platform
 
-For a visual check, run `rnkit game studio --with-game`. Click **Run game → Input → Replay input** with `walk.input.json` selected. Use **Pause game** and **Step game** to inspect a single tick. **Restart game** uses the same input snapshot. To read a file you have edited, choose it from **Input** again. **Live input** restarts the scene with your controls.
+For a visual check, run `rnkit studio --with-game`. Click **Run game → Input → Replay input** with `walk.input.json` selected. Use **Pause game** and **Step game** to inspect a single tick. **Restart game** uses the same input snapshot. To read a file you have edited, choose it from **Input** again. **Live input** restarts the scene with your controls.
 
 Run `rnkit game profile --input-script checks/walk.input.json --rounds 3 --render-stats` from this directory. Add `--target android --device SERIAL` or `--target ios-sim --device UDID` for a test device. Use `--verify-motion` for a moving scene. The report includes delivered input and the player's latest jump and landing ticks. The motion probe compares additional images after timing.
 

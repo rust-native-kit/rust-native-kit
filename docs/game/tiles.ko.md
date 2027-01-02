@@ -9,14 +9,14 @@
 ```sh
 cargo build --locked -p rnkit
 target/debug/rnkit game init ../walk --player --tiles --touch --hz 120
-target/debug/rnkit game studio --project ../walk
+target/debug/rnkit studio ../walk
 ```
 
 1. 왼쪽 **Floor**를 선택하고 **B**를 누른다. 0.5 단위 타일 28개로 된 바닥에는 이미 고정 충돌이 켜져 있다.
 2. 아래 팔레트의 **1번**을 고른다. **U**로 사각형을 선택하고 발판 끝에 이어 붙일 영역을 드래그한다. 버튼을 놓을 때 한 번의 편집으로 기록된다.
 3. **D**를 누르고 몇 칸을 지워 구멍을 만든다. 처음에는 Player 바로 아래 칸을 남겨 둔다. **Esc**로 그리기를 끝내고 **Play**에서 점프해 본다. **Pause**와 한 틱 진행으로 접지 상태를 보고 **Stop**으로 편집에 돌아온다.
 4. **Undo**로 구멍을 복구하고 **Save**를 누른다. 저장한 버전은 저장소 루트에서 `target/debug/rnkit game test --project ../walk --headless --check walk`로 창 없이 확인한다. 입력은 `checks/walk.input.json`, 이동 거리와 점프·착지 조건은 `tests/walk.rs`에 있다. 바닥을 모두 지워 저장하면 검사에서 접지 실패를 알려 준다. 바닥을 복구하고 저장한 다음 같은 명령을 실행한다.
-5. 내 프로젝트의 Rust 로직도 확인하려면 `target/debug/rnkit game studio --project ../walk --with-game`으로 연다. [프로젝트 실행과 편집 상태](studio.ko.md#studio에서-프로젝트-게임-실행하기)를 참고한다.
+5. 내 프로젝트의 Rust 로직도 확인하려면 `target/debug/rnkit studio ../walk --with-game`으로 연다. [프로젝트 실행과 편집 상태](studio.ko.md#studio에서-프로젝트-게임-실행하기)를 참고한다.
 
 **기존 프로젝트**에서 플레이어와 바닥을 같이 넣으려면 **Create → Add 2D player on tiles**를 선택한다. 코드에서는 `edit.add_player_on_tiles(Vec3::ZERO)?`가 플레이어 ID를 돌려준다. 로컬 플레이어가 있다면 **Create → Add 2D tilemap**으로 레이어만 추가한다. 새 레이어는 배경으로도 쓸 수 있도록 충돌이 꺼져 있다.
 

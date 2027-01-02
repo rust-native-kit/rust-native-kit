@@ -1,4 +1,4 @@
-<!-- english: a39b5c599d8e -->
+<!-- english: ee5f4dad9e09 -->
 # 命令
 
 所有命令都以 `rnkit game` 开头。在项目文件夹内会使用当前项目，否则请传入 `--project PATH`。加上 `--help` 可以查看全部选项。
@@ -8,7 +8,7 @@
 | `init NAME` | 创建项目。`--dimension 3d`、`--player`、`--touch`、`--tiles`、`--landscape`、`--hz 120` |
 | `add` | 把引擎添加到应用 |
 | `run` | 运行已保存的场景 |
-| `studio` | 打开编辑器。`--with-game` 包含你的 Rust 代码，`--check` 不开窗口检查场景。 |
+| `rnkit studio` | 打开编辑器。`--with-game` 包含你的 Rust 代码，`--check` 不开窗口检查场景。 |
 | `level NAME` | 添加场景。`--from main` 复制一个场景，不写名称则列出全部。 |
 | `test` | 运行测试。`--input-script FILE` 播放录制的输入。 |
 | `doctor` | 找出缺少或有误的内容。`--target android`、`--json` |

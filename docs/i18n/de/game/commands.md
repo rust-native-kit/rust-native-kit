@@ -1,4 +1,4 @@
-<!-- english: a39b5c599d8e -->
+<!-- english: ee5f4dad9e09 -->
 # Befehle
 
 Alle Befehle beginnen mit `rnkit game`. In einem Projektordner gelten sie für dieses Projekt, sonst gibst du es mit `--project PATH` an. Alle Optionen zeigt `--help`.
@@ -8,7 +8,7 @@ Alle Befehle beginnen mit `rnkit game`. In einem Projektordner gelten sie für d
 | `init NAME` | Legt ein Projekt an. `--dimension 3d`, `--player`, `--touch`, `--tiles`, `--landscape`, `--hz 120` |
 | `add` | Fügt die Engine zu einer App hinzu |
 | `run` | Spielt die gespeicherte Szene |
-| `studio` | Öffnet den Editor. `--with-game` bindet deinen Rust-Code ein, `--check` prüft die Szene ohne Fenster. |
+| `rnkit studio` | Öffnet den Editor. `--with-game` bindet deinen Rust-Code ein, `--check` prüft die Szene ohne Fenster. |
 | `level NAME` | Fügt eine Szene hinzu. `--from main` kopiert eine vorhandene, ohne Namen werden alle aufgelistet. |
 | `test` | Führt die Tests aus. `--input-script FILE` spielt aufgezeichnete Eingaben ab. |
 | `doctor` | Findet, was fehlt oder falsch ist. `--target android`, `--json` |

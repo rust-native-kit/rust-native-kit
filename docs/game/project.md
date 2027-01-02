@@ -64,7 +64,7 @@ A build turns pictures into the format that the graphics chip reads directly: BC
 rnkit game level cave              # a new, empty scene
 rnkit game level tower --from main # a copy of another one
 rnkit game level                   # all of them
-rnkit game studio --project scenes/cave.scene --with-game
+rnkit studio scenes/cave.scene --with-game
 ```
 
 To lead from one to the next, give an object a **Rigid body** that is **Fixed** and a **Sensor**, and add **Level exit**. Enter `cave` in **Open level**. Leave it empty to start the same scene again. **Change** fades, closes a circle or wipes.

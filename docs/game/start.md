@@ -28,7 +28,7 @@ Add `--touch` to `--player` for a stick and buttons on the screen. Add `--hz 120
 Open the scene in Studio, the editor of the engine. It is installed the first time you ask for it.
 
 ```sh
-rnkit game studio --with-game
+rnkit studio --with-game
 ```
 
 1. Select **Player** in the list on the left.

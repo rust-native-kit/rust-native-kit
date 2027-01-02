@@ -325,7 +325,7 @@ cargo run --locked --profile play -p rnkit-studio --example rnkit-studio-check -
 
 [Studio 창 예시](screenshots/studio-profiler.png) · [측정 구현](../../crates/rnkit-game/src/measure/live.rs) · [저장과 표시](../../tools/rnkit-studio/src/ui/profiler.rs)
 
-1. 게임 폴더에서 `rnkit game studio --project . --with-game`을 실행한다. 신뢰하는 프로젝트만 연결한다. **Run game**을 누르고 오른쪽 아래에서 **Profiler**를 연다.
+1. 게임 폴더에서 `rnkit studio . --with-game`을 실행한다. 신뢰하는 프로젝트만 연결한다. **Run game**을 누르고 오른쪽 아래에서 **Profiler**를 연다.
 2. **Budget**에서 기준을 고른다. 60Hz는 약 16.67ms, 120Hz는 약 8.33ms다. 그래프는 왼쪽에서 오른쪽으로 최근 업데이트 간격을 보여 준다. 각 막대는 해당 구간의 최댓값이다. 파란 선이 기준이고 주황색은 1.5배 초과, 빨간색은 2배 초과다. 창이나 패널의 크기를 바꿔 실제 렌더 크기가 달라지면 새 구간을 시작한다.
 3. **Interval p95**에서 긴 간격을 찾은 뒤 **Main CPU p95**와 비교한다. 둘 다 높으면 **Simulation**과 **View prep**을 보고 게임 규칙과 그리기 준비 비용을 구분한다. 간격만 길면 렌더 스레드, GPU, OS 대기를 별도로 측정한다. `Discarded`는 게임 시계가 따라잡지 못해 버린 시간이다.
 4. **Pause game**으로 장면을 멈춘다. **Counters**에서 현재 수치를 보고 한 번 더 눌러 그래프로 돌아간다. **Save trace**로 `target/rnkit/profiles/run-…/frames.json`에 저장한다. 저장 후 **Dismiss**로 안내를 닫는다. 저장하지 않은 기록은 게임을 재시작하거나 중지하면 사라진다.
@@ -642,7 +642,7 @@ cargo test --locked -p rnkit --test game_check -- --ignored
 
 ## 타일 순찰이 멈추는 원인 확인
 
-먼저 `rnkit game studio --check`를 프로젝트에서 실행한다. 벽 레이어가 지정된 순찰이 있으면 `tile_navigation`에 내장 미리보기 1초 동안 새로 계산한 경로(`searches`), 방문한 칸(`visited`), 재사용 횟수(`reused`), 같은 틱의 최대 대기·차단 수(`peak_queued`, `peak_blocked`)가 나온다. `blocked_ticks`는 적어도 한 개체가 막힌 틱 수이고 `first_blocked`에는 처음 발생한 틱, 개체와 레이어의 ID·이름, 경유점과 이유가 있다. 막힌 문을 나중에 여는 게임도 있으므로 진단만 남기며 검사를 중단하지 않는다. 아직 가 보지 않은 경로는 [Studio에서 확인한다](studio.ko.md#2d-순찰이-벽을-돌아가게-만들기).
+먼저 `rnkit studio --check`를 프로젝트에서 실행한다. 벽 레이어가 지정된 순찰이 있으면 `tile_navigation`에 내장 미리보기 1초 동안 새로 계산한 경로(`searches`), 방문한 칸(`visited`), 재사용 횟수(`reused`), 같은 틱의 최대 대기·차단 수(`peak_queued`, `peak_blocked`)가 나온다. `blocked_ticks`는 적어도 한 개체가 막힌 틱 수이고 `first_blocked`에는 처음 발생한 틱, 개체와 레이어의 ID·이름, 경유점과 이유가 있다. 막힌 문을 나중에 여는 게임도 있으므로 진단만 남기며 검사를 중단하지 않는다. 아직 가 보지 않은 경로는 [Studio에서 확인한다](studio.ko.md#2d-순찰이-벽을-돌아가게-만들기).
 
 새 프로젝트에서는 **Run game → Profiler → Counters**와 패키지 측정에서 해당 수치를 확인한다. 기존 프로젝트에서 같은 카메라와 플레이어를 쓴다면 `GameScene::counters`에서 `self.player.write_counters(self.camera, values);`를 호출한다. 기본 카운터는 전체 32개 중 최대 27개를 사용한다. 이 메서드는 길찾기를 실행하지 않는다.
 
@@ -673,7 +673,7 @@ Studio 창 검사에 쓰는 프로젝트 게임에서 D와 Space를 눌렀다. 1
 
 ## 3D 바닥과 순찰의 비용
 
-[바닥을 선택한 뒤](studio.ko.md#3d에서-벽을-피해-순찰하기) 프로젝트 디렉터리에서 `rnkit game studio --check`를 실행한다. 연결한 바닥이 있으면 `floor_navigation`에 미리보기 1초 동안의 `bakes`, `searches`, `visited`, `reused`, `peak_queued`, `peak_blocked`, `blocked_ticks`와 `first_blocked`가 나온다. 예를 들어 첫 틱부터 기둥을 바닥으로 잘못 설정했다면 `first_blocked.actor.name`, `floor.name`, `waypoint.name`과 `reason`으로 고칠 위치를 찾는다. 애초에 이동이 없는 정지 개체나 뒤에 도달하는 지점은 편집 화면에서도 확인한다.
+[바닥을 선택한 뒤](studio.ko.md#3d에서-벽을-피해-순찰하기) 프로젝트 디렉터리에서 `rnkit studio --check`를 실행한다. 연결한 바닥이 있으면 `floor_navigation`에 미리보기 1초 동안의 `bakes`, `searches`, `visited`, `reused`, `peak_queued`, `peak_blocked`, `blocked_ticks`와 `first_blocked`가 나온다. 예를 들어 첫 틱부터 기둥을 바닥으로 잘못 설정했다면 `first_blocked.actor.name`, `floor.name`, `waypoint.name`과 `reason`으로 고칠 위치를 찾는다. 애초에 이동이 없는 정지 개체나 뒤에 도달하는 지점은 편집 화면에서도 확인한다.
 
 **Run game → Profiler → Counters**와 `player.write_counters`는 가장 최근 고정 틱의 `Floor bakes`, `Floor searches`, `Floor visits`, `Floor reuse`, `Floor queued`, `Floor blocked`를 보여 준다. 방문 수는 탐색에서 선택한 면 수다. 재사용은 이전에 성공 또는 실패한 전체 경로, 사용 중인 경로 유지와 같은 통로에서 코너를 다시 계산한 결과를 포함한다. 여러 개체가 막히면 `player.patrol(id)`의 `floor_state()`로 세부 원인을 구분한다. 틱마다 대기 수가 늘면 장애물과 개체의 설정 조합, 출발 시점 분산을 확인한다.
 

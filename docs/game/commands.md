@@ -7,7 +7,7 @@ All begin with `rnkit game`. Inside a project folder they use that project, othe
 | `init NAME` | Makes a project. `--dimension 3d`, `--player`, `--touch`, `--tiles`, `--landscape`, `--hz 120` |
 | `add` | Adds the engine to an app |
 | `run` | Plays the saved scene |
-| `studio` | Opens the editor. `--with-game` includes your Rust code, `--check` checks the scene without a window. |
+| `rnkit studio` | Opens the editor. `--with-game` includes your Rust code, `--check` checks the scene without a window. |
 | `level NAME` | Adds a scene. `--from main` copies one, no name lists all. |
 | `test` | Runs the tests. `--input-script FILE` plays recorded input. |
 | `doctor` | Finds what is missing or wrong. `--target android`, `--json` |

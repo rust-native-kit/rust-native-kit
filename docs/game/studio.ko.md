@@ -6,7 +6,7 @@
 
 ```sh
 target/debug/rnkit game init ../world --player --landscape --dimension 3d
-target/debug/rnkit game studio --project ../world
+target/debug/rnkit studio ../world
 ```
 
 3D 풍경 만들기. [하늘과 화면 효과](#하늘과-화면-효과) · [언덕과 골짜기](#언덕과-골짜기-만들기) · [풀밭과 숲](#풀밭과-숲) · [호수와 바다](#호수와-바다) · [도형 재질](#도형에-재질-붙이기) · [바닥과 벽의 그림](#바닥과-벽에-그림-붙이기) · [자동 해상도](#프레임이-떨어질-때-해상도를-자동으로-낮추기)
@@ -35,8 +35,8 @@ Studio 자체가 RNKit으로 만든 데스크톱 앱이다. [작업 공간](../.
 ```sh
 cargo build -p rnkit --bin rnkit
 target/debug/rnkit game init ../workshop --dimension 3d --hz 120
-target/debug/rnkit game studio --project ../workshop --check --import-assets
-target/debug/rnkit game studio --project ../workshop
+target/debug/rnkit studio ../workshop --check --import-assets
+target/debug/rnkit studio ../workshop
 ```
 
 창을 열 때는 `play` 프로필을 쓴다. macOS에서는 터미널에서 시작해도 키보드 포커스를 받을 수 있게 로컬 서명한 `RNKit Studio.app`을 Launch Services로 연다. Windows에서는 MSVC 도구와 .NET 8 SDK로 자체 포함 WinUI 앱을 만든다. 처음 Windows를 빌드할 때 NuGet 접근이 필요하다. `--check`는 두 플랫폼에서 데스크톱 기능을 빼고 문서와 1초 분량의 시뮬레이션을 확인한다.
@@ -52,10 +52,10 @@ target/debug/rnkit game studio --project ../workshop
 `game init`으로 만든 프로젝트의 코드를 신뢰할 때 다음처럼 연다. Windows에서도 실행 파일 이름 외에 인수는 같다.
 
 ```sh
-target/debug/rnkit game studio --project ../workshop --with-game
+target/debug/rnkit studio ../workshop --with-game
 ```
 
-일반 Studio에서는 상단의 **Game setup** 또는 **F5**로 연결 방법을 확인한다. **Copy command**는 명령만 복사한다. 편집한 씬을 저장한 뒤 신뢰하는 프로젝트의 `Cargo.toml`이 있는 폴더에서 `rnkit game studio --with-game`을 직접 실행한다. 개별 씬이나 프리팹을 열려면 `--project` 뒤에 파일 경로를 지정한다. Rust 프로젝트가 없는 폴더에서는 새 프로젝트를 만들 명령을 보여 준다.
+일반 Studio에서는 상단의 **Game setup** 또는 **F5**로 연결 방법을 확인한다. **Copy command**는 명령만 복사한다. 편집한 씬을 저장한 뒤 신뢰하는 프로젝트의 `Cargo.toml`이 있는 폴더에서 `rnkit studio --with-game`을 직접 실행한다. 개별 씬이나 프리팹을 열려면 `--project` 뒤에 파일 경로를 지정한다. Rust 프로젝트가 없는 폴더에서는 새 프로젝트를 만들 명령을 보여 준다.
 
 1. 연결된 창에서 씬을 편집하고 상단의 **Run game** 또는 **F5**를 누른다. 속성 입력이 올바르면 먼저 반영한다. 아직 저장하지 않은 값도 게임에서 확인할 수 있다. 현재 편집 문서를 복사해 게임의 `ProjectScene::from_document(&SceneDocument)`에 전달한다.
 2. 게임은 자기 카메라와 입력, 오디오, 고정 틱을 사용한다. 하단에 게임이 선택한 Hz와 누적 틱, UI가 받은 게임 이벤트 수, 초당 업데이트 수가 보인다. 이 수치로 모니터에 실제로 표시된 FPS를 판단하지 않는다.
@@ -116,7 +116,7 @@ Play와 Pause에서는 왼쪽 아래에 재생 상태와 **Stop preview**가 표
 2. 노드를 선택해 **Inspector → Components**를 연다. 제목 버튼에서 컴포넌트의 키나 이름으로 검색한다. 체크 표시는 이미 부착된 항목이다. **Add**를 누르면 비공개 필드를 포함한 기본 객체를 붙인다.
 3. 벡터에는 쉼표로 구분한 수, 색에는 `#49C6B6`처럼 RGB 여섯 자리를 입력한다. 참조는 노드 ID나 에셋 ID를 입력하거나 돋보기로 찾는다. `None`을 고르거나 비우면 참조가 해제된다. 참조한 에셋의 실제 존재와 패키지 포함 여부는 빌드에서도 확인한다.
 4. 다른 컴포넌트로 이동해도 작성 중인 값은 유지된다. 변환·이름과 함께 **Apply changes**로 확정한다. 잘못된 입력은 아래 상태 표시줄에서 필드와 이유를 확인한다. **Reset**으로 미적용 값을 취소한다. 휴지통 버튼에서 **Remove**를 확인하면 비공개 값도 제거된다. **Undo**로 복구할 수 있다.
-5. **Save**로 저장하고 `rnkit game studio --project <경로> --check`로 확인한다. `component_types`는 정의 수, `editable_components`는 씬에 붙은 편집 가능 컴포넌트 수다. `omitted_components`는 미리보기에서 동작을 실행하지 않은 항목이다. 정의 파일은 프로젝트의 Rust 코드를 실행하지 않는다.
+5. **Save**로 저장하고 `rnkit studio <경로> --check`로 확인한다. `component_types`는 정의 수, `editable_components`는 씬에 붙은 편집 가능 컴포넌트 수다. `omitted_components`는 미리보기에서 동작을 실행하지 않은 항목이다. 정의 파일은 프로젝트의 Rust 코드를 실행하지 않는다.
 
 [자료형과 한도](content.ko.md#12-프로젝트-컴포넌트와-속성-편집) · [검증기](../../crates/rnkit-game-scene/src/catalog.rs) · [실행 등록기](../../crates/rnkit-game/src/instantiate.rs)
 
@@ -201,7 +201,7 @@ target/debug/rnkit game build --project ../workshop --target macos
 
 Hierarchy에서 내보낼 루트를 선택하고 **Prefabs → Export**를 누른다. 아직 원본이 없으면 내보내기 안내를 표시한다. 두 개 이상일 때 이름을 눌러 원본을 바꾼다. 연결한 항목을 선택하면 Sync와 Unlink를 표시한다. **Insert**는 독립 사본을 추가하고 **Link**는 원본과 동기화할 수 있는 새 인스턴스를 추가한다.
 
-1. 씬을 저장하고 `rnkit game studio --project ../workshop/prefabs/이름.prefab`으로 원본을 연다. 원본은 하나의 루트로 유지한다. 하위 트리에 다른 연결이 있으면 먼저 Unlink로 분리한다.
+1. 씬을 저장하고 `rnkit studio ../workshop/prefabs/이름.prefab`으로 원본을 연다. 원본은 하나의 루트로 유지한다. 하위 트리에 다른 연결이 있으면 먼저 Unlink로 분리한다.
 2. 원본을 저장한 뒤 다시 씬을 열고 연결된 인스턴스의 루트에서 Sync를 실행한다. Studio가 연결할 때 저장한 원본과 현재 원본, 씬의 편집값을 비교한다. 원본의 색과 씬의 위치처럼 서로 다른 속성은 함께 유지한다.
 3. 같은 속성을 양쪽에서 다르게 고쳤거나 삭제될 자식을 외부에서 참조하면 동기화를 중단한다. 소스와 복제본을 검토하고 겹치는 편집을 정리하거나 독립 사본으로 전환한다. 원본과 함께 `prefabs/.revisions/`의 기준 파일을 버전 관리한다. 편집용 연결 정보는 실행 번들에서 제거된다.
 
@@ -277,7 +277,7 @@ Android에는 USB 디버깅을 허용한 단말과 SDK가 필요하다. iOS 기�
 1. **3D → Create → Add fixed floor**로 바닥을 놓고 같은 화면에서 **Create → Add patrol**을 누른다. 이미 바닥과 캐릭터가 있다면 캐릭터를 선택하고 **Add route to selection**을 쓴다.
 2. **Agent → Patrol → Avoid 3D walls**를 누른다. **Axes**가 **XZ**인 순찰에 표시된다. 쓸 수 있는 고정 강체가 한 개면 자동으로 연결된다. 여러 개면 **Floor**에서 바닥을 이름으로 고르고 **Apply changes**를 누른다.
 3. 바닥과 다른 고정 박스를 경로 위에 놓아 벽을 만든다. 박스가 바닥 윗면과 캐릭터 머리 사이를 막아야 한다. Agent를 선택하면 가는 민트색 외곽선은 중심이 걸을 수 있는 한계, 화살표는 첫 지점까지 파란색, 이후 민트색으로 나타난다. 이동 중 높이는 Agent의 중심 높이를 유지한다.
-4. **Play → Pause → Step**으로 다음 지점과 위치를 본다. **Stop**을 눌러 편집으로 돌아간다. **Save**로 저장하고 `rnkit game studio --check`로 처음 막힌 틱과 위치를 [검사한다](quality.ko.md#3d-바닥과-순찰의-비용).
+4. **Play → Pause → Step**으로 다음 지점과 위치를 본다. **Stop**을 눌러 편집으로 돌아간다. **Save**로 저장하고 `rnkit studio --check`로 처음 막힌 틱과 위치를 [검사한다](quality.ko.md#3d-바닥과-순찰의-비용).
 
 ![벽의 여유 공간과 순찰의 세 경유점이 보이는 Studio](screenshots/studio-floor-route.webp)
 
@@ -295,11 +295,11 @@ Android에는 USB 디버깅을 허용한 단말과 SDK가 필요하다. iOS 기�
 
 ## 그림과 시트 애니메이션
 
-1. 처음 시작할 때는 `rnkit game init my-game --dimension 2d`로 만든 폴더에서 `rnkit game studio`를 실행한다. 기존 프로젝트에선 하단 **Project → Add asset**를 누른다. 32 MiB 이하의 PNG, JPEG, WebP 파일을 선택하면 프로젝트에 복사하고 선택한다. 원본 파일을 옮겨도 프로젝트 복사본은 유지된다.
+1. 처음 시작할 때는 `rnkit game init my-game --dimension 2d`로 만든 폴더에서 `rnkit studio`를 실행한다. 기존 프로젝트에선 하단 **Project → Add asset**를 누른다. 32 MiB 이하의 PNG, JPEG, WebP 파일을 선택하면 프로젝트에 복사하고 선택한다. 원본 파일을 옮겨도 프로젝트 복사본은 유지된다.
 2. **Place**는 2D 화면 가운데 새 개체를 만든다. **Assign**은 선택한 개체의 그림을 바꾼다. 이름, 위치, 재생 구간, 색 등은 유지된다. 두 동작 모두 **Undo**로 되돌릴 수 있다. 등록한 파일은 프로젝트에 남는다.
 3. 한 장은 **Columns**와 **Rows**를 1로 유지한다. 가로 4칸, 세로 2칸인 시트라면 열 4, 행 2를 입력한다. 왼쪽 위가 0번이고 둘째 줄이 4번부터다. 둘째 줄만 반복하려면 **Advanced settings**에서 **First cell** 4, **Frames** 4를 사용한다. **Frames** 0은 남은 칸 전부다.
 4. **Frames/s** 12와 **Playback → Ping-pong**을 선택하고 **Apply changes**를 누른다. **Play → Pause** 후 **Step**으로 한 틱씩 진행해 Inspector의 **Sprite cell**을 본다. 60Hz에서는 5틱마다, 120Hz에서는 10틱마다 칸이 바뀐다. 속도 0은 첫 칸을 고정한다. **Stop**으로 편집하던 씬으로 돌아간다.
-5. **Save** 후 같은 폴더에서 `rnkit game run`을 실행한다. 저장 전 코드를 함께 보려면 신뢰하는 프로젝트를 `rnkit game studio --with-game`으로 열고 **Run game**을 누른다.
+5. **Save** 후 같은 폴더에서 `rnkit game run`을 실행한다. 저장 전 코드를 함께 보려면 신뢰하는 프로젝트를 `rnkit studio --with-game`으로 열고 **Run game**을 누른다.
 
 **Change…**는 현재 그림을 Project에서 찾는다. `type:image` 뒤에 공백과 검색어를 넣어 사진과 시트만 찾을 수 있다. **In scene**은 현재 씬에서 참조하는 항목이다. 프로젝트 복사본을 외부에서 수정했다면 **Refresh**를 누른다. 교체에 실패하면 직전 그림을 유지한다. 콘솔에 표시된 파일과 크기를 확인하고 다시 불러온다.
 
@@ -311,7 +311,7 @@ Android에는 USB 디버깅을 허용한 단말과 SDK가 필요하다. iOS 기�
 
 ![Studio에서 선택한 모델의 장면과 클립을 확인하는 화면](screenshots/studio-model-3d.webp)
 
-1. 새 프로젝트를 만들려면 `rnkit game init my-game --dimension 3d`를 실행한다. `my-game` 폴더에서 `rnkit game studio`로 연다. 기존 프로젝트는 현재 씬을 열면 된다.
+1. 새 프로젝트를 만들려면 `rnkit game init my-game --dimension 3d`를 실행한다. `my-game` 폴더에서 `rnkit studio`로 연다. 기존 프로젝트는 현재 씬을 열면 된다.
 2. **Project → Add asset**에서 메시와 이미지를 포함한 glTF 2.0 바이너리(`.glb`, 최대 64 MiB)를 선택한다. 외부 파일을 참조하는 모델은 원래 제작 도구에서 이미지까지 포함해 다시 내보낸다. **Import**는 등록된 프로젝트 에셋으로 번들을 다시 만든다.
 3. **Place**로 새 물체를 만든다. 3D 뷰의 중심에 메시가 오도록 배치하고 크기는 원본의 미터 단위를 유지한다. **Assign**은 선택한 물체의 모델을 바꾼다. 위치, 회전, 크기와 계속 쓸 수 있는 재생 설정을 유지한다. **Undo** 한 번으로 배치나 교체를 되돌려도 파일은 Project에 남는다.
 4. Inspector에서 **3D model**을 연다. **Scene**에서 메시가 있는 장면을 고른다. **Clip**에는 이 장면에 적용되는 애니메이션의 이름과 길이가 나온다. 같은 이름은 `#` 뒤의 파일 내 번호로 구분한다. **Playback**은 정지 자세인 **Still**, **Loop**, **Once**, **Ping-pong** 중 하나다. 클립을 직접 고르면 Still에서 Loop로 바뀐다. **Speed**는 배속이고 **Advanced settings → Start (s)**는 시작할 시점이다.
@@ -319,7 +319,7 @@ Android에는 USB 디버깅을 허용한 단말과 SDK가 필요하다. iOS 기�
 
 **Change…**를 누르면 현재 모델을 Project에서 찾는다. 검색창에 `type:model` 뒤에 공백과 검색어를 입력해도 된다. 이미지와 오디오는 `type:image`와 `type:audio`를 쓴다. 가져온 파일은 프로젝트 목록 옆 `models/`에 복사된다. 원본 경로가 바뀌어도 복사본은 남는다. 새 버전은 **Add asset → Assign**으로 교체하면 한 번에 되돌릴 수 있다. 프로젝트 복사본을 직접 고쳤다면 **Refresh**로 다시 읽는다. 메시의 크기나 장면 구성이 달라졌다면 **Assign**으로 선택 범위와 [Auto fit](physics.ko.md)도 갱신한다.
 
-모델이 기본 도형을 대체하는 화면은 3D 뷰다. 같은 개체의 2D 그림과 HUD는 유지된다. 2D 템플릿은 기본 게임 카메라가 2D라서, Studio에서 3D로 전환해도 앱에서는 3D 모델을 표시하지 않는다. **Run game**으로 프로젝트 코드와 실제 카메라를 보려면 해당 프로젝트를 `rnkit game studio --with-game`으로 연다.
+모델이 기본 도형을 대체하는 화면은 3D 뷰다. 같은 개체의 2D 그림과 HUD는 유지된다. 2D 템플릿은 기본 게임 카메라가 2D라서, Studio에서 3D로 전환해도 앱에서는 3D 모델을 표시하지 않는다. **Run game**으로 프로젝트 코드와 실제 카메라를 보려면 해당 프로젝트를 `rnkit studio --with-game`으로 연다.
 
 `rnkit_game::scene::ScenePlayer`의 `play_model`은 지정한 개체의 클립을 처음부터 재생한다. 같은 파일을 쓰는 다른 개체와 저장된 씬은 그대로 유지된다. 입력이 발생했을 때 한 번 호출한다. 매 틱 호출하면 계속 처음으로 돌아간다.
 
@@ -719,7 +719,7 @@ lens.draw_particles(canvas, &self.player);
 rnkit game level cave              # 빈 씬을 만들고 assets.json에 등록
 rnkit game level tower --from main # 기존 씬을 복사해 시작
 rnkit game level                   # 등록된 씬 목록
-rnkit game studio --project scenes/cave.scene --with-game
+rnkit studio scenes/cave.scene --with-game
 ```
 
 - **Studio에서 연결하기.** 문이나 구역이 될 개체에 **Rigid body**를 붙이고 **Fixed**와 **Sensor**를 켠다. **Components → Level exit**를 추가하고 **Open level**에 씬 ID를 적는다. 비워 두면 지금 씬을 처음부터 다시 시작한다. **Entered by**는 캐릭터만 받을지 모든 강체를 받을지 정한다.
@@ -743,7 +743,7 @@ cargo build --locked -p rnkit
 target/debug/rnkit game init ../walk --dimension 3d --hz 120 --player --touch
 target/debug/rnkit game doctor --project ../walk
 target/debug/rnkit game test --project ../walk --headless --check walk
-target/debug/rnkit game studio --project ../walk --with-game
+target/debug/rnkit studio ../walk --with-game
 ```
 
 `--dimension 2d`로 생성하면 횡스크롤 이동, 점프, 대시를 바로 시험할 수 있다. `--player --tiles`를 함께 쓰면 [마우스로 고치는 바닥](tiles.ko.md)이 깔린다. 기본 생성 명령은 기존의 단일 도형을 유지한다.
@@ -771,7 +771,7 @@ target/debug/rnkit game studio --project ../walk --with-game
 
 ## 입력으로 게임 진행 확인
 
-`rnkit game studio --with-game`으로 신뢰하는 Rust 프로젝트를 열고 **F5** 또는 **Run game**을 누른다. 아래쪽 **Input**에서 `walk.input.json`을 선택한 뒤 **Replay input**을 누르면 편집 중인 씬의 처음부터 실행한다. 파일은 `game.json` 옆의 `checks` 폴더에 넣는다. `rnkit game init walk --player --touch`에는 이 파일이 들어 있다.
+`rnkit studio --with-game`으로 신뢰하는 Rust 프로젝트를 열고 **F5** 또는 **Run game**을 누른다. 아래쪽 **Input**에서 `walk.input.json`을 선택한 뒤 **Replay input**을 누르면 편집 중인 씬의 처음부터 실행한다. 파일은 `game.json` 옆의 `checks` 폴더에 넣는다. `rnkit game init walk --player --touch`에는 이 파일이 들어 있다.
 
 1. **Replaying**이 표시되면 하단에서 총 게임 틱과 현재 입력의 반복 번호를 확인한다. **Pause game → Step game**은 한 틱씩 검사할 때 쓴다. **Resume game**은 이어서 실행한다.
 2. **Profiler → Counters**에서 게임이 기록한 점프와 착지 틱을 확인한다. 자동 재생 중에는 프로파일러가 게임 위에 겹친다. 닫아도 터치 좌표는 그대로다. **60 Hz / 120 Hz**는 측정 기준만 바꾼다.
@@ -789,7 +789,7 @@ rnkit game profile --reuse-build --input-script checks/walk.input.json --rounds 
 
 ## 버그가 난 조작을 다시 실행하기
 
-프로젝트에서 `rnkit game studio --with-game`으로 시작한다. 작동을 비교할 씬을 먼저 저장해 둔다.
+프로젝트에서 `rnkit studio --with-game`으로 시작한다. 작동을 비교할 씬을 먼저 저장해 둔다.
 
 1. **Run game → Input → Record**를 누른다. 열려 있는 씬 사본으로 0틱부터 다시 시작한다. **REC**가 보이는 동안 게임에 전달한 조작을 기록한다. 창 크기는 그대로 둔다.
 2. 확인할 동작을 마친 뒤 손가락과 마우스 버튼을 놓고 **Save input**을 누른다. 게임이 일시정지되고 `checks/take-001.input.json`처럼 빈 번호를 찾아 저장한다. **Replay take**는 같은 씬 사본에서 입력을 재생한다. 저장 전 나가려 하면 **Keep take**로 돌아가거나 **Discard take**로 버릴 수 있다.

@@ -21,7 +21,7 @@ first command that needs a tool, such as the editor, installs it once. That
 takes some minutes.
 
 ```sh
-rnkit game studio --with-game   # edit the scenes and run the Rust code of the game
+rnkit studio --with-game   # edit the scenes and run the Rust code of the game
 rnkit game test                 # play the rules without a window
 rnkit game profile              # measure frames
 rnkit game build --target macos # an app to hand out
