@@ -1185,6 +1185,8 @@ impl Inner {
             }
             Kind::TextField(ref hint) | Kind::TextArea(ref hint) | Kind::SecretField(ref hint) => {
                 let view = EditText::new_context(env, context);
+                // Before the kind of input: it takes away what hides a password.
+                view.set_single_line_boolean(!multiline);
                 if matches!(kind, Kind::SecretField(_)) {
                     use rnkit_android_sdk::android::text::InputType;
                     // The face of a typewriter comes with it. The next line
@@ -1198,7 +1200,6 @@ impl Inner {
                 crate::typography::plain(view.upcast());
                 let faint = (view.get_current_text_color() & 0x00ff_ffff) | 0x4d00_0000;
                 view.set_hint_text_color_int(faint);
-                view.set_single_line_boolean(!multiline);
                 // Keep the focused editor embedded during landscape rotation.
                 // A fullscreen IME extraction view would hide the entire sheet.
                 use rnkit_android_sdk::android::view::inputmethod::EditorInfo;

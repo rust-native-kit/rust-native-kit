@@ -170,10 +170,15 @@ impl Site {
         transfers: &Transfers,
         waiting: &mut Vec<(Instant, Request)>,
     ) {
+        // Both names of this computer. Another one is a page elsewhere that
+        // points its own name here.
+        let named = host.replace("127.0.0.1", "localhost");
         let mut hosts = request.headers().iter().filter(|h| h.field.equiv("Host"));
-        if hosts.next().is_none_or(|h| h.value.as_str() != host) || hosts.next().is_some() {
-            return empty(request, 403);
-        }
+        let host = match (hosts.next().map(|h| h.value.as_str()), hosts.next()) {
+            (Some(given), None) if given == host => host,
+            (Some(given), None) if given == named => &named,
+            _ => return empty(request, 403),
+        };
         if self.dev && request.url() == "/__rnkit/inspection" {
             return self.inspection(request, host);
         }
@@ -552,6 +557,28 @@ mod tests {
         drop(held);
     }
 
+    #[test]
+    fn both_names_of_this_computer_open_the_app_and_others_do_not() {
+        let root = tempfile::tempdir().unwrap();
+        fs::write(root.path().join("index.html"), "<head></head>Reader").unwrap();
+        let site = Preview::start(root.path(), 0, false).unwrap();
+        for (name, code) in [("127.0.0.1", 200), ("localhost", 200), ("example.com", 403)] {
+            let host = site.url.trim_start_matches("http://").trim_end_matches('/');
+            let port = host.rsplit(':').next().unwrap();
+            let mut stream = TcpStream::connect(host).unwrap();
+            write!(
+                stream,
+                "GET / HTTP/1.1\r\nHost: {name}:{port}\r\nAccept: text/html\r\nConnection: close\r\n\r\n"
+            )
+            .unwrap();
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer).unwrap();
+            assert!(
+                answer.starts_with(&format!("HTTP/1.1 {code}")),
+                "{name}: {answer}"
+            );
+        }
+    }
     #[test]
     fn only_browser_navigations_fall_back_to_the_app_document() {
         let root = tempfile::tempdir().unwrap();

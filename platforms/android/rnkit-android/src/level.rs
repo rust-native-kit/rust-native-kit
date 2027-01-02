@@ -4,9 +4,7 @@ use rnkit_android_sdk::{
     android::{
         R_attr, R_id, R_layout,
         content::{Context, res::ColorStateList},
-        graphics::drawable::{
-            ClipDrawable, Drawable, GradientDrawable, InsetDrawable, LayerDrawable,
-        },
+        graphics::drawable::{ClipDrawable, Drawable, GradientDrawable, LayerDrawable},
         view::{Gravity, View, View_OnClickListener},
         widget::{
             AdapterView, AdapterView_OnItemSelectedListener as Selected,
@@ -129,8 +127,9 @@ fn shape(env: Env<'_>, color: i32, radius: f32) -> &GradientDrawable {
     shape.set_corner_radius(radius);
     shape
 }
-/// A track of four units with the finished part clipped by the system.
-fn bar<'a>(env: Env<'a>, dp: &dyn Fn(u16) -> i32) -> (&'a Drawable, Global<GradientDrawable>) {
+/// A track of four units with the finished part clipped by the system. Returns
+/// that part, which has the color.
+fn bar(env: Env<'_>, dp: &dyn Fn(u16) -> i32, view: &ProgressBar) -> Global<GradientDrawable> {
     let radius = dp(2) as f32;
     let done = shape(env, ON, radius);
     let clip = ClipDrawable::new(env, done, Gravity::START, ClipDrawable::HORIZONTAL);
@@ -142,7 +141,17 @@ fn bar<'a>(env: Env<'a>, dp: &dyn Fn(u16) -> i32) -> (&'a Drawable, Global<Gradi
         layers.set_layer_height(index, dp(4));
         layers.set_layer_gravity(index, Gravity::CENTER_VERTICAL | Gravity::FILL_HORIZONTAL);
     }
-    (layers.upcast(), done.global())
+    view.set_progress_drawable(layers);
+    view.set_progress_tint_list(Null);
+    // The view copies the layers when it takes a tint, so the parts from above
+    // are not the ones on the screen any more.
+    let shown = view.get_progress_drawable();
+    let shown = shown.and_then(|all| all.cast::<LayerDrawable>());
+    let clip = shown.and_then(|all| all.find_drawable_by_layer_id(R_id::progress));
+    let part = clip.and_then(|clip| clip.cast::<ClipDrawable>()?.get_drawable());
+    part.and_then(|part| part.cast::<GradientDrawable>())
+        .unwrap_or(done)
+        .global()
 }
 impl Level {
     pub fn new<'a>(
@@ -215,19 +224,19 @@ impl Level {
                 // Android centers the knob in half of the track.
                 let knob = shape(env, WHITE, dp(10) as f32);
                 knob.set_size(dp(20), dp(20));
-                let knob = InsetDrawable::new_drawable_int_int_int_int(
-                    env,
-                    knob,
-                    dp(1),
-                    dp(2),
-                    dp(1),
-                    dp(2),
-                );
+                // Not an InsetDrawable: a switch makes its track smaller by the
+                // insets of that one, and the knob then covers all of it.
+                let parts: [&Drawable; 1] = [knob.upcast()];
+                let knob =
+                    LayerDrawable::new(env, ObjectArray::<Drawable>::from_slice(env, &parts));
+                knob.set_layer_inset(0, dp(1), dp(2), dp(1), dp(2));
                 view.set_thumb_drawable(knob);
                 view.set_track_drawable(track.fill.get(env));
                 view.set_thumb_tint_list(Null);
                 view.set_track_tint_list(Null);
                 view.set_show_text(false);
+                // The track goes on below the knob.
+                view.set_split_track(false);
                 view.set_thumb_text_padding(0);
                 view.set_switch_padding(0);
                 view.set_switch_min_width(dp(44));
@@ -252,9 +261,7 @@ impl Level {
                 let view = SeekBar::new_context(env, context);
                 view.set_max(max.into());
                 view.set_min(min.into());
-                let (track, done) = bar(env, dp);
-                view.set_progress_drawable(track);
-                view.set_progress_tint_list(Null);
+                let done = bar(env, dp, view.upcast());
                 let knob = shape(env, WHITE, dp(10) as f32);
                 knob.set_size(dp(20), dp(20));
                 // White on white needs an edge. The others have a soft shadow.
@@ -289,9 +296,7 @@ impl Level {
                 );
                 view.set_indeterminate(false);
                 view.set_max(max.into());
-                let (track, done) = bar(env, dp);
-                view.set_progress_drawable(track);
-                view.set_progress_tint_list(Null);
+                let done = bar(env, dp, view.upcast());
                 view.set_min_height(0);
                 view.set_minimum_height(0);
                 Self::Bar(view.global(), done)

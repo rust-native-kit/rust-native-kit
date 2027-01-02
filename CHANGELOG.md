@@ -9,6 +9,10 @@ release.
 
 - An app with images or device features builds on Intel Macs again. It used a
   method of AppKit that begins with macOS 11.
+- Android hides what is typed into a field with `.secret()`. It was readable.
+- On Android a switch shows its knob on a white page, `.tint` colors a slider
+  and a progress bar, and an image with `ImageFit::Cover` stays in its frame.
+- `rnkit dev web` and `rnkit run web` also open at `localhost`.
 
 ## 0.4.6 - 2027-01-02
 

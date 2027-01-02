@@ -44,6 +44,8 @@ pub struct Binding {
 impl Binding {
     pub fn new(env: Env<'_>, context: &Context, frame: &Frame) -> Self {
         let view = ImageView::new_context(env, context);
+        // The views around it let their children draw outside.
+        view.set_crop_to_padding(true);
         view.set_scale_type(if frame.fit == ImageFit::Cover {
             ImageView_ScaleType::center_crop(env)
         } else {
