@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vitepress dev",
-    "build": "vitepress build",
+    "dev": "node i18n/build.mjs && vitepress dev",
+    "build": "node i18n/build.mjs && vitepress build",
     "preview": "vitepress preview"
   },
   "devDependencies": {

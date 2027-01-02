@@ -18,6 +18,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "target/docs-code"
 PRELUDE = "use rust_native::prelude::*;\n"
+LANGUAGES = {"ko", "ja", "zh", "es", "pt", "de", "fr", "ru"}
 GAME_PRELUDE = "use rnkit_game::prelude::*;\n"
 FEATURES = ["canvas", "http", "query", "grpc", "websocket", "network", "crash", "translations"]
 PACKAGES = ["rnkit-av", "rnkit-editor", "rnkit-gl", "rnkit-media", "rnkit-output", "rnkit-platform",
@@ -107,7 +108,9 @@ if sys.platform.startswith("linux"):
 def blocks():
     for page in sorted((ROOT / "docs").rglob("*.md")):
         # The notes about how the engine is made are not part of the site.
-        if {"node_modules", ".vitepress"} & set(page.parts) or page.name.endswith(".ko.md"):
+        # A translation has the code of its English page.
+        if {"node_modules", ".vitepress", "i18n"} & set(page.parts) or page.name.endswith(".ko.md") \
+                or page.relative_to(ROOT / "docs").parts[0] in LANGUAGES:
             continue
         text = page.read_text(encoding="utf-8")
         found = re.finditer(r"^```rust[^\n]*\n(.*?)^```", text, re.S | re.M)

@@ -2,6 +2,15 @@
 /docs/node_modules/
 /docs/.vitepress/dist/
 /docs/.vitepress/cache/
+# Made from docs/i18n by docs/i18n/build.mjs
+/docs/ko/
+/docs/ja/
+/docs/zh/
+/docs/es/
+/docs/pt/
+/docs/de/
+/docs/fr/
+/docs/ru/
 **/__pycache__/
 # Translation units from local Apple SDK probes
 /probe-*.m
