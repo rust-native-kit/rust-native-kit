@@ -100,6 +100,8 @@ SKIP = {
     "native/web.md#1": "the web only",
     "swift.md#1": "macOS and iOS only",
 }
+if sys.platform.startswith("linux"):
+    SKIP["game/apps.md#1"] = "no game view on Linux"
 
 
 def blocks():
