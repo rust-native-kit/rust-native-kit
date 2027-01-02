@@ -1,4 +1,4 @@
-<!-- english: d428f4f96ee7 -->
+<!-- english: 7094a8353da0 -->
 # Multijoueur
 
 Écrivez le serveur dans le langage de votre choix. Le moteur s’occupe du côté du jeu : parler au serveur, afficher les autres et montrer vos propres mouvements sans attendre. Chaque partie s’utilise seule, et aucune n’impose la forme de vos messages.
@@ -33,11 +33,23 @@ Une connexion coupée se rétablit d’elle-même. `Open` arrive à chaque fois 
 
 On commence par `Predicted::new(Vec2::ZERO, walk)`. Si chacun décide de sa propre position, vous n’en avez pas besoin : envoyez la vôtre et affichez les autres.
 
+## Faire calculer la même partie à tous
+
+Pour un combat, une course ou un jeu de balle à peu de joueurs, n’envoyez que les entrées. `Together` calcule toute la partie sur chaque appareil. Tant que l’entrée d’un autre n’est pas arrivée, il suppose que la dernière continue. Si c’était autre chose, il revient à ce tick et recalcule à partir de là, avant l’image suivante. Personne n’attend un serveur, et tous finissent avec le même état.
+
+%%code 5%%
+
+On commence par `Together::new(me, 2, [0, 0], fight).delay(2)`. Le serveur transmet seulement les messages et n’a pas besoin de connaître les règles.
+
+- `settled` est le dernier état qui ne peut plus changer. Décidez-y qui a gagné et jouez-y les sons qui doivent être exacts.
+- Le même état et les mêmes entrées doivent donner le même résultat sur chaque appareil. N’utilisez ni horloge ni nombres aléatoires extérieurs à l’état. Les nombres décimaux peuvent varier selon le type d’ordinateur : calculez en entiers quand un téléphone joue contre un PC.
+- L’état est copié à chaque tick, gardez-le donc petit. Avec beaucoup de joueurs ou un grand monde, envoyez plutôt les positions.
+
 ## Ce qui doit arriver
 
 En UDP, ou quand la connexion se coupe puis revient, `Sent` garde chaque message jusqu’à ce que l’autre côté l’ait reçu. `Received` remet chaque message une seule fois, dans l’ordre. Le serveur n’a besoin que des numéros.
 
-%%code 5%%
+%%code 6%%
 
 `Newest` sert au cas inverse : il ignore ce qui arrive après plus récent.
 

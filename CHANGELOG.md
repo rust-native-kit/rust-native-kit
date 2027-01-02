@@ -7,6 +7,8 @@ release.
 
 ## 0.4.9 - unreleased
 
+- `rnkit_game::net::Together` plays the whole game on every device and sends only
+  the inputs, as for a fight or a race. It corrects itself when one comes late.
 - On Windows `pick_file`, `files()`, `take_photo`, `share`, `notify` and a
   `Notice` for now work with the dialogs of Windows. They answered `Unsupported`.
 - `rnkit game doctor`, `test`, `run` and `build` download a finished tool on a Mac

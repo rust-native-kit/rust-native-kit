@@ -1,4 +1,4 @@
-<!-- english: d428f4f96ee7 -->
+<!-- english: 7094a8353da0 -->
 # Multiplayer
 
 Escreva o servidor na linguagem que quiser. A engine cuida do lado do jogo: conversar com o servidor, mostrar os outros e mostrar os seus movimentos sem esperar. Cada parte funciona sozinha, e nenhuma impõe um formato de mensagem.
@@ -33,11 +33,23 @@ Uma conexão que cai é refeita sozinha. `Open` chega todas as vezes, então dig
 
 Comece com `Predicted::new(Vec2::ZERO, walk)`. Se cada jogador decide a própria posição, você não precisa disso: envie a sua e mostre os outros.
 
+## Todos calculam a mesma partida
+
+Em uma luta, uma corrida ou um jogo de bola com poucos jogadores, envie só as entradas. `Together` calcula a partida inteira em cada aparelho. Até a entrada do outro chegar, ele supõe que a última continua. Se o outro apertou algo diferente, ele volta àquele tick e calcula de novo a partir dali, antes da próxima imagem. Ninguém espera um servidor, e todos terminam com o mesmo estado.
+
+%%code 5%%
+
+Comece com `Together::new(me, 2, [0, 0], fight).delay(2)`. O servidor só repassa as mensagens e não precisa conhecer as regras.
+
+- `settled` é o último estado que não pode mais mudar. Decida ali quem venceu e toque os sons que precisam estar certos.
+- O mesmo estado e as mesmas entradas precisam dar o mesmo resultado em todo aparelho. Não use relógio nem números aleatórios de fora do estado. Decimais podem variar entre tipos de computador, então calcule com inteiros quando um celular joga contra um PC.
+- O estado é copiado a cada tick, então mantenha-o pequeno. Com muitos jogadores ou um mundo grande, envie posições.
+
 ## O que precisa chegar
 
 Com UDP, ou quando a conexão cai e volta, `Sent` guarda cada mensagem até o outro lado receber. `Received` entrega cada mensagem uma única vez e em ordem. O servidor só precisa dos números.
 
-%%code 5%%
+%%code 6%%
 
 `Newest` serve para o caso oposto: ignora o que chega depois de algo mais novo.
 

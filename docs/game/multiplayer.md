@@ -127,6 +127,45 @@ fn play(
 
 `Predicted::new(Vec2::ZERO, walk)` starts it. Leave it out when everybody decides about their own position: send yours, and show the others.
 
+## Let everybody compute the same game
+
+For a fight, a race or a ball game with few players, send only the inputs. `Together` plays the whole game on every device. Until the input of somebody else arrives it goes on with the last one. If something else was pressed, it goes back to that tick and plays again from there, before the next picture. Nobody waits for a server, and everybody ends with the same state.
+
+```rust
+use rnkit_game::net::Together;
+
+/// The whole game for one tick. Everybody gets the same result from it.
+fn fight(places: &mut [i32; 2], pressed: &[i32]) {
+    for (place, step) in places.iter_mut().zip(pressed) {
+        *place = (*place + step * 4).clamp(-400, 400);
+    }
+}
+
+/// Once for each tick. `heard` are the inputs that arrived.
+fn tick(
+    game: &mut Together<i32, [i32; 2]>,
+    pressed: i32,
+    heard: Vec<(usize, u64, i32)>,
+) -> [i32; 2] {
+    for (player, tick, input) in heard {
+        game.hear(player, tick, input);
+    }
+    // None means that somebody was silent for too long. The next frame tries again.
+    let _ = game.step(pressed);
+    // Send all of these each time. A lost message then does no harm.
+    for (tick, input) in game.mine() {
+        println!("send {tick} {input}");
+    }
+    *game.state()
+}
+```
+
+`Together::new(me, 2, [0, 0], fight).delay(2)` starts it. The server passes the messages on and needs no rules of its own.
+
+- `settled` is the last state that can no longer change. Decide there who won, and play the sounds that must be right.
+- The same state and inputs must give the same result on every device. Use no clock and no random numbers from outside the state. Decimal numbers can differ between kinds of computers, so count in whole numbers when a phone plays against a PC.
+- The state is copied for each tick, so keep it small. With many players or a large world send positions instead.
+
 ## What must arrive
 
 Over UDP, and across a broken connection, `Sent` keeps each message until the other side has it. `Received` gives every message once and in order. The server needs only the numbers.

@@ -5,6 +5,8 @@
 //!
 //! - [`Predicted`] shows what the player does at once, and takes over what the
 //!   server decides.
+//! - [`Together`] computes the whole game on every device and sends only the
+//!   inputs. It corrects itself when an input arrives late.
 //! - [`Smooth`] fills the time between two updates from somebody else.
 //! - [`Peers`] knows who is here, and gives each of them a place.
 //! - [`Sent`] and [`Received`] deliver everything, once and in order, over a
@@ -19,6 +21,7 @@ mod link;
 mod peers;
 mod predicted;
 mod smooth;
+mod together;
 
 pub use delivery::{Newest, Received, Sent};
 #[cfg(all(feature = "net", not(target_family = "wasm")))]
@@ -28,3 +31,4 @@ pub use link::{Event, Link, Packet, Wire};
 pub use peers::{Joined, Peers};
 pub use predicted::Predicted;
 pub use smooth::Smooth;
+pub use together::Together;

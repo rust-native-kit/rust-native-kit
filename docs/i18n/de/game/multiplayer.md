@@ -1,4 +1,4 @@
-<!-- english: d428f4f96ee7 -->
+<!-- english: 7094a8353da0 -->
 # Mehrspieler
 
 Schreib den Server in der Sprache deiner Wahl. Die Engine übernimmt die Seite des Spiels: mit dem Server sprechen, die anderen zeigen und deine eigenen Bewegungen ohne Warten anzeigen. Jeder Teil funktioniert für sich, und keiner schreibt dir vor, wie deine Nachrichten aussehen.
@@ -33,11 +33,23 @@ Bricht die Verbindung ab, wird sie von selbst neu aufgebaut. `Open` kommt jedes 
 
 Los geht es mit `Predicted::new(Vec2::ZERO, walk)`. Entscheidet jeder selbst über seine Position, brauchst du das nicht: Sende deine eigene und zeig die der anderen.
 
+## Alle berechnen dasselbe Spiel
+
+Bei einem Kampf, einem Rennen oder einem Ballspiel mit wenigen Spielern sendest du nur die Eingaben. `Together` berechnet das ganze Spiel auf jedem Gerät. Bis die Eingabe eines anderen ankommt, nimmt es an, dass die letzte weitergilt. War es eine andere, geht es zu diesem Tick zurück und rechnet von dort neu, noch vor dem nächsten Bild. Niemand wartet auf einen Server, und am Ende haben alle denselben Zustand.
+
+%%code 5%%
+
+Los geht es mit `Together::new(me, 2, [0, 0], fight).delay(2)`. Der Server reicht die Nachrichten nur weiter und muss die Regeln nicht kennen.
+
+- `settled` ist der letzte Zustand, der sich nicht mehr ändern kann. Entscheide dort, wer gewonnen hat, und spiel dort Töne ab, die stimmen müssen.
+- Gleicher Zustand und gleiche Eingaben müssen auf jedem Gerät dasselbe ergeben. Verwende keine Uhr und keine Zufallszahlen von außerhalb des Zustands. Kommazahlen können sich zwischen Computertypen unterscheiden. Rechne also mit ganzen Zahlen, wenn ein Telefon gegen einen PC spielt.
+- Der Zustand wird für jeden Tick kopiert, halte ihn also klein. Bei vielen Spielern oder einer großen Welt sendest du besser Positionen.
+
 ## Was ankommen muss
 
 Bei UDP und über einen Verbindungsabbruch hinweg bewahrt `Sent` jede Nachricht auf, bis die andere Seite sie hat. `Received` liefert jede Nachricht genau einmal und in der richtigen Reihenfolge. Der Server braucht dafür nur die Nummern.
 
-%%code 5%%
+%%code 6%%
 
 `Newest` ist für den umgekehrten Fall: Es überspringt, was von etwas Neuerem überholt wurde.
 
