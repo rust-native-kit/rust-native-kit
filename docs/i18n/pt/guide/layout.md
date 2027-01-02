@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # Layout
 
 Linhas, colunas, tamanhos, espaços, camadas e conteúdo que aparece e some.
@@ -116,7 +116,7 @@ O [perfil](../../examples/counter/src/profile.rs) mantém um avatar de 40 unidad
 
 O texto quebra em quantas linhas precisar. Use `.lines(1)` para uma única linha, `.ellipsis()` para terminá-la com reticências, e uma largura explícita ou uma parte de uma linha finita para que as quebras sejam previsíveis. Um `TextStyle` novo começa com 17 unidades lógicas, centralizado e com peso normal. Use `.text_style(move || ...)` para mudar várias propriedades em uma única gravação nativa. As métricas da fonte, a escala e os pesos disponíveis dependem do host.
 
-O texto aceita `.background`, `.padding`, `.radius` e `.border` diretamente, como em `text("New").padding(6).radius(8).background(ACCENT)`.
+O texto aceita `.background`, `.padding`, `.radius` e `.border` diretamente, como em `text("New").padding(6).radius(8).background(ACCENT)`. Uma cor translúcida também funciona: `.background(Color::WHITE.opacity(0.6))`.
 
 Use `.vertical_align(Align::Start)`, `Align::Center` ou `Align::End` para posicionar o bloco de linhas dentro de um texto alto. Por exemplo, `text("Title").dimensions(192, 64).vertical_align(Align::End)` põe o texto embaixo. `.text_align(TextAlign::Start)` controla, de forma independente, a borda inicial de cada linha. Mudar o limite de linhas não altera a altura explícita da caixa. Um `TextStyle` reativo pode mudar os dois eixos sem remontar o texto. O host continua medindo e desenhando os glifos.
 

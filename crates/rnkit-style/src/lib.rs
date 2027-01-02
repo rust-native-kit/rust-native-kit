@@ -17,8 +17,8 @@ impl Color {
         Self(red, green, blue)
     }
 
-    /// With an alpha from 0, which is clear, to 255. For shadows and the ends
-    /// of a gradient.
+    /// With an alpha from 0, which is clear, to 255. For a background, shadows
+    /// and the ends of a gradient.
     pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Rgba {
         Self(red, green, blue).with_alpha(alpha)
     }

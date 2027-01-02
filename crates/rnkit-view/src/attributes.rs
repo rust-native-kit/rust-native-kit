@@ -180,6 +180,39 @@ impl<F: Fn() -> Color + 'static> IntoColor for F {
     }
 }
 
+/// What `background` takes: a color, a token or a closure that returns one,
+/// and a color with alpha such as `Color::WHITE.opacity(0.6)`.
+pub trait IntoBackground {
+    #[doc(hidden)]
+    fn paint(self, attributes: &mut Attributes);
+}
+impl<C: IntoColor> IntoBackground for C {
+    fn paint(self, attributes: &mut Attributes) {
+        attributes.background = Some(self.into_color());
+    }
+}
+// Every platform can blend the two ends of a gradient. Equal ones are a color.
+impl IntoBackground for rnkit_style::Rgba {
+    fn paint(self, attributes: &mut Attributes) {
+        attributes.set_gradient(crate::IntoGradient::into_gradient(
+            rnkit_style::LinearGradient::rgba(self, self),
+        ));
+    }
+}
+impl IntoBackground for rnkit_style::Token<rnkit_style::Rgba> {
+    fn paint(self, attributes: &mut Attributes) {
+        attributes.set_gradient(match crate::Theme::system().bind(self).prop() {
+            Prop::Fixed(color) => {
+                Prop::Fixed(Some(rnkit_style::LinearGradient::rgba(color, color)))
+            }
+            Prop::Dynamic(read) => Prop::Dynamic(Box::new(move || {
+                let color = read();
+                Some(rnkit_style::LinearGradient::rgba(color, color))
+            })),
+        });
+    }
+}
+
 /// Applied directly to the existing control, without a wrapper view.
 pub trait SizeExt: View + Sized {
     #[doc(hidden)]
@@ -411,8 +444,8 @@ pub trait SurfaceExt: SizeExt {
         self
     }
     #[must_use]
-    fn background(mut self, value: impl IntoColor) -> Self {
-        self.attributes().background = Some(value.into_color());
+    fn background(mut self, value: impl IntoBackground) -> Self {
+        value.paint(self.attributes());
         self
     }
 

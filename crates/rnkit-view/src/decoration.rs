@@ -246,10 +246,7 @@ pub trait DecorationExt: SurfaceExt {
     }
     /// A dynamic gradient may return None to reveal the solid background.
     fn gradient(mut self, fill: impl IntoGradient) -> Self {
-        self.attributes()
-            .layers
-            .get_or_insert_with(Default::default)
-            .gradient = Some(fill.into_gradient());
+        self.attributes().set_gradient(fill.into_gradient());
         self
     }
     /// Logical elevation. Native shadow shape, blur and clipping follow
@@ -330,6 +327,10 @@ impl Attributes {
                 self.set_axis(axis, Prop::Fixed(amount));
             }
         }
+    }
+
+    pub(crate) fn set_gradient(&mut self, fill: Prop<Option<LinearGradient>>) {
+        self.layers.get_or_insert_with(Default::default).gradient = Some(fill);
     }
 
     /// A field with a border or background needs room around its words, also
@@ -518,7 +519,36 @@ impl Attributes {
         Some(frame)
     }
 
-    pub(crate) fn decorate(&mut self) {
+    /// Corners alone round a picture, which needs a box that cuts it.
+    #[doc(hidden)]
+    pub fn rounded(&mut self) -> Option<Self> {
+        if self.background.is_some() || self.radius.is_none() {
+            return self.translucent();
+        }
+        self.layers.get_or_insert_with(Default::default).clip = true;
+        self.boxed()
+    }
+
+    /// The size of a picture or drawing is exact, and its own content must not
+    /// widen the box.
+    fn boxed(&mut self) -> Option<Self> {
+        let layout = &mut self.layout;
+        layout.fixed_width |= layout.min_width != 0 && !layout.fill_width;
+        layout.fixed_height |= layout.min_height != 0 && !layout.fill_height;
+        self.surface()
+    }
+
+    /// The box around a native view with a translucent background. The view
+    /// itself can draw only a plain color.
+    #[doc(hidden)]
+    pub fn translucent(&mut self) -> Option<Self> {
+        let layers = self.layers.as_ref()?;
+        layers.gradient.as_ref()?;
+        self.boxed()
+    }
+
+    #[doc(hidden)]
+    pub fn decorate(&mut self) {
         let Some(layers) = self.layers.take() else {
             return;
         };

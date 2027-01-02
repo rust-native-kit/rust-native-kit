@@ -3,7 +3,7 @@ mod pool;
 pub mod status;
 pub use pool::{ImageCache, ImageCacheStats, Lease, Pool, freshness};
 use rnkit_core::Hook;
-use rnkit_view::{Attributes, IntoText, NativeHook, Node, Prop, SizeExt, View};
+use rnkit_view::{Alignment, Attributes, IntoText, Layer, NativeHook, Node, Prop, SizeExt, View};
 #[cfg(not(rnkit_vm_guest))]
 use std::cell::RefCell;
 use std::{cell::Cell, rc::Rc};
@@ -347,11 +347,20 @@ impl View for Image {
                 Hook::new(Source((*s).clone(), watch.begin()))
             }),
         };
+        let around = self.attributes.rounded();
         self.attributes.native.insert(0, source);
-        Node::Native {
+        let view = Node::Native {
             create: Hook::new(frame),
             tinted: self.tint,
             attributes: self.attributes,
+        };
+        match around {
+            Some(attributes) => Node::Overlay {
+                children: vec![Layer::from(view)],
+                alignment: Alignment::Center,
+                attributes,
+            },
+            None => view,
         }
     }
 }

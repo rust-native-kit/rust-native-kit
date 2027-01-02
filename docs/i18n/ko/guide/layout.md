@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # 레이아웃
 
 행과 열, 크기, 간격, 겹치기, 나타났다 사라지는 내용을 다룹니다.
@@ -116,7 +116,7 @@
 
 글은 필요한 만큼 줄이 바뀝니다. 한 줄로 두려면 `.lines(1)`, 끝을 말줄임표로 맺으려면 `.ellipsis()`를 쓰고, 줄이 어디서 바뀔지 예측하려면 너비를 정하거나 크기가 있는 행의 몫을 주세요. 새 `TextStyle`은 17 논리 단위, 가운데 정렬, 보통 굵기로 시작합니다. 여러 속성을 네이티브 쓰기 한 번으로 바꾸려면 `.text_style(move || ...)`를 쓰세요. 글꼴 치수, 배율, 쓸 수 있는 굵기는 호스트마다 다릅니다.
 
-글에는 `text("New").padding(6).radius(8).background(ACCENT)`처럼 `.background`, `.padding`, `.radius`, `.border`를 바로 붙일 수 있습니다.
+글에는 `text("New").padding(6).radius(8).background(ACCENT)`처럼 `.background`, `.padding`, `.radius`, `.border`를 바로 붙일 수 있습니다. 반투명한 색도 됩니다: `.background(Color::WHITE.opacity(0.6))`.
 
 높은 라벨 안에서 글의 세로 위치는 `.vertical_align(Align::Start)`, `Align::Center`, `Align::End`로 정합니다. 예를 들어 `text("Title").dimensions(192, 64).vertical_align(Align::End)`는 글자를 아래에 놓습니다. `.text_align(TextAlign::Start)`는 이와 별개로 줄마다 시작하는 변을 정합니다. 줄 수 제한을 바꿔도 직접 정한 상자 높이는 그대로입니다. 실시간 `TextStyle`은 라벨을 다시 올리지 않고 두 축을 모두 바꿀 수 있습니다. 글자를 재고 그리는 것은 여전히 호스트입니다.
 

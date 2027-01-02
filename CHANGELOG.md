@@ -7,6 +7,9 @@ release.
 
 ## 0.4.9 - unreleased
 
+- `.background` takes a color with alpha, such as `Color::WHITE.opacity(0.6)`,
+  `Color::rgba(0, 0, 0, 40)` or a `Token` of two of them.
+- `.radius` rounds an image also when it has no background.
 - A checkbox, radio button and spinner without `.tint` are the same gray as a
   switch on every platform. `.tint` also colors the first two on a Mac.
 - A `select`, `date_picker` and `time_picker` with a border or background have

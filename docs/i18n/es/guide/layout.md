@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # Disposición
 
 Filas, columnas, tamaños, espaciado, capas y contenido que aparece y desaparece.
@@ -143,7 +143,7 @@ lógicas, centrado y con peso normal. Usa `.text_style(move || ...)` para cambia
 varias propiedades con una sola escritura nativa. Las métricas de la fuente, la escala y los
 pesos disponibles dependen del host.
 
-El texto admite directamente `.background`, `.padding`, `.radius` y `.border`, como en `text("New").padding(6).radius(8).background(ACCENT)`.
+El texto admite directamente `.background`, `.padding`, `.radius` y `.border`, como en `text("New").padding(6).radius(8).background(ACCENT)`. También admite un color translúcido: `.background(Color::WHITE.opacity(0.6))`.
 
 Usa `.vertical_align(Align::Start)`, `Align::Center` o `Align::End` para colocar el bloque de
 líneas dentro de una etiqueta alta. Por ejemplo,

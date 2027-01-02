@@ -279,7 +279,7 @@ a share of a finite row for predictable breaks. A new `TextStyle` starts at
 `.text_style(move || ...)` to change several properties with a single
 native write. Font metrics, scale and available weights depend on the host.
 
-Text takes `.background`, `.padding`, `.radius` and `.border` itself, as in `text("New").padding(6).radius(8).background(ACCENT)`.
+Text takes `.background`, `.padding`, `.radius` and `.border` itself, as in `text("New").padding(6).radius(8).background(ACCENT)`. A color with alpha works too: `.background(Color::WHITE.opacity(0.6))`.
 
 Use `.vertical_align(Align::Start)`, `Align::Center` or `Align::End`
 to place the line block inside a tall label. For example,

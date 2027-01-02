@@ -3,7 +3,9 @@
 mod drawing;
 pub use drawing::{Drawing, Element, Op, Path};
 use rnkit_core::Hook;
-use rnkit_view::{Attributes, Native, NativeHook, Node, SizeExt, SurfaceExt, View};
+use rnkit_view::{
+    Alignment, Attributes, Layer, Native, NativeHook, Node, SizeExt, SurfaceExt, View,
+};
 use std::rc::Rc;
 
 #[doc(hidden)]
@@ -106,11 +108,20 @@ impl Canvas {
 
 impl View for Canvas {
     fn into_node(self) -> Node {
-        let (create, attributes) = self.finish();
-        Node::Native {
+        let (create, mut attributes) = self.finish();
+        let around = attributes.translucent();
+        let view = Node::Native {
             tinted: false,
             create,
             attributes,
+        };
+        match around {
+            Some(attributes) => Node::Overlay {
+                children: vec![Layer::from(view)],
+                alignment: Alignment::Center,
+                attributes,
+            },
+            None => view,
         }
     }
 }

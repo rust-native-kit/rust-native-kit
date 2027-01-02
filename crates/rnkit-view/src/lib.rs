@@ -31,8 +31,9 @@ mod scroll;
 pub use screen::{Around, inside_safe_area, open_screen};
 mod web;
 pub use attributes::{
-    Attributes, IntoColor, IntoLength, IntoRadius, NativeHook, PageContent, PageDetail, PageFrame,
-    PageLinks, PageSelection, PageSlot, PageVisit, SizeExt, SurfaceExt, VisitKind,
+    Attributes, IntoBackground, IntoColor, IntoLength, IntoRadius, NativeHook, PageContent,
+    PageDetail, PageFrame, PageLinks, PageSelection, PageSlot, PageVisit, SizeExt, SurfaceExt,
+    VisitKind,
 };
 pub use overlay::{InsetLayer, Layer, Overlay, fit_box};
 pub use rnkit_animation::MotionTarget;

@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # レイアウト
 
 行と列、サイズ、間隔、重ね合わせ、表示の切り替えについて説明します。
@@ -116,7 +116,7 @@
 
 テキストは必要なだけ折り返します。1 行にするには `.lines(1)`、末尾を省略記号にするには `.ellipsis()` を使います。改行の位置を予測できるようにするには、幅を明示するか、幅の決まった行の中で配分を与えてください。新しい `TextStyle` は、17 論理単位、中央揃え、標準の太さから始まります。複数の属性をネイティブへの 1 回の書き込みで変えるには、`.text_style(move || ...)` を使います。フォントのメトリクス、倍率、使える太さはホストによって違います。
 
-テキストには、`text("New").padding(6).radius(8).background(ACCENT)` のように `.background`、`.padding`、`.radius`、`.border` を直接付けられます。
+テキストには、`text("New").padding(6).radius(8).background(ACCENT)` のように `.background`、`.padding`、`.radius`、`.border` を直接付けられます。 半透明の色も使えます: `.background(Color::WHITE.opacity(0.6))`。
 
 高さのあるラベルの中で文字の位置を決めるには、`.vertical_align(Align::Start)`、`Align::Center`、`Align::End` を使います。たとえば `text("Title").dimensions(192, 64).vertical_align(Align::End)` は、文字を下に置きます。`.text_align(TextAlign::Start)` は、それとは別に各行の先頭側を揃えます。行数の上限を変えても、明示したボックスの高さはそのままです。動的な `TextStyle` は、ラベルをマウントし直さずに両方の軸を変えられます。字形の計測と描画は、ここでもホストが行います。
 

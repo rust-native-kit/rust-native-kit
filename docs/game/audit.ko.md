@@ -69,7 +69,7 @@
 |---|---|---|
 | `text("…").background(색).padding(10)` | `col!`로 한 번 감싸야 한다 | 고침 (0.4.7) |
 | `select(…).padding(10)` | 안 된다. 설명서에는 된다고 적혀 있다 | 고침 (0.4.7) |
-| `Color::rgba(…)` | `Color::rgb(…).with_alpha(…)` | `Color::rgba` 추가 (0.4.7). 반투명 배경은 아직 안 된다 |
+| `Color::rgba(…)` | `Color::rgb(…).with_alpha(…)` | `Color::rgba` 추가 (0.4.7). 반투명 배경과 배경 없는 그림의 `.radius`도 된다 (다음 버전, 네 플랫폼에서 확인) |
 | `task(async { loop { … } })` | 끝나지 않는 반복은 타입 오류가 난다. 오류 글로는 이유를 알 수 없다 | 오류 글이 이유와 방법을 말한다 (0.4.7) |
 | `.cover()`, `.contain()` | `.fit(ImageFit::Cover)` | 이름을 볼 것 |
 | `Gradient::linear(a, b)` | `LinearGradient::new(a, b)` | 이름을 볼 것 |

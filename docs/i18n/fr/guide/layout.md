@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # Mise en page
 
 Lignes, colonnes, tailles, espacements, couches et contenu qui apparaît ou disparaît.
@@ -116,7 +116,7 @@ Le [profil](../../examples/counter/src/profile.rs) garde un avatar de 40 unités
 
 Le texte prend autant de lignes qu’il lui en faut. Utilisez `.lines(1)` pour une seule ligne, `.ellipsis()` pour la finir par des points de suspension, et une largeur explicite ou une part d’une ligne bornée pour des coupures prévisibles. Un nouveau `TextStyle` commence à 17 unités logiques, centré, en graisse normale. `.text_style(move || ...)` change plusieurs propriétés en une seule écriture native. Les métriques, l’échelle et les graisses disponibles dépendent de l’hôte.
 
-Un texte accepte directement `.background`, `.padding`, `.radius` et `.border`, comme dans `text("New").padding(6).radius(8).background(ACCENT)`.
+Un texte accepte directement `.background`, `.padding`, `.radius` et `.border`, comme dans `text("New").padding(6).radius(8).background(ACCENT)`. Une couleur translucide convient aussi : `.background(Color::WHITE.opacity(0.6))`.
 
 Utilisez `.vertical_align(Align::Start)`, `Align::Center` ou `Align::End` pour placer le bloc de lignes dans un texte plus haut que lui. Par exemple, `text("Title").dimensions(192, 64).vertical_align(Align::End)` place le texte en bas. `.text_align(TextAlign::Start)` règle séparément le bord de départ de chaque ligne. Changer la limite de lignes garde la hauteur explicite de la boîte. Un `TextStyle` dynamique peut changer les deux axes sans remonter le texte. L’hôte mesure et dessine toujours les glyphes.
 

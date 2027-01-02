@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # Layout
 
 Zeilen, Spalten, Größen, Abstände, Ebenen und Inhalt, der kommt und geht.
@@ -116,7 +116,7 @@ Das [Profil](../../examples/counter/src/profile.rs) hält in einer Zeile von 268
 
 Text bricht so oft um wie nötig. Mit `.lines(1)` bleibt er auf einer Zeile, mit `.ellipsis()` endet er mit Auslassungspunkten. Für vorhersehbare Umbrüche gibst du eine explizite Breite oder einen Anteil einer begrenzten Zeile an. Ein neuer `TextStyle` beginnt mit 17 logischen Einheiten, zentriert und in normaler Stärke. `.text_style(move || ...)` ändert mehrere Eigenschaften mit einem einzigen nativen Schreibzugriff. Schriftmaße, Skalierung und verfügbare Stärken hängen vom Host ab.
 
-Text nimmt `.background`, `.padding`, `.radius` und `.border` direkt an, wie in `text("New").padding(6).radius(8).background(ACCENT)`.
+Text nimmt `.background`, `.padding`, `.radius` und `.border` direkt an, wie in `text("New").padding(6).radius(8).background(ACCENT)`. Auch eine durchscheinende Farbe geht: `.background(Color::WHITE.opacity(0.6))`.
 
 Mit `.vertical_align(Align::Start)`, `Align::Center` oder `Align::End` platzierst du den Zeilenblock in einem hohen Label. So steht der Text bei `text("Title").dimensions(192, 64).vertical_align(Align::End)` unten. Davon unabhängig bestimmt `.text_align(TextAlign::Start)`, wo jede Zeile beginnt. Änderst du die Zeilengrenze, bleibt die explizite Höhe der Box. Ein laufend gebundener `TextStyle` kann beide Achsen ändern, ohne das Label neu einzuhängen. Messen und Zeichnen der Glyphen bleibt Sache des Hosts.
 

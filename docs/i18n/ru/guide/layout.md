@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # Компоновка
 
 Ряды, столбцы, размеры, интервалы, слои и содержимое, которое появляется и исчезает.
@@ -142,7 +142,7 @@
 менять несколько свойств одной нативной записью, используйте
 `.text_style(move || ...)`. Метрики шрифта, масштаб и доступные насыщенности зависят от хоста.
 
-Тексту можно прямо задать `.background`, `.padding`, `.radius` и `.border`, например `text("New").padding(6).radius(8).background(ACCENT)`.
+Тексту можно прямо задать `.background`, `.padding`, `.radius` и `.border`, например `text("New").padding(6).radius(8).background(ACCENT)`. Подходит и полупрозрачный цвет: `.background(Color::WHITE.opacity(0.6))`.
 
 `.vertical_align(Align::Start)`, `Align::Center` и `Align::End`
 размещают блок строк внутри высокой надписи. Например,

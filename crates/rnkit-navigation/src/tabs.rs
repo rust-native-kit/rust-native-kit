@@ -337,6 +337,7 @@ impl<K: Eq + Clone + 'static> SurfaceExt for Tabs<K> {}
 impl<K: Eq + Clone + 'static> View for Tabs<K> {
     fn into_node(mut self) -> Node {
         assert!(!self.entries.is_empty(), "tabs require at least one screen");
+        self.attributes.decorate();
         let links = self.handle.get().and_then(|h| {
             h.0.with(|menu| menu.links.as_ref().map(|l| l.state.clone()))
         });

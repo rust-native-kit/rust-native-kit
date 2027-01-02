@@ -231,7 +231,7 @@ impl Theme {
     }
 }
 impl<T: Copy + 'static> Themed<T> {
-    fn prop(self) -> Prop<T> {
+    pub(crate) fn prop(self) -> Prop<T> {
         let Self(theme, token) = self;
         match theme.0 {
             Source::Fixed(v) => Prop::Fixed(token.resolve(v)),

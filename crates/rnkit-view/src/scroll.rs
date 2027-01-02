@@ -127,6 +127,12 @@ pub fn scroll_view(content: impl View) -> ScrollView {
 impl super::SurfaceExt for ScrollView {}
 
 impl ScrollView {
+    /// The color behind the content. It has no alpha: the content around a
+    /// scroll view can be translucent instead.
+    pub fn background(mut self, color: impl super::IntoColor) -> Self {
+        self.attributes.background = Some(color.into_color());
+        self
+    }
     pub fn ios(mut self, f: impl FnOnce(IosScroll) -> IosScroll) -> Self {
         self.spec.ios = f(self.spec.ios);
         self

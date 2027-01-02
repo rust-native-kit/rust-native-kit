@@ -1,4 +1,4 @@
-<!-- english: a85f67ef5756 -->
+<!-- english: 97c9ed744c7d -->
 # 布局
 
 行、列、尺寸、间距、层叠，以及按条件显示的内容。
@@ -116,7 +116,7 @@ start 和 end 跟随阅读方向。这是九个固定的位置。测量和点击
 
 文字会按需要换行。只要一行时用 `.lines(1)`，要以省略号结尾时用 `.ellipsis()`。要让换行位置可以预期，请设置明确的宽度，或让它占有限宽度的行中的一份。新的 `TextStyle` 默认是 17 个逻辑单位、居中、常规字重。用 `.text_style(move || ...)` 可以通过一次原生写入修改多个属性。字体度量、缩放和可用字重取决于宿主。
 
-文字可以直接使用 `.background`、`.padding`、`.radius` 和 `.border`，例如 `text("New").padding(6).radius(8).background(ACCENT)`。
+文字可以直接使用 `.background`、`.padding`、`.radius` 和 `.border`，例如 `text("New").padding(6).radius(8).background(ACCENT)`。也可以使用半透明颜色：`.background(Color::WHITE.opacity(0.6))`。
 
 用 `.vertical_align(Align::Start)`、`Align::Center` 或 `Align::End`，可以在较高的标签中放置整块文字。例如，`text("Title").dimensions(192, 64).vertical_align(Align::End)` 把文字放在底部。`.text_align(TextAlign::Start)` 则单独控制每一行的起始边。改变行数限制不影响明确设置的高度。响应式的 `TextStyle` 可以改变两个轴，不需要重新挂载标签。字形仍由宿主测量和绘制。
 

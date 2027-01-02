@@ -161,6 +161,7 @@ impl Region {
 impl View for Region {
     fn into_node(self) -> Node {
         let mut attributes = self.attributes;
+        attributes.decorate();
         attributes.native.push(NativeHook::Region(self.selector));
         Node::Stack {
             axis: Axis::Vertical,

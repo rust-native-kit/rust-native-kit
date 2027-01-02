@@ -220,7 +220,10 @@ fn padding_around_layers_holds_the_safe_area_once() {
 fn a_list_alone_on_the_screen_keeps_clear_of_the_clock() {
     #[screen]
     fn rows() -> impl View {
-        list(0..3).key(|n| *n).render(|n| text(n.to_string())).fill()
+        list(0..3)
+            .key(|n| *n)
+            .render(|n| text(n.to_string()))
+            .fill()
     }
     let ui = open(rows());
     assert_eq!(edges(&ui), [(62, 34), (0, 0)]);
@@ -243,4 +246,37 @@ fn a_select_with_a_border_has_room_around_its_words() {
     // The border itself is a part of it.
     assert_eq!((p.start, p.top), (13, 11));
     assert_eq!(open(row! { city(false) }).renderer().controls().len(), 2);
+}
+
+#[test]
+fn a_background_can_be_translucent_everywhere() {
+    use rnkit_renderer::Decoration;
+    let glass = || Color::WHITE.opacity(0.5);
+    let fill = |ui: &Runtime<TestRenderer>| {
+        ui.renderer().controls().iter().find_map(|control| {
+            control
+                .hooks
+                .iter()
+                .find_map(|hook| hook.get::<Decoration>()?.gradient)
+                .map(|gradient| gradient.stops())
+        })
+    };
+    let expected = Some([0x80ff_ffff; 2]);
+    macro_rules! all {
+        ($($view:expr),* $(,)?) => {$(
+            assert_eq!(fill(&open(row! { $view })), expected, "{}", stringify!($view));
+        )*};
+    }
+    all![
+        text("a").background(glass()),
+        button("a").background(glass()),
+        button(text("a")).background(glass()),
+        col! { text("a") }.background(glass()),
+        stack! { text("a") }.background(glass()),
+        when(|| true, || text("a")).background(glass()),
+        switch_view(|| 0, |_| text("a")).background(glass()),
+        text_field().background(glass()),
+        image("a.png").size(20).background(glass()),
+        canvas().dimensions(20, 20).background(glass()),
+    ];
 }
