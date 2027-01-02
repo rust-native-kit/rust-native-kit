@@ -19,12 +19,13 @@ fn welcome() -> impl View {
         button("Continue").fill_width(),
     }
     .padding(16)
-    .safe_area()
     .background(Color::WHITE)
 }
 ```
 
-On an edge-to-edge host the background reaches the edges. The content above keeps at least 16 logical units on each side. A 34-point bottom inset produces 34 points of bottom padding. Apply `.safe_area()` to a row, column or overlay, or choose edges with `.safe_top()`, `.safe_bottom()` and `.safe_horizontal()`. Apply each edge once along a path through the view tree. Embedded hosts and native presentations can already reserve space. Android before API 30 retains system window fitting.
+The content of a screen keeps clear of the clock, the home indicator and cutouts, while its background reaches the edges. The content above has at least 16 logical units on each side, and a 34-point bottom inset produces 34 points of bottom padding. Put `.edge_to_edge()` on the outer container to fill the whole screen, as for a map or a photo. In a `stack!` the layers with `.fill()` reach the edges, and the content inside each of them keeps clear.
+
+To place the edges yourself, use `.safe_area()` on a row, column or overlay, or choose edges with `.safe_top()`, `.safe_bottom()` and `.safe_horizontal()`. A screen that starts with one of them, or reads `environment().safe_area()`, gets no padding on its own. Apply each edge once along a path through the view tree. Embedded hosts and native presentations can already reserve space. Android before API 30 retains system window fitting.
 
 The software keyboard has a separate policy from safe areas. Use
 [`.keyboard_overlay(|| true)`](text-input.md#the-keyboard-on-a-phone)
@@ -272,11 +273,13 @@ let title = text("A shared notebook with a very long name")
     .grow(1);
 ```
 
-Use `.lines(0)` for unconstrained wrapping and an explicit width or
+Text wraps as often as it takes. Use `.lines(1)` for a single line, `.ellipsis()` to end it with three dots, and an explicit width or
 a share of a finite row for predictable breaks. A new `TextStyle` starts at
-17 logical units, centered, one line, with regular weight. Use
+17 logical units, centered, with regular weight. Use
 `.text_style(move || ...)` to change several properties with a single
 native write. Font metrics, scale and available weights depend on the host.
+
+Text takes `.background`, `.padding`, `.radius` and `.border` itself, as in `text("New").padding(6).radius(8).background(ACCENT)`.
 
 Use `.vertical_align(Align::Start)`, `Align::Center` or `Align::End`
 to place the line block inside a tall label. For example,

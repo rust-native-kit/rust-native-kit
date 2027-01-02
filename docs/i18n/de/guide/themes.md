@@ -1,9 +1,9 @@
-<!-- english: 62dfae3b0c02 -->
+<!-- english: 7b23fe194374 -->
 # Themes und Fenstergröße
 
 Wiederverwendbare Stile, helle und dunkle Farben und Layouts, die dem Fenster folgen.
 
-Ein Stil ist eine Rust-Funktion. Die Regeln für Button-Zustände gelten pro Feld, mit absteigendem Vorrang: deaktiviert, gedrückt, Hover, Fokus. Lässt du ein Feld weg, gilt der nächste passende Wert und danach der Grundstil. Ein später gesetzter Grundwert überschreibt den Standard, ohne die Regeln zu entfernen. Hover gibt es nur mit Eingabegeräten, die es unterstützen.
+Ein Stil ist eine Rust-Funktion. Die Regeln für Button-Zustände gelten pro Feld, mit absteigendem Vorrang: deaktiviert, gedrückt, Hover, Fokus. Lässt du ein Feld weg, gilt der nächste passende Wert und danach der Grundstil. Ein später gesetzter Grundwert überschreibt den Standard, ohne die Regeln zu entfernen. Hover gibt es nur mit Eingabegeräten, die es unterstützen. Ein deaktivierter Button sieht blass aus. Gibst du selbst `.disabled(...)` oder `.opacity(...)` an, gilt dein Aussehen.
 
 %%code 1%%
 

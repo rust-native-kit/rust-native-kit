@@ -1,4 +1,4 @@
-<!-- english: 4399925ab4dc -->
+<!-- english: a85f67ef5756 -->
 # Mise en page
 
 Lignes, colonnes, tailles, espacements, couches et contenu qui apparaît ou disparaît.
@@ -13,7 +13,9 @@ L’hôte donne à une ligne, une colonne, une superposition ou une vue défilan
 
 %%code 1%%
 
-Sur un hôte bord à bord, le fond va jusqu’aux bords. Le contenu ci-dessus garde au moins 16 unités logiques de chaque côté. Une zone réservée de 34 points en bas produit 34 points de marge intérieure inférieure. Appliquez `.safe_area()` à une ligne, une colonne ou une superposition, ou choisissez les bords avec `.safe_top()`, `.safe_bottom()` et `.safe_horizontal()`. Sur un même chemin de l’arbre de vues, n’appliquez chaque bord qu’une fois. Les hôtes intégrés et les présentations natives peuvent déjà réserver cet espace. Avant l’API 30, Android garde l’ajustement de fenêtre du système.
+Le contenu d’un écran évite de lui-même l’horloge, l’indicateur d’accueil et les encoches, et son fond va jusqu’aux bords. Le contenu ci-dessus garde au moins 16 unités logiques de chaque côté, et une zone réservée de 34 points en bas produit 34 points de marge intérieure inférieure. Mettez `.edge_to_edge()` sur le conteneur extérieur pour remplir tout l’écran, par exemple avec une carte ou une photo. Dans un `stack!`, les couches avec `.fill()` vont jusqu’aux bords, et le contenu de chacune respecte la zone sûre.
+
+Pour placer les bords vous-même, appliquez `.safe_area()` à une ligne, une colonne ou une superposition, ou choisissez les bords avec `.safe_top()`, `.safe_bottom()` et `.safe_horizontal()`. Un écran qui commence avec l’un d’eux, ou qui lit `environment().safe_area()`, ne reçoit pas de marge automatique. Sur un même chemin de l’arbre de vues, n’appliquez chaque bord qu’une fois. Les hôtes intégrés et les présentations natives peuvent déjà réserver cet espace. Avant l’API 30, Android garde l’ajustement de fenêtre du système.
 
 Le clavier logiciel suit une autre règle que les zones sûres. Mettez [`.keyboard_overlay(|| true)`](text-input.md#the-keyboard-on-a-phone) sur la pile racine pour que la page garde toute sa hauteur pendant la saisie.
 
@@ -112,7 +114,9 @@ Le [profil](../../examples/counter/src/profile.rs) garde un avatar de 40 unités
 
 %%code 11%%
 
-Utilisez `.lines(0)` pour un retour à la ligne sans limite, et une largeur explicite ou une part d’une ligne bornée pour des coupures prévisibles. Un nouveau `TextStyle` commence à 17 unités logiques, centré, sur une ligne, en graisse normale. `.text_style(move || ...)` change plusieurs propriétés en une seule écriture native. Les métriques, l’échelle et les graisses disponibles dépendent de l’hôte.
+Le texte prend autant de lignes qu’il lui en faut. Utilisez `.lines(1)` pour une seule ligne, `.ellipsis()` pour la finir par des points de suspension, et une largeur explicite ou une part d’une ligne bornée pour des coupures prévisibles. Un nouveau `TextStyle` commence à 17 unités logiques, centré, en graisse normale. `.text_style(move || ...)` change plusieurs propriétés en une seule écriture native. Les métriques, l’échelle et les graisses disponibles dépendent de l’hôte.
+
+Un texte accepte directement `.background`, `.padding`, `.radius` et `.border`, comme dans `text("New").padding(6).radius(8).background(ACCENT)`.
 
 Utilisez `.vertical_align(Align::Start)`, `Align::Center` ou `Align::End` pour placer le bloc de lignes dans un texte plus haut que lui. Par exemple, `text("Title").dimensions(192, 64).vertical_align(Align::End)` place le texte en bas. `.text_align(TextAlign::Start)` règle séparément le bord de départ de chaque ligne. Changer la limite de lignes garde la hauteur explicite de la boîte. Un `TextStyle` dynamique peut changer les deux axes sans remonter le texte. L’hôte mesure et dessine toujours les glyphes.
 

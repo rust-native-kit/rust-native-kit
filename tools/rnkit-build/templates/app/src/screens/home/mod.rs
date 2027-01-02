@@ -23,12 +23,10 @@ pub fn home() -> impl View {
             text("Native apps, written in Rust. One codebase for iOS, Android, macOS, Windows and the web.")
                 .font_size(16)
                 .foreground(SOFT)
-                .lines(0)
                 .fill_width(),
             text("Edit src/screens/home/mod.rs and save. This screen follows.")
                 .font_size(16)
                 .foreground(SOFT)
-                .lines(0)
                 .fill_width(),
             view().height(4),
             action("Open details", open),

@@ -1,9 +1,9 @@
-<!-- english: 62dfae3b0c02 -->
+<!-- english: 7b23fe194374 -->
 # Temas y tamaño de ventana
 
 Estilos reutilizables, colores claros y oscuros, y disposiciones que siguen a la ventana.
 
-Un estilo es una función de Rust. Las reglas de un botón según su estado se aplican campo a campo, con esta prioridad: desactivado, pulsado, con el puntero encima y con el foco. Los campos que omitas toman el siguiente valor que corresponda y, al final, el estilo base. Un ajuste base posterior puede cambiar el valor predeterminado sin quitar las reglas. El estado con el puntero encima necesita un dispositivo de entrada que lo permita.
+Un estilo es una función de Rust. Las reglas de un botón según su estado se aplican campo a campo, con esta prioridad: desactivado, pulsado, con el puntero encima y con el foco. Los campos que omitas toman el siguiente valor que corresponda y, al final, el estilo base. Un ajuste base posterior puede cambiar el valor predeterminado sin quitar las reglas. El estado con el puntero encima necesita un dispositivo de entrada que lo permita. Un botón desactivado se ve atenuado. Si defines `.disabled(...)` o `.opacity(...)`, se usa tu aspecto.
 
 %%code 1%%
 

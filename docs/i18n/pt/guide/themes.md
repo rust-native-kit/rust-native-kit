@@ -1,9 +1,9 @@
-<!-- english: 62dfae3b0c02 -->
+<!-- english: 7b23fe194374 -->
 # Temas e tamanho da janela
 
 Estilos reutilizáveis, cores claras e escuras e layouts que acompanham a janela.
 
-Um estilo é uma função em Rust. As regras de botão por estado valem para cada campo, nesta ordem de prioridade: desativado, pressionado, hover e foco. Um campo omitido fica com o próximo valor que combina e, por fim, com o estilo base. Um setter base posterior pode mudar o padrão sem remover as regras. O hover só existe com mouse ou outro dispositivo que o permita.
+Um estilo é uma função em Rust. As regras de botão por estado valem para cada campo, nesta ordem de prioridade: desativado, pressionado, hover e foco. Um campo omitido fica com o próximo valor que combina e, por fim, com o estilo base. Um setter base posterior pode mudar o padrão sem remover as regras. O hover só existe com mouse ou outro dispositivo que o permita. Um botão desativado aparece esmaecido. Se você definir `.disabled(...)` ou `.opacity(...)`, vale a sua aparência.
 
 %%code 1%%
 

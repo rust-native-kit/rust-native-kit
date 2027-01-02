@@ -135,3 +135,28 @@ fn words_wrap_until_the_app_counts_lines() {
     assert_eq!(style.lines(0).ellipsis().limit, 0);
     assert_eq!(style.ellipsis().lines(3).limit, 3);
 }
+
+#[screen]
+fn second() -> impl View {
+    col! { text("Second") }
+}
+#[screen]
+fn first() -> impl View {
+    let nav = navigation();
+    col! { text("First"), button("go").on_press(move || nav.push(second())) }.edge_to_edge()
+}
+
+#[test]
+fn every_page_decides_for_itself() {
+    let mut ui = open(navigation_stack(first()));
+    let of = |ui: &Runtime<TestRenderer>, words: &str| {
+        let all = ui.renderer().controls();
+        let label = all.iter().find(|c| c.text == words).unwrap();
+        padding(all.iter().find(|c| Some(c.id) == label.parent).unwrap()).top
+    };
+    assert_eq!(of(&ui, "First"), 0);
+    let go = ui.renderer().buttons("go").next().unwrap();
+    ui.press(go);
+    ui.flush();
+    assert_eq!(of(&ui, "Second"), 62);
+}

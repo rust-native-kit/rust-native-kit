@@ -80,7 +80,8 @@ Keep each domain in a small `#[model]` with methods. A handler can call `model::
 - `.gap(12)` between children. `.padding(16)`, `.padding_x(16)`, `.padding_y(8)` inside.
 - Children sit in the middle. Use `.align(Align::Start)` to move them to the start.
 - `.width(200)`, `.height(48)`, `.size(40)`. `.fill()`, `.fill_width()` and `.fill_height()` take the space of the parent. `.grow(1)` shares the rest of a row or column. `spacer()` pushes apart.
-- Long text needs `.lines(0)` and a width, or it stays on one line.
+- Text wraps. `.lines(1)` keeps it on one line, and `.ellipsis()` ends that line with three dots.
+- The content of a screen keeps clear of the clock and the home indicator on its own, and its background reaches the edges. `.edge_to_edge()` on the outer container fills the whole screen. Use `.safe_top()` or `.safe_area()` only to place the edges yourself.
 - A long page goes in `scroll_view(col! { ... })`. A long list goes in `list(...)`.
 - Sizes are whole logical units, the same on every platform. Numbers are integers: `.padding(16)`, not `16.0`.
 
@@ -90,7 +91,7 @@ Keep each domain in a small `#[model]` with methods. A handler can call `model::
 - `Color::rgb(40, 84, 220)`, `Color::WHITE`. A color that follows light and dark: `Token::new(light, dark)`.
 - `environment()` in a screen gives `width()`, `compact()`, `dark()`, `safe_area()`, `active()` (the app is in front) and `locale()` (`.language()` is `ko`, `.tag()` is `ko-KR`). Read them inside a property closure or an `effect`.
 - `StatusBar::new().light().apply()` gives the bar at the top of a phone light letters, `.dark()` dark ones, `.hidden()` hides it and `StatusBar::new().apply()` follows the appearance again.
-- Text: `.font_size(17)`, `.bold()`, `.lines(0)`, `.line_height(24)`, `.letter_spacing(0.5)`. `.font("Pretendard")` names a family: list its `.ttf` or `.otf` files under `fonts` in `[package.metadata.rnkit.app]` in Cargo.toml, or name a font of the system. A text has no padding, background or corners of its own. Put it in a stack: `col! { text("New") }.padding(8).background(color).radius(8)`.
+- Text: `.font_size(17)`, `.bold()`, `.lines(1)`, `.line_height(24)`, `.letter_spacing(0.5)`. `.font("Pretendard")` names a family: list its `.ttf` or `.otf` files under `fonts` in `[package.metadata.rnkit.app]` in Cargo.toml, or name a font of the system. A text takes a background too: `text("New").padding(8).background(color).radius(8)`.
 - Keep colors and sizes of the app in one file, such as `src/theme.rs`.
 
 ## Buttons, icons and images

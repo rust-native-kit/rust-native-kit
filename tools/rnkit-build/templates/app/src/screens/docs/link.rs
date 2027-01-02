@@ -9,7 +9,7 @@ pub(super) fn link(title: &'static str, words: &'static str, path: &'static str)
     let face = row! {
         col! {
             text(title).font_size(17).bold().foreground(INK),
-            text(words).font_size(14).foreground(SOFT).lines(0).fill_width(),
+            text(words).font_size(14).foreground(SOFT).fill_width(),
         }
         .align(Align::Start)
         .gap(3)

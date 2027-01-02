@@ -1,4 +1,4 @@
-<!-- english: 4399925ab4dc -->
+<!-- english: a85f67ef5756 -->
 # Layout
 
 Zeilen, Spalten, Größen, Abstände, Ebenen und Inhalt, der kommt und geht.
@@ -13,7 +13,9 @@ Eine Wurzel aus Zeile, Spalte, Overlay oder Scroll-View bekommt vom Host den ver
 
 %%code 1%%
 
-Auf einem Edge-to-Edge-Host reicht der Hintergrund bis an die Ränder. Der Inhalt darüber hält auf jeder Seite mindestens 16 logische Einheiten Abstand. Ein unterer Inset von 34 Punkten ergibt 34 Punkte Padding. Setz `.safe_area()` an eine Zeile, Spalte oder ein Overlay, oder wähl einzelne Kanten mit `.safe_top()`, `.safe_bottom()` und `.safe_horizontal()`. Auf jedem Weg durch den View-Baum darf eine Kante nur einmal vorkommen. Eingebettete Hosts und native Präsentationen reservieren den Platz manchmal schon selbst. Android vor API 30 passt Fenster weiterhin selbst an die Systemleisten an.
+Der Inhalt eines Bildschirms hält von selbst Abstand zu Uhr, Home-Anzeige und Aussparungen, und der Hintergrund reicht bis an die Ränder. Der Inhalt oben hält auf jeder Seite mindestens 16 logische Einheiten Abstand, und ein unterer Inset von 34 Punkten ergibt 34 Punkte Padding. Setz `.edge_to_edge()` an den äußeren Container, um den ganzen Bildschirm zu füllen, etwa mit einer Karte oder einem Foto. In einem `stack!` reichen die Ebenen mit `.fill()` bis an die Ränder, und der Inhalt jeder Ebene bleibt in der Safe Area.
+
+Willst du die Ränder selbst bestimmen, setz `.safe_area()` an eine Zeile, Spalte oder ein Overlay, oder wähl einzelne Kanten mit `.safe_top()`, `.safe_bottom()` und `.safe_horizontal()`. Ein Bildschirm, der mit einer davon beginnt oder `environment().safe_area()` liest, bekommt kein automatisches Padding. Auf jedem Weg durch den View-Baum darf eine Kante nur einmal vorkommen. Eingebettete Hosts und native Präsentationen reservieren den Platz manchmal schon selbst. Android vor API 30 passt Fenster weiterhin selbst an die Systemleisten an.
 
 Die Bildschirmtastatur folgt einer eigenen Regel, unabhängig von den Safe Areas. Soll die Seite beim Tippen ihre volle Höhe behalten, setz [`.keyboard_overlay(|| true)`](text-input.md#the-keyboard-on-a-phone) an den Wurzel-Stack.
 
@@ -112,7 +114,9 @@ Das [Profil](../../examples/counter/src/profile.rs) hält in einer Zeile von 268
 
 %%code 11%%
 
-Mit `.lines(0)` bricht Text unbegrenzt um. Für vorhersehbare Umbrüche gibst du eine explizite Breite oder einen Anteil einer begrenzten Zeile an. Ein neuer `TextStyle` beginnt mit 17 logischen Einheiten, zentriert, einzeilig und in normaler Stärke. `.text_style(move || ...)` ändert mehrere Eigenschaften mit einem einzigen nativen Schreibzugriff. Schriftmaße, Skalierung und verfügbare Stärken hängen vom Host ab.
+Text bricht so oft um wie nötig. Mit `.lines(1)` bleibt er auf einer Zeile, mit `.ellipsis()` endet er mit Auslassungspunkten. Für vorhersehbare Umbrüche gibst du eine explizite Breite oder einen Anteil einer begrenzten Zeile an. Ein neuer `TextStyle` beginnt mit 17 logischen Einheiten, zentriert und in normaler Stärke. `.text_style(move || ...)` ändert mehrere Eigenschaften mit einem einzigen nativen Schreibzugriff. Schriftmaße, Skalierung und verfügbare Stärken hängen vom Host ab.
+
+Text nimmt `.background`, `.padding`, `.radius` und `.border` direkt an, wie in `text("New").padding(6).radius(8).background(ACCENT)`.
 
 Mit `.vertical_align(Align::Start)`, `Align::Center` oder `Align::End` platzierst du den Zeilenblock in einem hohen Label. So steht der Text bei `text("Title").dimensions(192, 64).vertical_align(Align::End)` unten. Davon unabhängig bestimmt `.text_align(TextAlign::Start)`, wo jede Zeile beginnt. Änderst du die Zeilengrenze, bleibt die explizite Höhe der Box. Ein laufend gebundener `TextStyle` kann beide Achsen ändern, ohne das Label neu einzuhängen. Messen und Zeichnen der Glyphen bleibt Sache des Hosts.
 

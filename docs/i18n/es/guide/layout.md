@@ -1,4 +1,4 @@
-<!-- english: 4399925ab4dc -->
+<!-- english: a85f67ef5756 -->
 # Disposición
 
 Filas, columnas, tamaños, espaciado, capas y contenido que aparece y desaparece.
@@ -13,7 +13,9 @@ El host da a una fila, columna, capa superpuesta o vista de desplazamiento raíz
 
 %%code 1%%
 
-En un host de borde a borde, el fondo llega hasta los bordes. El contenido de arriba conserva al menos 16 unidades lógicas a cada lado. Un margen inferior del sistema de 34 puntos produce 34 puntos de relleno inferior. Aplica `.safe_area()` a una fila, columna o capa superpuesta, o elige los bordes con `.safe_top()`, `.safe_bottom()` y `.safe_horizontal()`. Aplica cada borde una sola vez en cada camino del árbol de vistas. Los hosts incrustados y las presentaciones nativas pueden haber reservado ya ese espacio. Android, antes de la API 30, mantiene el ajuste de ventana del sistema.
+El contenido de una pantalla evita por sí solo el reloj, el indicador de inicio y los recortes, y su fondo llega hasta los bordes. El contenido de arriba conserva al menos 16 unidades lógicas a cada lado, y un margen inferior del sistema de 34 puntos produce 34 puntos de relleno inferior. Pon `.edge_to_edge()` en el contenedor exterior para llenar toda la pantalla, por ejemplo con un mapa o una foto. En un `stack!`, las capas con `.fill()` llegan a los bordes y el contenido de cada una respeta el área segura.
+
+Para colocar los bordes tú mismo, aplica `.safe_area()` a una fila, columna o capa superpuesta, o elige los bordes con `.safe_top()`, `.safe_bottom()` y `.safe_horizontal()`. Una pantalla que empieza con uno de ellos, o que lee `environment().safe_area()`, no recibe relleno automático. Aplica cada borde una sola vez en cada camino del árbol de vistas. Los hosts incrustados y las presentaciones nativas pueden haber reservado ya ese espacio. Android, antes de la API 30, mantiene el ajuste de ventana del sistema.
 
 El teclado en pantalla sigue una política distinta de la de las áreas seguras. Usa
 [`.keyboard_overlay(|| true)`](text-input.md#the-keyboard-on-a-phone)
@@ -134,11 +136,14 @@ conserva en la etiqueta original.
 
 %%code 11%%
 
-Usa `.lines(0)` para dividir en líneas sin límite, y un ancho explícito o una parte de una fila
+El texto ocupa tantas líneas como necesite. Usa `.lines(1)` para una sola línea, `.ellipsis()` para terminarla
+con puntos suspensivos, y un ancho explícito o una parte de una fila
 con límites para que los cortes sean predecibles. Un `TextStyle` nuevo empieza con 17 unidades
-lógicas, centrado, en una línea y con peso normal. Usa `.text_style(move || ...)` para cambiar
+lógicas, centrado y con peso normal. Usa `.text_style(move || ...)` para cambiar
 varias propiedades con una sola escritura nativa. Las métricas de la fuente, la escala y los
 pesos disponibles dependen del host.
+
+El texto admite directamente `.background`, `.padding`, `.radius` y `.border`, como en `text("New").padding(6).radius(8).background(ACCENT)`.
 
 Usa `.vertical_align(Align::Start)`, `Align::Center` o `Align::End` para colocar el bloque de
 líneas dentro de una etiqueta alta. Por ejemplo,

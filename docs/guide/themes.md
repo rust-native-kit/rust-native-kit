@@ -2,7 +2,7 @@
 
 Reusable styles, light and dark colors, and layouts that follow the window.
 
-A style is a Rust function. Stateful button rules apply per field, in descending priority of disabled, pressed, hovered and focused. Omitted fields keep the next matching value and then the base style. A later base setter can override the default without removing the rules. Hover requires an input device that can hover.
+A style is a Rust function. Stateful button rules apply per field, in descending priority of disabled, pressed, hovered and focused. Omitted fields keep the next matching value and then the base style. A later base setter can override the default without removing the rules. Hover requires an input device that can hover. A button that is off looks faint. `.disabled(...)` or an `.opacity(...)` of your own takes the place of that.
 
 ```rust
 use rust_native::prelude::*;

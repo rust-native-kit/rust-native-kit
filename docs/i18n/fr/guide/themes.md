@@ -1,9 +1,9 @@
-<!-- english: 62dfae3b0c02 -->
+<!-- english: 7b23fe194374 -->
 # Thèmes et taille de fenêtre
 
 Des styles réutilisables, des couleurs claires et sombres, et des mises en page qui suivent la fenêtre.
 
-Un style est une fonction Rust. Les règles d’état d’un bouton s’appliquent champ par champ, dans cet ordre de priorité : désactivé, enfoncé, survolé, focalisé. Un champ omis prend la valeur de la règle suivante qui s’applique, puis celle du style de base. Un réglage de base placé après peut remplacer la valeur par défaut sans supprimer les règles. Le survol exige un périphérique qui en est capable.
+Un style est une fonction Rust. Les règles d’état d’un bouton s’appliquent champ par champ, dans cet ordre de priorité : désactivé, enfoncé, survolé, focalisé. Un champ omis prend la valeur de la règle suivante qui s’applique, puis celle du style de base. Un réglage de base placé après peut remplacer la valeur par défaut sans supprimer les règles. Le survol exige un périphérique qui en est capable. Un bouton désactivé paraît estompé. Si vous définissez `.disabled(...)` ou `.opacity(...)`, c’est votre apparence qui s’applique.
 
 %%code 1%%
 

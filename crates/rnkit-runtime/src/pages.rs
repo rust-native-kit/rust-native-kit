@@ -152,7 +152,7 @@ impl<R: Renderer> Runtime<R> {
         // Even a bare stack created before the window exists must read this
         // window's accessibility settings at the time of each navigation.
         let transition = transition.then(|| self.models.build(rnkit_view::environment));
-        let frame = frame.map(|frame| self.make_shell(owner, id, frame, inset));
+        let frame = frame.map(|frame| self.make_shell(owner, id, frame));
         self.pages_mut().decks.insert(
             id,
             Deck {
@@ -179,13 +179,7 @@ impl<R: Renderer> Runtime<R> {
         self.activate_tab(id, initial);
     }
 
-    fn make_shell(
-        &mut self,
-        owner: ScopeId,
-        deck: ViewId,
-        frame: rnkit_view::PageFrame,
-        inset: bool,
-    ) -> Frame {
+    fn make_shell(&mut self, owner: ScopeId, deck: ViewId, frame: rnkit_view::PageFrame) -> Frame {
         let shell = self.ids.view();
         self.pages_mut().inherit(shell, Some(deck));
         self.routes.inherit_layer(shell, Some(deck));
@@ -195,12 +189,8 @@ impl<R: Renderer> Runtime<R> {
         self.stats.created += 1;
         let slot = PageSlot::default();
         let mut appeared = Vec::new();
-        let mut content = (frame.shell)(slot.clone());
-        if inset {
-            content = rnkit_view::inside_safe_area(content);
-        }
         self.attach(
-            content,
+            (frame.shell)(slot.clone()),
             super::Owner::Scope(owner),
             Some(shell),
             Some((Alignment::Center, Default::default(), None)),
@@ -464,8 +454,8 @@ impl<R: Renderer> Runtime<R> {
         let deck = location.deck;
         let d = &self.pages().decks[&deck];
         let owner = d.owner;
-        // A page next to a tab bar lies inside the container around both.
-        let alone = d.inset && (d.frame.is_none() || location.covers);
+        // The bars of a frame keep clear of the clock and the home indicator.
+        let alone = d.inset && d.frame.is_none();
         let node = super::viewport(node);
         let id = self.ids.view();
         self.pages_mut().opening = Some((id, location));

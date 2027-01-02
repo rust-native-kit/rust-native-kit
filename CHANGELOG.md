@@ -7,6 +7,18 @@ release.
 
 ## 0.4.7 - unreleased
 
+- Text wraps. It was cut off after one line. Use `.lines(1)` for a single line.
+  `.ellipsis()` still means one line, unless `.lines` says more.
+- The content of a screen keeps clear of the clock and the other bars of the
+  system without `.safe_area()`. Use `.edge_to_edge()` to fill the whole screen.
+  A screen that uses `.safe_area()`, `.safe_top()` and the like, or reads
+  `environment().safe_area()`, looks as before.
+- A button with `.enabled(false)` looks faint. `.disabled(...)` or an opacity of
+  your own takes the place of that.
+- `text` takes `.background`, `.padding`, `.radius`, `.border` and `.shadow`.
+- On a Mac a button with an icon and a `stack!` are as wide as their content, as
+  on the other platforms. Use `.fill_width()` for the full width. A long text no
+  longer pushes the page out of the window.
 - An app with images or device features builds on Intel Macs again. It used a
   method of AppKit that begins with macOS 11.
 - `rnkit run macos` and `rnkit build macos` on an Intel Mac make an app that

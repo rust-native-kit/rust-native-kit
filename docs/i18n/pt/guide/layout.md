@@ -1,4 +1,4 @@
-<!-- english: 4399925ab4dc -->
+<!-- english: a85f67ef5756 -->
 # Layout
 
 Linhas, colunas, tamanhos, espaços, camadas e conteúdo que aparece e some.
@@ -13,7 +13,9 @@ Quando a raiz é uma linha, uma coluna, um overlay ou uma view de rolagem, o hos
 
 %%code 1%%
 
-Em um host de borda a borda, o fundo chega até as bordas. O conteúdo acima mantém pelo menos 16 unidades lógicas de cada lado. Uma margem segura inferior de 34 pontos gera 34 pontos de padding embaixo. Aplique `.safe_area()` a uma linha, coluna ou overlay, ou escolha as bordas com `.safe_top()`, `.safe_bottom()` e `.safe_horizontal()`. Aplique cada borda uma única vez em cada caminho da árvore de views. Hosts embutidos e apresentações nativas podem já reservar espaço. Antes da API 30, o Android mantém o ajuste de janela do sistema.
+O conteúdo de uma tela evita sozinho o relógio, o indicador de início e os recortes, e o fundo chega até as bordas. O conteúdo acima mantém pelo menos 16 unidades lógicas de cada lado, e uma margem segura inferior de 34 pontos gera 34 pontos de padding embaixo. Coloque `.edge_to_edge()` no contêiner externo para preencher a tela inteira, como em um mapa ou uma foto. Em um `stack!`, as camadas com `.fill()` chegam às bordas, e o conteúdo de cada uma respeita a área segura.
+
+Para cuidar das bordas você mesmo, aplique `.safe_area()` a uma linha, coluna ou overlay, ou escolha as bordas com `.safe_top()`, `.safe_bottom()` e `.safe_horizontal()`. Uma tela que começa com um deles, ou que lê `environment().safe_area()`, não recebe padding automático. Aplique cada borda uma única vez em cada caminho da árvore de views. Hosts embutidos e apresentações nativas podem já reservar espaço. Antes da API 30, o Android mantém o ajuste de janela do sistema.
 
 O teclado virtual segue uma política separada das áreas seguras. Use [`.keyboard_overlay(|| true)`](text-input.md#the-keyboard-on-a-phone) na pilha raiz para manter a página com a altura inteira durante a digitação.
 
@@ -112,7 +114,9 @@ O [perfil](../../examples/counter/src/profile.rs) mantém um avatar de 40 unidad
 
 %%code 11%%
 
-Use `.lines(0)` para quebrar linhas sem limite, com uma largura explícita ou uma parte de uma linha finita para que as quebras sejam previsíveis. Um `TextStyle` novo começa com 17 unidades lógicas, centralizado, em uma linha e com peso normal. Use `.text_style(move || ...)` para mudar várias propriedades em uma única gravação nativa. As métricas da fonte, a escala e os pesos disponíveis dependem do host.
+O texto quebra em quantas linhas precisar. Use `.lines(1)` para uma única linha, `.ellipsis()` para terminá-la com reticências, e uma largura explícita ou uma parte de uma linha finita para que as quebras sejam previsíveis. Um `TextStyle` novo começa com 17 unidades lógicas, centralizado e com peso normal. Use `.text_style(move || ...)` para mudar várias propriedades em uma única gravação nativa. As métricas da fonte, a escala e os pesos disponíveis dependem do host.
+
+O texto aceita `.background`, `.padding`, `.radius` e `.border` diretamente, como em `text("New").padding(6).radius(8).background(ACCENT)`.
 
 Use `.vertical_align(Align::Start)`, `Align::Center` ou `Align::End` para posicionar o bloco de linhas dentro de um texto alto. Por exemplo, `text("Title").dimensions(192, 64).vertical_align(Align::End)` põe o texto embaixo. `.text_align(TextAlign::Start)` controla, de forma independente, a borda inicial de cada linha. Mudar o limite de linhas não altera a altura explícita da caixa. Um `TextStyle` reativo pode mudar os dois eixos sem remontar o texto. O host continua medindo e desenhando os glifos.
 

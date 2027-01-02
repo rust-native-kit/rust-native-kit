@@ -13,7 +13,6 @@ pub fn details() -> impl View {
             text("Home opened this screen with nav.push. It also has an address, listed in src/router/routes.rs.")
                 .font_size(16)
                 .foreground(SOFT)
-                .lines(0)
                 .fill_width(),
             view().height(4),
             action("Go back", move || nav.with(|nav| nav.back()).execute()),
