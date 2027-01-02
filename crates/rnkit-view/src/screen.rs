@@ -146,6 +146,31 @@ pub fn inside_safe_area(node: Node) -> Node {
                 attributes,
             }
         }
+        Node::Native {
+            create,
+            tinted,
+            mut attributes,
+        } if attributes.scrolls
+            && attributes.layout.fill_width
+            && attributes.layout.fill_height =>
+        {
+            let mut around = attributes.surface().unwrap_or_else(|| {
+                let mut plain = Attributes::default();
+                plain.layout.stretch_width();
+                plain.layout.stretch_height();
+                plain
+            });
+            keep(&mut around);
+            Node::Overlay {
+                children: vec![Layer::from(Node::Native {
+                    create,
+                    tinted,
+                    attributes,
+                })],
+                alignment: Default::default(),
+                attributes: around,
+            }
+        }
         other => other,
     }
 }

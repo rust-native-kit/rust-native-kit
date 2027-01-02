@@ -182,7 +182,9 @@ impl Level {
                     })
                 });
                 view.set_on_checked_change_listener(callback);
-                Self::Mark(view.global(), writing)
+                let mark = Self::Mark(view.global(), writing);
+                mark.tint(env, ON);
+                mark
             }
             LevelSpec::Select { .. } => {
                 let view = Spinner::new_context(env, themed);
@@ -285,7 +287,9 @@ impl Level {
                 };
                 let view = ProgressBar::new_context_attribute_set_int(env, context, Null, style);
                 view.set_indeterminate(true);
-                Self::Busy(view.global())
+                let busy = Self::Busy(view.global());
+                busy.tint(env, OFF_EDGE);
+                busy
             }
             LevelSpec::Progress { max } => {
                 let view = ProgressBar::new_context_attribute_set_int(

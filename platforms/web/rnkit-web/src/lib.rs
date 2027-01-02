@@ -162,6 +162,10 @@ fn widen(frame: &Element, picker: &Element) {
         // One `padding` for all sides also fills both of these.
         let space = frame.get_property_value(side).unwrap_or_default();
         if !space.is_empty() {
+            if side == "padding-inline" {
+                let end = space.split_whitespace().last().unwrap_or("0px");
+                let _ = picker.set_property("--rnkit-end", end);
+            }
             let _ = picker.set_property(side, &space);
             let _ = frame.set_property(side, "0");
         }
@@ -700,7 +704,7 @@ impl Dom {
                     let radio = spec == LevelSpec::Radio;
                     let mark = self.mount.document.create_element("input")?;
                     mark.set_attribute("type", if radio { "radio" } else { "checkbox" })?;
-                    mark.set_attribute("style", "margin:0;inline-size:1.1em;block-size:1.1em")?;
+                    mark.set_attribute("style", "margin:0;inline-size:1.1em;block-size:1.1em;accent-color:var(--rnkit-tint,#636366)")?;
                     let words = self.mount.document.create_element("span")?;
                     element.append_child(&mark)?;
                     element.append_child(&words)?;

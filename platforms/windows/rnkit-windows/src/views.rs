@@ -503,8 +503,13 @@ impl Level {
             LevelSpec::Switch | LevelSpec::Slider { .. } | LevelSpec::Progress { .. } => {
                 level_resources(LEVEL_ON)?
             }
+            LevelSpec::Checkbox | LevelSpec::Radio => choice_resources(Some(LEVEL_ON))?,
             _ => choice_resources(None)?,
         })?;
+        if let ValueView::Busy(ring) = &view {
+            ring.cast::<Control>()?
+                .SetForeground(&brush(Color(0x8e, 0x8e, 0x93))?)?;
+        }
         Ok((
             Native::Level(Box::new(Self {
                 view,

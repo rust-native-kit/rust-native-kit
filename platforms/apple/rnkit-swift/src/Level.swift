@@ -199,9 +199,9 @@ private final class LevelOwner: NSObject {
         }
         #endif
         super.init()
-        // The other controls keep the colors of the system until the app sets one.
-        // An activity indicator also stays as the system draws it.
-        if !(control is Choice) && kind != 8 { tint(Look.on) }
+        // A date keeps the colors of the system until the app sets one, and an
+        // activity indicator is gray already.
+        if kind < 5 { tint(Look.on) }
         #if os(macOS)
         if let control = control as? NSControl {
             control.target = self

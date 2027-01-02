@@ -298,7 +298,8 @@ impl<T: 'static> SizeExt for List<T> {
     }
 }
 impl<T: 'static> View for List<T> {
-    fn into_node(self) -> Node {
+    fn into_node(mut self) -> Node {
+        self.attributes.scrolls = true;
         #[cfg(rnkit_vm_guest)]
         {
             crate::guest::viewport(self.source(), self.attributes)

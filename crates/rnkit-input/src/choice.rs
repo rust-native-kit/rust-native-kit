@@ -123,7 +123,8 @@ impl Picker {
         self.attributes.pad(value);
         self
     }
-    /// Color of the part that is on, where the system's control has one.
+    /// Color of the part that is on, where the system's control has one. Without
+    /// one it is a neutral gray.
     pub fn tint(mut self, color: impl IntoColor) -> Self {
         self.attributes.foreground = Some(color.into_color());
         self
@@ -139,6 +140,12 @@ impl DecorationExt for Picker {}
 impl PaddingExt for Picker {}
 impl View for Picker {
     fn into_node(mut self) -> Node {
+        if matches!(
+            self.spec,
+            LevelSpec::Select { .. } | LevelSpec::Date | LevelSpec::Time
+        ) {
+            self.attributes.field_padding();
+        }
         let frame = self.attributes.surface();
         let control = Node::Level {
             spec: self.spec,

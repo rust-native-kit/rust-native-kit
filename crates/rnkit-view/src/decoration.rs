@@ -332,6 +332,27 @@ impl Attributes {
         }
     }
 
+    /// A field with a border or background needs room around its words, also
+    /// when its width is given.
+    #[doc(hidden)]
+    pub fn field_padding(&mut self) {
+        let drawn = self.background.is_some()
+            || self
+                .layers
+                .as_ref()
+                .is_some_and(|layers| layers.border.is_some() || layers.gradient.is_some());
+        if !drawn {
+            return;
+        }
+        let tall = self.layout.fixed_height || self.layout.fill_height;
+        let padded = self.layers.as_ref().map_or([false; 2], |l| l.padded);
+        for (axis, amount) in [12, 10].into_iter().enumerate() {
+            if !padded[axis] && !(axis == 1 && tall) {
+                self.set_axis(axis, Prop::Fixed(amount));
+            }
+        }
+    }
+
     /// A fill that can be absent.
     pub(crate) fn optional_fill(&mut self, read: impl Fn() -> Option<LinearGradient> + 'static) {
         let layers = self.layers.get_or_insert_with(Default::default);

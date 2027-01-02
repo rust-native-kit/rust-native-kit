@@ -21,6 +21,9 @@ input::placeholder, textarea::placeholder { color: color-mix(in srgb, currentCol
 @keyframes rnkit-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .rnkit-spinner::before { animation-duration: 2.4s; } }
 .rnkit-picker { border-radius: inherit; }
+/* The arrow of the browser does not follow the padding at the end. */
+select.rnkit-picker { --end: var(--rnkit-end, 0px); appearance: none; -webkit-appearance: none; padding-inline-end: calc(var(--end) + 20px) !important; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%238e8e93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") no-repeat right var(--end) center !important; }
+select.rnkit-picker:dir(rtl) { background-position: left var(--end) center !important; }
 .rnkit-picker:enabled { cursor: pointer; }
 .rnkit-picker:focus-visible { outline: 2px solid var(--rnkit-tint, #636366); outline-offset: 1px; }
 .rnkit-picker::-webkit-datetime-edit, .rnkit-picker::-webkit-datetime-edit-fields-wrapper { padding: 0; }

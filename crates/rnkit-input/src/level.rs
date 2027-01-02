@@ -164,7 +164,7 @@ impl Spinner {
         self.large = true;
         self.size(40)
     }
-    /// Without a color the platform chooses one.
+    /// Without a color it is a neutral gray.
     pub fn tint(mut self, color: impl IntoColor) -> Self {
         self.attributes.foreground = Some(color.into_color());
         self

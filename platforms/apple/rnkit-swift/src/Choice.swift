@@ -36,13 +36,59 @@ private func number(_ date: Date, time: Bool) -> UInt16 {
 }
 
 #if os(macOS)
+/// AppKit draws the mark only in the accent color of the system. Title, focus
+/// ring, keyboard and VoiceOver stay with the button.
+private final class MarkCell: NSButtonCell {
+    var tint = NSColor.controlAccentColor
+    var radio = false
+    override func drawImage(_ image: NSImage, withFrame frame: NSRect, in view: NSView) {
+        let side: CGFloat = 16
+        let box = NSRect(x: frame.midX - side / 2, y: frame.midY - side / 2, width: side, height: side)
+        let edge = box.insetBy(dx: 0.75, dy: 0.75)
+        let shape = radio ? NSBezierPath(ovalIn: edge) : NSBezierPath(roundedRect: edge, xRadius: 3.5, yRadius: 3.5)
+        let alpha: CGFloat = isEnabled ? 1 : 0.4
+        shape.lineWidth = 1.5
+        guard state == .on else {
+            NSColor(white: 0.5, alpha: (isHighlighted ? 1 : 0.8) * alpha).setStroke()
+            shape.stroke()
+            return
+        }
+        let color = tint.withAlphaComponent(alpha)
+        color.setStroke()
+        color.setFill()
+        shape.stroke()
+        if radio {
+            NSBezierPath(ovalIn: box.insetBy(dx: 4, dy: 4)).fill()
+            return
+        }
+        shape.fill()
+        let tick = NSBezierPath()
+        // The view counts from the top.
+        let up: CGFloat = view.isFlipped ? 1 : -1
+        tick.move(to: NSPoint(x: box.midX - 3.6, y: box.midY + 0.2 * up))
+        tick.line(to: NSPoint(x: box.midX - 1, y: box.midY + 2.8 * up))
+        tick.line(to: NSPoint(x: box.midX + 3.8, y: box.midY - 3 * up))
+        tick.lineWidth = 1.8
+        tick.lineCapStyle = .round
+        tick.lineJoinStyle = .round
+        NSColor.white.setStroke()
+        tick.stroke()
+    }
+}
 private final class MarkButton: NSButton, Choice {
+    override class var cellClass: AnyClass? {
+        get { MarkCell.self }
+        set { }
+    }
     var choice: UInt16 {
         get { state == .on ? 1 : 0 }
         set { state = newValue == 0 ? .off : .on }
     }
     func name(_ label: String) { title = label }
-    func tint(_ color: NSColor) { contentTintColor = color }
+    func tint(_ color: NSColor) {
+        (cell as? MarkCell)?.tint = color
+        needsDisplay = true
+    }
 }
 private final class PopUp: NSPopUpButton, Choice {
     var choice: UInt16 {
@@ -75,6 +121,7 @@ private final class DateView: NSDatePicker, Choice {
     case 3, 4:
         let button = MarkButton(frame: .zero)
         button.setButtonType(kind == 3 ? .switch : .radio)
+        (button.cell as? MarkCell)?.radio = kind == 4
         button.font = .systemFont(ofSize: 17)
         return button
     case 5:
@@ -149,8 +196,20 @@ private final class PopUp: UIButton, Choice {
         semanticContentAttribute = rtl ? .forceLeftToRight : .forceRightToLeft
         imageEdgeInsets = UIEdgeInsets(top: 0, left: rtl ? 0 : 6, bottom: 0, right: rtl ? 6 : 0)
         contentEdgeInsets = UIEdgeInsets(top: 0.01, left: 0.01, bottom: 0.01, right: 6)
+        tintColor = .secondaryLabel
         if #available(iOS 14, *) { showsMenuAsPrimaryAction = true }
         else { addTarget(self, action: #selector(step), for: .touchUpInside) }
+    }
+    /// With room to spare the words begin at the start and the symbol ends the
+    /// field, as on the other platforms.
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard let words = titleLabel, let mark = imageView,
+              bounds.width > intrinsicContentSize.width + 1 else { return }
+        // Setup turned the direction around to put the symbol last.
+        let rtl = semanticContentAttribute == .forceLeftToRight
+        words.frame.origin.x = rtl ? bounds.maxX - words.frame.width : 0
+        mark.frame.origin.x = rtl ? 0 : bounds.maxX - mark.frame.width
     }
     private func pick(_ index: Int) {
         guard index != Int(choice) else { return }

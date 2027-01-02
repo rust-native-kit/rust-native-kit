@@ -71,6 +71,9 @@ pub struct Attributes {
     pub intrinsic: bool,
     /// The app decides here what is clear of the bars of the system.
     pub(crate) places_edges: bool,
+    /// A list. Alone on a screen it has no container that keeps it clear.
+    #[doc(hidden)]
+    pub scrolls: bool,
     /// No container around these pages keeps them clear of the bars.
     #[doc(hidden)]
     pub inset_pages: bool,

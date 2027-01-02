@@ -215,3 +215,32 @@ fn padding_around_layers_holds_the_safe_area_once() {
     let ui = open(stack! { col! { text("In") }.fill() }.padding(8));
     assert_eq!(above(&ui, "In"), 62);
 }
+
+#[test]
+fn a_list_alone_on_the_screen_keeps_clear_of_the_clock() {
+    #[screen]
+    fn rows() -> impl View {
+        list(0..3).key(|n| *n).render(|n| text(n.to_string())).fill()
+    }
+    let ui = open(rows());
+    assert_eq!(edges(&ui), [(62, 34), (0, 0)]);
+}
+
+#[test]
+fn a_select_with_a_border_has_room_around_its_words() {
+    #[component]
+    fn city(boxed: bool) -> impl View {
+        let at = state(|| 0_usize);
+        let plain = || select("City", ["Kyoto", "Paris"], at);
+        if boxed {
+            plain().border(1, Color::WHITE).width(200).into_node()
+        } else {
+            plain().into_node()
+        }
+    }
+    let ui = open(row! { city(true) });
+    let p = padding(&ui.renderer().controls()[1]);
+    // The border itself is a part of it.
+    assert_eq!((p.start, p.top), (13, 11));
+    assert_eq!(open(row! { city(false) }).renderer().controls().len(), 2);
+}
