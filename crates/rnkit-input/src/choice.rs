@@ -4,8 +4,8 @@ use crate::ValueControl;
 use rnkit_platform::device::Date;
 use rnkit_reactive::State;
 use rnkit_view::{
-    Alignment, Attributes, DecorationExt, IntoColor, IntoEnabled, IntoText, Layer, Level,
-    LevelSpec, Node, PaddingExt, Prop, SizeExt, SurfaceExt, View,
+    Alignment, Attributes, DecorationExt, IntoColor, IntoEnabled, IntoLength, IntoText, Layer,
+    Level, LevelSpec, Node, PaddingExt, Prop, SizeExt, SurfaceExt, View,
 };
 
 pub type Checkbox = ValueControl<bool>;
@@ -117,6 +117,10 @@ impl Picker {
     }
     pub fn enabled(mut self, enabled: impl IntoEnabled) -> Self {
         self.enabled = enabled.into_enabled();
+        self
+    }
+    pub fn padding(mut self, value: impl IntoLength) -> Self {
+        self.attributes.pad(value);
         self
     }
     /// Color of the part that is on, where the system's control has one.

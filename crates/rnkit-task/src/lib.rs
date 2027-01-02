@@ -92,6 +92,11 @@ impl From<ComputeError> for String {
     }
 }
 
+#[diagnostic::on_unimplemented(
+    message = "a task ends with `()` or a `Result<(), E>`, and this one gives `{Self}`",
+    label = "this task gives `{Self}`",
+    note = "put `;` after the last value. A task that repeats for as long as its screen is there needs a `loop` that could end, such as `while running.get() {{ … }}`"
+)]
 pub trait TaskOutput {
     fn into_result(self) -> Result<(), String>;
 }

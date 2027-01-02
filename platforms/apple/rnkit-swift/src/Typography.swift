@@ -136,6 +136,11 @@ public func editorFont(_ raw: UnsafeMutableRawPointer, _ word: UInt64, _ family:
     #if os(macOS)
     if let field = root as? NSTextField {
         field.font = plain
+        if let hint = field.placeholderAttributedString {
+            let hint = NSMutableAttributedString(attributedString: hint)
+            hint.addAttribute(.font, value: plain, range: NSRange(location: 0, length: hint.length))
+            field.placeholderAttributedString = hint
+        }
     } else if let area = (root as? NSScrollView)?.documentView as? NSTextView {
         area.font = plain
     }

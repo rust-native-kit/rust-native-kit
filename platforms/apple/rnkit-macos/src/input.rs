@@ -5,11 +5,13 @@ use objc2::{
 };
 use objc2_app_kit::{
     NSColor, NSControl, NSControlTextEditingDelegate, NSEvent, NSFocusRingType, NSFont,
-    NSSecureTextField, NSSecureTextFieldCell, NSText, NSTextField, NSTextFieldCell,
-    NSTextFieldDelegate, NSTextInputClient, NSTextView, NSView,
+    NSFontAttributeName, NSForegroundColorAttributeName, NSSecureTextField, NSSecureTextFieldCell,
+    NSText, NSTextField, NSTextFieldCell, NSTextFieldDelegate, NSTextInputClient, NSTextView,
+    NSView,
 };
 use objc2_foundation::{
-    MainThreadMarker, NSNotification, NSObject, NSObjectProtocol, NSRange, NSRect, NSString,
+    MainThreadMarker, NSAttributedString, NSDictionary, NSNotification, NSObject, NSObjectProtocol,
+    NSRange, NSRect, NSString,
 };
 use rnkit_core::ViewId;
 use rnkit_platform::{Edit, EventSink, selection_after};
@@ -202,6 +204,23 @@ pub(super) struct Field {
     delegate: Retained<Delegate>,
 }
 
+/// As faint as on the other platforms. The color of AppKit is nearly the one of
+/// what somebody writes. The Swift part keeps the font of it up to date.
+fn show_hint(view: &NSTextField, hint: &str) {
+    let color = NSColor::textColor().colorWithAlphaComponent(0.3);
+    let font = view.font().unwrap_or_else(|| NSFont::systemFontOfSize(17.));
+    // SAFETY: both names take the kind of object that stands beside them.
+    let hint = unsafe {
+        let names = [NSForegroundColorAttributeName, NSFontAttributeName];
+        let values: [&AnyObject; 2] = [color.as_ref(), font.as_ref()];
+        NSAttributedString::new_with_attributes(
+            &NSString::from_str(hint),
+            &NSDictionary::from_slices(&names, &values),
+        )
+    };
+    view.setPlaceholderAttributedString(Some(&hint));
+}
+
 impl Field {
     pub fn new(
         mtm: MainThreadMarker,
@@ -228,7 +247,7 @@ impl Field {
         view.setFocusRingType(NSFocusRingType::None);
         view.setFont(Some(&NSFont::systemFontOfSize(17.)));
         view.setTextColor(Some(&NSColor::textColor()));
-        view.setPlaceholderString(Some(&NSString::from_str(hint)));
+        show_hint(&view, hint);
         let delegate = Delegate::alloc(mtm).set_ivars(State {
             id,
             sink,

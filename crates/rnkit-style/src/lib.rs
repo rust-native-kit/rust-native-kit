@@ -17,6 +17,12 @@ impl Color {
         Self(red, green, blue)
     }
 
+    /// With an alpha from 0, which is clear, to 255. For shadows and the ends
+    /// of a gradient.
+    pub const fn rgba(red: u8, green: u8, blue: u8, alpha: u8) -> Rgba {
+        Self(red, green, blue).with_alpha(alpha)
+    }
+
     pub const fn argb(self) -> u32 {
         u32::from_be_bytes([255, self.0, self.1, self.2])
     }
