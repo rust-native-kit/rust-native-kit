@@ -96,6 +96,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           cache-directories: target/compat
+      - name: Install what the games among the examples link on Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - run: sh scripts/ci.sh python3 scripts/compat.py prelude
       - run: sh scripts/ci.sh python3 scripts/compat.py hosts
       - run: sh scripts/ci.sh python3 scripts/compat.py apps
