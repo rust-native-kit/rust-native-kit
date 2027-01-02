@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clock } from './clock'
 import { light } from './light'
 import { useWords } from './words'
@@ -10,9 +10,6 @@ const say = computed(() => words.value.home)
 const pages = ['characters', 'physics', 'graphics', 'animation', 'sound', 'story', 'ai', 'saves', 'multiplayer']
 // Milliseconds of both sides, which work at the same time.
 const speed = [[6.4, 12.2], [11.6, 8.4], [3.7, 9.1], [4.0, 9.4]]
-const colors = ['#ffdcb0', '#ff9d6e', '#ff8fa3', '#8fc1ff', '#7be0bd', '#ffffff']
-const lamp = reactive({ color: colors[0], brightness: 1, spin: 1 })
-const rate = ref(0)
 // A command stands between backticks.
 const pieces = (text: string) => text.split('`')
 
@@ -32,7 +29,7 @@ const star = 'M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.05 1.1-6.5-4
 const builds = [['Mac', 'macos'], ['Windows', 'windows'], ['iPhone, iPad', 'ios'], ['Android', 'android']]
 const stop: (() => void)[] = []
 onMounted(() => {
-  const end = light(scene.value!, lamp, () => (lit.value = true), (fps) => (rate.value = fps))
+  const end = light(scene.value!, () => (lit.value = true))
   if (end) stop.push(end)
   game = marble(ground.value!, (n) => (stars.value = n))
   if (game) stop.push(game.stop)
@@ -53,18 +50,7 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
           <button type="button" class="gh-copy" @click="copy"><code>{{ command }}</code><span aria-live="polite">{{ copied ? say.copied : say.copy }}</span></button>
         </div>
       </div>
-      <form class="gh-inspector" @submit.prevent>
-        <div class="bar"><strong>Inspector</strong><span>#1</span></div>
-        <div class="name">Point light</div>
-        <div class="field"><span>{{ say.lamp[0] }}</span>
-          <div class="swatches">
-            <label v-for="c in colors" :key="c" :style="{ background: c }"><input v-model="lamp.color" type="radio" name="lamp" :value="c" :aria-label="c"></label>
-          </div>
-        </div>
-        <label class="field"><span>{{ say.lamp[1] }}</span><input v-model.number="lamp.brightness" type="range" min="0.15" max="1.8" step="0.01"><output>{{ lamp.brightness.toFixed(2) }}</output></label>
-        <label class="field"><span>{{ say.lamp[2] }}</span><input v-model.number="lamp.spin" type="range" min="0" max="6" step="0.1"><output>{{ lamp.spin.toFixed(1) }}</output></label>
-      </form>
-      <div class="gh-status"><span>{{ say.lamp[3] }}</span><span class="who">{{ say.lamp[4] }}</span><span v-if="rate" class="rate">{{ rate }} fps</span></div>
+      <small>{{ say.drawn }}</small>
     </header>
 
     <section class="gh-studio">

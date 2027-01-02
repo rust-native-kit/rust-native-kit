@@ -194,13 +194,7 @@
       ]
     ],
     "endTitle": "Um personagem que anda e pula, em dois comandos",
-    "lamp": [
-      "Cor",
-      "Brilho",
-      "Giro",
-      "Arraste a cena para girar",
-      "Esta prévia é desenhada pelo navegador, não pela engine."
-    ],
+    "drawn": "Esta prévia é desenhada pelo navegador, não pela engine.",
     "speedTitle": "Desempenho medido",
     "speedLink": "Veja todos os números e como repetir os testes",
     "speed": [

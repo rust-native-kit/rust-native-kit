@@ -194,13 +194,7 @@
       ]
     ],
     "endTitle": "A character that walks and jumps, in two commands",
-    "lamp": [
-      "Color",
-      "Brightness",
-      "Turning",
-      "Drag the scene to turn it",
-      "This preview is drawn by your browser, not by the engine."
-    ],
+    "drawn": "This preview is drawn by your browser, not by the engine.",
     "speedTitle": "How fast it is",
     "speedLink": "All numbers and how to repeat them",
     "speed": [

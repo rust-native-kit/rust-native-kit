@@ -297,7 +297,7 @@ export default defineConfig({
   },
   // The game pages have their own look from the first picture on.
   transformHtml(code, _, { pageData }) {
-    if (split(pageData.relativePath)[1].startsWith('game/')) return code.replace('<html ', '<html class="game dark" ')
+    if (split(pageData.relativePath)[1].startsWith('game/')) return code.replace('<html ', '<html class="game dark" ').replace(`${base}favicon.svg`, `${base}game/icon.svg`)
   },
   buildEnd(config) {
     const address = new URL(base, site).href

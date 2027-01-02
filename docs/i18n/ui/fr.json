@@ -194,13 +194,7 @@
       ]
     ],
     "endTitle": "Un personnage qui marche et saute, en deux commandes",
-    "lamp": [
-      "Couleur",
-      "Luminosité",
-      "Rotation",
-      "Faites glisser la scène pour la tourner",
-      "Cet aperçu est dessiné par votre navigateur, pas par le moteur."
-    ],
+    "drawn": "Cet aperçu est dessiné par votre navigateur, pas par le moteur.",
     "speedTitle": "Les performances en chiffres",
     "speedLink": "Tous les chiffres, et comment les reproduire",
     "speed": [

@@ -42,7 +42,8 @@ html.game :is(.VPNavBarMenu, .VPNavBarAppearance, .VPNavBarExtra, .VPNavScreenMe
 .game-links { display: none; align-items: center; gap: 4px; flex: 1; white-space: nowrap; }
 .game-links a { padding: 0 12px; line-height: var(--vp-nav-height); font-size: 14px; font-weight: 500; color: var(--g-text); }
 .game-links a:hover, .game-links a.on { color: var(--g-accent); }
-.game-brand { font-size: 17px; font-weight: 750; letter-spacing: -0.01em; color: var(--g-moon); }
+.game-brand svg { width: 25px; height: 25px; flex: none; }
+.game-brand { display: inline-flex; align-items: center; gap: 9px; font-size: 17px; font-weight: 750; letter-spacing: -0.01em; color: var(--g-moon); }
 .switch { display: inline-flex; align-items: center; height: 34px; margin-left: 14px; padding: 0 16px; border-radius: 17px; font-size: 14px; font-weight: 650; white-space: nowrap; }
 .switch.to-game { background: #191b20; color: #ebeef4; }
 .switch.to-game:hover { background: #2b2c32; }
@@ -81,7 +82,7 @@ html.game .VPNavBar .divider { padding-left: 0 !important; }
 .gh-top > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.9s; cursor: grab; touch-action: pan-y; }
 .gh-top > canvas.lit { opacity: 1; }
 .gh-top > canvas:active { cursor: grabbing; }
-.gh-intro { position: absolute; left: var(--pad); top: clamp(36px, 7vh, 76px); width: min(430px, calc(100% - 2 * var(--pad))); pointer-events: none; }
+.gh-intro { position: absolute; left: var(--pad); top: 47%; transform: translateY(-50%); width: min(430px, calc(100% - 2 * var(--pad))); pointer-events: none; }
 .gh-intro > * { pointer-events: auto; }
 .gh-intro h1 { margin: 0; color: var(--g-moon); font-size: clamp(33px, 3.3vw, 50px); line-height: 1.16; font-weight: 680; letter-spacing: -0.028em; text-wrap: balance; }
 .gh-intro p { margin-top: 18px; }
@@ -94,21 +95,7 @@ html.game .VPNavBar .divider { padding-left: 0 !important; }
 .gh-copy code { font-family: var(--vp-font-family-mono); font-size: 13.5px; white-space: nowrap; }
 .gh-copy span { color: var(--g-accent); }
 
-.gh-inspector { position: absolute; right: var(--pad); bottom: 62px; width: 286px; border-radius: 8px; background: #22242a; color: #cad0db; font-size: 13px; line-height: 1.4; box-shadow: 0 0 0 1px #121317, 0 18px 50px rgba(0, 0, 0, 0.4); overflow: hidden; }
-.gh-inspector .bar { display: flex; justify-content: space-between; padding: 10px 14px; background: #292c33; color: #9aa3b4; }
-.gh-inspector strong { color: #ebeef4; font-weight: 600; }
-.gh-inspector .name { margin: 12px 14px 8px; padding: 6px 9px; border-radius: 4px; background: #191b20; color: #ebeef4; }
-.gh-inspector .field { display: grid; grid-template-columns: 70px 1fr 34px; align-items: center; gap: 10px; min-height: 38px; padding: 0 14px; }
-.gh-inspector .field:last-child { margin-bottom: 9px; }
-.gh-inspector output { text-align: right; font-variant-numeric: tabular-nums; }
-.gh-inspector input[type='range'] { width: 100%; accent-color: #5b93d6; height: 24px; }
-.swatches { grid-column: 2 / 4; display: flex; justify-content: space-between; }
-.swatches label { position: relative; width: 24px; height: 24px; border-radius: 5px; cursor: pointer; }
-.swatches input { position: absolute; inset: -6px; margin: 0; opacity: 0; cursor: pointer; }
-.swatches label:has(:checked) { outline: 2px solid #8fc1ff; outline-offset: 2px; }
-.swatches label:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 3px; }
-.gh-status { position: absolute; inset: auto 0 0; display: flex; gap: 22px; height: 36px; align-items: center; padding: 0 var(--pad); background: #191b20; color: #9aa3b4; font-size: 13px; white-space: nowrap; }
-.gh-status .rate { margin-left: auto; color: #6bdeb2; font-variant-numeric: tabular-nums; }
+.gh-top > small { position: absolute; right: var(--pad); bottom: 18px; color: #7d8594; font-size: 12.5px; }
 
 .gh > section { padding: clamp(64px, 8vw, 112px) var(--pad); }
 .gh-studio { background: var(--g-deep); }
@@ -206,18 +193,18 @@ html.game .VPNavBar .divider { padding-left: 0 !important; }
   .phone { width: auto; margin: 0 -10px; border-radius: 54px; }
   .screen { border-radius: 44px; }
 }
+@media (max-width: 860px) {
+  .gh-top { height: auto; min-height: 0; display: flex; flex-direction: column; }
+  .gh-top > canvas { position: relative; order: 1; height: 108vw; max-height: 560px; }
+  .gh-intro { position: relative; left: 0; top: 0; transform: none; width: auto; padding: 32px var(--pad) 8px; }
+  .gh-top > small { position: relative; order: 2; right: 0; bottom: 0; padding: 12px var(--pad); }
+}
 @media (max-width: 700px) {
   .gh { font-size: 16px; }
   .gh .vp-doc div[class*='language-'] { margin: 0; border-radius: 8px; }
   .gh .vp-doc [class*='language-'] code { padding: 0 18px; font-size: 12px; }
   /* A longer line goes on below the edge. */
   .gh .vp-doc div[class*='language-'] pre { -webkit-mask: linear-gradient(90deg, #000 calc(100% - 34px), transparent); mask: linear-gradient(90deg, #000 calc(100% - 34px), transparent); }
-  .gh-top { height: auto; min-height: 0; display: flex; flex-direction: column; }
-  .gh-top > canvas { position: relative; order: 1; height: 108vw; max-height: 520px; }
-  .gh-intro { position: relative; left: 0; top: 0; width: auto; padding: 32px var(--pad) 8px; }
-  .gh-inspector { order: 2; position: relative; right: 0; bottom: 0; width: auto; margin: 0 var(--pad) 20px; }
-  .gh-status { order: 3; position: relative; height: auto; padding: 9px var(--pad); white-space: normal; }
-  .gh-status .who { display: none; }
   .gh-copy { width: 100%; justify-content: space-between; }
   .two { grid-template-columns: 1fr; }
   .gh-out dl { grid-template-columns: 1fr; gap: 2px; }
@@ -231,3 +218,7 @@ html.game .VPNavBar .divider { padding-left: 0 !important; }
 /* Korean keeps its words whole. */
 body:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
 .VPHero :is(.text, .tagline) { text-wrap: balance; }
+
+@media (min-width: 768px) and (max-width: 959px) {
+  .game-links { margin-left: 20px; }
+}

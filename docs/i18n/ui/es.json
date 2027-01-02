@@ -194,13 +194,7 @@
       ]
     ],
     "endTitle": "Un personaje que camina y salta, en dos comandos",
-    "lamp": [
-      "Color",
-      "Brillo",
-      "Giro",
-      "Arrastra la escena para girarla",
-      "Esta vista previa la dibuja tu navegador, no el motor."
-    ],
+    "drawn": "Esta vista previa la dibuja tu navegador, no el motor.",
     "speedTitle": "Rendimiento en cifras",
     "speedLink": "Todas las cifras y cómo reproducirlas",
     "speed": [

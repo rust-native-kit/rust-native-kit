@@ -194,13 +194,7 @@
       ]
     ],
     "endTitle": "Zwei Befehle, und deine Figur läuft und springt",
-    "lamp": [
-      "Farbe",
-      "Helligkeit",
-      "Drehung",
-      "Zieh an der Szene, um sie zu drehen",
-      "Diese Vorschau zeichnet dein Browser, nicht die Engine."
-    ],
+    "drawn": "Diese Vorschau zeichnet dein Browser, nicht die Engine.",
     "speedTitle": "So schnell läuft es",
     "speedLink": "Alle Messwerte, auch zum Nachmessen",
     "speed": [
