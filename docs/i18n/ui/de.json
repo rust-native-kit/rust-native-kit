@@ -137,7 +137,7 @@
   },
   "home": {
     "title": "Eine 2D- und 3D-Game-Engine in Rust",
-    "lead": "Mit dabei ist Studio, ein Editor für Mac und Windows. Ein Projekt läuft auf Mac, Windows, iPhone und Android.",
+    "lead": "Baue Szenen in Studio und schreib die Regeln in Rust. Veröffentliche das Ergebnis als eigenes Spiel oder als einen Screen in einer App.",
     "go": "Jetzt loslegen",
     "copy": "Kopieren",
     "copied": "Kopiert",
@@ -194,11 +194,6 @@
       ]
     ],
     "endTitle": "Zwei Befehle, und deine Figur läuft und springt",
-    "world": [
-      "Forme das Gelände mit einem Klick",
-      "Kacheln, Hügel, Wasser und Häuser sind Teile, die du frei platzierst. Klick hier auf den Boden, um ihn anzuheben, und sieh zu, wie sich die Figur einen anderen Weg sucht.",
-      "Klick auf den Boden"
-    ],
     "lamp": [
       "Farbe",
       "Helligkeit",
@@ -219,6 +214,23 @@
       "Regeln und Vorbereitung",
       "Grafik"
     ],
-    "speedText": "Gemessen bei 1920 × 1080 mit hohen Einstellungen. Beides läuft gleichzeitig, deshalb zählt der längere Balken. Auf anderen Geräten ergeben sich andere Werte; dein eigenes Spiel misst du mit `rnkit game profile`."
+    "speedText": "Gemessen bei 1920 × 1080 mit hohen Einstellungen. Beides läuft gleichzeitig, deshalb zählt der längere Balken. Auf anderen Geräten ergeben sich andere Werte; dein eigenes Spiel misst du mit `rnkit game profile`.",
+    "app": [
+      "Ein Spiel mitten in einer App",
+      "Das Spiel ist hier eine View der App, direkt neben Text und Buttons. Der Button schickt dem Spiel einen Befehl. Tippst du auf den Boden, meldet das Spiel es der App. Probier beides aus.",
+      "So kommt ein Spiel in eine App"
+    ],
+    "demo": [
+      "Meine Insel",
+      "Angehobene Blöcke",
+      "Hügel anheben",
+      "Einstellungen",
+      "Freunde"
+    ],
+    "out": [
+      "Ein Projekt für alle Builds",
+      "Aus denselben Szenen und Regeln entsteht für jedes System eine App und dazu ein Server, der ohne Fenster läuft.",
+      "Spiel veröffentlichen"
+    ]
   }
 }

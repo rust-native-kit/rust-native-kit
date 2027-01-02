@@ -36,6 +36,28 @@ impl GameScene for Cave {
 ```
 
 </template>
+<template #app>
+
+```rust
+use rnkit_game::prelude::*;
+use rust_native::prelude::*;
+
+#[screen]
+fn island() -> impl View {
+    let raised = state(|| 0_u32);
+    let game = game_view(Island::new).on_event(move |n| raised.set(n));
+    let send = game.handle();
+    col! {
+        text(move || format!("Blocks raised: {}", raised.get())),
+        game.fill_width().height(280),
+        button("Raise the hill").on_press(move || {
+            let _ = send.try_send(Order::Raise);
+        }),
+    }
+}
+```
+
+</template>
 <template #start>
 
 ```sh

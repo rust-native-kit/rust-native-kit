@@ -137,7 +137,7 @@
   },
   "home": {
     "title": "Un moteur de jeu 2D et 3D en Rust",
-    "lead": "Il est livré avec Studio, un éditeur pour Mac et Windows. Un même projet tourne sur Mac, Windows, iPhone et Android.",
+    "lead": "Composez vos scènes dans Studio et écrivez les règles en Rust. Publiez le résultat comme un jeu à part entière ou comme un écran d’une app.",
     "go": "Créer un jeu",
     "copy": "Copier",
     "copied": "Copié",
@@ -194,11 +194,6 @@
       ]
     ],
     "endTitle": "Un personnage qui marche et saute, en deux commandes",
-    "world": [
-      "Façonnez le terrain d’un clic",
-      "Tuiles, collines, eau et maisons sont des pièces que vous placez. Cliquez ici sur le sol pour le surélever et regardez le personnage chercher un autre chemin.",
-      "Cliquez sur le sol"
-    ],
     "lamp": [
       "Couleur",
       "Luminosité",
@@ -219,6 +214,23 @@
       "Règles et préparation",
       "Graphismes"
     ],
-    "speedText": "Mesuré en 1920 × 1080, réglages élevés. Les deux tâches avancent en même temps : c’est donc la barre la plus longue qui compte. Les valeurs varient selon l’appareil ; mesurez votre propre jeu avec `rnkit game profile`."
+    "speedText": "Mesuré en 1920 × 1080, réglages élevés. Les deux tâches avancent en même temps : c’est donc la barre la plus longue qui compte. Les valeurs varient selon l’appareil ; mesurez votre propre jeu avec `rnkit game profile`.",
+    "app": [
+      "Un jeu à l’intérieur d’une app",
+      "Ici, le jeu est une simple vue de l’app, à côté de son texte et de ses boutons. Le bouton envoie une commande au jeu. Touchez le sol, et le jeu prévient l’app. Essayez les deux.",
+      "Ajouter un jeu à une app"
+    ],
+    "demo": [
+      "Mon île",
+      "Blocs surélevés",
+      "Surélever la colline",
+      "Réglages",
+      "Amis"
+    ],
+    "out": [
+      "Un seul projet pour tous les builds",
+      "Les mêmes scènes et les mêmes règles donnent une app pour chaque système, ainsi qu’un serveur qui tourne sans fenêtre.",
+      "Publier un jeu"
+    ]
   }
 }

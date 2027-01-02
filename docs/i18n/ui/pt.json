@@ -137,7 +137,7 @@
   },
   "home": {
     "title": "Uma engine de jogos 2D e 3D em Rust",
-    "lead": "Vem com o Studio, um editor para Mac e Windows. Um só projeto roda no Mac, no Windows, no iPhone e no Android.",
+    "lead": "Monte as cenas no Studio e escreva as regras em Rust. Publique o resultado como um jogo independente ou como uma tela dentro de um app.",
     "go": "Criar um jogo",
     "copy": "Copiar",
     "copied": "Copiado",
@@ -194,11 +194,6 @@
       ]
     ],
     "endTitle": "Um personagem que anda e pula, em dois comandos",
-    "world": [
-      "Molde o terreno com um clique",
-      "Tiles, colinas, água e casas são peças que você posiciona. Clique no chão aqui para erguê-lo e veja o personagem procurar outro caminho.",
-      "Clique no chão"
-    ],
     "lamp": [
       "Cor",
       "Brilho",
@@ -219,6 +214,23 @@
       "Regras e preparação",
       "Gráficos"
     ],
-    "speedText": "Medido em 1920 × 1080 com qualidade alta. As duas tarefas rodam ao mesmo tempo, então quem decide é a barra mais longa. Os valores mudam de um dispositivo para outro; meça o seu jogo com `rnkit game profile`."
+    "speedText": "Medido em 1920 × 1080 com qualidade alta. As duas tarefas rodam ao mesmo tempo, então quem decide é a barra mais longa. Os valores mudam de um dispositivo para outro; meça o seu jogo com `rnkit game profile`.",
+    "app": [
+      "Um jogo dentro de um app",
+      "Aqui o jogo é só mais uma view do app, ao lado do texto e dos botões. O botão envia um comando ao jogo. Ao tocar no chão, o jogo avisa o app. Experimente os dois.",
+      "Como colocar um jogo em um app"
+    ],
+    "demo": [
+      "Minha ilha",
+      "Blocos erguidos",
+      "Erguer a colina",
+      "Ajustes",
+      "Amigos"
+    ],
+    "out": [
+      "Um projeto para todas as builds",
+      "As mesmas cenas e regras viram um app para cada sistema e também um servidor que roda sem janela.",
+      "Publicar um jogo"
+    ]
   }
 }

@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { clock } from './clock'
 import { light } from './light'
 import { useWords } from './words'
-import { world } from './world'
+import { island, type Island } from './world'
 
 const { words, root } = useWords()
 const say = computed(() => words.value.home)
@@ -26,11 +26,15 @@ async function copy() {
 
 const [scene, ground, jump] = [ref<HTMLCanvasElement>(), ref<HTMLCanvasElement>(), ref<HTMLCanvasElement>()]
 const lit = ref(false)
+const raised = ref(0)
+let game: Island | undefined
+const builds = [['Mac', 'macos'], ['Windows', 'windows'], ['iPhone, iPad', 'ios'], ['Android', 'android']]
 const stop: (() => void)[] = []
 onMounted(() => {
   const end = light(scene.value!, lamp, () => (lit.value = true), (fps) => (rate.value = fps))
   if (end) stop.push(end)
-  stop.push(world(ground.value!), clock(jump.value!))
+  game = island(ground.value!, () => raised.value++)
+  stop.push(game.stop, clock(jump.value!))
 })
 onBeforeUnmount(() => stop.forEach((end) => end()))
 </script>
@@ -63,20 +67,13 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
 
     <section class="gh-studio">
       <h2>{{ say.studio[0] }}</h2>
-      <img src="/game/studio-3d.webp" :alt="say.studioAlt" width="1900" height="1197" loading="lazy">
+      <picture>
+        <source media="(max-width: 700px)" srcset="/game/studio-3d-phone.webp" width="1213" height="847">
+        <img src="/game/studio-3d.webp" :alt="say.studioAlt" width="1900" height="1197" loading="lazy">
+      </picture>
       <div class="two">
         <p>{{ say.studio[1] }}</p>
         <p>{{ say.studio[2] }} <a :href="`${root}/game/studio`">{{ say.studio[3] }}</a></p>
-      </div>
-    </section>
-
-    <section class="gh-world">
-      <div class="inner">
-        <div>
-          <h2>{{ say.world[0] }}</h2>
-          <p>{{ say.world[1] }}</p>
-        </div>
-        <canvas ref="ground" role="img" :aria-label="say.world[1]"></canvas>
       </div>
     </section>
 
@@ -88,6 +85,33 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
         <canvas ref="jump" aria-hidden="true"></canvas>
         <p>{{ say.code[2] }} <a :href="`${root}/game/code`">{{ say.code[3] }}</a></p>
       </div>
+    </section>
+
+    <section class="gh-app">
+      <div class="words">
+        <h2>{{ say.app[0] }}</h2>
+        <p>{{ say.app[1] }} <a :href="`${root}/game/apps`">{{ say.app[2] }}</a></p>
+        <div class="gh-snippet vp-doc"><slot name="app" /></div>
+      </div>
+      <div class="phone">
+        <div class="top"><strong>{{ say.demo[0] }}</strong></div>
+        <p aria-live="polite">{{ say.demo[1] }}<b>{{ raised }}</b></p>
+        <canvas ref="ground" role="img" :aria-label="say.demo[0]"></canvas>
+        <button type="button" @click="game?.raise()">{{ say.demo[2] }}</button>
+        <div class="line">{{ say.demo[4] }}</div>
+        <div class="line">{{ say.demo[3] }}</div>
+      </div>
+    </section>
+
+    <section class="gh-out">
+      <div>
+        <h2>{{ say.out[0] }}</h2>
+        <p>{{ say.out[1] }} <a :href="`${root}/game/release`">{{ say.out[2] }}</a></p>
+      </div>
+      <dl>
+        <template v-for="[name, target] in builds" :key="target"><dt>{{ name }}</dt><dd><code>rnkit game build --target {{ target }}</code></dd></template>
+        <dt>Server</dt><dd><code>rnkit game server --online</code></dd>
+      </dl>
     </section>
 
     <section class="gh-parts">

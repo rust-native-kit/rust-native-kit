@@ -1,4 +1,4 @@
-<!-- english: 099968f6b61d -->
+<!-- english: f19434409f54 -->
 ---
 layout: page
 sidebar: false
@@ -13,9 +13,14 @@ description: Движок для 2D- и 3D-игр на Rust с визуальн�
 %%code 1%%
 
 </template>
-<template #start>
+<template #app>
 
 %%code 2%%
+
+</template>
+<template #start>
+
+%%code 3%%
 
 </template>
 </GameHome>

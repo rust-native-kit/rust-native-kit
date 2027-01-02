@@ -1,4 +1,4 @@
-<!-- english: 099968f6b61d -->
+<!-- english: f19434409f54 -->
 ---
 layout: page
 sidebar: false
@@ -13,9 +13,14 @@ description: 用 Rust 开发 2D 和 3D 游戏的引擎，自带可视化编辑�
 %%code 1%%
 
 </template>
-<template #start>
+<template #app>
 
 %%code 2%%
+
+</template>
+<template #start>
+
+%%code 3%%
 
 </template>
 </GameHome>

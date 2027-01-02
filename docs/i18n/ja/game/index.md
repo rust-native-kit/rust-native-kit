@@ -1,4 +1,4 @@
-<!-- english: 099968f6b61d -->
+<!-- english: f19434409f54 -->
 ---
 layout: page
 sidebar: false
@@ -13,9 +13,14 @@ description: ビジュアルエディタを備えた、Rust の 2D・3D ゲー�
 %%code 1%%
 
 </template>
-<template #start>
+<template #app>
 
 %%code 2%%
+
+</template>
+<template #start>
+
+%%code 3%%
 
 </template>
 </GameHome>

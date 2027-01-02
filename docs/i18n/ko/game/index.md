@@ -1,4 +1,4 @@
-<!-- english: 099968f6b61d -->
+<!-- english: f19434409f54 -->
 ---
 layout: page
 sidebar: false
@@ -13,9 +13,14 @@ description: Rust로 2D·3D 게임을 만드는 엔진입니다. 눈으로 보�
 %%code 1%%
 
 </template>
-<template #start>
+<template #app>
 
 %%code 2%%
+
+</template>
+<template #start>
+
+%%code 3%%
 
 </template>
 </GameHome>

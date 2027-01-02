@@ -1,5 +1,5 @@
-// A small world of blocks. A press on the ground raises it, and the one who
-// walks there takes the new way. It shows what tiles in Studio feel like.
+// A small island of blocks in a screen of an app. The app can raise the hill,
+// and hears about each block that somebody raises.
 type Cell = { i: number; j: number; h: number; y: number; wait: number; water: boolean; tree: boolean; house: boolean }
 type Point = [number, number]
 const SIZE = 11
@@ -28,7 +28,12 @@ function land(): Cell[] {
   return cells
 }
 
-export function world(canvas: HTMLCanvasElement): () => void {
+export interface Island {
+  raise(): void
+  stop(): void
+}
+
+export function island(canvas: HTMLCanvasElement, raised: () => void): Island {
   const pen = canvas.getContext('2d')!
   const cells = land()
   const order = [...cells].sort((a, b) => a.i + a.j - b.i - b.j)
@@ -72,7 +77,7 @@ export function world(canvas: HTMLCanvasElement): () => void {
       [canvas.width, canvas.height] = [Math.round(w * ratio), Math.round(h * ratio)]
     pen.setTransform(ratio, 0, 0, ratio, 0, 0)
     pen.clearRect(0, 0, w, h)
-    s = Math.min(w / 21, h / 12.6)
+    s = Math.min(w / 20.4, h / 12.8)
     ox = w / 2
     oy = h / 2 - s * 4.5
     if (!calm.matches && age > 1.8) walk.part += dt * 1.5
@@ -146,10 +151,14 @@ export function world(canvas: HTMLCanvasElement): () => void {
     if (calm.matches) wake()
   }
   const leave = () => (under = undefined)
+  function lift(c: Cell) {
+    c.h = (c.h % 4) + 1
+    raised()
+    if (calm.matches) wake()
+  }
   const press = (e: MouseEvent) => {
     const c = find(e as PointerEvent)
-    if (c) c.h = (c.h % 4) + 1
-    if (calm.matches) wake()
+    if (c) lift(c)
   }
   const watch = new IntersectionObserver(([entry]) => {
     seen = entry.isIntersecting
@@ -162,10 +171,18 @@ export function world(canvas: HTMLCanvasElement): () => void {
   canvas.addEventListener('pointerleave', leave)
   canvas.addEventListener('click', press)
   document.addEventListener('visibilitychange', wake)
-  return () => {
+  // The lowest blocks next to the house come first.
+  function raise() {
+    const near = (c: Cell) => Math.hypot(c.i - 3, c.j - 3.2)
+    const free = cells.filter((c) => !c.water && !c.house && !c.tree && c.h < 4 && c !== walk.from && c !== walk.to)
+    const [first] = free.sort((a, b) => near(a) + a.h * 0.8 - near(b) - b.h * 0.8)
+    if (first) lift(first)
+  }
+  const stop = () => {
     cancelAnimationFrame(frame)
     watch.disconnect()
     size.disconnect()
     document.removeEventListener('visibilitychange', wake)
   }
+  return { raise, stop }
 }

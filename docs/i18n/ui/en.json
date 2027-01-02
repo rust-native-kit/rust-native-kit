@@ -137,7 +137,7 @@
   },
   "home": {
     "title": "A 2D and 3D game engine in Rust",
-    "lead": "It comes with Studio, an editor for Mac and Windows. One project runs on Mac, Windows, iPhone and Android.",
+    "lead": "Build scenes in Studio and write the rules in Rust. Ship the result as a game of its own, or as one screen of an app.",
     "go": "Start a game",
     "copy": "Copy",
     "copied": "Copied",
@@ -194,11 +194,6 @@
       ]
     ],
     "endTitle": "A character that walks and jumps, in two commands",
-    "world": [
-      "Shape the ground with a click",
-      "Tiles, hills, water and houses are pieces that you place. Press the ground here to raise it, and see the walker find another way.",
-      "Press the ground"
-    ],
     "lamp": [
       "Color",
       "Brightness",
@@ -219,6 +214,23 @@
       "Rules and preparation",
       "Graphics"
     ],
-    "speedText": "Measured at 1920 × 1080 with high settings. Both sides work at the same time, so the longer bar decides. Other devices give other numbers. `rnkit game profile` measures your own game."
+    "speedText": "Measured at 1920 × 1080 with high settings. Both sides work at the same time, so the longer bar decides. Other devices give other numbers. `rnkit game profile` measures your own game.",
+    "app": [
+      "Put a game inside an app",
+      "The game here is one view of an app, next to its text and buttons. The button sends the game a command. Press the ground, and the game tells the app. Try both.",
+      "How to add a game to an app"
+    ],
+    "demo": [
+      "My island",
+      "Blocks raised",
+      "Raise the hill",
+      "Settings",
+      "Friends"
+    ],
+    "out": [
+      "One project, every build",
+      "The same scenes and rules become an app for each system, and a server that runs them without a window.",
+      "Release a game"
+    ]
   }
 }
