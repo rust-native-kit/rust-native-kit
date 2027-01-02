@@ -7,6 +7,8 @@ release.
 
 ## 0.4.9 - unreleased
 
+- On Windows `pick_file`, `files()`, `take_photo`, `share`, `notify` and a
+  `Notice` for now work with the dialogs of Windows. They answered `Unsupported`.
 - `rnkit game doctor`, `test`, `run` and `build` download a finished tool on a Mac
   and on Windows the first time. Cargo built it for about two minutes before.
 - `rnkit game test` ends with what passed and how to play a recorded check.

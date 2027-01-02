@@ -42,7 +42,7 @@ rnkit-asset.workspace = true
 rnkit-canvas = { workspace = true, optional = true }
 rnkit-list-bridge.workspace = true
 windows-core.workspace = true
-windows = { workspace=true, features=["UI_ViewManagement", "ApplicationModel_DataTransfer", "Devices_Geolocation", "Networking_Connectivity", "System_Display", "Security_Credentials_UI", "System", "System_UserProfile"] }
+windows = { workspace=true, features=["UI_ViewManagement", "ApplicationModel_DataTransfer", "Devices_Geolocation", "Networking_Connectivity", "System_Display", "Security_Credentials_UI", "System", "System_UserProfile", "Win32_Foundation", "Win32_UI_Shell", "Storage"] }
 windows-numerics.workspace = true
 windows-time.workspace = true
 rnkit-windows-sdk = { workspace = true, features = [
@@ -59,6 +59,11 @@ rnkit-windows-sdk = { workspace = true, features = [
     "UI_Xaml_Media",
     "UI_Xaml_Markup",
     "UI_Xaml_Media_Animation",
+    "UI_Content",
+    "Windows_AppNotifications",
+    "Windows_Media_Capture",
+    "Windows_Storage_Pickers",
+    "Storage_Streams",
 ] }
 
 [target.'cfg(windows)'.dev-dependencies]

@@ -277,6 +277,7 @@ fn a_background_can_be_translucent_everywhere() {
         switch_view(|| 0, |_| text("a")).background(glass()),
         text_field().background(glass()),
         image("a.png").size(20).background(glass()),
-        canvas().dimensions(20, 20).background(glass()),
     ];
+    #[cfg(feature = "canvas")]
+    all![canvas().dimensions(20, 20).background(glass())];
 }

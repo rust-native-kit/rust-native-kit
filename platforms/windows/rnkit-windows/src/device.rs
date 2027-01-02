@@ -1,7 +1,7 @@
 //! System features through WinUI and the Windows Runtime. Results of the
 //! runtime arrive on a worker thread and come back over the dispatcher.
-//! Sharing, notifications, files and the camera need more than this adapter
-//! has, so they answer `Unsupported`.
+//! What Windows does not have answers `Unsupported`.
+mod shell;
 use crate::Local;
 use rnkit_platform::device::{Connection, Date, Permission, Reply, Request, Response};
 use rnkit_windows_sdk::{
@@ -384,18 +384,43 @@ fn run(request: Request, reply: &Once) -> Result<()> {
                 Box::new(move |response| answer(&reply, response)),
             );
         }
-        Request::Share(_)
+        Request::PickFile { types, copy } => shell::pick_file(root.as_ref(), &types, copy, reply)?,
+        Request::TakePhoto => shell::take_photo(root.as_ref(), reply)?,
+        Request::Share(text) => {
+            let name = option_env!("RNKIT_DISPLAY_NAME").unwrap_or("Share");
+            shell::share(root.as_ref(), name, text, reply)?;
+        }
+        Request::Notify { title, body } => shell::notify(None, &title, &body, None, reply)?,
+        Request::Notice {
+            id,
+            title,
+            body,
+            link,
+            after_ms: 0,
+        } => shell::notify(Some(&id), &title, &body, link.as_deref(), reply)?,
+        Request::CancelNotice(id) => {
+            shell::cancel_notice(&id)?;
+            answer(reply, Response::Done);
+        }
+        Request::Allow(Permission::Notifications) | Request::Allowed(Permission::Notifications) => {
+            let allowed = shell::notices_allowed()?;
+            answer(
+                reply,
+                if allowed {
+                    Response::Done
+                } else {
+                    Response::Denied
+                },
+            );
+        }
+        // Windows shows a later one only for an app from a package.
+        Request::Notice { .. }
         | Request::Splash { .. }
         | Request::Allowed(_)
-        | Request::Notice { .. }
-        | Request::CancelNotice(_)
-        | Request::Notify { .. }
-        | Request::PickFile { .. }
         | Request::Haptic { .. }
         | Request::StatusBar { .. }
         | Request::Wait(_)
         | Request::Hush(_)
-        | Request::TakePhoto
         | Request::Allow(_) => answer(reply, Response::Unsupported),
     }
     Ok(())
