@@ -31,7 +31,8 @@ jobs:
         with:
           dotnet-version: "8.0.x"
       - uses: Swatinem/rust-cache@v2
-      - run: python scripts/studio.py studio
+      - run: sh scripts/ci.sh python scripts/studio.py studio
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: studio-${{ matrix.runner }}
@@ -39,7 +40,8 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # One system that fails must not keep Studio from the others.
+    if: always() && startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:

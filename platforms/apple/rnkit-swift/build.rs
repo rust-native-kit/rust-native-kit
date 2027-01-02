@@ -97,6 +97,10 @@ fn main() {
     if crypto {
         command.arg("src/CryptoKit.swift");
     }
+    if images || device {
+        println!("cargo:rerun-if-changed=src/Appearance.swift");
+        command.arg("src/Appearance.swift");
+    }
     if images {
         println!("cargo:rerun-if-changed=src/Image.swift");
         println!("cargo:rustc-link-lib=framework=ImageIO");

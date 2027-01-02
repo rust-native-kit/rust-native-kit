@@ -5,6 +5,11 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## 0.4.7 - unreleased
+
+- An app with images or device features builds on Intel Macs again. It used a
+  method of AppKit that begins with macOS 11.
+
 ## 0.4.6 - 2027-01-02
 
 - `rnkit studio` is the one command for Studio. It takes the options that

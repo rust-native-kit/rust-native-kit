@@ -88,7 +88,7 @@ public func screenPicture(
     if let image = composed(window, content) {
         canvas.draw(image, in: whole)
     } else {
-        window.effectiveAppearance.performAsCurrentDrawingAppearance {
+        window.effectiveAppearance.whileDrawing {
             canvas.setFillColor(window.backgroundColor.cgColor)
         }
         canvas.fill(whole)

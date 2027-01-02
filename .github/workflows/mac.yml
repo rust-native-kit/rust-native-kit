@@ -36,6 +36,10 @@ jobs:
           --exclude rnkit-apple-sdk --exclude rnkit-windows-sdk --exclude rnkit-codegen
       - name: Lint the code for Apple platforms
         run: sh scripts/ci.sh cargo clippy --locked --all-targets -p rnkit-swift -p rnkit-macos -p rnkit-apple -- -D warnings
+      - name: Build the Swift code for Intel Macs, which begin with an older macOS
+        run: |
+          rustup target add x86_64-apple-darwin
+          sh scripts/ci.sh cargo build --locked -p rnkit-swift --all-features --target x86_64-apple-darwin
       - name: Check the code for iOS
         run: |
           sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-scores -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output

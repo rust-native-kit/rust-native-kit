@@ -7,7 +7,7 @@ private final class Picture: NSView {
     var ink: NSColor? { didSet { refill() } }
     func refill() {
         guard let ink else { return }
-        effectiveAppearance.performAsCurrentDrawingAppearance { layer?.backgroundColor = ink.cgColor }
+        effectiveAppearance.whileDrawing { layer?.backgroundColor = ink.cgColor }
     }
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
