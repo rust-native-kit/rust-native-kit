@@ -5,7 +5,7 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## 0.4.6 - unreleased
+## 0.4.6 - 2027-01-02
 
 - `rnkit studio` is the one command for Studio. It takes the options that
   `rnkit game studio` had, which is gone: `rnkit studio my-game --with-game`.
