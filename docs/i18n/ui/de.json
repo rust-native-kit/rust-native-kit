@@ -88,7 +88,8 @@
     "SDK bundle": "SDK-Bundle",
     "Counter example": "Zähler-Beispiel",
     "Performance": "Performance",
-    "Contributing": "Mitmachen"
+    "Contributing": "Mitmachen",
+    "Playing together": "Mehrspieler"
   },
   "theme": {
     "outline": "Auf dieser Seite",
@@ -186,6 +187,10 @@
       [
         "Spielstände",
         "Geprüfte Dateien mit Backup, Migrationen für neue Versionen und Zeit, die auch bei geschlossenem Spiel vergeht."
+      ],
+      [
+        "Mehrspieler",
+        "Ein Server in jeder Sprache, über WebSocket, UDP oder gRPC. Die anderen bewegen sich flüssig, und deine eigenen Züge siehst du sofort."
       ]
     ],
     "endTitle": "Zwei Befehle, und deine Figur läuft und springt",

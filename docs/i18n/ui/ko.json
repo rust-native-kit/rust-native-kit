@@ -88,7 +88,8 @@
     "SDK bundle": "SDK 번들",
     "Counter example": "카운터 예제",
     "Performance": "성능",
-    "Contributing": "기여하기"
+    "Contributing": "기여하기",
+    "Playing together": "멀티플레이"
   },
   "theme": {
     "outline": "이 페이지의 내용",
@@ -186,6 +187,10 @@
       [
         "저장",
         "손상을 확인하고 백업을 남기는 저장 파일, 버전 변환, 게임을 꺼 둔 동안 흐른 시간."
+      ],
+      [
+        "멀티플레이",
+        "어떤 언어로 만든 서버든 WebSocket, UDP, gRPC로 연결합니다. 상대는 부드럽게 움직이고, 내 움직임은 바로 보입니다."
       ]
     ],
     "endTitle": "명령 두 줄이면 캐릭터가 걷고 점프합니다",

@@ -1,5 +1,5 @@
 //! Waiting for a store, a server or a file without stopping the game.
-use bevy::tasks::{ConditionalSend, IoTaskPool, Task, futures::check_ready};
+use bevy::tasks::{ConditionalSend, futures::check_ready};
 use std::future::Future;
 
 /// An answer that comes later. Keep it in the game and look at it in every
@@ -17,13 +17,25 @@ use std::future::Future;
 /// }
 /// ```
 ///
-/// Dropping it stops the work.
+/// Dropping it stops the work. With the feature `net` the work may use sockets
+/// and timers of Tokio, as HTTP and gRPC clients do.
 #[must_use = "dropping it stops the work"]
-pub struct Later<T>(Option<Task<T>>);
+pub struct Later<T>(Option<Work<T>>);
+
+/// With `net` the thread of the connections does the work, as it has the
+/// sockets and timers that the work may ask for.
+#[cfg(all(feature = "net", not(target_family = "wasm")))]
+type Work<T> = crate::net::Aside<T>;
+#[cfg(not(all(feature = "net", not(target_family = "wasm"))))]
+type Work<T> = bevy::tasks::Task<T>;
+
 impl<T: Send + 'static> Later<T> {
     pub fn new(work: impl Future<Output = T> + ConditionalSend + 'static) -> Self {
-        let pool = IoTaskPool::get_or_init(Default::default);
-        Self(Some(pool.spawn(work)))
+        #[cfg(all(feature = "net", not(target_family = "wasm")))]
+        let work = crate::net::Aside::new(work);
+        #[cfg(not(all(feature = "net", not(target_family = "wasm"))))]
+        let work = bevy::tasks::IoTaskPool::get_or_init(Default::default).spawn(work);
+        Self(Some(work))
     }
     /// The answer, one time. Never waits.
     pub fn take(&mut self) -> Option<T> {

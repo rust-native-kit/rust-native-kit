@@ -7,7 +7,7 @@ import { marble } from './marble'
 
 const { words, root } = useWords()
 const say = computed(() => words.value.home)
-const pages = ['characters', 'physics', 'graphics', 'animation', 'sound', 'story', 'ai', 'saves']
+const pages = ['characters', 'physics', 'graphics', 'animation', 'sound', 'story', 'ai', 'saves', 'multiplayer']
 // Milliseconds of both sides, which work at the same time.
 const speed = [[6.4, 12.2], [11.6, 8.4], [3.7, 9.1], [4.0, 9.4]]
 // A command stands between backticks.

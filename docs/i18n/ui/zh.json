@@ -88,7 +88,8 @@
     "SDK bundle": "SDK 包",
     "Counter example": "计数器示例",
     "Performance": "性能",
-    "Contributing": "参与贡献"
+    "Contributing": "参与贡献",
+    "Playing together": "多人联机"
   },
   "theme": {
     "outline": "本页内容",
@@ -186,6 +187,10 @@
       [
         "存档",
         "带校验和备份的存档、格式迁移，以及离线时长计算。"
+      ],
+      [
+        "多人联机",
+        "服务器用什么语言写都行，通过 WebSocket、UDP 或 gRPC 连接。其他玩家移动流畅，自己的操作立即可见。"
       ]
     ],
     "endTitle": "两条命令，得到一个能走能跳的角色",

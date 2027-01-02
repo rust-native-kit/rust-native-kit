@@ -8,6 +8,7 @@ pub use rnkit_game_assets as assets;
 pub use rnkit_game_inspect as inspect;
 pub use rnkit_game_inspect::{InputReport, InputScript};
 pub use rnkit_game_navigation as navigation;
+pub mod net;
 pub use rnkit_game_save as save;
 /// Dialogue, items, quests and languages. [`Book`](story::Book) holds what
 /// was written, and [`TalkBox`](story::TalkBox) shows a conversation.

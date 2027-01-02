@@ -101,7 +101,8 @@ const gameSidebar: Entry[] = [
     items: [
       { text: 'Screens, dialogue and items', link: '/game/story' },
       { text: 'Opponents and ways', link: '/game/ai' },
-      { text: 'Saves', link: '/game/saves' }
+      { text: 'Saves', link: '/game/saves' },
+      { text: 'Playing together', link: '/game/multiplayer' }
     ]
   },
   {

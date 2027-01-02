@@ -88,7 +88,8 @@
     "SDK bundle": "Bundle du SDK",
     "Counter example": "Exemple du compteur",
     "Performance": "Performances",
-    "Contributing": "Contribuer"
+    "Contributing": "Contribuer",
+    "Playing together": "Multijoueur"
   },
   "theme": {
     "outline": "Sur cette page",
@@ -186,6 +187,10 @@
       [
         "Sauvegardes",
         "Fichiers vérifiés avec copie de secours, migrations et calcul du temps écoulé pendant que le jeu était fermé."
+      ],
+      [
+        "Multijoueur",
+        "Un serveur dans n’importe quel langage, via WebSocket, UDP ou gRPC. Les autres se déplacent avec fluidité, et vos propres mouvements s’affichent aussitôt."
       ]
     ],
     "endTitle": "Un personnage qui marche et saute, en deux commandes",

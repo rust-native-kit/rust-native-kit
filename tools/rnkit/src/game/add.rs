@@ -21,6 +21,9 @@ pub(super) struct Add {
     /// Include the native output mixer.
     #[arg(long)]
     audio: bool,
+    /// Connections for playing together: WebSocket, UDP and everything on Tokio.
+    #[arg(long)]
+    net: bool,
     /// Show the dependency and patch edits without writing either manifest.
     #[arg(long)]
     dry_run: bool,
@@ -249,6 +252,9 @@ impl Add {
         }
         if self.audio {
             all.push("audio");
+        }
+        if self.net {
+            all.push("net");
         }
         Ok(all)
     }
@@ -499,6 +505,7 @@ mod tests {
             host: Host::Native,
             physics: false,
             audio: false,
+            net: false,
             dry_run: false,
         }
     }

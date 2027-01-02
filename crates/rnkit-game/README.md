@@ -66,6 +66,7 @@ fn scene() -> SceneResult<SceneDocument> {
 | `native` | The view for a Rust Native Kit app. On by default. |
 | `physics2d`, `physics3d` | Bodies, joints, characters and vehicles |
 | `audio` | Sound effects, music and voices |
+| `net` | Play together: connections over WebSocket, UDP or anything on Tokio |
 
 Without default features the rules of a game run without a window, as tests need them.
 

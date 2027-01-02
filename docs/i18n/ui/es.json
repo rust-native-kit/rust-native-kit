@@ -88,7 +88,8 @@
     "SDK bundle": "Paquete del SDK",
     "Counter example": "Ejemplo de contador",
     "Performance": "Rendimiento",
-    "Contributing": "Contribuir"
+    "Contributing": "Contribuir",
+    "Playing together": "Multijugador"
   },
   "theme": {
     "outline": "En esta página",
@@ -186,6 +187,10 @@
       [
         "Partidas guardadas",
         "Archivos verificados, con copia de seguridad, migraciones y cálculo del tiempo que el juego estuvo cerrado."
+      ],
+      [
+        "Multijugador",
+        "Un servidor en cualquier lenguaje, por WebSocket, UDP o gRPC. Los demás se mueven con fluidez y tus movimientos se ven al instante."
       ]
     ],
     "endTitle": "Un personaje que camina y salta, en dos comandos",

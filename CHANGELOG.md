@@ -5,6 +5,14 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## 0.4.5 - unreleased
+
+- `rnkit_game::net` has the parts for playing together with a server in any
+  language: `Link` connects over WebSocket, UDP or anything on Tokio, `Peers`
+  and `Smooth` show the others, `Predicted` shows your own moves at once, and
+  `Sent` and `Received` deliver what must arrive. `rnkit game add --net` adds it.
+- `Later` can use HTTP and gRPC clients with the feature `net`.
+
 ## 0.4.4 - 2027-01-02
 
 - `rnkit-game` is new: an engine for 2D and 3D games in a window, in an app and

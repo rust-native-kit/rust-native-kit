@@ -88,7 +88,8 @@
     "SDK bundle": "SDK bundle",
     "Counter example": "Counter example",
     "Performance": "Performance",
-    "Contributing": "Contributing"
+    "Contributing": "Contributing",
+    "Playing together": "Playing together"
   },
   "theme": {
     "outline": "On this page",
@@ -186,6 +187,10 @@
       [
         "Saves",
         "Checked save files with a backup, migrations, and time that passed while the game was closed."
+      ],
+      [
+        "Playing together",
+        "A server in any language, over WebSocket, UDP or gRPC. Everybody else moves smoothly, and your own moves show at once."
       ]
     ],
     "endTitle": "A character that walks and jumps, in two commands",

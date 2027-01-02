@@ -24,6 +24,8 @@ physics3d = ["rnkit-physics3d/rapier", "dep:rayon"]
 physics-2d = ["physics2d"]
 physics-3d = ["physics3d"]
 native = ["window", "dep:rust-native-kit", "rnkit-game-apple/view", "rnkit-game-android/view", "rnkit-game-windows/view"]
+# Connections for playing together: WebSocket, UDP and everything on Tokio.
+net = ["dep:rnkit-websocket", "dep:tokio", "dep:tokio-stream"]
 audio = ["dep:rnkit-game-audio", "rnkit-game-host?/audio", "rnkit-game-assets/audio"]
 
 [dependencies]
@@ -64,8 +66,13 @@ blake3 = { version = "1", optional = true, features = ["pure"] }
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 rayon = { version = "1.12", optional = true }
+rnkit-websocket = { workspace = true, optional = true }
+tokio = { version = "1", optional = true, features = ["macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-stream = { version = "0.1", optional = true, default-features = false }
 
 [dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake"] }
 rnkit-heap-count = { path = "../../tools/rnkit-heap-count" }
 serde_json = "1"
 tempfile = "3"

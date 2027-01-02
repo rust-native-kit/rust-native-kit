@@ -88,7 +88,8 @@
     "SDK bundle": "Pacote do SDK",
     "Counter example": "Exemplo do contador",
     "Performance": "Desempenho",
-    "Contributing": "Como contribuir"
+    "Contributing": "Como contribuir",
+    "Playing together": "Multiplayer"
   },
   "theme": {
     "outline": "Nesta página",
@@ -186,6 +187,10 @@
       [
         "Saves",
         "Arquivos verificados e com backup, migrações e o tempo que se passou com o jogo fechado."
+      ],
+      [
+        "Multiplayer",
+        "Um servidor em qualquer linguagem, por WebSocket, UDP ou gRPC. Os outros se movem com suavidade, e os seus movimentos aparecem na hora."
       ]
     ],
     "endTitle": "Um personagem que anda e pula, em dois comandos",
