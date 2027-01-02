@@ -136,16 +136,11 @@
     "home": "Rust Native Kit für Apps"
   },
   "home": {
-    "title": "Bau dein Spiel.\nGanz in Rust.",
-    "lead": "RNKit Game ist eine Engine für 2D- und 3D-Spiele und bringt ihren eigenen Editor mit. Ein Projekt läuft auf Mac, Windows, iPhone und Android.",
+    "title": "Eine 2D- und 3D-Game-Engine in Rust",
+    "lead": "Mit dabei ist Studio, ein Editor für Mac und Windows. Ein Projekt läuft auf Mac, Windows, iPhone und Android.",
     "go": "Jetzt loslegen",
     "copy": "Kopieren",
     "copied": "Kopiert",
-    "heroAlt": "Eine Figur mit Schwert geht unter roten Bäumen durch einen Tempelhof, aus dem 3D-Beispiel Skyreach",
-    "flat": "Bloomfall, ein 2D-Beispiel mit Plattformen, Dashes und einem Boss.",
-    "flatAlt": "Ein Fuchs mit Schwert auf schwebenden Inseln vor einem großen Mond, aus dem 2D-Beispiel Bloomfall",
-    "deep": "Skyreach, ein 3D-Beispiel. Das rote Feld zeigt, wo der Schlag trifft.",
-    "deepAlt": "Ein riesiger Wächter hebt sein Schwert, der Boden darunter ist als Trefferfläche markiert",
     "studio": [
       "Gestalte deine Welt in Studio",
       "Platziere Objekte, male Kacheln, forme Hügel, verbinde Räume mit Türen. Ein Klick auf Play, und die Szene läuft im selben Fenster. Nach dem Stoppen ist sie wieder genau wie vorher.",
@@ -199,7 +194,7 @@
       ]
     ],
     "speedTitle": "So schnell läuft es",
-    "speedText": "Bilder pro Sekunde auf einem MacBook Pro mit M1 Pro bei 1920 × 1080 und hohen Einstellungen. Mit `rnkit game profile` misst du dein eigenes Spiel auf dieselbe Weise.",
+    "speedText": "Gemessen auf einem MacBook Pro mit M1 Pro bei 1920 × 1080 und hohen Einstellungen. Beides läuft gleichzeitig, deshalb zählt der längere Balken. Mit `rnkit game profile` misst du dein eigenes Spiel auf dieselbe Weise.",
     "speedLink": "Alle Messwerte, auch zum Nachmessen",
     "speed": [
       "10.000 Objekte mit Sonne und Schatten",
@@ -209,6 +204,23 @@
     ],
     "endTitle": "Zwei Befehle, und deine Figur läuft und springt",
     "endText": "Die Engine ist noch jung. Ihre API ändert sich von Version zu Version.",
-    "endLink": "Was auf welchem Gerät schon getestet ist"
+    "endLink": "Was auf welchem Gerät schon getestet ist",
+    "world": [
+      "Forme das Gelände mit einem Klick",
+      "Kacheln, Hügel, Wasser und Häuser sind Teile, die du frei platzierst. Klick hier auf den Boden, um ihn anzuheben, und sieh zu, wie sich die Figur einen anderen Weg sucht.",
+      "Klick auf den Boden"
+    ],
+    "lamp": [
+      "Farbe",
+      "Helligkeit",
+      "Drehung",
+      "Zieh an der Szene, um sie zu drehen",
+      "Diese Vorschau zeichnet dein Browser, nicht die Engine."
+    ],
+    "bars": [
+      "Millisekunden pro Bild",
+      "Regeln und Vorbereitung",
+      "Grafik"
+    ]
   }
 }

@@ -136,16 +136,11 @@
     "home": "Rust Native Kit for apps"
   },
   "home": {
-    "title": "Make the game.\nKeep it in Rust.",
-    "lead": "RNKit Game is an engine for 2D and 3D games with an editor of its own. The same project runs on Mac, Windows, iPhone and Android.",
+    "title": "A 2D and 3D game engine in Rust",
+    "lead": "It comes with Studio, an editor for Mac and Windows. One project runs on Mac, Windows, iPhone and Android.",
     "go": "Start a game",
     "copy": "Copy",
     "copied": "Copied",
-    "heroAlt": "A swordsman walks through a temple court under red trees, in the 3D sample Skyreach",
-    "flat": "Bloomfall, a 2D sample: platforms, dashes, a boss.",
-    "flatAlt": "A fox swordsman on floating islands in front of a large moon, in the 2D sample Bloomfall",
-    "deep": "Skyreach, a 3D sample: the red field shows where the blow lands.",
-    "deepAlt": "A giant warden raises its sword and marks the ground it will hit",
     "studio": [
       "Build it by hand in Studio",
       "Place things, paint tiles, raise hills, connect doors. Press Play and the scene runs in the same window. Stop, and your scene is as it was.",
@@ -199,7 +194,7 @@
       ]
     ],
     "speedTitle": "How fast it is",
-    "speedText": "Pictures per second on a MacBook Pro with M1 Pro, 1920 × 1080, high settings. The command `rnkit game profile` measures your own game the same way.",
+    "speedText": "Measured on a MacBook Pro with M1 Pro at 1920 × 1080 and high settings. Both sides work at the same time, so the longer bar decides. `rnkit game profile` measures your own game the same way.",
     "speedLink": "All numbers and how to repeat them",
     "speed": [
       "10,000 objects with sun and shadows",
@@ -209,6 +204,23 @@
     ],
     "endTitle": "A character that walks and jumps, in two commands",
     "endText": "The engine is young, and its API still changes between versions.",
-    "endLink": "See what has been tried on which device."
+    "endLink": "See what has been tried on which device.",
+    "world": [
+      "Shape the ground with a click",
+      "Tiles, hills, water and houses are pieces that you place. Press the ground here to raise it, and see the walker find another way.",
+      "Press the ground"
+    ],
+    "lamp": [
+      "Color",
+      "Brightness",
+      "Turning",
+      "Drag the scene to turn it",
+      "This preview is drawn by your browser, not by the engine."
+    ],
+    "bars": [
+      "Milliseconds for one picture",
+      "Rules and preparation",
+      "Graphics"
+    ]
   }
 }

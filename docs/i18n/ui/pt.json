@@ -136,16 +136,11 @@
     "home": "Rust Native Kit para apps"
   },
   "home": {
-    "title": "Crie o jogo.\nTudo em Rust.",
-    "lead": "RNKit Game é uma engine de jogos 2D e 3D com editor próprio. Um só projeto roda no Mac, no Windows, no iPhone e no Android.",
+    "title": "Uma engine de jogos 2D e 3D em Rust",
+    "lead": "Vem com o Studio, um editor para Mac e Windows. Um só projeto roda no Mac, no Windows, no iPhone e no Android.",
     "go": "Criar um jogo",
     "copy": "Copiar",
     "copied": "Copiado",
-    "heroAlt": "Um espadachim atravessa o pátio de um templo sob árvores vermelhas, no exemplo 3D Skyreach",
-    "flat": "Bloomfall, um exemplo 2D: plataformas, dashes, um chefe.",
-    "flatAlt": "Uma raposa espadachim em ilhas flutuantes diante de uma lua enorme, no exemplo 2D Bloomfall",
-    "deep": "Skyreach, um exemplo 3D: a área vermelha avisa onde o golpe vai acertar.",
-    "deepAlt": "Um guardião gigante ergue a espada, e o chão mostra onde ela vai acertar",
     "studio": [
       "Monte suas cenas no Studio",
       "Posicione objetos, pinte tiles, levante colinas, ligue portas. Aperte Play e a cena roda ali mesmo, na mesma janela. Ao parar, tudo volta a ser como era.",
@@ -199,7 +194,7 @@
       ]
     ],
     "speedTitle": "Desempenho medido",
-    "speedText": "Quadros por segundo em um MacBook Pro com M1 Pro, 1920 × 1080, qualidade alta. O comando `rnkit game profile` mede o seu jogo do mesmo jeito.",
+    "speedText": "Medido em um MacBook Pro com M1 Pro, em 1920 × 1080 e qualidade alta. As duas tarefas rodam ao mesmo tempo, então quem decide é a barra mais longa. O comando `rnkit game profile` mede o seu jogo do mesmo jeito.",
     "speedLink": "Veja todos os números e como repetir os testes",
     "speed": [
       "10.000 objetos com sol e sombras",
@@ -209,6 +204,23 @@
     ],
     "endTitle": "Um personagem que anda e pula, em dois comandos",
     "endText": "A engine é nova, e a API ainda muda de uma versão para outra.",
-    "endLink": "Veja o que já foi testado em cada dispositivo."
+    "endLink": "Veja o que já foi testado em cada dispositivo.",
+    "world": [
+      "Molde o terreno com um clique",
+      "Tiles, colinas, água e casas são peças que você posiciona. Clique no chão aqui para erguê-lo e veja o personagem procurar outro caminho.",
+      "Clique no chão"
+    ],
+    "lamp": [
+      "Cor",
+      "Brilho",
+      "Giro",
+      "Arraste a cena para girar",
+      "Esta prévia é desenhada pelo navegador, não pela engine."
+    ],
+    "bars": [
+      "Milissegundos por quadro",
+      "Regras e preparação",
+      "Gráficos"
+    ]
   }
 }

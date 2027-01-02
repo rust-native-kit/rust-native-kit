@@ -136,16 +136,11 @@
     "home": "用 Rust Native Kit 开发应用"
   },
   "home": {
-    "title": "做游戏，\n用 Rust 就够了。",
-    "lead": "RNKit Game 是一款 2D 和 3D 游戏引擎，自带编辑器。一个项目，同时支持 Mac、Windows、iPhone 和 Android。",
+    "title": "用 Rust 编写的 2D 和 3D 游戏引擎",
+    "lead": "自带编辑器 Studio，可在 Mac 和 Windows 上使用。同一个项目能在 Mac、Windows、iPhone 和 Android 上运行。",
     "go": "开始做游戏",
     "copy": "复制",
     "copied": "已复制",
-    "heroAlt": "3D 示例 Skyreach：一名剑士走过红树下的神殿庭院",
-    "flat": "Bloomfall，2D 示例：平台跳跃、冲刺，还有 Boss 战。",
-    "flatAlt": "2D 示例 Bloomfall：一轮巨大的月亮前，狐狸剑士站在浮空岛上",
-    "deep": "Skyreach，3D 示例：红色区域就是攻击的落点。",
-    "deepAlt": "巨大的守卫举起剑，地面上标出了即将击中的范围",
     "studio": [
       "在 Studio 里动手搭建",
       "摆放物体、绘制瓦片、抬高山丘、连接各扇门。按下 Play，场景就在同一个窗口里运行。停下来，场景还是原来的样子。",
@@ -199,7 +194,7 @@
       ]
     ],
     "speedTitle": "性能表现",
-    "speedText": "M1 Pro 版 MacBook Pro，1920 × 1080，高画质下的帧率。用 `rnkit game profile` 命令，就能以同样的方法测量你自己的游戏。",
+    "speedText": "在 M1 Pro 版 MacBook Pro 上以 1920 × 1080、高画质测得。两项工作同时进行，所以速度取决于较长的那一条。用 `rnkit game profile` 就能以同样的方法测量你自己的游戏。",
     "speedLink": "查看全部数据和测试方法",
     "speed": [
       "10,000 个物体，带太阳和阴影",
@@ -209,6 +204,23 @@
     ],
     "endTitle": "两条命令，得到一个能走能跳的角色",
     "endText": "引擎还很年轻，API 在版本之间仍会变化。",
-    "endLink": "查看各设备上的测试情况。"
+    "endLink": "查看各设备上的测试情况。",
+    "world": [
+      "点一下，塑造地形",
+      "瓦片、山丘、水面和房屋，都是可以随手摆放的积木。点一下这里的地面把它抬高，看看行走的角色怎样另找一条路。",
+      "点一下地面"
+    ],
+    "lamp": [
+      "颜色",
+      "亮度",
+      "旋转",
+      "拖动画面即可旋转",
+      "这个预览由浏览器绘制，不是引擎的画面。"
+    ],
+    "bars": [
+      "每帧耗时（毫秒）",
+      "规则与准备",
+      "图形"
+    ]
   }
 }

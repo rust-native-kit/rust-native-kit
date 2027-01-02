@@ -136,16 +136,11 @@
     "home": "Rust Native Kit para apps"
   },
   "home": {
-    "title": "Crea tu juego.\nSin salir de Rust.",
-    "lead": "RNKit Game es un motor de juegos 2D y 3D con editor propio. El mismo proyecto funciona en Mac, Windows, iPhone y Android.",
+    "title": "Un motor de juegos 2D y 3D en Rust",
+    "lead": "Incluye Studio, un editor para Mac y Windows. Un mismo proyecto funciona en Mac, Windows, iPhone y Android.",
     "go": "Crear un juego",
     "copy": "Copiar",
     "copied": "Copiado",
-    "heroAlt": "Un espadachín camina por el patio de un templo bajo árboles rojos, en la demo 3D Skyreach",
-    "flat": "Bloomfall, demo 2D: plataformas, dashes y un jefe final.",
-    "flatAlt": "Un zorro espadachín sobre islas flotantes ante una luna enorme, en la demo 2D Bloomfall",
-    "deep": "Skyreach, demo 3D: la zona roja avisa de dónde caerá el golpe.",
-    "deepAlt": "Un guardián gigante alza su espada y marca el suelo que va a golpear",
     "studio": [
       "Diseña tus niveles en Studio",
       "Coloca objetos, pinta tiles, levanta colinas y conecta puertas. Pulsa Play y prueba la escena en la misma ventana. Cuando paras, todo vuelve a estar como lo dejaste.",
@@ -199,7 +194,7 @@
       ]
     ],
     "speedTitle": "Rendimiento en cifras",
-    "speedText": "Fotogramas por segundo en un MacBook Pro con M1 Pro, 1920 × 1080, calidad alta. Con `rnkit game profile` puedes medir tu propio juego de la misma manera.",
+    "speedText": "Medido en un MacBook Pro con M1 Pro a 1920 × 1080 y calidad alta. Ambas tareas avanzan a la vez, así que manda la barra más larga. Con `rnkit game profile` puedes medir tu propio juego de la misma manera.",
     "speedLink": "Todas las cifras y cómo reproducirlas",
     "speed": [
       "10 000 objetos con sol y sombras",
@@ -209,6 +204,23 @@
     ],
     "endTitle": "Un personaje que camina y salta, en dos comandos",
     "endText": "El motor es joven y su API todavía cambia entre versiones.",
-    "endLink": "Consulta qué se ha probado en cada dispositivo."
+    "endLink": "Consulta qué se ha probado en cada dispositivo.",
+    "world": [
+      "Da forma al terreno con un clic",
+      "Tiles, colinas, agua y casas son piezas que colocas a tu gusto. Pulsa aquí el suelo para elevarlo y mira cómo el personaje busca otro camino.",
+      "Pulsa el suelo"
+    ],
+    "lamp": [
+      "Color",
+      "Brillo",
+      "Giro",
+      "Arrastra la escena para girarla",
+      "Esta vista previa la dibuja tu navegador, no el motor."
+    ],
+    "bars": [
+      "Milisegundos por fotograma",
+      "Reglas y preparación",
+      "Gráficos"
+    ]
   }
 }
