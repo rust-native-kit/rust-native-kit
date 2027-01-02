@@ -49,7 +49,9 @@ pub(super) fn apply(
             },
         )?;
     }
-    if previous.is_none_or(|old| old.limit != style.limit || old.truncate != style.truncate) {
+    if previous
+        .is_none_or(|old| old.most_lines() != style.most_lines() || old.truncate != style.truncate)
+    {
         set_lines(inner, style, previous)?;
     }
     Ok(())
@@ -69,11 +71,11 @@ pub(super) fn move_lines(
     if let Some(style) = previous {
         css.remove_property("overflow-wrap")?;
         css.remove_property("text-overflow")?;
-        if style.limit > 1 && style.truncate {
+        if style.most_lines() > 1 && style.truncate {
             css.remove_property("-webkit-box-orient")?;
             css.remove_property("-webkit-line-clamp")?;
             css.set_property("display", "block")?;
-        } else if style.limit > 1 {
+        } else if style.most_lines() > 1 {
             css.remove_property("max-height")?;
         }
     }
@@ -86,9 +88,9 @@ pub(super) fn set_lines(
     previous: Option<TextStyle>,
 ) -> Result<(), JsValue> {
     let css = inner.style();
-    let single = style.limit == 1;
-    let clipped = style.limit > 0;
-    let clamp = style.truncate && style.limit > 1;
+    let single = style.most_lines() == 1;
+    let clipped = style.most_lines() > 0;
+    let clamp = style.truncate && style.most_lines() > 1;
     css.set_property("white-space", if single { "nowrap" } else { "pre-wrap" })?;
     css.set_property("overflow-wrap", if single { "normal" } else { "anywhere" })?;
     css.set_property("overflow", if clipped { "hidden" } else { "visible" })?;
@@ -105,15 +107,15 @@ pub(super) fn set_lines(
     if clamp {
         css.set_property("display", "-webkit-box")?;
         css.set_property("-webkit-box-orient", "vertical")?;
-        css.set_property("-webkit-line-clamp", &style.limit.to_string())?;
-    } else if previous.is_some_and(|old| old.truncate && old.limit > 1) {
+        css.set_property("-webkit-line-clamp", &style.most_lines().to_string())?;
+    } else if previous.is_some_and(|old| old.truncate && old.most_lines() > 1) {
         css.set_property("display", "block")?;
         css.remove_property("-webkit-box-orient")?;
         css.remove_property("-webkit-line-clamp")?;
     }
-    if style.limit > 1 && !clamp {
-        css.set_property("max-height", &format!("{}lh", style.limit))?;
-    } else if previous.is_some_and(|old| old.limit > 1 && !old.truncate) {
+    if style.most_lines() > 1 && !clamp {
+        css.set_property("max-height", &format!("{}lh", style.most_lines()))?;
+    } else if previous.is_some_and(|old| old.most_lines() > 1 && !old.truncate) {
         css.remove_property("max-height")?;
     }
     Ok(())

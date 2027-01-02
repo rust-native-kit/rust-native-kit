@@ -71,6 +71,9 @@ pub struct Attributes {
     pub intrinsic: bool,
     /// The app decides here what is clear of the bars of the system.
     pub(crate) places_edges: bool,
+    /// No container around these pages keeps them clear of the bars.
+    #[doc(hidden)]
+    pub inset_pages: bool,
     pub foreground: Option<Prop<Color>>,
     pub(crate) background: Option<Prop<Color>>,
     pub(crate) radius: Option<Prop<u16>>,
@@ -461,8 +464,6 @@ pub struct PageContent {
     pub roots: Vec<crate::Node>,
     pub selection: Option<PageSelection>,
     pub links: Option<PageLinks>,
-    /// No container around the pages keeps them clear of the bars.
-    pub inset: bool,
 }
 
 pub use rnkit_core::{PageVisit, VisitKind};

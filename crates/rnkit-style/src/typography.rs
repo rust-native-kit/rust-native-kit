@@ -39,9 +39,6 @@ pub struct TextStyle {
     /// Placement of the line block within a taller label.
     pub vertical: rnkit_layout::Position,
     pub truncate: bool,
-    /// Whether the app chose the number of lines.
-    #[doc(hidden)]
-    pub counted: bool,
 }
 
 /// The face of a text and the space in it, apart from its size and weight.
@@ -101,7 +98,6 @@ impl TextStyle {
             alignment: TextAlign::Center,
             vertical: rnkit_layout::Position::Center,
             truncate: false,
-            counted: false,
         }
     }
     /// Logical font size before applying the platform text scale.
@@ -119,8 +115,8 @@ impl TextStyle {
     /// Maximum visible lines. Zero, which is the default, wraps as often as it
     /// takes.
     pub const fn lines(mut self, limit: u16) -> Self {
-        self.limit = limit;
-        self.counted = true;
+        // Zero is what a new style has. Asked for, it also goes before dots.
+        self.limit = if limit == 0 { u16::MAX } else { limit };
         self
     }
     /// End with three dots where the lines are used up. That is one line, unless
@@ -128,7 +124,7 @@ impl TextStyle {
     pub const fn ellipsis(mut self) -> Self {
         self.truncate = true;
         // Words that wrap as they like have no end to put the dots at.
-        if !self.counted {
+        if self.limit == 0 {
             self.limit = 1;
         }
         self
@@ -144,6 +140,16 @@ impl TextStyle {
         self
     }
 
+    /// The line limit for a host. Zero is none.
+    #[doc(hidden)]
+    pub const fn most_lines(self) -> u16 {
+        if self.limit == u16::MAX {
+            0
+        } else {
+            self.limit
+        }
+    }
+
     /// Little-endian logical size, numeric weight, line limit and flags.
     #[doc(hidden)]
     pub fn wire(self) -> u64 {
@@ -154,9 +160,9 @@ impl TextStyle {
         };
         u64::from(self.size.max(1))
             | ((self.weight as u64) << 16)
-            | (u64::from(self.limit) << 32)
+            | (u64::from(self.most_lines()) << 32)
             | ((self.alignment as u64) << 48)
-            | (u64::from(self.truncate && self.limit != 0) << 50)
+            | (u64::from(self.truncate && self.most_lines() != 0) << 50)
             | (vertical << 51)
     }
 }

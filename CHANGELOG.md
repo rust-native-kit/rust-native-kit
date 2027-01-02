@@ -5,6 +5,13 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## 0.4.8 - unreleased
+
+- On a Mac a long `text` without any size or style wraps too. It still pushed the
+  page out of the window in 0.4.7.
+- An app that updates only some packages of the kit in its `Cargo.lock` builds.
+  With 0.4.7 it could stop at `missing field inset`.
+
 ## 0.4.7 - 2027-01-02
 
 - Text wraps. It was cut off after one line. Use `.lines(1)` for a single line.

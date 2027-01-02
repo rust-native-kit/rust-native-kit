@@ -132,7 +132,7 @@ fn words_wrap_until_the_app_counts_lines() {
     assert_eq!(style.limit, 0);
     assert_eq!(style.lines(1).limit, 1);
     assert_eq!(style.ellipsis().limit, 1);
-    assert_eq!(style.lines(0).ellipsis().limit, 0);
+    assert_eq!(style.lines(0).ellipsis().most_lines(), 0);
     assert_eq!(style.ellipsis().lines(3).limit, 3);
 }
 

@@ -175,12 +175,12 @@ pub(super) fn apply(env: Env<'_>, text: &TextView, style: TextStyle) {
         Position::End => Gravity::BOTTOM,
     };
     text.set_gravity(gravity | vertical);
-    text.set_max_lines(if style.limit == 0 {
+    text.set_max_lines(if style.most_lines() == 0 {
         i32::MAX
     } else {
-        i32::from(style.limit)
+        i32::from(style.most_lines())
     });
-    if style.truncate && style.limit > 0 {
+    if style.truncate && style.most_lines() > 0 {
         text.set_ellipsize(TextUtils_TruncateAt::end(env));
     } else {
         text.set_ellipsize(Null);

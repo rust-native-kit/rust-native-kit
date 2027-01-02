@@ -193,8 +193,8 @@ fn keep(attributes: &mut Attributes) {
     let padded = padded(attributes);
     for hook in &mut attributes.native {
         match hook {
-            NativeHook::Pages(pages) => {
-                pages.inset = true;
+            NativeHook::Pages(_) => {
+                attributes.inset_pages = true;
                 return;
             }
             NativeHook::Region(selector) if !padded => {

@@ -69,7 +69,7 @@ impl Semantics {
                 && let Some(visible) = lines
             {
                 element.remove_child(&override_node)?;
-                if *bounded && style.is_some_and(|s| s.limit > 1) {
+                if *bounded && style.is_some_and(|s| s.most_lines() > 1) {
                     // A height-constrained label still needs its line clamp.
                     visible.remove_attribute("aria-hidden")?;
                 } else {

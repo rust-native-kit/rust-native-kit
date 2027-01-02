@@ -1021,13 +1021,13 @@ impl Views {
                         TextAlign::Center => TextAlignment::Center,
                         TextAlign::End => TextAlignment::End,
                     })?;
-                    text.SetMaxLines(i32::from(style.limit))?;
-                    text.SetTextWrapping(if style.limit == 1 {
+                    text.SetMaxLines(i32::from(style.most_lines()))?;
+                    text.SetTextWrapping(if style.most_lines() == 1 {
                         TextWrapping::NoWrap
                     } else {
                         TextWrapping::Wrap
                     })?;
-                    text.SetTextTrimming(if style.truncate && style.limit > 0 {
+                    text.SetTextTrimming(if style.truncate && style.most_lines() > 0 {
                         TextTrimming::CharacterEllipsis
                     } else {
                         TextTrimming::Clip

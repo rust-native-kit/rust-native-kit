@@ -65,6 +65,8 @@ pub(super) struct Options {
 
 #[derive(Default)]
 pub(super) struct Pages {
+    /// The deck that is about to open keeps its pages clear of the bars.
+    pub(super) inset: Option<ViewId>,
     opening: Option<(ViewId, Location)>,
     decks: HashMap<ViewId, Deck>,
     roots: HashMap<ViewId, Location>,
@@ -131,7 +133,7 @@ impl<R: Renderer> Runtime<R> {
     fn pages(&self) -> &Pages {
         self.routes.pages.as_deref().expect("mounted pages")
     }
-    fn pages_mut(&mut self) -> &mut Pages {
+    pub(super) fn pages_mut(&mut self) -> &mut Pages {
         self.routes.pages.get_or_insert_with(Box::default)
     }
     pub(super) fn make_deck(&mut self, owner: ScopeId, id: ViewId, pages: PageContent) {
@@ -144,8 +146,8 @@ impl<R: Renderer> Runtime<R> {
             selection,
             transition,
             links,
-            inset,
         } = pages;
+        let inset = self.pages_mut().inset.take() == Some(id);
         if let Some(binding) = &selection {
             binding.slot.set(Some(id))
         }

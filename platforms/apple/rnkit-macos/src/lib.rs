@@ -212,6 +212,11 @@ enum Control {
     Native(rnkit_apple::MountedView<NSView>),
 }
 
+/// AppKit prefers a label's unwrapped width at 750. A wrapping label must yield
+/// to the root (499) and capped fills (480). A weighted row may already have
+/// lowered this priority to 249.
+const WRAPPING: f32 = 479.;
+
 impl Control {
     fn view(&self) -> &NSView {
         match self {
@@ -351,6 +356,10 @@ impl Control {
                         rnkit_renderer::TextStyle::default().wire(),
                     )
                 };
+                text.setContentCompressionResistancePriority_forOrientation(
+                    WRAPPING,
+                    objc2_app_kit::NSLayoutConstraintOrientation::Horizontal,
+                );
                 text.setTextColor(Some(&objc2_app_kit::NSColor::textColor()));
                 Self::Label(text)
             }
@@ -1005,10 +1014,6 @@ impl Renderer for AppKit {
             let view = std::ptr::from_ref(&**label).cast_mut().cast();
             // SAFETY: A label of the correct class is retained by the renderer.
             unsafe { rnkit_swift::typography(view, style.wire()) }
-            // AppKit prefers a label's unwrapped width at 750. A wrapping
-            // label must yield to the root (499) and capped fills (480).
-            // A weighted row may already have lowered this priority to 249.
-            const WRAPPING: f32 = 479.;
             let axis = objc2_app_kit::NSLayoutConstraintOrientation::Horizontal;
             let priority = label.contentCompressionResistancePriorityForOrientation(axis);
             let flexible = style.limit != 1 || style.truncate;

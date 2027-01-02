@@ -883,7 +883,11 @@ impl<R: Renderer> Runtime<R> {
     }
     /// For a view whose only first properties are its attributes.
     fn attributes(&mut self, owner: ScopeId, view: ViewId, attributes: rnkit_view::Attributes) {
+        let inset_pages = attributes.inset_pages;
         let hooks = self.paint(owner, view, attributes);
+        if inset_pages {
+            self.pages_mut().inset = Some(view);
+        }
         self.configure(owner, view, hooks);
     }
 
