@@ -9,6 +9,8 @@ release.
 
 - An app with images or device features builds on Intel Macs again. It used a
   method of AppKit that begins with macOS 11.
+- `rnkit run macos` and `rnkit build macos` on an Intel Mac make an app that
+  starts. It ended at once with `Library not loaded: @rpath/libswiftCore.dylib`.
 - Android hides what is typed into a field with `.secret()`. It was readable.
 - On Android a switch shows its knob on a white page, `.tint` colors a slider
   and a progress bar, and an image with `ImageFit::Cover` stays in its frame.

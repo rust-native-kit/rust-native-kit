@@ -416,6 +416,14 @@ impl HostBuild<'_> {
         if self.options.locked {
             cmd.arg("--locked");
         }
+        if self.target == Target::Macos
+            && self.target.rust_triple(false).starts_with("x86_64")
+            && env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none()
+        {
+            // Rust links for 10.12 by itself, where Swift is no part of the
+            // system. Such an app ends at once: it looks for Swift inside itself.
+            cmd.env("MACOSX_DEPLOYMENT_TARGET", "10.15");
+        }
         if self.target == Target::Ios && env::var_os("IPHONEOS_DEPLOYMENT_TARGET").is_none() {
             // The Xcode template targets iOS 16. cc-rs otherwise uses the
             // installed SDK version when building C dependencies such as ring.

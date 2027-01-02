@@ -7,6 +7,7 @@
 what is inside have to stay the same in both places.
 """
 import hashlib
+import os
 import pathlib
 import platform
 import subprocess
@@ -25,9 +26,12 @@ def main():
     version = tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
     system = {"Darwin": "macos", "Windows": "windows"}[platform.system()]
     arch = {"arm64": "aarch64", "ARM64": "aarch64", "x86_64": "x86_64", "AMD64": "x86_64"}[platform.machine()]
+    # Rust links Intel programs for 10.12 by itself, where Swift is no part of the
+    # system, and the program does not start.
+    oldest = {"MACOSX_DEPLOYMENT_TARGET": "10.15"} if (system, arch) == ("macos", "x86_64") else {}
     build = subprocess.run(
         ["cargo", "run", "--locked", "--profile", "play", "-p", "rnkit-studio", "--", "--build-host"],
-        cwd=ROOT, stdout=subprocess.PIPE, text=True, encoding="utf-8", check=True)
+        cwd=ROOT, env=os.environ | oldest, stdout=subprocess.PIPE, text=True, encoding="utf-8", check=True)
     made = pathlib.Path(build.stdout.strip().splitlines()[-1])
     # The app on a Mac. On Windows everything beside the program.
     if system == "macos":
