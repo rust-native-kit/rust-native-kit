@@ -10,11 +10,13 @@ pub(super) struct Add {
     /// A Cargo package directory or its Cargo.toml (including a workspace member).
     #[arg(long, default_value = ".")]
     project: PathBuf,
-    /// An RNKit view, a standalone window, or the rules without a window.
-    #[arg(long, value_enum, default_value = "native")]
-    host: Host,
-    #[arg(long, value_enum, default_value = "2d")]
-    dimension: Dimensions,
+    /// An RNKit view, a standalone window, or the rules without a window. A
+    /// package without the engine gets a view, and another one keeps what it has.
+    #[arg(long, value_enum)]
+    host: Option<Host>,
+    /// A package without the engine gets 2d, and another one keeps what it has.
+    #[arg(long, value_enum)]
+    dimension: Option<Dimensions>,
     /// Enable Rapier for the requested dimensions.
     #[arg(long)]
     physics: bool,
@@ -227,22 +229,34 @@ fn add_path(table: &mut dyn TableLike, name: &str, path: &Path, base: &Path) -> 
     Ok(())
 }
 impl Add {
-    fn features(&self) -> Result<Vec<&'static str>> {
+    /// `fresh` is a package that does not name the engine yet.
+    fn features(&self, fresh: bool) -> Result<Vec<&'static str>> {
         let mut all = vec![];
-        match self.host {
-            Host::Native => all.push("native"),
-            Host::Window => all.push("window"),
-            Host::Headless => ensure!(!self.audio, "rules without a window have no output device"),
+        let host = self.host.or(fresh.then_some(Host::Native));
+        let dimension = self.dimension.or(fresh.then_some(Dimensions::Flat));
+        match host {
+            Some(Host::Native) => all.push("native"),
+            Some(Host::Window) => all.push("window"),
+            Some(Host::Headless) => {
+                ensure!(!self.audio, "rules without a window have no output device")
+            }
+            None => {}
         }
-        let flat = self.dimension != Dimensions::Deep;
-        let deep = self.dimension != Dimensions::Flat;
-        if self.host != Host::Headless {
+        let flat = matches!(dimension, Some(Dimensions::Flat | Dimensions::Both));
+        let deep = matches!(dimension, Some(Dimensions::Deep | Dimensions::Both));
+        if host != Some(Host::Headless) {
             if flat {
                 all.push("2d");
             }
             if deep {
                 all.push("3d");
             }
+        }
+        if self.physics {
+            ensure!(
+                dimension.is_some(),
+                "Name the kind of physics: --physics --dimension 2d, 3d or both"
+            );
         }
         if self.physics && flat {
             all.push("physics2d");
@@ -295,7 +309,7 @@ impl Add {
             .map(|kit| kit.join("crates/rnkit-game").canonicalize())
             .transpose()
             .context("missing crates/rnkit-game")?;
-        if self.host == Host::Native
+        if matches!(self.host, None | Some(Host::Native))
             && let (Some((base, dep)), Some(kit)) = (native, sources)
         {
             verify_source(
@@ -305,13 +319,13 @@ impl Add {
                 &kit.join("crates/rust-native-kit").canonicalize()?,
             )?;
         }
-        let features = self.features()?;
         let existing = local(&package, root, "rnkit-game");
+        let features = self.features(existing.is_none())?;
         if let Some((base, game)) = existing {
             if let Some(sdk) = &sdk {
                 verify_source(base, game, "rnkit-game", sdk)?;
             }
-            if self.host == Host::Headless {
+            if self.host == Some(Host::Headless) {
                 let rendered = |item: &Item| {
                     item.get("features")
                         .and_then(Item::as_array)
@@ -373,7 +387,7 @@ impl Add {
                 }
             }
         }
-        if self.host != Host::Headless
+        if self.host != Some(Host::Headless)
             && let Some(kit) = sources
         {
             let root = parent.as_mut().unwrap_or(&mut package);
@@ -385,7 +399,7 @@ impl Add {
                 "bevy_sprite_render",
                 "wgpu-hal",
             ] {
-                if krate == "bevy_sprite_render" && self.dimension == Dimensions::Deep {
+                if krate == "bevy_sprite_render" && self.dimension == Some(Dimensions::Deep) {
                     continue;
                 }
                 let path = kit.join("vendor/game").join(krate);
@@ -501,13 +515,37 @@ mod tests {
     fn add(path: &Path) -> Add {
         Add {
             project: path.to_owned(),
-            dimension: Dimensions::Flat,
-            host: Host::Native,
+            dimension: Some(Dimensions::Flat),
+            host: Some(Host::Native),
             physics: false,
             audio: false,
             net: false,
             dry_run: false,
         }
+    }
+    #[test]
+    fn one_more_feature_leaves_the_others_of_a_game_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let game = dir.path().join("deep");
+        let (kit, deep) = (Kit::Published, crate::game::Dimension::Deep);
+        crate::game::init(&kit, &game, deep, crate::game::Template::Single, 60).unwrap();
+        let mut args = add(&game);
+        (args.host, args.dimension, args.net) = (None, None, true);
+        for _ in 0..2 {
+            args.run(None).unwrap();
+            let file = Manifest::read(&game.join("Cargo.toml")).unwrap();
+            let features = &file.doc["dependencies"]["rnkit-game"]["features"];
+            let features: Vec<_> = features.as_array().unwrap().iter().collect();
+            assert_eq!(features.len(), 1, "{features:?}");
+            assert_eq!(features[0].as_str(), Some("net"));
+        }
+        (args.net, args.physics) = (false, true);
+        assert!(
+            args.run(None)
+                .unwrap_err()
+                .to_string()
+                .contains("--dimension")
+        );
     }
     #[test]
     fn dry_run_idempotent_and_additive() {
@@ -525,7 +563,7 @@ mod tests {
         assert!(first.contains("bevy_sprite_render"));
         args.run(Some(kit())).unwrap();
         assert_eq!(fs::read_to_string(&toml).unwrap(), first);
-        args.dimension = Dimensions::Deep;
+        args.dimension = Some(Dimensions::Deep);
         args.physics = true;
         args.audio = true;
         args.run(Some(kit())).unwrap();
@@ -604,8 +642,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         project(dir.path());
         let mut rules = add(dir.path());
-        rules.host = Host::Headless;
-        rules.dimension = Dimensions::Both;
+        rules.host = Some(Host::Headless);
+        rules.dimension = Some(Dimensions::Both);
         rules.physics = true;
         rules.run(Some(kit())).unwrap();
         let file = Manifest::read(&dir.path().join("Cargo.toml")).unwrap();
