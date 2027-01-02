@@ -177,7 +177,7 @@ def main():
     (WORK / "src").mkdir(parents=True, exist_ok=True)
     crates = {"rust-native-kit": f'{{ path = {json.dumps(str(ROOT / "crates/rust-native-kit"))}, features = {json.dumps(FEATURES)} }}'}
     crates |= {name: f'{{ path = {json.dumps(str(ROOT / "crates" / name))} }}' for name in PACKAGES}
-    crates["rnkit-game"] = f'{{ path = {json.dumps(str(ROOT / "crates/rnkit-game"))}, features = ["physics2d", "physics3d"] }}'
+    crates["rnkit-game"] = f'{{ path = {json.dumps(str(ROOT / "crates/rnkit-game"))}, features = ["physics2d", "physics3d", "audio"] }}'
     crates["rnkit-game-online"] = f'{{ path = {json.dumps(str(ROOT / "crates/rnkit-game-online"))} }}'
     crates["rnkit-example-rating"] = f'{{ path = {json.dumps(str(ROOT / "examples/rating"))} }}'
     crates |= {"serde": '{ version = "1", features = ["derive"] }', "serde_json": '"1"'}

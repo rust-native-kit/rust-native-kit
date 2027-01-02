@@ -48,7 +48,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - run: sh scripts/ci.sh cargo test --workspace --locked --no-fail-fast --exclude rnkit-apple-sdk --exclude rnkit-windows-sdk --exclude rnkit-codegen
         shell: bash
       - name: Keep the inspector and normal bindings compatible
@@ -96,7 +96,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - run: rustup component add rustfmt clippy
       - run: cargo fmt --all --check
       - run: sh scripts/ci.sh cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -119,7 +119,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - name: Test release checks and performance reports
         run: |
           python3 scripts/test_release.py
@@ -148,7 +148,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo install wasm-pack --version 0.15.0 --locked
       - run: sh examples/counter/hosts/web/build.sh
@@ -326,7 +326,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - run: rustup target add x86_64-pc-windows-msvc
       - name: Type-check every namespace of the Windows App SDK bindings
         run: cargo check --locked -p rnkit-windows-sdk --features all --target x86_64-pc-windows-msvc
@@ -387,7 +387,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - run: rustup target add wasm32-unknown-unknown
       - name: Type-check every type of the generated bindings of the web
         run: cargo check --locked -p rnkit-web-sdk --all-features --target wasm32-unknown-unknown
@@ -416,7 +416,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libfontconfig-dev
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

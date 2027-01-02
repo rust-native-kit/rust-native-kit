@@ -247,14 +247,14 @@ pub mod prelude {
         ModelInfo, ModelPlayback, ModelScene, NavigationLink, NodeId, Patrol, PatrolDrive,
         PatrolIntent, Picture, Prefab, Reach, ReachKind, ReverbZone, Scatter3D, SceneBody,
         SceneBodyStats, SceneCamera, SceneChange, SceneCharacter, SceneCollisions, SceneDocument,
-        SceneEmitter, SceneFrame, SceneJoint, SceneLens, SceneModel, SceneParticleStats,
-        ScenePatrol, ScenePlayer, SceneSprite, SceneTileMap, SceneTileStats, SceneTween,
-        SceneWidget, Sculpt, SoundBus, SoundGroup, SoundListener, SoundSettings, SoundSource,
-        SoundZone, Sprite2D, SpriteImage, SpritePlayback, Surface3D, Terrain, TerrainLayer,
-        TileArchive, TileArchiveBuilder, TileChunk, TileGrid, TileLoadStats, TileMap2D,
-        TileNavigation, TilePath, TilePathError, TilePathState, TilePathStats, TileProjection,
-        TileRect, TileRoute, TileSheet, TileStream, TileStyle, TileWindow, Tween, TweenRepeat,
-        Waypoint,
+        SceneEmitter, SceneError, SceneFrame, SceneJoint, SceneLens, SceneModel,
+        SceneParticleStats, ScenePatrol, ScenePlayer, SceneResult, SceneSprite, SceneTileMap,
+        SceneTileStats, SceneTween, SceneWidget, Sculpt, SoundBus, SoundGroup, SoundListener,
+        SoundSettings, SoundSource, SoundZone, Sprite2D, SpriteImage, SpritePlayback, Surface3D,
+        Terrain, TerrainLayer, TileArchive, TileArchiveBuilder, TileChunk, TileGrid, TileLoadStats,
+        TileMap2D, TileNavigation, TilePath, TilePathError, TilePathState, TilePathStats,
+        TileProjection, TileRect, TileRoute, TileSheet, TileStream, TileStyle, TileWindow, Tween,
+        TweenRepeat, Waypoint,
     };
     #[cfg(feature = "audio")]
     pub use crate::scene::{SceneSounds, SoundRay};

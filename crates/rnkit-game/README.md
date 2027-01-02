@@ -73,7 +73,7 @@ Without default features the rules of a game run on a server.
 ## What has been tried
 
 The engine is young and its API still changes between versions. Games run on
-Macs, on Windows PCs with Direct3D 12, on an iPhone 17 Pro and in the Android
+Macs, on Windows PCs with Direct3D 12, on an iPhone 17 and in the Android
 emulator. It has not been tried on an Android phone yet. The same goes for
 vibration of real controllers, and for purchases and leaderboards of a
 published app.

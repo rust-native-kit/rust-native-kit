@@ -55,6 +55,47 @@ function sourceLink(href: string, page: string) {
   return `${repo}/${kind}/main/${relative(root, file)}${hash ? '#' + hash : ''}`
 }
 
+const gameTitle = 'RNKit Game'
+const gameSidebar = [
+  {
+    text: 'Begin',
+    items: [
+      { text: 'Your first game', link: '/game/start' },
+      { text: 'The project', link: '/game/project' },
+      { text: 'Studio', link: '/game/studio' },
+      { text: 'How a game is put together', link: '/game/code' }
+    ]
+  },
+  {
+    text: 'The world',
+    items: [
+      { text: 'Characters and controls', link: '/game/characters' },
+      { text: 'Physics', link: '/game/physics' },
+      { text: 'Light and landscape', link: '/game/graphics' },
+      { text: 'Animation', link: '/game/animation' },
+      { text: 'Sound', link: '/game/sound' }
+    ]
+  },
+  {
+    text: 'The game',
+    items: [
+      { text: 'Screens, dialogue and items', link: '/game/story' },
+      { text: 'Opponents and ways', link: '/game/ai' },
+      { text: 'Saves', link: '/game/saves' },
+      { text: 'Playing together', link: '/game/multiplayer' }
+    ]
+  },
+  {
+    text: 'To the players',
+    items: [
+      { text: 'Release a game', link: '/game/release' },
+      { text: 'Speed', link: '/game/performance' },
+      { text: 'A game inside an app', link: '/game/apps' },
+      { text: 'Commands', link: '/game/commands' }
+    ]
+  }
+]
+
 export default defineConfig({
   base,
   title,
@@ -67,28 +108,34 @@ export default defineConfig({
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
     const url = `${site}/${path}`
     pageData.description ||= summary(pageData.relativePath) ?? description
-    const name = pageData.frontmatter.layout === 'home' ? title : `${pageData.title} | ${title}`
+    const game = pageData.relativePath.startsWith('game/')
+    const product = game ? gameTitle : title
+    const name = pageData.title === product ? product : `${pageData.title} | ${product}`
+    if (game) pageData.titleTemplate ??= `:title | ${gameTitle}`
     pageData.frontmatter.head ??= []
     pageData.frontmatter.head.push(
       ['link', { rel: 'canonical', href: url }],
       ['meta', { property: 'og:url', content: url }],
       ['meta', { property: 'og:title', content: name }],
-      ['meta', { property: 'og:description', content: pageData.description }]
+      ['meta', { property: 'og:description', content: pageData.description }],
+      ['meta', { property: 'og:image', content: `${site}/${game ? 'game/og.jpg' : 'og.png'}` }]
     )
+  },
+  // The game pages have their own look from the first picture on.
+  transformHtml(code, _, { pageData }) {
+    if (pageData.relativePath.startsWith('game/')) return code.replace('<html ', '<html class="game dark" ')
   },
   buildEnd(config) {
     const address = new URL(base, site).href
-    assistantPages(docs, config.outDir, address, config.site.themeConfig.sidebar)
+    assistantPages(docs, config.outDir, address, Object.values(config.site.themeConfig.sidebar).reverse().flat())
   },
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }],
     ['meta', { name: 'theme-color', content: '#0B0D14' }],
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:site_name', content: title }],
-    ['meta', { property: 'og:image', content: `${site}/og.png` }],
     ['meta', { property: 'og:image:width', content: '1200' }],
     ['meta', { property: 'og:image:height', content: '630' }],
-    ['meta', { property: 'og:image:alt', content: 'Rust Native Kit: native apps, written in Rust' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }]
   ],
   markdown: {
@@ -120,7 +167,9 @@ export default defineConfig({
       { text: 'Platform APIs', link: '/native/', activeMatch: '/native/' },
       { text: 'Tools', link: '/tools/cli', activeMatch: '/tools/|/testing|/transition-testing|/devtools|/ota|/release' }
     ],
-    sidebar: [
+    sidebar: {
+      '/game/': gameSidebar,
+      '/': [
       {
         text: 'Get started',
         items: [
@@ -170,6 +219,7 @@ export default defineConfig({
           { text: 'Video, sound and recording', link: '/guide/media' },
           { text: 'Push notifications', link: '/guide/push' },
           { text: 'In-app purchases', link: '/guide/store' },
+          { text: 'Leaderboards and achievements', link: '/guide/scores' },
           { text: 'Accessibility', link: '/guide/accessibility' }
         ]
       },
@@ -216,6 +266,7 @@ export default defineConfig({
           { text: 'Contributing', link: `${repo}/blob/main/CONTRIBUTING.md` }
         ]
       }
-    ]
+      ]
+    }
   }
 })
