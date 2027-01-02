@@ -33,8 +33,8 @@ pub enum Profile {
 impl Profile {
     pub fn title(self) -> &'static str {
         match self {
-            Self::Unity => "Unity",
-            Self::Blender => "Blender",
+            Self::Unity => "W E R",
+            Self::Blender => "G R S",
         }
     }
 }
@@ -331,8 +331,8 @@ const COMMON: &[Shortcut] = &[
         "",
     ),
     shortcut(Child, "Add child group", 0, ""),
-    shortcut(SwitchProfile(Unity), "Use Unity shortcuts", 0, ""),
-    shortcut(SwitchProfile(Blender), "Use Blender shortcuts", 0, ""),
+    shortcut(SwitchProfile(Unity), "Use W E R shortcuts", 0, ""),
+    shortcut(SwitchProfile(Blender), "Use G R S shortcuts", 0, ""),
 ];
 const UNITY: &[Shortcut] = &[
     shortcut(SelectTool(Tool::Pan), "View / Pan", 0, "Q"),

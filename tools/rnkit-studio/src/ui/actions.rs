@@ -335,10 +335,10 @@ impl Ui {
                 k.profile.set(next);
                 let summary = match next {
                     Profile::Unity => {
-                        "Unity   •   Q Pan    W Move    E Rotate    R Scale    F Frame    ⇧Space Maximize"
+                        "Q Pan    W Move    E Rotate    R Scale    F Frame    ⇧Space Maximize"
                     }
                     Profile::Blender => {
-                        "Blender   •   G Move    R Rotate    S Scale    ⇧A Add    F3 Search"
+                        "G Move    R Rotate    S Scale    ⇧A Add    F3 Search"
                     }
                 };
                 self.report(summary.into());

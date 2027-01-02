@@ -763,7 +763,7 @@ fn run_check() -> anyhow::Result<()> {
                         }
                         if keyboard {
                             println!(
-                                "Passed Studio keymaps and focus. Unity Q/W/E/R/T/Y and transport, Blender G X 2, R Z 90 cancel, F2 edit, search, panels, timeline."
+                                "Passed Studio keymaps and focus. W E R keys Q/W/E/R/T/Y and transport, G R S keys G X 2, R Z 90 cancel, F2 edit, search, panels, timeline."
                             )
                         }
                         complete.set(true);
