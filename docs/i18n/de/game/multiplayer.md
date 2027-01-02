@@ -1,4 +1,4 @@
-<!-- english: d5d0882bd968 -->
+<!-- english: 3e05b06ff348 -->
 # Mehrspieler
 
 %%code 1%%
@@ -43,7 +43,7 @@ Bricht die Verbindung ab, bleibt der Platz 20 Sekunden reserviert, und der Spiel
 
 ## Wie viele Spieler
 
-In einem Test im Heimnetz bewegten sich 20 Sekunden lang 256 Spieler mit 60 Schritten pro Sekunde auf einem Mac mini mit M4. Niemand flog raus. Ein Schritt dauerte im 99. Perzentil 1,35 ms. Die Regeln bestanden allerdings nur aus Bewegung, ein echtes Spiel musst du also selbst messen:
+Das hängt von deinen Regeln ab. Dieser Befehl startet einen Server mit simulierten Spielern, hier 256 für 10 Sekunden, und zeigt, wie lange jeder Schritt dauert:
 
 %%code 4%%
 

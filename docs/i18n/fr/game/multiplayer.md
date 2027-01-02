@@ -1,4 +1,4 @@
-<!-- english: d5d0882bd968 -->
+<!-- english: 3e05b06ff348 -->
 # Multijoueur
 
 %%code 1%%
@@ -43,7 +43,7 @@ Un joueur qui perd la connexion garde sa place pendant 20 secondes et la retrouv
 
 ## Combien de joueurs
 
-Lors d’un test sur un réseau domestique, 256 joueurs se sont déplacés à 60 pas de simulation par seconde sur un Mac mini avec M4 pendant 20 secondes. Personne n’a été déconnecté. Un pas a pris 1,35 ms au 99e centile. Les règles se limitaient au déplacement : mesurez donc votre propre jeu.
+Tout dépend des règles de votre jeu. Cette commande lance un serveur avec des joueurs simulés, ici 256 pendant 10 secondes, et indique la durée de chaque pas :
 
 %%code 4%%
 

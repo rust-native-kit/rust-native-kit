@@ -193,18 +193,7 @@
         "Predição, ressincronização depois de uma conexão ruim e salas criptografadas em um servidor."
       ]
     ],
-    "speedTitle": "Desempenho medido",
-    "speedText": "Medido em um MacBook Pro com M1 Pro, em 1920 × 1080 e qualidade alta. As duas tarefas rodam ao mesmo tempo, então quem decide é a barra mais longa. O comando `rnkit game profile` mede o seu jogo do mesmo jeito.",
-    "speedLink": "Veja todos os números e como repetir os testes",
-    "speed": [
-      "10.000 objetos com sol e sombras",
-      "3.000 caixas caindo",
-      "64 lâmpadas sobre 1.200 objetos",
-      "Uma cena pequena com céu e metal"
-    ],
     "endTitle": "Um personagem que anda e pula, em dois comandos",
-    "endText": "A engine é nova, e a API ainda muda de uma versão para outra.",
-    "endLink": "Veja o que já foi testado em cada dispositivo.",
     "world": [
       "Molde o terreno com um clique",
       "Tiles, colinas, água e casas são peças que você posiciona. Clique no chão aqui para erguê-lo e veja o personagem procurar outro caminho.",
@@ -216,11 +205,6 @@
       "Giro",
       "Arraste a cena para girar",
       "Esta prévia é desenhada pelo navegador, não pela engine."
-    ],
-    "bars": [
-      "Milissegundos por quadro",
-      "Regras e preparação",
-      "Gráficos"
     ]
   }
 }

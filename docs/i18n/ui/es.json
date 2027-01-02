@@ -193,18 +193,7 @@
         "Predicción en el cliente, recuperación tras los cortes de conexión y salas cifradas en un servidor."
       ]
     ],
-    "speedTitle": "Rendimiento en cifras",
-    "speedText": "Medido en un MacBook Pro con M1 Pro a 1920 × 1080 y calidad alta. Ambas tareas avanzan a la vez, así que manda la barra más larga. Con `rnkit game profile` puedes medir tu propio juego de la misma manera.",
-    "speedLink": "Todas las cifras y cómo reproducirlas",
-    "speed": [
-      "10 000 objetos con sol y sombras",
-      "3000 cajas que caen",
-      "64 lámparas sobre 1200 objetos",
-      "Una escena pequeña con cielo y metal"
-    ],
     "endTitle": "Un personaje que camina y salta, en dos comandos",
-    "endText": "El motor es joven y su API todavía cambia entre versiones.",
-    "endLink": "Consulta qué se ha probado en cada dispositivo.",
     "world": [
       "Da forma al terreno con un clic",
       "Tiles, colinas, agua y casas son piezas que colocas a tu gusto. Pulsa aquí el suelo para elevarlo y mira cómo el personaje busca otro camino.",
@@ -216,11 +205,6 @@
       "Giro",
       "Arrastra la escena para girarla",
       "Esta vista previa la dibuja tu navegador, no el motor."
-    ],
-    "bars": [
-      "Milisegundos por fotograma",
-      "Reglas y preparación",
-      "Gráficos"
     ]
   }
 }

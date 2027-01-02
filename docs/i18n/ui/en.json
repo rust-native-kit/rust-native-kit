@@ -193,18 +193,7 @@
         "Prediction, catching up after a bad connection, and encrypted rooms on a server."
       ]
     ],
-    "speedTitle": "How fast it is",
-    "speedText": "Measured on a MacBook Pro with M1 Pro at 1920 × 1080 and high settings. Both sides work at the same time, so the longer bar decides. `rnkit game profile` measures your own game the same way.",
-    "speedLink": "All numbers and how to repeat them",
-    "speed": [
-      "10,000 objects with sun and shadows",
-      "3,000 falling boxes",
-      "64 lamps over 1,200 objects",
-      "A small scene with sky and metal"
-    ],
     "endTitle": "A character that walks and jumps, in two commands",
-    "endText": "The engine is young, and its API still changes between versions.",
-    "endLink": "See what has been tried on which device.",
     "world": [
       "Shape the ground with a click",
       "Tiles, hills, water and houses are pieces that you place. Press the ground here to raise it, and see the walker find another way.",
@@ -216,11 +205,6 @@
       "Turning",
       "Drag the scene to turn it",
       "This preview is drawn by your browser, not by the engine."
-    ],
-    "bars": [
-      "Milliseconds for one picture",
-      "Rules and preparation",
-      "Graphics"
     ]
   }
 }

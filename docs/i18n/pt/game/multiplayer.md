@@ -1,4 +1,4 @@
-<!-- english: d5d0882bd968 -->
+<!-- english: 3e05b06ff348 -->
 # Multiplayer
 
 %%code 1%%
@@ -43,7 +43,7 @@ Quem perde a conexão mantém o lugar por 20 segundos e volta automaticamente. U
 
 ## Quantos jogadores
 
-Em um teste em rede doméstica, 256 jogadores se moveram a 60 passos por segundo em um Mac mini com M4 durante 20 segundos. Ninguém caiu, e cada passo levou 1,35 ms no percentil 99. Mas as regras eram só de movimento. Meça o seu próprio jogo:
+Depende das regras do seu jogo. Este comando inicia um servidor com jogadores simulados, aqui 256 por 10 segundos, e mostra quanto tempo cada passo leva:
 
 %%code 4%%
 

@@ -1,4 +1,4 @@
-<!-- english: d5d0882bd968 -->
+<!-- english: 3e05b06ff348 -->
 # Multijugador
 
 %%code 1%%
@@ -43,7 +43,7 @@ Un jugador que pierde la conexión conserva su sitio durante 20 segundos y vuelv
 
 ## Cuántos jugadores
 
-En una prueba por una red doméstica, 256 personas se movieron a 60 pasos por segundo en un Mac mini con M4 durante 20 segundos. No se desconectó a nadie. Un paso tardó 1.35 ms en el percentil 99. Las reglas eran solo movimiento, así que un juego real necesita su propia medición:
+Depende de las reglas de tu juego. Este comando pone en marcha un servidor con jugadores simulados, aquí 256 durante 10 segundos, e indica cuánto tarda cada paso:
 
 %%code 4%%
 

@@ -1,4 +1,4 @@
-<!-- english: d1d9155c22c2 -->
+<!-- english: 9eb37b6e4b52 -->
 # Physik
 
 Füg einem Objekt die Komponente **Rigid body** hinzu.
@@ -19,15 +19,13 @@ Ein **Sensor** registriert andere Objekte, ohne sie aufzuhalten. Das passt für 
 
 ## Die Kollisionsform
 
-| Form | Wofür | Zeit für 400 Objekte |
-| --- | --- | ---: |
-| Box | Die meisten Dinge | 0,55 ms |
-| Ball | Viele kleine Dinge | 0,66 ms |
-| Cylinder | Fässer, Säulen | 1,60 ms |
-| Hull of the model | Felsen, Möbel | 3,32 ms |
-| Every triangle | Fester Boden mit Höhlen und Mulden | |
-
-Angegeben ist der Median eines Schritts bei 60 Hz auf einem MacBook Pro mit M1 Pro. Die Objekte liegen dabei auf einem unebenen Boden aus 8.192 Dreiecken.
+| Form | Wofür |
+| --- | --- |
+| Box | Die meisten Dinge |
+| Ball | Viele kleine Dinge |
+| Cylinder | Fässer, Säulen |
+| Hull of the model | Felsen, Möbel |
+| Every triangle | Fester Boden mit Höhlen und Mulden |
 
 **Auto fit** passt die Kollisionsform an eine Form oder ein Bild an. Bei einem Tisch oder Auto fügst du untergeordnete Objekte mit einem **Collider** hinzu. Sie gehören dann zum nächsten Körper über ihnen.
 

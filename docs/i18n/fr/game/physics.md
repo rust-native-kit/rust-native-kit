@@ -1,4 +1,4 @@
-<!-- english: d1d9155c22c2 -->
+<!-- english: 9eb37b6e4b52 -->
 # Physique
 
 Ajoutez **Rigid body** à un objet.
@@ -19,15 +19,13 @@ Tant que vous n’appelez pas `contacts`, cela ne coûte rien.
 
 ## La forme de collision
 
-| Forme | Pour | Temps pour 400 objets |
-| --- | --- | ---: |
-| Box | La plupart des choses | 0,55 ms |
-| Ball | Les petits objets en grand nombre | 0,66 ms |
-| Cylinder | Tonneaux, colonnes | 1,60 ms |
-| Hull of the model | Rochers, meubles | 3,32 ms |
-| Every triangle | Sol fixe avec des grottes et des creux | |
-
-Les temps sont la médiane d’un pas à 60 Hz sur un MacBook Pro avec M1 Pro, les objets étant posés sur un sol bosselé de 8 192 triangles.
+| Forme | Pour |
+| --- | --- |
+| Box | La plupart des choses |
+| Ball | Les petits objets en grand nombre |
+| Cylinder | Tonneaux, colonnes |
+| Hull of the model | Rochers, meubles |
+| Every triangle | Sol fixe avec des grottes et des creux |
 
 **Auto fit** suit une forme ou une image. Pour une table ou une voiture, ajoutez des enfants avec un **Collider**. Ils font alors partie du corps le plus proche au-dessus d’eux.
 

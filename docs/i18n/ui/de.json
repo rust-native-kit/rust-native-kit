@@ -193,18 +193,7 @@
         "Eigene Bewegungen ohne Verzögerung, Aufholen nach einer schlechten Verbindung und verschlüsselte Räume auf einem Server."
       ]
     ],
-    "speedTitle": "So schnell läuft es",
-    "speedText": "Gemessen auf einem MacBook Pro mit M1 Pro bei 1920 × 1080 und hohen Einstellungen. Beides läuft gleichzeitig, deshalb zählt der längere Balken. Mit `rnkit game profile` misst du dein eigenes Spiel auf dieselbe Weise.",
-    "speedLink": "Alle Messwerte, auch zum Nachmessen",
-    "speed": [
-      "10.000 Objekte mit Sonne und Schatten",
-      "3.000 fallende Kisten",
-      "64 Lampen über 1.200 Objekten",
-      "Eine kleine Szene mit Himmel und Metall"
-    ],
     "endTitle": "Zwei Befehle, und deine Figur läuft und springt",
-    "endText": "Die Engine ist noch jung. Ihre API ändert sich von Version zu Version.",
-    "endLink": "Was auf welchem Gerät schon getestet ist",
     "world": [
       "Forme das Gelände mit einem Klick",
       "Kacheln, Hügel, Wasser und Häuser sind Teile, die du frei platzierst. Klick hier auf den Boden, um ihn anzuheben, und sieh zu, wie sich die Figur einen anderen Weg sucht.",
@@ -216,11 +205,6 @@
       "Drehung",
       "Zieh an der Szene, um sie zu drehen",
       "Diese Vorschau zeichnet dein Browser, nicht die Engine."
-    ],
-    "bars": [
-      "Millisekunden pro Bild",
-      "Regeln und Vorbereitung",
-      "Grafik"
     ]
   }
 }

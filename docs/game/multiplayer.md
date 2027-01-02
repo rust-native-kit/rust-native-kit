@@ -51,7 +51,7 @@ A player who loses the connection keeps the place for 20 seconds and comes back 
 
 ## How many
 
-In a test over a home network, 256 people moved at 60 steps a second on a Mac mini with M4 for 20 seconds. Nobody was dropped. A step took 1.35 ms at the 99th percentile. The rules were only movement, so a real game needs its own measurement:
+The number depends on your rules. This starts a server with made-up players, here 256 for 10 seconds, and tells how long each step takes:
 
 ```sh
 git clone https://github.com/rust-native-kit/rust-native-kit
