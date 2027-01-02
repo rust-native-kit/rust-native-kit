@@ -471,7 +471,9 @@ impl<R: Renderer> Runtime<R> {
                 )
             };
             if alone {
-                rnkit_view::open_screen(|| attach(rnkit_view::inside_safe_area(node)))
+                rnkit_view::open_screen(Default::default(), || {
+                    attach(rnkit_view::inside_safe_area(node))
+                })
             } else {
                 attach(node)
             }

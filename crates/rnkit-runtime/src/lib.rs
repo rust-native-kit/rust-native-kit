@@ -404,7 +404,7 @@ impl<R: Renderer> Runtime<R> {
         let mut appeared = Vec::new();
         let result = catch_unwind(AssertUnwindSafe(|| {
             self.models.clone().build(|| {
-                rnkit_view::open_screen(|| {
+                rnkit_view::open_screen(Default::default(), || {
                     self.attach(node, Owner::Root, None, None, false, &mut appeared)
                 })
             });

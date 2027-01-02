@@ -112,6 +112,7 @@ struct SafePadding {
 impl SafePadding {
     fn of(attrs: &mut Attributes) -> &mut Self {
         crate::screen::take_edges();
+        attrs.places_edges = true;
         attrs
             .layers
             .get_or_insert_with(Default::default)

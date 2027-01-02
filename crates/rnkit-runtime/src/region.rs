@@ -8,6 +8,7 @@ pub(super) struct Region {
     owner: ScopeId,
     in_action: bool,
     viewport: bool,
+    around: rnkit_view::Around,
     selector: Selector,
     motion: Option<rnkit_view::Environment>,
     child: Option<ScopeId>,
@@ -95,6 +96,7 @@ impl<R: Renderer> Runtime<R> {
                     selector,
                     motion,
                     viewport,
+                    around: rnkit_view::Around::current(),
                     in_action,
                     child: None,
                 })),
@@ -123,6 +125,7 @@ impl<R: Renderer> Runtime<R> {
             ..
         } = **slot;
         let screen = slot.selector.is_screen();
+        let around = slot.around.clone();
         let old = slot.child.take().filter(|id| self.scopes.contains_key(id));
         let transition = slot
             .motion
@@ -169,7 +172,7 @@ impl<R: Renderer> Runtime<R> {
                 )
             };
             if screen {
-                rnkit_view::open_screen(attach)
+                rnkit_view::open_screen(around, attach)
             } else {
                 attach()
             }

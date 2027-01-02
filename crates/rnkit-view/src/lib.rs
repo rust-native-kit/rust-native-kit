@@ -28,7 +28,7 @@ pub use pressable::{Face, IntoFace, PressContent, PressParts, PressState};
 mod screen;
 mod scroll;
 #[doc(hidden)]
-pub use screen::{inside_safe_area, open_screen};
+pub use screen::{Around, inside_safe_area, open_screen};
 mod web;
 pub use attributes::{
     Attributes, IntoColor, IntoLength, IntoRadius, NativeHook, PageContent, PageDetail, PageFrame,

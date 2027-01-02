@@ -160,3 +160,58 @@ fn every_page_decides_for_itself() {
     ui.flush();
     assert_eq!(of(&ui, "Second"), 62);
 }
+
+/// Every padding at the top that the words lie in, from the window inwards.
+fn above(ui: &Runtime<TestRenderer>, words: &str) -> u16 {
+    let all = ui.renderer().controls();
+    let mut at = all.iter().find(|c| c.text == words);
+    let mut sum = 0;
+    while let Some(control) = at {
+        sum += padding(control).top;
+        at = all.iter().find(|c| Some(c.id) == control.parent);
+    }
+    sum
+}
+
+#[component]
+fn chapter(page: State<u8>) -> impl View {
+    switch_view(
+        move || page.get(),
+        |n| col! { text(format!("Page {n}")) }.fill(),
+    )
+    .fill()
+}
+#[screen]
+fn placed_around(before: bool) -> impl View {
+    let page = state(|| 0_u8);
+    let turn = button("turn").on_press(move || page.inc());
+    if before {
+        // The container around the branch takes the edges.
+        stack! { stack! { chapter(page) }.fill().safe_area(), turn }.fill()
+    } else {
+        // Here a layer after the branch does.
+        #[component]
+        fn bar() -> impl View {
+            row! { text("Bar") }.safe_bottom()
+        }
+        stack! { chapter(page), bar(), turn }.fill()
+    }
+}
+
+#[test]
+fn a_branch_never_gets_the_safe_area_twice() {
+    for (before, top) in [(true, 62), (false, 0)] {
+        let mut ui = open(placed_around(before));
+        assert_eq!(above(&ui, "Page 0"), top);
+        let turn = ui.renderer().buttons("turn").next().unwrap();
+        ui.press(turn);
+        ui.flush();
+        assert_eq!(above(&ui, "Page 1"), top);
+    }
+}
+
+#[test]
+fn padding_around_layers_holds_the_safe_area_once() {
+    let ui = open(stack! { col! { text("In") }.fill() }.padding(8));
+    assert_eq!(above(&ui, "In"), 62);
+}

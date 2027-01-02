@@ -69,7 +69,8 @@ pub struct Attributes {
     pub allocated: [bool; 2],
     #[doc(hidden)]
     pub intrinsic: bool,
-    pub(crate) edge_to_edge: bool,
+    /// The app decides here what is clear of the bars of the system.
+    pub(crate) places_edges: bool,
     pub foreground: Option<Prop<Color>>,
     pub(crate) background: Option<Prop<Color>>,
     pub(crate) radius: Option<Prop<u16>>,
@@ -400,7 +401,7 @@ pub trait SurfaceExt: SizeExt {
     #[must_use]
     fn edge_to_edge(mut self) -> Self {
         crate::screen::take_edges();
-        self.attributes().edge_to_edge = true;
+        self.attributes().places_edges = true;
         self
     }
     #[must_use]

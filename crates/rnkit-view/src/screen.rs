@@ -14,6 +14,28 @@ use std::{
 struct Edges {
     taken: Cell<bool>,
     kept: RefCell<Vec<State<bool>>>,
+    around: Option<Rc<Edges>>,
+}
+impl Edges {
+    fn taken(&self) -> bool {
+        self.taken.get() || self.around.as_ref().is_some_and(|around| around.taken())
+    }
+    fn keep(&self, kept: State<bool>) {
+        self.kept.borrow_mut().push(kept);
+        if let Some(around) = &self.around {
+            around.keep(kept);
+        }
+    }
+}
+
+/// The screen around a branch. A branch that is built later still follows it.
+#[doc(hidden)]
+#[derive(Clone, Default)]
+pub struct Around(Option<Rc<Edges>>);
+impl Around {
+    pub fn current() -> Self {
+        Self(OPENING.with_borrow(|open| open.last().cloned()))
+    }
 }
 
 thread_local! {
@@ -31,7 +53,7 @@ pub(crate) fn take_edges() {
 
 /// Build one screen and everything that it starts with.
 #[doc(hidden)]
-pub fn open_screen<T>(build: impl FnOnce() -> T) -> T {
+pub fn open_screen<T>(around: Around, build: impl FnOnce() -> T) -> T {
     struct Opened;
     impl Drop for Opened {
         fn drop(&mut self) {
@@ -46,7 +68,12 @@ pub fn open_screen<T>(build: impl FnOnce() -> T) -> T {
             }
         }
     }
-    OPENING.with_borrow_mut(|open| open.push(Rc::default()));
+    OPENING.with_borrow_mut(|open| {
+        open.push(Rc::new(Edges {
+            around: around.0,
+            ..Default::default()
+        }))
+    });
     let _opened = Opened;
     build()
 }
@@ -58,7 +85,7 @@ pub fn inside_safe_area(node: Node) -> Node {
     if let Node::Stack { attributes, .. }
     | Node::Scroll { attributes, .. }
     | Node::Overlay { attributes, .. } = &node
-        && attributes.edge_to_edge
+        && attributes.places_edges
     {
         take_edges();
         return node;
@@ -99,7 +126,8 @@ pub fn inside_safe_area(node: Node) -> Node {
             alignment,
             mut attributes,
         } => {
-            if children.iter().any(reaches_edges) {
+            // Inside padding no layer reaches the edges.
+            if !padded(&attributes) && children.iter().any(reaches_edges) {
                 children = children
                     .into_iter()
                     .map(|mut layer| {
@@ -139,19 +167,37 @@ fn reaches_edges(layer: &Layer) -> bool {
     }
 }
 
+fn content(hook: &NativeHook) -> Option<ContentLayout> {
+    match hook {
+        NativeHook::Once(hook) => hook.get().copied(),
+        NativeHook::Bound(read) => rnkit_reactive::untracked(read).get().copied(),
+        _ => None,
+    }
+}
+
+fn padded(attributes: &Attributes) -> bool {
+    attributes.layout.padding != 0
+        || attributes
+            .native
+            .iter()
+            .filter_map(content)
+            .any(|content| content.padding != Insets::default())
+}
+
 fn keep(attributes: &mut Attributes) {
     let layout = &attributes.layout;
     if attributes.intrinsic || layout.fixed_width || layout.fixed_height {
         return;
     }
     // Pages and the branches of a region are screens of their own.
+    let padded = padded(attributes);
     for hook in &mut attributes.native {
         match hook {
             NativeHook::Pages(pages) => {
                 pages.inset = true;
                 return;
             }
-            NativeHook::Region(selector) => {
+            NativeHook::Region(selector) if !padded => {
                 selector.2 = true;
                 return;
             }
@@ -166,23 +212,17 @@ fn keep(attributes: &mut Attributes) {
     }
     let Some(kept) = OPENING.with_borrow(|open| {
         let edges = open.last()?;
-        if edges.taken.get() {
+        if edges.taken() {
             return None;
         }
         let kept = state(|| true);
-        edges.kept.borrow_mut().push(kept);
+        edges.keep(kept);
         Some(kept)
     }) else {
         return;
     };
     let window = environment();
-    let before = attributes.native.iter().position(|hook| match hook {
-        NativeHook::Once(hook) => hook.get::<ContentLayout>().is_some(),
-        NativeHook::Bound(read) => rnkit_reactive::untracked(read)
-            .get::<ContentLayout>()
-            .is_some(),
-        _ => false,
-    });
+    let before = attributes.native.iter().position(|h| content(h).is_some());
     let before = before.map(|index| attributes.native.remove(index));
     let plain = ContentLayout {
         padding: Insets::all(std::mem::take(&mut attributes.layout.padding)),
