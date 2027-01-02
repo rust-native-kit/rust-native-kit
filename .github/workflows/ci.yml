@@ -44,6 +44,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the game engine links on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - run: sh scripts/ci.sh cargo test --workspace --locked --no-fail-fast --exclude rnkit-apple-sdk --exclude rnkit-windows-sdk --exclude rnkit-codegen
         shell: bash
       - name: Keep the inspector and normal bindings compatible
@@ -87,6 +92,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the game engine links on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - run: rustup component add rustfmt clippy
       - run: cargo fmt --all --check
       - run: sh scripts/ci.sh cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -105,6 +115,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the game engine links on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - name: Test release checks and performance reports
         run: |
           python3 scripts/test_release.py
@@ -129,6 +144,11 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the game engine links on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo install wasm-pack --version 0.15.0 --locked
       - run: sh examples/counter/hosts/web/build.sh
@@ -302,6 +322,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the game engine links on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - run: rustup target add x86_64-pc-windows-msvc
       - name: Type-check every namespace of the Windows App SDK bindings
         run: cargo check --locked -p rnkit-windows-sdk --features all --target x86_64-pc-windows-msvc
@@ -358,6 +383,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the game engine links on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - run: rustup target add wasm32-unknown-unknown
       - name: Type-check every type of the generated bindings of the web
         run: cargo check --locked -p rnkit-web-sdk --all-features --target wasm32-unknown-unknown
@@ -382,6 +412,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install what the game engine links on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
