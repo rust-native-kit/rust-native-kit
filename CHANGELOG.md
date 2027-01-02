@@ -5,7 +5,7 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## 0.4.8 - unreleased
+## 0.4.8 - 2027-01-02
 
 - On a Mac a long `text` without any size or style wraps too. It still pushed the
   page out of the window in 0.4.7.
