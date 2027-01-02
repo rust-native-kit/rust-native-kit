@@ -217,9 +217,32 @@ pub(super) fn project(
     }
     if let Some(recording) = recording {
         recording.finish()?;
+    } else if check.is_none() {
+        // Cargo ends with the count of the last file, which is often zero.
+        println!("The game compiles and its tests pass.");
+        for name in waiting(&root) {
+            println!(
+                "Not run: {name}. Play it through with rnkit game test --headless --check {name}"
+            );
+        }
     }
     Ok(())
 }
+/// The checks that Cargo leaves out because they ask for a command of their own.
+fn waiting(root: &Path) -> Vec<String> {
+    let files = std::fs::read_dir(root.join("tests")).into_iter().flatten();
+    let mut names = files
+        .filter_map(|file| {
+            let path = file.ok()?.path();
+            let code = std::fs::read_to_string(&path).ok()?;
+            let name = path.file_stem()?.to_str()?.to_owned();
+            code.contains(&format!("--check {name}")).then_some(name)
+        })
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

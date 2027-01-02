@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build the finished Studio of this computer as one file for a release.
+"""Build the finished Studio and tools of this computer for a release.
 
     python3 scripts/studio.py FOLDER
 
-`rnkit studio` downloads that file (tools/rnkit/src/game/app.rs). The names and
-what is inside have to stay the same in both places.
+`rnkit studio` and `rnkit game` download these files (tools/rnkit/src/game/app.rs).
+The names and what is inside have to stay the same in both places.
 """
 import hashlib
 import os
@@ -16,6 +16,7 @@ import tarfile
 import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOOLS = ["rnkit-game-build", "rnkit-game-profiler"]
 
 
 def main():
@@ -41,9 +42,20 @@ def main():
         source, top = made.parent, "RNKit Studio"
     if not source.is_dir():
         sys.exit(f"Studio is missing at {source}")
-    name = f"rnkit-studio-{version}-{system}-{arch}.tar.gz"
+    pack(out, f"rnkit-studio-{version}-{system}-{arch}.tar.gz", [(source, top)])
+
+    subprocess.run(["cargo", "build", "--locked", "--release", *(part for name in TOOLS for part in ("-p", name))],
+                   cwd=ROOT, env=os.environ | oldest, check=True)
+    folder = pathlib.Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / "release"
+    suffix = ".exe" if system == "windows" else ""
+    pack(out, f"rnkit-tools-{version}-{system}-{arch}.tar.gz",
+         [(folder / f"{name}{suffix}", f"bin/{name}{suffix}") for name in TOOLS])
+
+
+def pack(out, name, files):
     with tarfile.open(out / name, "w:gz") as file:
-        file.add(source, top, filter=lambda f: None if f.name.endswith(".pdb") else f)
+        for source, inside in files:
+            file.add(source, inside, filter=lambda f: None if f.name.endswith(".pdb") else f)
     digest = hashlib.sha256((out / name).read_bytes()).hexdigest()
     (out / f"{name}.sha256").write_text(f"{digest}  {name}\n")
     print(f"{out / name} ({(out / name).stat().st_size / 1e6:.0f} MB)")

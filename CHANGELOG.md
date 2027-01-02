@@ -7,6 +7,9 @@ release.
 
 ## 0.4.9 - unreleased
 
+- `rnkit game doctor`, `test`, `run` and `build` download a finished tool on a Mac
+  and on Windows the first time. Cargo built it for about two minutes before.
+- `rnkit game test` ends with what passed and how to play a recorded check.
 - `.background` takes a color with alpha, such as `Color::WHITE.opacity(0.6)`,
   `Color::rgba(0, 0, 0, 40)` or a `Token` of two of them.
 - `.radius` rounds an image also when it has no background.

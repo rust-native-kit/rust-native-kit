@@ -132,7 +132,7 @@ impl Kit {
                     .args(["-p", name, "--"]);
                 Ok(command)
             }
-            Self::Published => Ok(Command::new(installed(&home()?, name, install)?)),
+            Self::Published => Ok(Command::new(finished(&home()?, name)?)),
         }
     }
 }
@@ -142,6 +142,22 @@ pub(super) fn home() -> Result<PathBuf> {
     }
     let home = std::env::home_dir().context("Set RNKIT_HOME to a directory for the tools")?;
     Ok(home.join(".rnkit"))
+}
+/// The finished tool if there is a download, or one that Cargo builds here.
+fn finished(home: &Path, name: &str) -> Result<PathBuf> {
+    // Nothing to fetch when Cargo made it before.
+    let built = home.join("tools").join(VERSION).join("bin");
+    let built = built.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+    if built.is_file() {
+        return Ok(built);
+    }
+    match super::app::tool(home, name) {
+        Ok(program) => Ok(program),
+        Err(error) => {
+            eprintln!("No finished {name} to download: {error:#}");
+            installed(home, name, install)
+        }
+    }
 }
 /// Each version has its own tools, so an old project keeps working.
 fn installed(
@@ -161,7 +177,7 @@ fn installed(
     let lock = fs::File::create(root.join(format!("{name}.lock")))?;
     lock.lock()?;
     if !program.is_file() {
-        eprintln!("Installing {name} {VERSION} once. This takes a few minutes.");
+        eprintln!("Building {name} {VERSION} once. This takes a few minutes.");
         install(&root, name)?;
         ensure!(program.is_file(), "missing {}", program.display());
     }

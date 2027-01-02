@@ -1,5 +1,6 @@
-//! The finished Studio. It is downloaded once for each version and gets an icon
-//! among the applications, so nobody has to compile an editor to draw a level.
+//! The finished Studio and tools. They are downloaded once for each version, so
+//! nobody has to compile an editor to draw a level. Studio also gets an icon
+//! among the applications.
 use super::*;
 use sha2::{Digest, Sha256};
 use std::{io::Read, process::Stdio};
@@ -12,43 +13,57 @@ const PROGRAM: &str = if cfg!(windows) {
     "RNKit Studio.app/Contents/MacOS/RNKit Studio"
 };
 
-/// The name of the download for this computer. None when there is no Studio for it.
-fn archive() -> Option<String> {
+/// The name of a download for this computer. None when nothing is made for it.
+fn archive(what: &str) -> Option<String> {
     let system = match std::env::consts::OS {
         system @ ("macos" | "windows") => system,
         _ => return None,
     };
     let arch = std::env::consts::ARCH;
-    Some(format!("rnkit-studio-{VERSION}-{system}-{arch}.tar.gz"))
+    Some(format!("rnkit-{what}-{VERSION}-{system}-{arch}.tar.gz"))
 }
 
 /// Studio of this version, or the reason why it cannot be had as a download.
 pub(super) fn find(home: &Path) -> Result<PathBuf> {
-    let name = archive().context("Studio runs on macOS and Windows")?;
-    let program = unpacked(home, &name, |name, to| {
-        fetch(&format!("{RELEASES}/v{VERSION}/{name}"), to)
-    })?;
-    Ok(program)
+    let name = archive("studio").context("Studio runs on macOS and Windows")?;
+    download(&home.join("studio"), &name, PROGRAM)
 }
 
-fn unpacked(home: &Path, name: &str, fetch: impl Fn(&str, &Path) -> Result<()>) -> Result<PathBuf> {
-    let parent = home.join("studio");
+/// A tool of this version such as `rnkit-game-build`.
+pub(super) fn tool(home: &Path, name: &str) -> Result<PathBuf> {
+    let file = archive("tools").context("there are no finished tools for this system")?;
+    let program = format!("bin/{name}{}", std::env::consts::EXE_SUFFIX);
+    download(&home.join("finished"), &file, &program)
+}
+
+fn download(parent: &Path, name: &str, program: &str) -> Result<PathBuf> {
+    unpacked(parent, name, program, |name, to| {
+        fetch(&format!("{RELEASES}/v{VERSION}/{name}"), to)
+    })
+}
+
+fn unpacked(
+    parent: &Path,
+    name: &str,
+    program: &str,
+    fetch: impl Fn(&str, &Path) -> Result<()>,
+) -> Result<PathBuf> {
     let place = parent.join(VERSION);
-    let program = place.join(PROGRAM);
-    if program.is_file() {
-        return Ok(program);
+    let found = place.join(program);
+    if found.is_file() {
+        return Ok(found);
     }
-    fs::create_dir_all(&parent)?;
+    fs::create_dir_all(parent)?;
     // Two commands at once must not write into the same folder.
     let lock = fs::File::create(parent.join("download.lock"))?;
     lock.lock()?;
-    if program.is_file() {
-        return Ok(program);
+    if found.is_file() {
+        return Ok(found);
     }
     let work = tempfile::Builder::new()
         .prefix("download-")
-        .tempdir_in(&parent)?;
-    let (sum, file) = (work.path().join("sum"), work.path().join("studio.tar.gz"));
+        .tempdir_in(parent)?;
+    let (sum, file) = (work.path().join("sum"), work.path().join("files.tar.gz"));
     // The small file comes first. Without it there is no such release.
     fetch(&format!("{name}.sha256"), &sum)?;
     fetch(name, &file)?;
@@ -68,14 +83,14 @@ fn unpacked(home: &Path, name: &str, fetch: impl Fn(&str, &Path) -> Result<()>) 
         .status()
         .context("run tar")?;
     ensure!(
-        status.success() && out.join(PROGRAM).is_file(),
+        status.success() && out.join(program).is_file(),
         "the download is not complete"
     );
     if place.exists() {
         fs::remove_dir_all(&place)?;
     }
     fs::rename(out, &place)?;
-    Ok(program)
+    Ok(found)
 }
 
 fn fetch(url: &str, to: &Path) -> Result<()> {
@@ -231,24 +246,25 @@ mod tests {
         let temp = tempfile::tempdir()?;
         let (server, home) = (temp.path().join("server"), temp.path().join("home"));
         fs::create_dir(&server)?;
-        let name = archive().unwrap();
+        let name = archive("studio").unwrap();
+        let studio = home.join("studio");
         let fetch = |name: &str, to: &Path| {
             fs::copy(server.join(name), to)?;
             Ok(())
         };
         // No release yet, then a damaged one.
-        assert!(unpacked(&home, &name, fetch).is_err());
+        assert!(unpacked(&studio, &name, PROGRAM, fetch).is_err());
         release(&server, &name)?;
         let good = fs::read(server.join(format!("{name}.sha256")))?;
         fs::write(server.join(format!("{name}.sha256")), "0000")?;
-        let error = unpacked(&home, &name, fetch).unwrap_err();
+        let error = unpacked(&studio, &name, PROGRAM, fetch).unwrap_err();
         assert!(error.to_string().contains("checksum"), "{error}");
         assert!(!home.join("studio").join(VERSION).exists());
 
         fs::write(server.join(format!("{name}.sha256")), good)?;
-        let program = unpacked(&home, &name, fetch)?;
+        let program = unpacked(&studio, &name, PROGRAM, fetch)?;
         assert_eq!(fs::read_to_string(&program)?, "studio");
-        let again = unpacked(&home, &name, |_, _| {
+        let again = unpacked(&studio, &name, PROGRAM, |_, _| {
             anyhow::bail!("must not download again")
         })?;
         assert_eq!(again, program);
