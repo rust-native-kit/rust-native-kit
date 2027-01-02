@@ -82,7 +82,7 @@ fn controls() -> impl View {
         checkbox("I agree").value(on),
         row! { radio("Small", 0, pick), radio("Large", 1, pick) }.gap(16),
         select("City", ["Kyoto", "Paris"], pick),
-        select("City", ["Kyoto", "Paris"], pick).border(1, LINE).radius(10).padding_x(10).width(200),
+        select("City", ["Kyoto", "Paris"], pick).border(1, LINE).radius(10).padding(10).width(200),
         row! { date_picker("Day", day), time_picker("At", at) }.gap(12),
     }
     .gap(13).align(Align::Start).fill_width()
@@ -121,7 +121,7 @@ fn boxes() -> impl View {
         row! {
             col! { text("Border").foreground(INK) }.padding(16).border(2, BLUE).radius(14),
             col! { text("Shadow").foreground(INK) }.padding(16).radius(14).background(Color::WHITE)
-                .shadow(Color::rgb(0, 0, 0).with_alpha(90), 12, 0, 4),
+                .shadow(Color::rgba(0, 0, 0, 90), 12, 0, 4),
             col! { text("Lifted").foreground(INK) }.padding(16).radius(14).background(Color::WHITE).elevation(6),
         }.gap(16),
         row! {

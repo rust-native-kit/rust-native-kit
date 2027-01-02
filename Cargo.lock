@@ -7445,7 +7445,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "clap",
@@ -7465,7 +7465,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-android"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "jni 0.21.1",
  "rnkit-android-image",
@@ -7487,7 +7487,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-android-image"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-android-sdk",
  "rnkit-image",
@@ -7496,7 +7496,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-android-libraries"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-android-sdk",
  "rnkit-jni",
@@ -7504,14 +7504,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-android-sdk"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-jni",
 ]
 
 [[package]]
 name = "rnkit-animation"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-lifecycle",
  "rnkit-reactive",
@@ -7520,7 +7520,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-api"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "memchr",
@@ -7532,7 +7532,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-apple"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
@@ -7552,7 +7552,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-apple-sdk"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "dispatch2",
@@ -7680,11 +7680,11 @@ dependencies = [
 
 [[package]]
 name = "rnkit-asset"
-version = "0.4.6"
+version = "0.4.7"
 
 [[package]]
 name = "rnkit-asset-compiler"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "blake3",
  "crc32fast",
@@ -7704,7 +7704,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-av"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
@@ -7721,7 +7721,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-build"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "diffy",
@@ -7741,7 +7741,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-canvas"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-core",
  "rnkit-style",
@@ -7750,7 +7750,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-codegen"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "miniz_oxide 0.8.9",
  "rnkit-swift-bindgen",
@@ -7760,7 +7760,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-components"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-reactive",
  "rnkit-view",
@@ -7768,14 +7768,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-core"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rnkit-crash"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "backtrace",
  "js-sys",
@@ -7791,7 +7791,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-dev"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "crossterm",
@@ -7813,7 +7813,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-dispatch"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "dispatch2",
  "js-sys",
@@ -7823,7 +7823,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-editor"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -7854,7 +7854,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "blake3",
@@ -7900,14 +7900,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-ai"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "rnkit-game-android"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "cc",
@@ -7923,14 +7923,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-animation"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "rnkit-game-apple"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "objc2 0.6.5",
@@ -7950,7 +7950,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-assets"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "crc32fast",
@@ -7967,7 +7967,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-audio"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "bevy_seedling",
@@ -7978,7 +7978,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-build"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "clap",
@@ -7997,7 +7997,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-core"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "rnkit-game-input",
@@ -8005,14 +8005,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-generate"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rnkit-game-host"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "android_system_properties",
  "bevy",
@@ -8026,7 +8026,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-input"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "rnkit-gesture",
@@ -8034,7 +8034,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-inspect"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-game-save",
  "serde",
@@ -8043,7 +8043,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-navigation"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -8051,7 +8051,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-profiler"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -8063,7 +8063,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-save"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "crc32fast",
  "serde",
@@ -8073,7 +8073,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-scene"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "crc32fast",
  "flate2",
@@ -8090,7 +8090,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-story"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-game-save",
  "serde",
@@ -8099,7 +8099,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-ui"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "glam 0.33.12",
@@ -8109,7 +8109,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-game-windows"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "rnkit-game-input",
@@ -8123,14 +8123,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-gesture"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rnkit-gl"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -8144,7 +8144,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-gpu"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "wgpu",
@@ -8152,7 +8152,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-grpc"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bytes",
  "http",
@@ -8170,11 +8170,11 @@ dependencies = [
 
 [[package]]
 name = "rnkit-heap-count"
-version = "0.4.6"
+version = "0.4.7"
 
 [[package]]
 name = "rnkit-http"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bytes",
  "futures-util",
@@ -8189,7 +8189,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-image"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "js-sys",
  "rnkit-asset",
@@ -8203,7 +8203,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-input"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-platform",
  "rnkit-reactive",
@@ -8212,7 +8212,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-inspect"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "getrandom 0.4.3",
  "rnkit-core",
@@ -8225,7 +8225,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-inspect-protocol"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-network",
  "serde",
@@ -8234,7 +8234,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-ios"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -8259,7 +8259,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-jni"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "jni-sys 0.3.1",
  "rnkit-thread-bound",
@@ -8267,14 +8267,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-layout"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rnkit-lifecycle"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-core",
  "rnkit-reactive",
@@ -8282,7 +8282,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-list"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-core",
  "rnkit-lifecycle",
@@ -8293,7 +8293,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-list-bridge"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-android-sdk",
  "rnkit-jni",
@@ -8302,7 +8302,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-live"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "js-sys",
  "postcard",
@@ -8320,7 +8320,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-live-protocol"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "base64 0.22.1",
  "hmac",
@@ -8332,7 +8332,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-live-syntax"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -8342,7 +8342,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-macos"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
@@ -8365,7 +8365,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-macros"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "proc-macro-crate",
  "proc-macro2",
@@ -8377,7 +8377,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-media"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "js-sys",
@@ -8405,7 +8405,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-navigation"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -8419,7 +8419,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-network"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "serde",
  "serde_json",
@@ -8428,7 +8428,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-ota"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "ed25519-compact",
@@ -8454,7 +8454,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-output"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
@@ -8468,7 +8468,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-particles"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "glam 0.33.12",
  "serde",
@@ -8476,7 +8476,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-physics2d"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "bevy_rapier2d",
@@ -8484,7 +8484,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-physics3d"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "bevy_rapier3d",
@@ -8492,7 +8492,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-platform"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-core",
  "rnkit-dispatch",
@@ -8502,7 +8502,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-push"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "js-sys",
@@ -8524,7 +8524,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-query"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "futures-util",
  "rnkit-lifecycle",
@@ -8536,7 +8536,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-raster"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "objc2 0.6.5",
  "objc2-core-foundation",
@@ -8550,7 +8550,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-reactive"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "postcard",
  "rnkit-core",
@@ -8561,14 +8561,14 @@ dependencies = [
 
 [[package]]
 name = "rnkit-render"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "rnkit-render2d"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "rnkit-game-assets",
@@ -8577,7 +8577,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-render3d"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "bevy",
  "rnkit-gpu",
@@ -8585,7 +8585,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-renderer"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -8596,7 +8596,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-runtime"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -8616,7 +8616,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-scheduler"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-core",
  "rnkit-inspect",
@@ -8624,7 +8624,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-scores"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-android-sdk",
  "rnkit-jni",
@@ -8636,7 +8636,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-shader"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "naga",
  "serde",
@@ -8644,7 +8644,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-shader-compiler"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "blake3",
  "rnkit-game-save",
@@ -8654,7 +8654,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-store"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-android-sdk",
  "rnkit-jni",
@@ -8669,7 +8669,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-studio"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "blake3",
@@ -8693,7 +8693,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-studio-host-windows"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-studio",
  "rust-native-kit",
@@ -8701,7 +8701,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-style"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-layout",
  "serde",
@@ -8709,7 +8709,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-swift"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-animation",
  "rnkit-canvas",
@@ -8723,11 +8723,11 @@ dependencies = [
 
 [[package]]
 name = "rnkit-swift-bindgen"
-version = "0.4.6"
+version = "0.4.7"
 
 [[package]]
 name = "rnkit-swift-sdk"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -8737,7 +8737,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-task"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "futures-core",
  "js-sys",
@@ -8755,7 +8755,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-test"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-core",
  "rnkit-layout",
@@ -8767,11 +8767,11 @@ dependencies = [
 
 [[package]]
 name = "rnkit-thread-bound"
-version = "0.4.6"
+version = "0.4.7"
 
 [[package]]
 name = "rnkit-ui-test"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "anyhow",
  "image",
@@ -8785,7 +8785,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-view"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-animation",
  "rnkit-core",
@@ -8798,7 +8798,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-vm-bridge"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "postcard",
  "rnkit-core",
@@ -8813,7 +8813,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-vm-embedded"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-core",
  "rnkit-dispatch",
@@ -8832,7 +8832,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-vm-engine"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "crc32fast",
  "postcard",
@@ -8844,7 +8844,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-web"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "js-sys",
  "rnkit-canvas",
@@ -8864,7 +8864,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-web-sdk"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "js-sys",
  "wasm-bindgen",
@@ -8883,7 +8883,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-websocket"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "futures-util",
  "gloo-net",
@@ -8900,7 +8900,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-webview"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "block2 0.6.2",
  "js-sys",
@@ -8923,7 +8923,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-windows"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "rnkit-asset",
  "rnkit-canvas",
@@ -8945,7 +8945,7 @@ dependencies = [
 
 [[package]]
 name = "rnkit-windows-sdk"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "windows 0.101.0",
  "windows-collections 0.101.0",
@@ -9037,7 +9037,7 @@ dependencies = [
 
 [[package]]
 name = "rust-native-kit"
-version = "0.4.6"
+version = "0.4.7"
 dependencies = [
  "chrono",
  "futures-util",

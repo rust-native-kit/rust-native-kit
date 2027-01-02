@@ -5,7 +5,7 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## 0.4.7 - unreleased
+## 0.4.7 - 2027-01-02
 
 - Text wraps. It was cut off after one line. Use `.lines(1)` for a single line.
   `.ellipsis()` still means one line, unless `.lines` says more.
