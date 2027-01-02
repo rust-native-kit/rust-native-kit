@@ -1,0 +1,248 @@
+<!doctype html>
+<!-- RNKit Game frame report -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'">
+<title>프레임 분석 · RNKit Game</title>
+<style>
+:root{color-scheme:dark;--bg:#0a141e;--card:#101f2e;--edge:#263b4c;--ink:#ebf4fa;--sub:#a2b9c9;--mint:#70efc1;--gold:#ffcf69;--blue:#91bcff}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all}
+main,header,footer{width:min(1120px,92%);margin:auto}
+header,footer,.line,.group,.legend{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.line,header,footer{justify-content:space-between}
+header{padding:24px 0;border-bottom:1px solid var(--edge)}
+.brand,.eyebrow{font:700 12px ui-monospace,monospace;letter-spacing:.13em;color:var(--mint)}
+.brand{color:var(--ink);display:flex;gap:11px;align-items:center}
+.brand svg{color:var(--mint)}
+a{color:var(--mint);text-underline-offset:4px}
+nav{display:flex;flex-wrap:wrap;gap:17px;font:600 13px ui-monospace,monospace}
+h1,h2,p{margin:0}
+h1{font-weight:760;font-size:clamp(28px,4vw,43px);line-height:1.18;letter-spacing:-.05em;margin-bottom:10px}
+h2{font-size:21px;letter-spacing:-.035em}
+.title{margin:29px 0 23px}
+p,.muted,footer,label{color:var(--sub);font-size:14px}
+button,select{color:var(--ink);background:#152837;border:1px solid var(--edge);border-radius:9px;padding:9px 14px;font:inherit;font-weight:650;cursor:pointer}
+select{padding:7px 12px;margin-left:8px;color:var(--ink);font-variant-numeric:tabular-nums}
+button:hover,select:hover{border-color:var(--mint)}
+button[aria-pressed=true]{color:#062a23;background:var(--mint);border-color:var(--mint)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.summary{display:grid;grid-template-columns:1.65fr 1fr;gap:18px;align-items:stretch}
+.panel{border:1px solid var(--edge);background:var(--card);border-radius:16px;padding:23px}
+.cardhead{min-width:0;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:0;margin-top:17px}
+.tile{padding:10px 0 13px}
+.tile:nth-child(even){padding-left:22px;border-left:1px solid var(--edge)}
+.tile:nth-child(-n+2){border-bottom:1px solid var(--edge)}
+.tile .muted{display:block;font-size:13px}
+.value{font:600 clamp(23px,3.5vw,37px)/1.25 ui-monospace,monospace;letter-spacing:-.065em;font-variant-numeric:tabular-nums}
+small{font-size:13px;color:var(--sub);font-weight:550;padding-left:7px}
+#fps{color:var(--mint)}
+#missed,#selected.late{color:var(--gold)}
+.preview{position:relative;display:grid;place-items:center;margin:0;overflow:hidden;background:#07121c;border:1px solid var(--edge);border-radius:16px;min-height:209px}
+.preview img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+.preview a{position:absolute;inset:0}
+.preview a:focus-visible{outline-offset:-4px}
+figcaption{position:absolute;bottom:8px;left:8px;padding:4px 9px;font-size:12px;border-radius:6px;background:#081728e6;color:var(--sub);pointer-events:none}
+.chart{margin:18px 0}
+.legend{margin:14px 0;color:var(--sub);font-size:13px;gap:18px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;background:var(--mint);border-radius:2px;margin-right:7px}
+.legend .late::before{background:var(--gold)}
+.legend .cpu::before{height:3px;background:var(--blue);vertical-align:middle}
+#plot{display:block;width:100%;height:230px;cursor:crosshair;touch-action:pan-y}
+input[type=range]{display:block;margin:0 8px 18px 42px;width:calc(100% - 50px);accent-color:var(--mint);cursor:pointer}
+.detail{display:flex;align-items:center;justify-content:space-between;gap:10px 22px;flex-wrap:wrap;background:#0b1926;padding:14px 18px;border-radius:10px;font-variant-numeric:tabular-nums}
+.detail span{display:block;color:var(--sub);font-size:12px}
+.detail b{font:650 18px/1.45 ui-monospace,monospace;letter-spacing:-.04em}
+#selected{color:var(--mint)}
+.detail button{font-size:13px;background:transparent}
+#meta{margin-top:4px;color:var(--sub);overflow-wrap:anywhere;font-size:13px}
+.caption{margin-top:17px;line-height:1.7}
+footer{margin:24px auto 40px;font-size:13px}
+[hidden]{display:none!important}
+@media(max-width:760px){.summary{grid-template-columns:1fr}.preview{aspect-ratio:16/8.6;min-height:0}.panel{padding:16px}.value{font-size:29px}.chart .line{gap:15px}.title{margin:20px 0}.legend{gap:7px 14px}}
+@media(max-width:470px){main,header,footer{width:93%}.group{gap:7px}button,select{font-size:13px;padding:8px 10px}nav{font-size:12px}header{padding:16px 0}.tile:nth-child(even){padding-left:12px}.tile .muted{font-size:12px}.value{font-size:23px}small{font-size:11px;padding-left:4px}.detail{padding:12px;gap:9px 13px}.detail b{font-size:15px}.detail button{width:100%}p{font-size:13px}.chart{padding:13px}.legend{font-size:11px}.chart .group{gap:5px 10px}label{font-size:13px}select{margin-left:3px}}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg width="25" height="23" viewBox="0 0 25 23" fill="currentColor" aria-hidden="true"><path d="M0 21V11h5v10zm8 0V2h5v19zm8 0V7h5v14z"/></svg>RNKIT GAME</div>
+<nav aria-label="원본 파일"><a href="frames.csv">CSV</a><a href="report.json">회차별 JSON</a><a href="summary.json">전체 JSON</a></nav>
+</header>
+<main>
+<div class="line title"><div><h1>프레임 분석</h1><p id="device"></p></div><div class="group" id="scenes" role="group" aria-label="장면 선택"></div></div>
+<div class="summary">
+<section class="panel cardhead">
+<div class="line"><h2>전체 회차</h2><span id="total" class="muted"></span></div>
+<div id="meta"></div>
+<div class="tiles">
+<div class="tile"><span class="muted">평균 프레임률</span><b class="value" id="fps"></b><small>FPS</small></div>
+<div class="tile"><span class="muted">프레임 간격 p95</span><b class="value" id="p95"></b><small>ms</small></div>
+<div class="tile"><span class="muted">가장 긴 간격</span><b class="value" id="largest"></b><small>ms</small></div>
+<div class="tile"><span class="muted" id="threshold">시간 초과</span><b class="value" id="missed"></b><small id="ratio"></small></div>
+</div>
+</section>
+<figure class="preview"><a id="openImage"><img id="screen" alt="첫 회차 게임 화면"></a><figcaption>첫 회차 · 누르면 원본 보기</figcaption></figure>
+</div>
+<section class="panel chart">
+<div class="line"><h2>프레임별 기록</h2><div class="group">
+<label>회차<select id="round"></select></label>
+<label>기준<select id="rate"><option>30 Hz</option><option selected>60 Hz</option><option>90 Hz</option><option>120 Hz</option><option>144 Hz</option></select></label>
+</div></div>
+<div class="legend"><span>프레임 간격</span><span class="late">기준 초과</span><span class="cpu">메인 스케줄</span></div>
+<svg id="plot" role="img" aria-label="프레임 간격과 메인 스케줄 시간 비교"></svg>
+<input type="range" aria-label="프레임 선택" min="61" max="240" value="61" id="cursor">
+<div class="detail">
+<div><span>프레임</span><b id="frame"></b></div>
+<div><span>전체 간격</span><b id="selected"></b></div>
+<div><span>메인 스케줄</span><b id="cost"></b></div>
+<button id="worst">전체에서 가장 긴 프레임</button>
+</div>
+<p class="caption">각 회차의 처음 60프레임을 제외하고 61~240번째 프레임을 측정했습니다. 막대를 누르거나 슬라이더를 움직여 시간을 비교하세요. 메인 스케줄과 렌더링은 겹칠 수 있습니다. 두 값의 차이로 GPU 시간을 계산할 수는 없습니다.</p>
+</section>
+</main>
+<footer><span>평균 FPS는 전체 표본 수를 경과 시간으로 나눈 값입니다. p95는 간격을 짧은 순서로 나열했을 때 95% 지점의 값입니다.</span></footer>
+<script type="application/json" id="capture">{{RNKIT_CAPTURE}}</script>
+<script>
+(function frameReport() {
+  "use strict";
+  const el = id => document.getElementById(id);
+  const runs = JSON.parse(el("capture").textContent);
+  const names = [...new Set(runs.map(run => run.scene))];
+  const round = el("round"), rate = el("rate"), plot = el("plot"), cursor = el("cursor");
+  let group, intervals, peak, bars, line, cell, selectedBar;
+  const hz = () => parseInt(rate.value, 10);
+  const fmt = us => (us / 1000).toFixed(2);
+  const number = value => value.toLocaleString("ko-KR");
+  const shown = () => group[round.selectedIndex];
+
+  function selectScene(name) {
+    for (const button of el("scenes").children) {
+      button.setAttribute("aria-pressed", String(button.textContent === name));
+    }
+    group = runs.filter(run => run.scene === name).sort((a, b) => a.round - b.round);
+    const first = group[0];
+    const modes = {tick_per_frame: "프레임당 한 틱", real_time: "실시간"};
+    const systems = {macos: "macOS", windows: "Windows", ios: "iOS", android: "Android"};
+    el("device").textContent = [systems[first.os] || first.os, first.device, first.backend].filter(Boolean).join("  ·  ");
+    el("meta").textContent = [first.width + " × " + first.height + " px", modes[first.timing] || first.timing,
+      first.maps === "project" ? "프로젝트 맵" : "기본 맵"].join("  ·  ");
+    const image = el("screen");
+    image.hidden = false;
+    image.alt = first.scene + " 첫 회차";
+    image.onerror = () => { image.hidden = true; el("openImage").closest("figure").hidden = true; };
+    el("openImage").closest("figure").hidden = false;
+    image.src = el("openImage").href = "./" + encodeURIComponent(name) + ".png";
+    intervals = [];
+    peak = {us: -1};
+    round.replaceChildren();
+    let total = 0;
+    group.forEach((run, k) => {
+      round.add(new Option(run.round + "회", k));
+      run.data.forEach(([us], i) => {
+        total += us;
+        if (us > peak.us) peak = {us, k, i};
+        intervals.push(us);
+      });
+    });
+    intervals.sort((a,b) => a-b);
+    el("total").textContent = group.length + "회  ·  " + number(intervals.length) + "프레임";
+    el("fps").textContent = (1e6 * intervals.length / total).toFixed(2);
+    el("p95").textContent = fmt(intervals[Math.ceil(intervals.length * .95) - 1]);
+    el("largest").textContent = fmt(peak.us);
+    counts();
+    slowest();
+  }
+  function counts() {
+    const rateHz = hz();
+    const n = intervals.reduce((sum, us) => sum + Number(us * rateHz > 1e6), 0);
+    el("threshold").textContent = fmt(1e6 / rateHz) + " ms 초과";
+    el("missed").textContent = number(n);
+    el("ratio").textContent = "회 · " + (100 * n / intervals.length).toFixed(1) + "%";
+  }
+  function shape(type, attributes, text) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", type);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    if (text !== undefined) node.textContent = text;
+    plot.append(node);
+    return node;
+  }
+  function draw() {
+    const data = shown().data;
+    const width = Math.max(210, plot.clientWidth), left = 42, right = width - 8;
+    const rateHz = hz(), target = 1e6 / rateHz, top = 14, bottom = 198;
+    cell = (right - left) / data.length;
+    const max = Math.max(target, ...data.flat()) * 1.12;
+    const x = i => left + (i + .5) * cell;
+    const y = us => bottom - (bottom - top) * us / max;
+    plot.replaceChildren();
+    selectedBar = null;
+    plot.setAttribute("viewBox", "0 0 " + width + " 230");
+    const label = (x, y, value, anchor="end", color="#a2b9c9") => shape("text",
+      {x, y, fill:color, "font-size":11, "font-family":"ui-monospace,monospace", "text-anchor":anchor}, value);
+    label(left-8, 12, "ms");
+    for (let n=0; n<5; n++) {
+      const tick = max*n/5;
+      if (Math.abs(y(tick)-y(target))<15) continue;
+      shape("line", {x1:left,x2:right,y1:y(tick),y2:y(tick),stroke:"#294050"});
+      label(left-8, y(tick)+3, (tick/1000).toFixed(max>100000?0:1));
+    }
+    bars = data.map(([us], i) => shape("rect",{
+      x:left + i*cell, y:y(us), width:Math.max(.8, cell*.78), height:bottom-y(us),
+      fill:us*rateHz>1e6?"#ffcf69":"#70efc1",opacity:.78
+    }));
+    shape("line",{x1:left,x2:right,y1:y(target),y2:y(target),stroke:"#ffdf97","stroke-dasharray":"4 3"});
+    label(left-6,y(target)+3,fmt(target),"end","#ffcf69");
+    shape("polyline", {points:data.map((p,i)=>x(i)+","+y(p[1])).join(" "), fill:"none",stroke:"#91bcff","stroke-width":1.7});
+    for (const frame of width<415 ? [61,120,180,240] : [61,90,120,150,180,210,240]) {
+      label(x(frame-61),220,frame,frame===61?"start":frame===240?"end":"middle");
+    }
+    line = shape("line", {y1:top,y2:bottom,stroke:"#fff","stroke-width":1.5});
+    highlight();
+  }
+  function highlight() {
+    const i = Number(cursor.value) - 61, [us, cpu] = shown().data[i];
+    if (selectedBar === bars[i]) return;
+    const x = 42 + (i+.5)*cell;
+    line.setAttribute("x1",x);
+    line.setAttribute("x2",x);
+    if (selectedBar) selectedBar.setAttribute("opacity",".78");
+    selectedBar = bars[i];
+    selectedBar.setAttribute("opacity","1");
+    el("frame").textContent = cursor.value;
+    el("selected").textContent = fmt(us) + " ms";
+    el("selected").classList.toggle("late",us*hz()>1e6);
+    el("cost").textContent = fmt(cpu) + " ms";
+    cursor.setAttribute("aria-valuetext",cursor.value + "프레임, 간격 " + fmt(us) + "ms, 메인 " + fmt(cpu) + "ms");
+  }
+  function slowest() {
+    round.selectedIndex = peak.k;
+    cursor.value = 61+peak.i;
+    draw();
+  }
+  function pick(event) {
+    const local = event.clientX - plot.getBoundingClientRect().left - 42;
+    cursor.value = Math.max(61, Math.min(240, 61 + Math.floor(local / cell)));
+    highlight();
+  }
+  for (const name of names) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.addEventListener("click",()=>selectScene(name));
+    el("scenes").append(button);
+  }
+  rate.addEventListener("change",()=>{counts();draw();});
+  round.addEventListener("change", draw);
+  cursor.addEventListener("input",highlight);
+  plot.addEventListener("pointerdown",pick);
+  plot.addEventListener("pointermove",e=>{if (e.pointerType==="mouse" || e.buttons===1) pick(e);});
+  el("worst").addEventListener("click",slowest);
+  window.addEventListener("resize",draw);
+  selectScene(names[0]);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,108 @@
+{
+  "date": "2026-12-30",
+  "profile": "play",
+  "host": "Apple M1 Pro, macOS 27.2.1, Rust 1.97.1",
+  "test": "crates/rnkit-game/examples/view_audio.rs --cycles 500",
+  "conditions": [
+    "Silent samples on the 48 kHz default output. On-demand embedded 520 by 320 window. The first three cycles also test independent pause, minimize, restore and idle display. Keep the first three stale probe handles.",
+    "Each of the 500 closures requires scene destruction, offline status, bank release and rejection of a new loop request from the stale handle.",
+    "A temporary counting System allocator in the probe recorded the process's outstanding Rust allocations while the view was absent. Byte totals use requested sizes, not allocator capacity. Size histogram groups all allocations >=16384 bytes together. Includes the app, caches and the stale controllers.",
+    "RSS is from ps immediately after each release report. This is a different sample time than Rust heap checkpoints. Other compilations ran concurrently. RSS changes with OS paging and is not a standalone leak test. GPU resources and native allocations were not counted individually."
+  ],
+  "released": 500,
+  "checkpoints": [
+    {
+      "cycle": 1,
+      "rust_live_bytes": 820529,
+      "rust_live_allocations": 4746,
+      "rss_kib": 214320
+    },
+    {
+      "cycle": 10,
+      "rust_live_bytes": 860769,
+      "rust_live_allocations": 4764,
+      "rss_kib": 223536
+    },
+    {
+      "cycle": 50,
+      "rust_live_bytes": 860769,
+      "rust_live_allocations": 4764,
+      "rss_kib": 213728
+    },
+    {
+      "cycle": 100,
+      "rust_live_bytes": 860769,
+      "rust_live_allocations": 4764,
+      "rss_kib": 177808
+    },
+    {
+      "cycle": 250,
+      "rust_live_bytes": 860769,
+      "rust_live_allocations": 4764,
+      "rss_kib": 169120
+    },
+    {
+      "cycle": 500,
+      "rust_live_bytes": 860769,
+      "rust_live_allocations": 4764,
+      "rss_kib": 172560
+    }
+  ],
+  "matching_size_histogram_cycles": [
+    10,
+    50,
+    100,
+    250,
+    500
+  ],
+  "rss_sample_count": 500,
+  "rss_range_kib": [
+    154096,
+    223536
+  ],
+  "mac_output_reopens": [
+    {
+      "rate_hz": 48000,
+      "max_block_frames": 1024,
+      "starts": 2,
+      "failures": 0,
+      "xruns": 0,
+      "voice_starts": 1
+    },
+    {
+      "rate_hz": 48000,
+      "max_block_frames": 1024,
+      "starts": 2,
+      "failures": 0,
+      "xruns": 0,
+      "voice_starts": 1
+    },
+    {
+      "rate_hz": 48000,
+      "max_block_frames": 1024,
+      "starts": 2,
+      "failures": 0,
+      "xruns": 0,
+      "voice_starts": 1
+    }
+  ],
+  "studio_hardware_preview_cycles": 5,
+  "studio_windows": {
+    "standard": {
+      "action_log_lines": 110,
+      "active_voices": 1,
+      "rate_hz": 48000
+    },
+    "compact": {
+      "action_log_lines": 113,
+      "active_voices": 1,
+      "rate_hz": 48000
+    }
+  },
+  "templates": "For each 2D/3D starter: cargo check for source and packaged assets, two tests per mode run through rustc against the combined SDK, Studio project check of one clip/source/listener over 60 preview ticks. Fixtures used silent PCM.",
+  "cross_check": {
+    "aarch64-apple-ios": "cargo check only, rnkit-game with defaults and audio,physics2d,physics3d,net-lightyear,shader",
+    "aarch64-linux-android": "cargo check only, rnkit-game with defaults and audio,physics2d,physics3d,net-lightyear,shader",
+    "x86_64-pc-windows-gnullvm": "cargo check only, rnkit-game with defaults and audio,physics2d,physics3d,net-lightyear,shader"
+  }
+}

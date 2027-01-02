@@ -1,0 +1,423 @@
+{
+  "date": "2026-12-30",
+  "environment": "Android API 36 ARM64 emulator, macOS M1 Pro, host Vulkan translation, no concurrent Cargo build, sequential cold starts in a single boot",
+  "method": "Same APK. 2D samples fixed at 4. Same simulation. Full, clear-only, clear-only, full 2D canvas. Opt-in CPU render markers for all runs. 60 Hz virtual display. Render thread and main update spans overlap. 90 updates excluded, 1010 counted per run. Times in microseconds. Between updates includes host, render and presentation work outside main schedule. No GPU or panel timestamps.",
+  "runs": [
+    {
+      "name": "Bloomfall",
+      "driver": "MoltenVK 1.4.0",
+      "device_type": "IntegratedGpu",
+      "present_mode": "Fifo",
+      "workload": "full",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 4,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 31.917,
+      "tick_hz": 59.947,
+      "over_budget": 947,
+      "dropped_us": 27290,
+      "stalls": 364,
+      "interval": {
+        "mean": 31331.201,
+        "p50": 28734,
+        "p95": 56355,
+        "p99": 73247,
+        "max": 115176
+      },
+      "main": {
+        "mean": 7443.708,
+        "p50": 5832,
+        "p95": 19449,
+        "p99": 32398,
+        "max": 46703
+      },
+      "simulation": {
+        "mean": 267.609,
+        "p50": 42,
+        "p95": 1105,
+        "p99": 2814,
+        "max": 8909
+      },
+      "presentation": {
+        "mean": 393.907,
+        "p50": 135,
+        "p95": 1516,
+        "p99": 4650,
+        "max": 14769
+      },
+      "between_updates": {
+        "mean": 23890.665,
+        "p50": 20699,
+        "p95": 47389,
+        "p99": 63722,
+        "max": 106681
+      },
+      "render_cpu": {
+        "total": {
+          "samples": 1010,
+          "mean": 29501.337,
+          "p50": 26928,
+          "p95": 52831,
+          "p99": 69845,
+          "max": 113438
+        },
+        "acquire": {
+          "samples": 1010,
+          "mean": 1776.168,
+          "p50": 1412,
+          "p95": 4101,
+          "p99": 6844,
+          "max": 22485
+        },
+        "graph": {
+          "samples": 1010,
+          "mean": 552.875,
+          "p50": 297,
+          "p95": 1739,
+          "p99": 2907,
+          "max": 7746
+        },
+        "submit": {
+          "samples": 1010,
+          "mean": 4817.479,
+          "p50": 3984,
+          "p95": 10195,
+          "p99": 15800,
+          "max": 31651
+        },
+        "present_tail": {
+          "samples": 1010,
+          "mean": 2256.666,
+          "p50": 1556,
+          "p95": 6086,
+          "p99": 10343,
+          "max": 23332
+        }
+      }
+    },
+    {
+      "name": "Bloomfall",
+      "driver": "MoltenVK 1.4.0",
+      "device_type": "IntegratedGpu",
+      "present_mode": "Fifo",
+      "workload": "clear-2d",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 4,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 54.44,
+      "tick_hz": 59.992,
+      "over_budget": 679,
+      "dropped_us": 0,
+      "stalls": 19,
+      "interval": {
+        "mean": 18368.851,
+        "p50": 17454,
+        "p95": 25025,
+        "p99": 38319,
+        "max": 63797
+      },
+      "main": {
+        "mean": 7588.384,
+        "p50": 7207,
+        "p95": 11975,
+        "p99": 18836,
+        "max": 30916
+      },
+      "simulation": {
+        "mean": 524.482,
+        "p50": 391,
+        "p95": 1347,
+        "p99": 2701,
+        "max": 4527
+      },
+      "presentation": {
+        "mean": 473.52,
+        "p50": 329,
+        "p95": 1311,
+        "p99": 2034,
+        "max": 5094
+      },
+      "between_updates": {
+        "mean": 10782.484,
+        "p50": 10254,
+        "p95": 15823,
+        "p99": 21672,
+        "max": 40604
+      },
+      "render_cpu": {
+        "total": {
+          "samples": 1010,
+          "mean": 16217.786,
+          "p50": 15541,
+          "p95": 21213,
+          "p99": 34408,
+          "max": 60367
+        },
+        "acquire": {
+          "samples": 1010,
+          "mean": 2367.113,
+          "p50": 1649,
+          "p95": 6384,
+          "p99": 8677,
+          "max": 14476
+        },
+        "graph": {
+          "samples": 1010,
+          "mean": 900.207,
+          "p50": 807,
+          "p95": 1674,
+          "p99": 2554,
+          "max": 4806
+        },
+        "submit": {
+          "samples": 1010,
+          "mean": 3434.464,
+          "p50": 3236,
+          "p95": 5696,
+          "p99": 7429,
+          "max": 16000
+        },
+        "present_tail": {
+          "samples": 1010,
+          "mean": 1604.206,
+          "p50": 1301,
+          "p95": 3389,
+          "p99": 5414,
+          "max": 7784
+        }
+      }
+    },
+    {
+      "name": "Bloomfall",
+      "driver": "MoltenVK 1.4.0",
+      "device_type": "IntegratedGpu",
+      "present_mode": "Fifo",
+      "workload": "clear-2d",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 4,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 56.368,
+      "tick_hz": 59.995,
+      "over_budget": 665,
+      "dropped_us": 0,
+      "stalls": 3,
+      "interval": {
+        "mean": 17740.668,
+        "p50": 17439,
+        "p95": 22217,
+        "p99": 27808,
+        "max": 36809
+      },
+      "main": {
+        "mean": 6768.595,
+        "p50": 6773,
+        "p95": 10072,
+        "p99": 12249,
+        "max": 18191
+      },
+      "simulation": {
+        "mean": 475.76,
+        "p50": 367,
+        "p95": 1262,
+        "p99": 2163,
+        "max": 7220
+      },
+      "presentation": {
+        "mean": 397.106,
+        "p50": 309,
+        "p95": 1074,
+        "p99": 1621,
+        "max": 3179
+      },
+      "between_updates": {
+        "mean": 10972.564,
+        "p50": 10422,
+        "p95": 15890,
+        "p99": 23430,
+        "max": 30437
+      },
+      "render_cpu": {
+        "total": {
+          "samples": 1010,
+          "mean": 15767.923,
+          "p50": 15544,
+          "p95": 19940,
+          "p99": 24866,
+          "max": 30772
+        },
+        "acquire": {
+          "samples": 1010,
+          "mean": 2452.362,
+          "p50": 1762,
+          "p95": 6313,
+          "p99": 7940,
+          "max": 13456
+        },
+        "graph": {
+          "samples": 1010,
+          "mean": 820.478,
+          "p50": 760,
+          "p95": 1473,
+          "p99": 2325,
+          "max": 3606
+        },
+        "submit": {
+          "samples": 1010,
+          "mean": 3433.495,
+          "p50": 3198,
+          "p95": 5839,
+          "p99": 7091,
+          "max": 10450
+        },
+        "present_tail": {
+          "samples": 1010,
+          "mean": 1562.381,
+          "p50": 1275,
+          "p95": 3118,
+          "p99": 5217,
+          "max": 8622
+        }
+      }
+    },
+    {
+      "name": "Bloomfall",
+      "driver": "MoltenVK 1.4.0",
+      "device_type": "IntegratedGpu",
+      "present_mode": "Fifo",
+      "workload": "full",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 4,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 43.604,
+      "tick_hz": 60.01,
+      "over_budget": 995,
+      "dropped_us": 0,
+      "stalls": 10,
+      "interval": {
+        "mean": 22933.657,
+        "p50": 22451,
+        "p95": 29564,
+        "p99": 33132,
+        "max": 62205
+      },
+      "main": {
+        "mean": 8276.36,
+        "p50": 7675,
+        "p95": 16009,
+        "p99": 18766,
+        "max": 27678
+      },
+      "simulation": {
+        "mean": 381.696,
+        "p50": 306,
+        "p95": 844,
+        "p99": 1647,
+        "max": 4926
+      },
+      "presentation": {
+        "mean": 377.312,
+        "p50": 299,
+        "p95": 886,
+        "p99": 1653,
+        "max": 2264
+      },
+      "between_updates": {
+        "mean": 14652.116,
+        "p50": 14557,
+        "p95": 19636,
+        "p99": 23347,
+        "max": 49259
+      },
+      "render_cpu": {
+        "total": {
+          "samples": 1010,
+          "mean": 21224.601,
+          "p50": 20768,
+          "p95": 27655,
+          "p99": 31285,
+          "max": 57039
+        },
+        "acquire": {
+          "samples": 1010,
+          "mean": 1413.051,
+          "p50": 1294,
+          "p95": 2438,
+          "p99": 3332,
+          "max": 8760
+        },
+        "graph": {
+          "samples": 1010,
+          "mean": 726.237,
+          "p50": 641,
+          "p95": 1351,
+          "p99": 1920,
+          "max": 2501
+        },
+        "submit": {
+          "samples": 1010,
+          "mean": 2858.308,
+          "p50": 2607,
+          "p95": 4807,
+          "p99": 6264,
+          "max": 9395
+        },
+        "present_tail": {
+          "samples": 1010,
+          "mean": 1033.577,
+          "p50": 897,
+          "p95": 1928,
+          "p99": 2929,
+          "max": 4758
+        }
+      }
+    }
+  ],
+  "apk_sha256": "d934186aad133c2cee830fb13bd1683959d34dc7df666917d7453a04e40bfe59",
+  "display": {
+    "available_hz": [
+      60.000004
+    ],
+    "active_hz": 60.000004,
+    "source": "adb shell dumpsys display, DisplayDeviceInfo built-in screen"
+  }
+}

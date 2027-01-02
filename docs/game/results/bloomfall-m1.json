@@ -1,0 +1,398 @@
+[
+  {
+    "id": "pass-schedule-a1",
+    "config": {
+      "name": "Bloomfall",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 306151,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "window": "game loop",
+    "run": "--replay --single",
+    "summary": {
+      "hz": 119.06045229974441,
+      "interval": {
+        "samples": 2400,
+        "mean": 8399.094583333334,
+        "p50": 8336,
+        "p95": 9888,
+        "p99": 13421,
+        "max": 17973
+      },
+      "main": {
+        "samples": 2400,
+        "mean": 441.64916666666664,
+        "p50": 393,
+        "p95": 638,
+        "p99": 906,
+        "max": 8193
+      },
+      "simulation": {
+        "samples": 1209,
+        "mean": 9.187758478081058,
+        "p50": 8,
+        "p95": 17,
+        "p99": 25,
+        "max": 60
+      },
+      "presentation": {
+        "samples": 2400,
+        "mean": 53.99666666666667,
+        "p50": 50,
+        "p95": 88,
+        "p99": 114,
+        "max": 242
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 28,
+      "stalls": 10,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "pass-schedule-a2",
+    "config": {
+      "name": "Bloomfall",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 300790,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "window": "game loop",
+    "run": "--replay --single",
+    "summary": {
+      "hz": 118.97831535926272,
+      "interval": {
+        "samples": 2400,
+        "mean": 8404.892916666666,
+        "p50": 8334,
+        "p95": 9653,
+        "p99": 11906,
+        "max": 17707
+      },
+      "main": {
+        "samples": 2400,
+        "mean": 445.9425,
+        "p50": 407,
+        "p95": 646,
+        "p99": 839,
+        "max": 7876
+      },
+      "simulation": {
+        "samples": 1210,
+        "mean": 9.838842975206612,
+        "p50": 9,
+        "p95": 18,
+        "p99": 28,
+        "max": 44
+      },
+      "presentation": {
+        "samples": 2400,
+        "mean": 54.555,
+        "p50": 51,
+        "p95": 85,
+        "p99": 109,
+        "max": 218
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 23,
+      "stalls": 9,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "pass-schedule-a3",
+    "config": {
+      "name": "Bloomfall",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 306600,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "window": "game loop",
+    "run": "--replay --single",
+    "summary": {
+      "hz": 118.92178964806632,
+      "interval": {
+        "samples": 2400,
+        "mean": 8408.887916666667,
+        "p50": 8348,
+        "p95": 9771,
+        "p99": 13275,
+        "max": 17658
+      },
+      "main": {
+        "samples": 2400,
+        "mean": 425.31416666666667,
+        "p50": 388,
+        "p95": 629,
+        "p99": 818,
+        "max": 7534
+      },
+      "simulation": {
+        "samples": 1211,
+        "mean": 9.223781998348473,
+        "p50": 8,
+        "p95": 17,
+        "p99": 28,
+        "max": 48
+      },
+      "presentation": {
+        "samples": 2400,
+        "mean": 52.458333333333336,
+        "p50": 50,
+        "p95": 83,
+        "p99": 108,
+        "max": 212
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 29,
+      "stalls": 9,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "pass-schedule-b1",
+    "config": {
+      "name": "Bloomfall",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 297451,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "window": "game loop",
+    "run": "--replay",
+    "summary": {
+      "hz": 119.61148991959217,
+      "interval": {
+        "samples": 2400,
+        "mean": 8360.400833333333,
+        "p50": 8332,
+        "p95": 9640,
+        "p99": 12101,
+        "max": 19020
+      },
+      "main": {
+        "samples": 2400,
+        "mean": 2147.659166666667,
+        "p50": 838,
+        "p95": 7537,
+        "p99": 8222,
+        "max": 15635
+      },
+      "simulation": {
+        "samples": 1204,
+        "mean": 17.078073089700997,
+        "p50": 14,
+        "p95": 37,
+        "p99": 56,
+        "max": 85
+      },
+      "presentation": {
+        "samples": 2400,
+        "mean": 72.27875,
+        "p50": 67,
+        "p95": 116,
+        "p99": 158,
+        "max": 270
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 18,
+      "stalls": 5,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "pass-schedule-b2",
+    "config": {
+      "name": "Bloomfall",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 311025,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "window": "game loop",
+    "run": "--replay",
+    "summary": {
+      "hz": 119.31395668048289,
+      "interval": {
+        "samples": 2400,
+        "mean": 8381.249166666666,
+        "p50": 8336,
+        "p95": 9453,
+        "p99": 10640,
+        "max": 18703
+      },
+      "main": {
+        "samples": 2400,
+        "mean": 2161.8783333333336,
+        "p50": 849,
+        "p95": 7565,
+        "p99": 8013,
+        "max": 15524
+      },
+      "simulation": {
+        "samples": 1207,
+        "mean": 18.06710853355427,
+        "p50": 15,
+        "p95": 38,
+        "p99": 61,
+        "max": 375
+      },
+      "presentation": {
+        "samples": 2400,
+        "mean": 73.56875,
+        "p50": 69,
+        "p95": 114,
+        "p99": 152,
+        "max": 572
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 16,
+      "stalls": 12,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "pass-schedule-b3",
+    "config": {
+      "name": "Bloomfall",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 314259,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "window": "game loop",
+    "run": "--replay",
+    "summary": {
+      "hz": 119.20649599905748,
+      "interval": {
+        "samples": 2400,
+        "mean": 8388.804583333333,
+        "p50": 8339,
+        "p95": 9591,
+        "p99": 11681,
+        "max": 18696
+      },
+      "main": {
+        "samples": 2400,
+        "mean": 2224.84875,
+        "p50": 859,
+        "p95": 7587,
+        "p99": 8027,
+        "max": 15536
+      },
+      "simulation": {
+        "samples": 1208,
+        "mean": 16.971026490066226,
+        "p50": 14,
+        "p95": 38,
+        "p99": 53,
+        "max": 202
+      },
+      "presentation": {
+        "samples": 2400,
+        "mean": 75.17291666666667,
+        "p50": 69,
+        "p95": 117,
+        "p99": 170,
+        "max": 2210
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 19,
+      "stalls": 11,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  }
+]

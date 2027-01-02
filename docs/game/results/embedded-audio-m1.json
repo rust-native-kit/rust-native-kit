@@ -1,0 +1,235 @@
+{
+  "date": "2026-12-30",
+  "machine": "Apple M1 Pro",
+  "host": "macOS",
+  "rust": "1.97.1",
+  "methods": [
+    "Separate diagnostic binaries with the same locked dependencies as the play profile. A temporary pass-through global allocator tracked outstanding Rust allocation counts and requested bytes by size. It does not include Objective-C, Metal or driver allocations. The allocator is not part of the SDK.",
+    "Each checkpoint sampled the idle process after dropping one app. The embedded test retains exactly the first three stale probe handles. The 1 to 10 warmup delta is not a leak estimate.",
+    "The first three full window cycles include minimize, restore, independent pauses and idle display checks. Later cycles wait for live output, unmount and require the scene weak reference to expire and the old handle to refuse playback.",
+    "The loop-only and embedded checkpoints were taken after selecting Seedling features and before optimizing PCM synthesis. The unchanged test also runs without instrumentation in crates/rnkit-game/examples/view_audio.rs.",
+    "OS footprint via vmmap includes other memory. OS sampling was asynchronous. Cycle 250 on the second run overlapped reopening and is not an idle comparison."
+  ],
+  "rust_heap_before": {
+    "no_graph": [
+      {
+        "cycle": 1,
+        "bytes": 657584,
+        "live_allocations": 3470
+      },
+      {
+        "cycle": 10,
+        "bytes": 659760,
+        "live_allocations": 3476
+      },
+      {
+        "cycle": 50,
+        "bytes": 660880,
+        "live_allocations": 3481
+      },
+      {
+        "cycle": 100,
+        "bytes": 660880,
+        "live_allocations": 3481
+      }
+    ],
+    "graph_device_disabled": [
+      {
+        "cycle": 1,
+        "bytes": 667555,
+        "live_allocations": 3516
+      },
+      {
+        "cycle": 10,
+        "bytes": 718571,
+        "live_allocations": 3575
+      },
+      {
+        "cycle": 50,
+        "bytes": 930091,
+        "live_allocations": 3775
+      },
+      {
+        "cycle": 100,
+        "bytes": 1194491,
+        "live_allocations": 4025
+      }
+    ],
+    "embedded_audio": [
+      {
+        "cycle": 1,
+        "bytes": 821720,
+        "live_allocations": 4750
+      },
+      {
+        "cycle": 10,
+        "bytes": 900336,
+        "live_allocations": 4811
+      },
+      {
+        "cycle": 50,
+        "bytes": 1112880,
+        "live_allocations": 5011
+      },
+      {
+        "cycle": 100,
+        "bytes": 1377280,
+        "live_allocations": 5261
+      }
+    ]
+  },
+  "before_per_graph": {
+    "retained_block_sizes": [
+      64,
+      288,
+      544,
+      2048,
+      2344
+    ],
+    "bytes": 5288,
+    "source": "bevy_seedling 0.9.0 src/sample/assets.rs SampleLoader::new"
+  },
+  "rust_heap_after": {
+    "graph_device_disabled": [
+      {
+        "cycle": 1,
+        "bytes": 661683,
+        "live_allocations": 3509
+      },
+      {
+        "cycle": 10,
+        "bytes": 665027,
+        "live_allocations": 3521
+      },
+      {
+        "cycle": 50,
+        "bytes": 665027,
+        "live_allocations": 3521
+      },
+      {
+        "cycle": 100,
+        "bytes": 665027,
+        "live_allocations": 3521
+      }
+    ],
+    "graph_device_enabled": [
+      {
+        "cycle": 1,
+        "bytes": 663938,
+        "live_allocations": 3519
+      },
+      {
+        "cycle": 10,
+        "bytes": 665026,
+        "live_allocations": 3521
+      },
+      {
+        "cycle": 50,
+        "bytes": 665026,
+        "live_allocations": 3521
+      },
+      {
+        "cycle": 100,
+        "bytes": 665026,
+        "live_allocations": 3521
+      }
+    ],
+    "embedded_audio": [
+      {
+        "cycle": 1,
+        "bytes": 816432,
+        "live_allocations": 4745
+      },
+      {
+        "cycle": 10,
+        "bytes": 847456,
+        "live_allocations": 4761
+      },
+      {
+        "cycle": 50,
+        "bytes": 847456,
+        "live_allocations": 4761
+      },
+      {
+        "cycle": 100,
+        "bytes": 848480,
+        "live_allocations": 4761
+      },
+      {
+        "cycle": 250,
+        "bytes": 848480,
+        "live_allocations": 4761
+      },
+      {
+        "cycle": 500,
+        "bytes": 848480,
+        "live_allocations": 4761
+      }
+    ]
+  },
+  "os_snapshots": {
+    "before": {
+      "1": {
+        "footprint_mib": 105.3,
+        "default_zone_live": "6840K"
+      },
+      "10": {
+        "footprint_mib": 113.1,
+        "default_zone_live": "7023K"
+      },
+      "100": {
+        "footprint_mib": 123.0,
+        "default_zone_live": "7668K"
+      },
+      "250": {
+        "footprint_mib": 127.8,
+        "default_zone_live": "8696K"
+      },
+      "500": {
+        "footprint_mib": 115.3,
+        "default_zone_live": "10.0M"
+      }
+    },
+    "no_output_control": {
+      "1": {
+        "footprint_mib": 100.4,
+        "default_zone_live": "6454K"
+      },
+      "10": {
+        "footprint_mib": 108.2,
+        "default_zone_live": "6661K"
+      },
+      "100": {
+        "footprint_mib": 112.9,
+        "default_zone_live": "6742K"
+      }
+    },
+    "after": {
+      "1": {
+        "footprint_mib": 100.6,
+        "default_zone_live": "6858K"
+      },
+      "10": {
+        "footprint_mib": 101.7,
+        "default_zone_live": "6970K"
+      },
+      "100": {
+        "footprint_mib": 89.2,
+        "default_zone_live": "7110K"
+      },
+      "250": {
+        "footprint_mib": 141.6,
+        "default_zone_live": "67.3M"
+      },
+      "500": {
+        "footprint_mib": 67.3,
+        "default_zone_live": "7098K"
+      }
+    }
+  },
+  "leaks": {
+    "before": "tool timeout after five seconds",
+    "after": "0 reported. macOS warned that the process was not debuggable and memory contents were restricted."
+  },
+  "released_scene_and_refused_playback": 500
+}

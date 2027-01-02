@@ -1,0 +1,22 @@
+[package]
+name = "rnkit-studio-host-windows"
+description = "RNKit Studio desktop host using the standard WinUI application entry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[features]
+window-check = ["app/window-check"]
+
+[lib]
+crate-type = ["cdylib"]
+path = "../../../rnkit-build/templates/hosts/windows/entry.rs"
+test = false
+doctest = false
+
+[target.'cfg(windows)'.dependencies]
+app = { package = "rnkit-studio", path = "../..", features = ["desktop"] }
+rust-native-kit.workspace = true

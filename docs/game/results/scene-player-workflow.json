@@ -1,0 +1,2142 @@
+{
+  "date": "2026-12-31 KST",
+  "sdk": "rnkit-game",
+  "rust": "1.97.1",
+  "profile": "play",
+  "notes": [
+    "Generated --player --touch games. Same 240 tick input cycle at 120 Hz. Two mirrored halves. Scripted engine input, not automated OS gestures. Logical offsets from safe edges.",
+    "A repeated run uses the last QA app on disk. Early records predate the build ID field. Warmup 90 updates. Input and counters stop before the separate motion readback.",
+    "First Windows run in a noninteractive SSH session timed out. Windows data here uses a logged-in desktop. SwiftShader on Android timed out after 108s. Android data here uses the host GPU.",
+    "macOS and Windows are desktops. iOS 26.2 iPhone 17 Pro simulator and Android 36 ARM64 emulator (MoltenVK on M1 Pro) do not represent physical phones.",
+    "Display is null without verified presentation timing within the capture. The separate Android SurfaceFlinger sample is a rolling window read after the run. GPU passes overlap. Do not sum CPU or GPU percentiles.",
+    "Initial and repeat batches may differ in duration and system load. This is an input correctness check, not an A/B frame-time benchmark."
+  ],
+  "input_source_sha256": "4a286222250aebb0fdb5b855bc35a98b801a7bcd06bc8066976f4ced310e6d06",
+  "script": {
+    "hz": 120,
+    "repeat": true,
+    "steps": [
+      {
+        "ticks": 15
+      },
+      {
+        "pointers": [
+          {
+            "at": [
+              125,
+              -74
+            ],
+            "id": 1,
+            "phase": "down"
+          }
+        ],
+        "ticks": 15
+      },
+      {
+        "pointers": [
+          {
+            "at": [
+              -50,
+              -50
+            ],
+            "id": 2,
+            "phase": "down"
+          },
+          {
+            "at": [
+              -50,
+              -50
+            ],
+            "id": 2,
+            "phase": "up"
+          }
+        ],
+        "ticks": 75
+      },
+      {
+        "pointers": [
+          {
+            "at": [
+              125,
+              -74
+            ],
+            "id": 1,
+            "phase": "up"
+          }
+        ],
+        "ticks": 15
+      },
+      {
+        "ticks": 15
+      },
+      {
+        "pointers": [
+          {
+            "at": [
+              23,
+              -74
+            ],
+            "id": 1,
+            "phase": "down"
+          }
+        ],
+        "ticks": 15
+      },
+      {
+        "pointers": [
+          {
+            "at": [
+              -50,
+              -50
+            ],
+            "id": 2,
+            "phase": "down"
+          },
+          {
+            "at": [
+              -50,
+              -50
+            ],
+            "id": 2,
+            "phase": "up"
+          }
+        ],
+        "ticks": 75
+      },
+      {
+        "pointers": [
+          {
+            "at": [
+              23,
+              -74
+            ],
+            "id": 1,
+            "phase": "up"
+          }
+        ],
+        "ticks": 15
+      }
+    ],
+    "version": 1
+  },
+  "latest_events_modulo_120": {
+    "jump": 31,
+    "landing_2d": 105,
+    "landing_3d": 110
+  },
+  "runs": [
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 3713031,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 114.707,
+      "ticks_hz": 119.987,
+      "interval_p95_us": 11707,
+      "interval_p99_us": 17167,
+      "over_budget": 325,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 630,
+        "skipped": 0,
+        "hz": 114.712,
+        "p95_us": 8337
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 25,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 749
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 631,
+        "Player landing tick": 705,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 12889,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 2,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 335073,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 112.826,
+      "ticks_hz": 119.989,
+      "interval_p95_us": 16032,
+      "interval_p99_us": 16817,
+      "over_budget": 335,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 627,
+        "skipped": 3,
+        "hz": 112.12,
+        "p95_us": 16666
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 27,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 761
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 751,
+        "Player landing tick": 705,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 11021,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 3,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 294342,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 114.378,
+      "ticks_hz": 120.006,
+      "interval_p95_us": 10107,
+      "interval_p99_us": 16849,
+      "over_budget": 308,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 630,
+        "skipped": 0,
+        "hz": 114.538,
+        "p95_us": 8342
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 27,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 751
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 751,
+        "Player landing tick": 705,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 9351,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": [
+          2304,
+          1440
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 8367884,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 115.085,
+      "ticks_hz": 120.017,
+      "interval_p95_us": 10023,
+      "interval_p99_us": 16710,
+      "over_budget": 336,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 630,
+        "skipped": 0,
+        "hz": 115.062,
+        "p95_us": 8333
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 27,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 755
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 751,
+        "Player landing tick": 710,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 19075,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 2,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": [
+          2304,
+          1440
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 410607,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 118.138,
+      "ticks_hz": 120.013,
+      "interval_p95_us": 9238,
+      "interval_p99_us": 16510,
+      "over_budget": 331,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 630,
+        "skipped": 0,
+        "hz": 118.308,
+        "p95_us": 8333
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 25,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 737
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 631,
+        "Player landing tick": 710,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 12780,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 3,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": [
+          2304,
+          1440
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 436428,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 116.487,
+      "ticks_hz": 120.0,
+      "interval_p95_us": 9729,
+      "interval_p99_us": 16891,
+      "over_budget": 318,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 630,
+        "skipped": 0,
+        "hz": 116.483,
+        "p95_us": 8333
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 25,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 740
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 631,
+        "Player landing tick": 710,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 13870,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 1030622,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 165.024,
+      "ticks_hz": 119.97,
+      "interval_p95_us": 6623,
+      "interval_p99_us": 6777,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 19,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 525
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 511,
+        "Player landing tick": 465,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 7536,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 2,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 932579,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 165.019,
+      "ticks_hz": 120.228,
+      "interval_p95_us": 6657,
+      "interval_p99_us": 6837,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 19,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 525
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 511,
+        "Player landing tick": 465,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 7542,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 3,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 914374,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 165.036,
+      "ticks_hz": 120.241,
+      "interval_p95_us": 6593,
+      "interval_p99_us": 6788,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 19,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 525
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 511,
+        "Player landing tick": 465,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 7542,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": [
+          1152,
+          720
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 1774700,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 165.037,
+      "ticks_hz": 119.979,
+      "interval_p95_us": 6589,
+      "interval_p99_us": 6808,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 19,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 522
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 511,
+        "Player landing tick": 470,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 10361,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 2,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": [
+          1152,
+          720
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 1228199,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 165.038,
+      "ticks_hz": 119.98,
+      "interval_p95_us": 6623,
+      "interval_p99_us": 6788,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 19,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 524
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 511,
+        "Player landing tick": 470,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 10562,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 3,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": [
+          1152,
+          720
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 1205931,
+        "startup_timeout": false
+      },
+      "samples": 630,
+      "updates_hz": 165.014,
+      "ticks_hz": 120.224,
+      "interval_p95_us": 6574,
+      "interval_p99_us": 6737,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 19,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 525
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 511,
+        "Player landing tick": 470,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 10233,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "ios",
+      "environment": "ios_simulator",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple iOS simulator GPU",
+        "backend": "Metal",
+        "pixels": [
+          2622,
+          1206
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 2631346,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 59.995,
+      "ticks_hz": 120.144,
+      "interval_p95_us": 17495,
+      "interval_p99_us": 20533,
+      "over_budget": 201,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 32,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 958
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 871,
+        "Player landing tick": 945,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 5116,
+        "frames": 2,
+        "samples": 87837,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "ios",
+      "environment": "ios_simulator",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "initial",
+      "reused": false,
+      "build": null,
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple iOS simulator GPU",
+        "backend": "Metal",
+        "pixels": [
+          2622,
+          1206
+        ],
+        "scene_pixels": [
+          2622,
+          1206
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 4733161,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 59.392,
+      "ticks_hz": 120.003,
+      "interval_p95_us": 16806,
+      "interval_p99_us": 27352,
+      "over_budget": 188,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 32,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 965
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 871,
+        "Player landing tick": 950,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 5772,
+        "frames": 2,
+        "samples": 87837,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "android",
+      "environment": "android_emulator",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "initial",
+      "reused": true,
+      "build": "build-Q81R5D",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Vulkan",
+        "pixels": [
+          2424,
+          1080
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 1594006,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 46.634,
+      "ticks_hz": 119.932,
+      "interval_p95_us": 41090,
+      "interval_p99_us": 57417,
+      "over_budget": 260,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 43,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 1250
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 1231,
+        "Player landing tick": 1185,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 9943,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "android",
+      "environment": "android_emulator",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "initial",
+      "reused": true,
+      "build": "build-jFhdSM",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Vulkan",
+        "pixels": [
+          2424,
+          1080
+        ],
+        "scene_pixels": [
+          2424,
+          1080
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 1571730,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 43.092,
+      "ticks_hz": 119.995,
+      "interval_p95_us": 37506,
+      "interval_p99_us": 46463,
+      "over_budget": 354,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 47,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 1367
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 1351,
+        "Player landing tick": 1310,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 8771,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "android",
+      "environment": "android_emulator",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-Q81R5D",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Vulkan",
+        "pixels": [
+          2424,
+          1080
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 586206,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 60.0,
+      "ticks_hz": 120.0,
+      "interval_p95_us": 18889,
+      "interval_p99_us": 20828,
+      "over_budget": 200,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 32,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 959
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 871,
+        "Player landing tick": 945,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 6470,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "android",
+      "environment": "android_emulator",
+      "dimension": "2d",
+      "round": 2,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-Q81R5D",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Vulkan",
+        "pixels": [
+          2424,
+          1080
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 431585,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 59.866,
+      "ticks_hz": 119.885,
+      "interval_p95_us": 18943,
+      "interval_p99_us": 21227,
+      "over_budget": 189,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 32,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 958
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 871,
+        "Player landing tick": 945,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 7212,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "android",
+      "environment": "android_emulator",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-jFhdSM",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Vulkan",
+        "pixels": [
+          2424,
+          1080
+        ],
+        "scene_pixels": [
+          2424,
+          1080
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 1188035,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 49.653,
+      "ticks_hz": 119.932,
+      "interval_p95_us": 26049,
+      "interval_p99_us": 34507,
+      "over_budget": 326,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 40,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 1188
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 1111,
+        "Player landing tick": 1070,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 10837,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "android",
+      "environment": "android_emulator",
+      "dimension": "3d",
+      "round": 2,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-jFhdSM",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Vulkan",
+        "pixels": [
+          2424,
+          1080
+        ],
+        "scene_pixels": [
+          2424,
+          1080
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 988335,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 49.324,
+      "ticks_hz": 120.022,
+      "interval_p95_us": 26826,
+      "interval_p99_us": 33186,
+      "over_budget": 334,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 39,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 1166
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 1111,
+        "Player landing tick": 1070,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 14481,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-ZE7EU7",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 1258304,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 116.709,
+      "ticks_hz": 120.0,
+      "interval_p95_us": 9509,
+      "interval_p99_us": 16613,
+      "over_budget": 200,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 390,
+        "skipped": 0,
+        "hz": 116.701,
+        "p95_us": 8334
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 16,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 491
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 391,
+        "Player landing tick": 465,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 2394,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "macos",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-SqSMLo",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal",
+        "pixels": [
+          2304,
+          1440
+        ],
+        "scene_pixels": [
+          2304,
+          1440
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 548143,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 120.015,
+      "ticks_hz": 120.015,
+      "interval_p95_us": 9081,
+      "interval_p99_us": 9406,
+      "over_budget": 199,
+      "dropped_us": 0,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 390,
+        "skipped": 0,
+        "hz": 120.001,
+        "p95_us": 8333
+      },
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 16,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 480
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 391,
+        "Player landing tick": 470,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 11935,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "ios",
+      "environment": "ios_simulator",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-pzoQyd",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple iOS simulator GPU",
+        "backend": "Metal",
+        "pixels": [
+          2622,
+          1206
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 350206,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 60.004,
+      "ticks_hz": 119.854,
+      "interval_p95_us": 16870,
+      "interval_p99_us": 17010,
+      "over_budget": 191,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 32,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 957
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 871,
+        "Player landing tick": 945,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 5116,
+        "frames": 2,
+        "samples": 87837,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "ios",
+      "environment": "ios_simulator",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-H9cAQD",
+      "profile": {
+        "arch": "aarch64",
+        "adapter": "Apple iOS simulator GPU",
+        "backend": "Metal",
+        "pixels": [
+          2622,
+          1206
+        ],
+        "scene_pixels": [
+          2622,
+          1206
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 60,
+        "warmup": 90,
+        "gameplay_start": 504389,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 60.002,
+      "ticks_hz": 120.004,
+      "interval_p95_us": 16740,
+      "interval_p99_us": 16821,
+      "over_budget": 180,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 32,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 958
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 871,
+        "Player landing tick": 950,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 7070,
+        "frames": 2,
+        "samples": 87837,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "2d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-SyoCB6",
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": null,
+        "canvas_samples": 4,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 909310,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 165.02,
+      "ticks_hz": 120.169,
+      "interval_p95_us": 6528,
+      "interval_p99_us": 6752,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 12,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 351
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 271,
+        "Player landing tick": 345,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 3930,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    },
+    {
+      "platform": "windows",
+      "environment": "desktop",
+      "dimension": "3d",
+      "round": 1,
+      "batch": "repeat",
+      "reused": true,
+      "build": "build-VPn5QO",
+      "profile": {
+        "arch": "x86_64",
+        "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+        "backend": "Vulkan",
+        "pixels": [
+          1152,
+          720
+        ],
+        "scene_pixels": [
+          1152,
+          720
+        ],
+        "canvas_samples": 1,
+        "simulation_hz": 120,
+        "target_hz": 120,
+        "warmup": 90,
+        "gameplay_start": 1196317,
+        "startup_timeout": false
+      },
+      "samples": 390,
+      "updates_hz": 165.03,
+      "ticks_hz": 120.176,
+      "interval_p95_us": 6554,
+      "interval_p99_us": 6746,
+      "over_budget": 0,
+      "dropped_us": 0,
+      "display": null,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 12,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 348
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 271,
+        "Player landing tick": 230,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "motion": {
+        "changed": 9475,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "issues": []
+    }
+  ],
+  "android_diagnostic": [
+    {
+      "dimension": "2d",
+      "round": 1,
+      "build": "build-Q81R5D",
+      "samples": 390,
+      "updates_hz": 58.225,
+      "ticks_hz": 120.032,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 35,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 1003
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 991,
+        "Player landing tick": 945,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "p95_us": {
+        "interval": 23212,
+        "main": 1050,
+        "simulation": 194,
+        "between_updates": 22776
+      },
+      "render_cpu_p95_us": {
+        "acquire": 9855,
+        "graph": 113,
+        "present_tail": 2195,
+        "submit": 5462,
+        "total": 22044
+      },
+      "gpu_passes": {
+        "render/auxiliary_views/elapsed_gpu": {
+          "samples": 275,
+          "p95_us": 156
+        },
+        "render/main_opaque_pass_2d/elapsed_gpu": {
+          "samples": 275,
+          "p95_us": 103
+        },
+        "render/main_transparent_pass_2d/elapsed_gpu": {
+          "samples": 275,
+          "p95_us": 27
+        },
+        "render/upscaling/elapsed_gpu": {
+          "samples": 275,
+          "p95_us": 35
+        }
+      },
+      "after_capture": {
+        "source": "android_surface_flinger",
+        "scope": "rolling_layer_sample_after_capture",
+        "timestamps": 127,
+        "p95_ns": 17931709,
+        "hz": 59.992
+      }
+    },
+    {
+      "dimension": "2d",
+      "round": 2,
+      "build": "build-Q81R5D",
+      "samples": 390,
+      "updates_hz": 60.02,
+      "ticks_hz": 120.039,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 32,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 964
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 871,
+        "Player landing tick": 945,
+        "Scene nodes": 5,
+        "Sleeping": 0
+      },
+      "p95_us": {
+        "interval": 19874,
+        "main": 879,
+        "simulation": 137,
+        "between_updates": 19192
+      },
+      "render_cpu_p95_us": {
+        "acquire": 9872,
+        "graph": 79,
+        "present_tail": 1122,
+        "submit": 3998,
+        "total": 18744
+      },
+      "gpu_passes": {
+        "render/auxiliary_views/elapsed_gpu": {
+          "samples": 285,
+          "p95_us": 164
+        },
+        "render/main_opaque_pass_2d/elapsed_gpu": {
+          "samples": 285,
+          "p95_us": 182
+        },
+        "render/main_transparent_pass_2d/elapsed_gpu": {
+          "samples": 285,
+          "p95_us": 106
+        },
+        "render/upscaling/elapsed_gpu": {
+          "samples": 285,
+          "p95_us": 53
+        }
+      },
+      "after_capture": {
+        "source": "android_surface_flinger",
+        "scope": "rolling_layer_sample_after_capture",
+        "timestamps": 127,
+        "p95_ns": 18168458,
+        "hz": 59.995
+      }
+    },
+    {
+      "dimension": "3d",
+      "round": 1,
+      "build": "build-jFhdSM",
+      "samples": 390,
+      "updates_hz": 46.285,
+      "ticks_hz": 119.984,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 43,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 1244
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 1231,
+        "Player landing tick": 1190,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "p95_us": {
+        "interval": 28944,
+        "main": 1711,
+        "simulation": 183,
+        "between_updates": 28103
+      },
+      "render_cpu_p95_us": {
+        "acquire": 993,
+        "graph": 229,
+        "present_tail": 2282,
+        "submit": 8335,
+        "total": 27644
+      },
+      "gpu_passes": {
+        "render/auxiliary_views/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 135
+        },
+        "render/bin_unpacking/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 219
+        },
+        "render/early_mesh_preprocessing/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 229
+        },
+        "render/main_opaque_pass_2d/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 106
+        },
+        "render/main_opaque_pass_3d/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 92
+        },
+        "render/main_transparent_pass_2d/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 210
+        },
+        "render/per_view_shadow_pass/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 183
+        },
+        "render/uniform_allocation/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 174
+        },
+        "render/upscaling/elapsed_gpu": {
+          "samples": 292,
+          "p95_us": 34
+        }
+      },
+      "after_capture": {
+        "source": "android_surface_flinger",
+        "scope": "rolling_layer_sample_after_capture",
+        "timestamps": 127,
+        "p95_ns": 33531084,
+        "hz": 45.539
+      }
+    },
+    {
+      "dimension": "3d",
+      "round": 2,
+      "build": "build-jFhdSM",
+      "samples": 390,
+      "updates_hz": 46.452,
+      "ticks_hz": 120.061,
+      "input": {
+        "actions": 0,
+        "hz": 120,
+        "movement_ticks": 0,
+        "pointers": 43,
+        "resets": 0,
+        "secondary": 0,
+        "ticks": 1234
+      },
+      "counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 0,
+        "Player jump tick": 1231,
+        "Player landing tick": 1190,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "p95_us": {
+        "interval": 28207,
+        "main": 1778,
+        "simulation": 144,
+        "between_updates": 27473
+      },
+      "render_cpu_p95_us": {
+        "acquire": 966,
+        "graph": 219,
+        "present_tail": 2021,
+        "submit": 8003,
+        "total": 26929
+      },
+      "gpu_passes": {
+        "render/auxiliary_views/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 132
+        },
+        "render/bin_unpacking/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 493
+        },
+        "render/early_mesh_preprocessing/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 208
+        },
+        "render/main_opaque_pass_2d/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 112
+        },
+        "render/main_opaque_pass_3d/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 125
+        },
+        "render/main_transparent_pass_2d/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 211
+        },
+        "render/per_view_shadow_pass/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 177
+        },
+        "render/uniform_allocation/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 203
+        },
+        "render/upscaling/elapsed_gpu": {
+          "samples": 289,
+          "p95_us": 24
+        }
+      },
+      "after_capture": {
+        "source": "android_surface_flinger",
+        "scope": "rolling_layer_sample_after_capture",
+        "timestamps": 127,
+        "p95_ns": 33084875,
+        "hz": 46.379
+      }
+    }
+  ]
+}

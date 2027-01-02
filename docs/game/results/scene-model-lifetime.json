@@ -1,0 +1,123 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "profile": "play",
+  "test": "rnkit-game/tests/scene_models_3d.rs release_animated_models_500_times",
+  "notes": [
+    "One Bevy app, no GPU, 20 warmup cycles. Rust System allocator and process RSS measured in separate runs. Values keyed by completed cycles.",
+    "Before cleanup the standalone macOS allocation meter used 3D features. After cleanup it linked desktop features. Compare slopes within one run, not totals between builds.",
+    "The allocator sample tracks 76-byte blocks only when they reach the meter reporting threshold. Use RSS for process context, not to count allocations."
+  ],
+  "macos_rss_kib": {
+    "0": 38048,
+    "2000": 38704,
+    "4000": 32528,
+    "6000": 32560,
+    "8000": 32560,
+    "10000": 32560
+  },
+  "windows_rss_kib": {
+    "0": 26352,
+    "2000": 27864,
+    "4000": 27768,
+    "6000": 27532,
+    "8000": 27592,
+    "10000": 27984
+  },
+  "macos_allocations_before": {
+    "0": {
+      "live": 15197,
+      "bytes": 3481102,
+      "net_76_byte_blocks": 0
+    },
+    "100": {
+      "live": 15292,
+      "bytes": 3454942,
+      "net_76_byte_blocks": 100
+    },
+    "200": {
+      "live": 15403,
+      "bytes": 3552654,
+      "net_76_byte_blocks": 200
+    },
+    "300": {
+      "live": 15503,
+      "bytes": 3574846,
+      "net_76_byte_blocks": 300
+    },
+    "400": {
+      "live": 15602,
+      "bytes": 3574254,
+      "net_76_byte_blocks": 400
+    },
+    "500": {
+      "live": 15696,
+      "bytes": 3561886,
+      "net_76_byte_blocks": 500
+    }
+  },
+  "macos_allocations_after": {
+    "0": {
+      "live": 16503,
+      "bytes": 3636758,
+      "net_76_byte_blocks": 0
+    },
+    "100": {
+      "live": 16515,
+      "bytes": 3728214,
+      "net_76_byte_blocks": 0
+    },
+    "200": {
+      "live": 16503,
+      "bytes": 3629910,
+      "net_76_byte_blocks": 0
+    },
+    "300": {
+      "live": 16516,
+      "bytes": 3736406,
+      "net_76_byte_blocks": 0
+    },
+    "400": {
+      "live": 16509,
+      "bytes": 3670902,
+      "net_76_byte_blocks": 0
+    },
+    "500": {
+      "live": 16503,
+      "bytes": 3621750,
+      "net_76_byte_blocks": 0
+    }
+  },
+  "macos_allocations_long": {
+    "0": {
+      "live": 16510,
+      "bytes": 3722177,
+      "net_76_byte_blocks": 0
+    },
+    "2000": {
+      "live": 16504,
+      "bytes": 3667457,
+      "net_76_byte_blocks": 0
+    },
+    "4000": {
+      "live": 16512,
+      "bytes": 3725305,
+      "net_76_byte_blocks": 0
+    },
+    "6000": {
+      "live": 16491,
+      "bytes": 3560961,
+      "net_76_byte_blocks": 0
+    },
+    "8000": {
+      "live": 16513,
+      "bytes": 3741185,
+      "net_76_byte_blocks": 0
+    },
+    "10000": {
+      "live": 16511,
+      "bytes": 3724801,
+      "net_76_byte_blocks": 0
+    }
+  }
+}

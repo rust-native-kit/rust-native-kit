@@ -1,0 +1,246 @@
+//! The game server. For development it listens on 127.0.0.1 only. With
+//! --online it takes encrypted connections from anywhere and saves every
+//! player's position.
+use game_rules::{Position, Rules, SCHEMA, SEATS, SNAPSHOT_HZ, State};
+use rnkit_game::{
+    TickRate,
+    net::{GameServer, Limits, LocalServer, Motion, NetworkProfile, PairCheck, Peer, ServerConfig},
+    online::{AccountEvent, AccountStore, Certificate, Gate, OnlineConfig, OnlineServer, PACKET_BYTES},
+    save::SaveData,
+};
+use std::{
+    fs::File,
+    io::{ErrorKind, Write},
+    time::{Duration, Instant},
+};
+
+#[path = "../../src/preview.rs"]
+mod preview;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+fn view(server: &GameServer<Rules>, _peer: Peer) -> State {
+    // A per-peer view can omit hidden or distant objects here.
+    server.game().state
+}
+
+fn check_views(result: &PairCheck<State>) -> Result<()> {
+    for pair in [&result.before_reconnect, &result.after_reconnect] {
+        if pair[0].tick != pair[1].tick || pair[0].state != pair[1].state
+            || pair[0].state.actors.iter().any(|a| a.owner.is_none())
+        {
+            return Err("expected both players in the shared view. Check Rules::apply in rules/src/lib.rs and view in server/src/main.rs".into());
+        }
+    }
+    Ok(())
+}
+
+/// What stays when a player leaves. Change `VERSION` and add a migration when
+/// you change the fields.
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct Saved {
+    position: Position,
+}
+impl SaveData for Saved {
+    const GAME: &'static str = env!("CARGO_PKG_NAME");
+}
+
+/// Load on arrival, save on leaving.
+fn settle(server: &mut OnlineServer<Rules>, store: &AccountStore<Saved>, event: AccountEvent) -> Result<()> {
+    match event {
+        AccountEvent::Joined { account, player } => {
+            if let Some(saved) = store.load(&account)? {
+                server.game_mut().place(player, saved.position);
+            }
+        }
+        AccountEvent::Returned { .. } => {}
+        AccountEvent::Leaving { account, player } => {
+            let state = &server.server().game().state;
+            if let Some(seat) = state.seat(player) {
+                store.save(&account, Saved { position: state.actors[seat].position });
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Every device is its own player here. For names and passwords, let your
+/// login service issue tickets and use `Gate::tickets`.
+fn serve_online(rules: Rules, address: &str, data: &std::path::Path, limit: Option<u64>) -> Result<()> {
+    let rate = rules.rate;
+    let certificate = Certificate::load_or_create(data)?;
+    let key = certificate.fingerprint();
+    let settings = ServerConfig {
+        schema: SCHEMA,
+        snapshot_hz: SNAPSHOT_HZ,
+        packet_bytes: PACKET_BYTES,
+        limits: Limits::new(SEATS, 32, 128)?,
+        ..Default::default()
+    };
+    let game = GameServer::with_inputs(rules, settings, Rules::apply)?.coalesce_idle_motion().catch_up();
+    let store = AccountStore::<Saved>::open(data.join("accounts"))?;
+    let mut config = OnlineConfig::new(address.parse()?);
+    // A device costs nothing to make up, so one home gets only some places.
+    // Raise it for a tournament in one building.
+    config.places = Some(8);
+    let mut server = OnlineServer::bind(game, config, certificate, Gate::devices())?;
+    println!("Listening on {} at {} Hz. On another computer, run", server.address(), rate.hz());
+    println!("  rnkit game run --server <this computer>:{} --key {key}", server.address().port());
+    println!("Keep {} private and backed up. It holds the server's key and all saves.", data.display());
+    let mut last = Instant::now();
+    let mut saved = Instant::now();
+    loop {
+        let now = Instant::now();
+        let frame = server.advance(now.duration_since(last), view)?;
+        last = now;
+        for event in server.take_events() {
+            let count = server.players().count();
+            println!("Tick {}  {count}/{SEATS} places taken", frame.tick);
+            settle(&mut server, &store, event)?;
+        }
+        // Lose at most half a minute if this process is killed.
+        if now.duration_since(saved) > Duration::from_secs(30) {
+            saved = now;
+            let state = server.server().game().state;
+            for (player, account, _) in server.players() {
+                if let Some(seat) = state.seat(player) {
+                    store.save(account, Saved { position: state.actors[seat].position });
+                }
+            }
+        }
+        for (account, error) in store.failures() {
+            eprintln!("Cannot save {account} ({error})");
+        }
+        if limit.is_some_and(|end| frame.tick >= end) {
+            break;
+        }
+        let next = server.server().until_next_tick().unwrap_or(Duration::from_millis(10));
+        std::thread::sleep(next.saturating_sub(now.elapsed()));
+    }
+    for event in server.close() {
+        settle(&mut server, &store, event)?;
+    }
+    store.flush();
+    Ok(())
+}
+
+fn main() -> Result<()> {
+    let mut port = 7777_u16;
+    let mut check = false;
+    let mut online = None;
+    let mut data = std::path::PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/data"));
+    let mut network = None;
+    let mut session = None;
+    let mut report = None;
+    let mut limit = None;
+    let mut args = std::env::args_os().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.to_str() {
+            Some("--check") => check = true,
+            Some("--online") => online = Some(args.next().ok_or("missing address, such as 0.0.0.0:7777")?.to_string_lossy().into_owned()),
+            Some("--data") => data = args.next().ok_or("missing data folder")?.into(),
+            Some("--session") => session = Some(args.next().ok_or("missing session handshake")?),
+            Some("--network") => network = Some(args.next().ok_or("missing network profile")?.to_string_lossy().parse::<NetworkProfile>()?),
+            Some("--report") => report = Some(args.next().ok_or("missing --report path")?),
+            Some("--port") => port = args.next().ok_or("missing UDP port")?.to_string_lossy().parse()?,
+            Some("--ticks") => limit = Some(args.next().ok_or("missing tick count")?.to_string_lossy().parse::<u64>()?),
+            _ => return Err(format!("unexpected server argument {arg:?}").into()),
+        }
+    }
+    let config: serde_json::Value = serde_json::from_str(include_str!("../../game.json"))?;
+    let rate = match config["simulation_hz"].as_u64() {
+        Some(60) => TickRate::HZ_60,
+        Some(120) => TickRate::HZ_120,
+        _ => return Err("set simulation_hz to 60 or 120 in game.json".into()),
+    };
+    let rules = Rules { rate, state: State::default() };
+    if let Some(address) = online {
+        return serve_online(rules, &address, &data, limit);
+    }
+    let settings = ServerConfig {
+        schema: SCHEMA,
+        snapshot_hz: SNAPSHOT_HZ,
+        limits: Limits::new(SEATS, 32, 128)?,
+        idle_ticks: u64::from(rate.hz()) * 10,
+        ..Default::default()
+    };
+    let server = GameServer::with_inputs(rules, settings, Rules::apply)?.coalesce_idle_motion().catch_up();
+    let mut room = LocalServer::bind(server, if check || session.is_some() { 0 } else { port }).inspect_err(|err| {
+        if matches!(err, rnkit_game::net::LocalError::Io(e) if e.kind() == ErrorKind::AddrInUse) {
+            eprintln!("Port {port} is busy. Choose the same free port for --port and --connect.");
+        }
+    })?;
+    let result = if check {
+        let input = |client, _| Motion {
+            direction: [if client == 0 { 1. } else { -1. }, 0.],
+            ..Default::default()
+        };
+        if let Some(profile) = network {
+            let result = room.check_network(profile, input, view)?;
+            check_views(&result.pair)?;
+            let stats = result.network;
+            let [a,b] = result.phases;
+            println!("PASS  {}  2 clients, 1 reconnect, {} Hz, both views confirmed at ticks {} and {}",
+                profile.as_str(), rate.hz(), result.pair.before_reconnect[0].tick, result.pair.after_reconnect[0].tick);
+            println!("Recovery  {} / {} ticks    Peak unconfirmed  {} / {} inputs",
+                a.recovery_ticks,b.recovery_ticks,a.peak_unconfirmed,b.peak_unconfirmed);
+            println!("Simulated losses  {} input packets, {} snapshots    Socket drops  {}",
+                stats.inputs.lost, stats.snapshots.lost, result.pair.traffic.dropped);
+            let inputs = result.pair.server.inputs;
+            println!("Inputs  {} recovered from later packets, {} never applied",
+                inputs.recovered, inputs.missed + inputs.dropped_late);
+            serde_json::to_value(result)?
+        } else {
+            let result = room.check_pair(input, view)?;
+            check_views(&result)?;
+            println!("PASS  2 clients, 1 reconnect, {} Hz, {} ticks, {} inputs, {} snapshots",
+                rate.hz(), result.server.tick, result.server.inputs.consumed, result.traffic.snapshots);
+            serde_json::to_value(result)?
+        }
+    } else {
+        if let Some(profile) = network {
+            room = room.with_network(profile)?;
+            println!("Simulated gameplay network  {}", profile.as_str());
+        }
+        println!("Listening on 127.0.0.1:{} at {} Hz. In the project directory, run", room.port(), rate.hz());
+        let closed = if let Some(path) = session {
+            let signal = preview::owner_closed()?;
+            let mut handshake = File::create_new(path)?;
+            writeln!(handshake, "{}", room.port())?;
+            Some(signal)
+        } else {
+            println!("  rnkit game run --connect {}", room.port());
+            println!("  rnkit game studio --with-game --play --connect {}", room.port());
+            None
+        };
+        let mut last = Instant::now();
+        let mut connected = 0;
+        loop {
+            let now = Instant::now();
+            let frame = room.advance(now.duration_since(last), view)?;
+            last = now;
+            let stats = room.server().metrics();
+            if stats.online != connected {
+                connected = stats.online;
+                println!("Tick {}  {connected}/{SEATS} connected", frame.tick);
+            }
+            if limit.is_some_and(|end| frame.tick >= end) || closed.as_ref().is_some_and(|stop| stop()) {
+                break serde_json::json!({
+                    "server": stats,
+                    "traffic": room.traffic(),
+                    "network": room.network_stats(),
+                    "state": room.server().game().state,
+                });
+            }
+            let next = room.server().until_next_tick().unwrap_or(Duration::from_millis(10));
+            std::thread::sleep(next.saturating_sub(now.elapsed()));
+        }
+    };
+    if let Some(path) = report {
+        let mut file = File::create_new(&path)?;
+        serde_json::to_writer_pretty(&mut file, &result)?;
+        writeln!(file)?;
+        println!("Wrote {}", path.to_string_lossy());
+    }
+    Ok(())
+}

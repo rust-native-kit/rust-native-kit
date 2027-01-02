@@ -1,7 +1,6 @@
 //! The store of an app that came from the Microsoft Store as an MSIX.
 //! Products have their Store ID, such as `9NBLGGH4TNMP`.
-use crate::{Kind, Order, Outcome, Product, Purchase, StoreError};
-use rust_native::Callback;
+use crate::{Kind, Listener, Order, Outcome, Product, Purchase, StoreError};
 use std::sync::{Mutex, MutexGuard};
 use windows::{
     Foundation::TypedEventHandler,
@@ -186,7 +185,7 @@ pub(crate) async fn finish(purchase: Purchase, consume: bool) -> Answer<()> {
 #[derive(Default)]
 struct Watch {
     context: Option<StoreContext>,
-    listeners: Vec<Callback<Purchase>>,
+    listeners: Vec<Listener>,
 }
 static WATCH: Mutex<Watch> = Mutex::new(Watch {
     context: None,
@@ -195,7 +194,7 @@ static WATCH: Mutex<Watch> = Mutex::new(Watch {
 fn watch() -> MutexGuard<'static, Watch> {
     WATCH.lock().unwrap_or_else(|e| e.into_inner())
 }
-pub(crate) fn listen(changed: Callback<Purchase>) {
+pub(crate) fn listen(changed: Listener) {
     let mut watch = watch();
     watch.listeners.retain(|one| !one.is_closed());
     watch.listeners.push(changed);

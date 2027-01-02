@@ -30,6 +30,12 @@
     <Content Include="$(RnkitGenerated)/msix/StoreLogo.png" Link="RnkitAssets/StoreLogo.png" />
   </ItemGroup>
   <Import Project="$(RnkitGenerated)/extensions/Extensions.props" Condition="Exists('$(RnkitGenerated)/extensions/Extensions.props')" />
+  <!-- Microsoft's current shader compiler, for apps with a game view. Without it
+       DirectX uses an old one, whose shaders start and draw much more slowly. -->
+  <ItemGroup Condition="'$(RnkitDirectX)' == 'true'">
+    <PackageReference Include="Microsoft.Direct3D.DXC" Version="1.9.2609.5" GeneratePathProperty="true" ExcludeAssets="all" />
+    <Content Include="$(PkgMicrosoft_Direct3D_DXC)/build/native/bin/x64/dxcompiler.dll" Link="dxcompiler.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Opt into other Windows App SDK components here when the app needs them. -->
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="1.8.260803003" />

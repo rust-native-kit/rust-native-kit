@@ -1,0 +1,177 @@
+{
+  "date": "2026-12-31 KST",
+  "host": "Apple M1 Pro, shared with concurrent builds",
+  "app": "launch9-3d QA play",
+  "target": "Android 36 ARM64 emulator / Vulkan / MoltenVK 1.4.0",
+  "notes": "Repeated launches of the same installed package. Warmup 90 plus 240 measured. Window changed through emulator screen size and density together. 60 Hz budget. No motion readback. Sequence reversed for second run. Rates are main loop updates and simulation ticks, not display presentations.",
+  "runs": [
+    {
+      "pixels": [
+        2424,
+        1080
+      ],
+      "dpi": 420,
+      "render_timing": true,
+      "updates_hz": 46.207,
+      "ticks_hz": 118.214,
+      "interval_us": {
+        "max": 182023,
+        "mean": 21641.629166666666,
+        "p50": 20440,
+        "p95": 26898,
+        "p99": 38981,
+        "samples": 240
+      },
+      "over_budget": 219,
+      "dropped_us": 76521,
+      "sha256": "a34ef5b7d1d92ac1a1a977f59ee083c5e6edd2b847f15fd3c993f1490247eec5"
+    },
+    {
+      "pixels": [
+        2424,
+        1080
+      ],
+      "dpi": 420,
+      "render_timing": false,
+      "updates_hz": 45.792,
+      "ticks_hz": 119.823,
+      "interval_us": {
+        "max": 107733,
+        "mean": 21837.7,
+        "p50": 20592,
+        "p95": 27675,
+        "p99": 57499,
+        "samples": 240
+      },
+      "over_budget": 217,
+      "dropped_us": 7214,
+      "sha256": "2e432968b3a0f5a03ff8a4e93f6f1a0d97e774ad0cb183842202d8f8c92a3468"
+    },
+    {
+      "pixels": [
+        1616,
+        720
+      ],
+      "dpi": 280,
+      "render_timing": false,
+      "updates_hz": 46.679,
+      "ticks_hz": 120.004,
+      "interval_us": {
+        "max": 92350,
+        "mean": 21422.854166666668,
+        "p50": 20054,
+        "p95": 27772,
+        "p99": 59104,
+        "samples": 240
+      },
+      "over_budget": 217,
+      "dropped_us": 0,
+      "sha256": "a0450c01a970d7487629d4fe18998eb5cf6320c0b359812ebe556440d44274a9"
+    },
+    {
+      "pixels": [
+        1616,
+        720
+      ],
+      "dpi": 280,
+      "render_timing": true,
+      "updates_hz": 47.159,
+      "ticks_hz": 119.863,
+      "interval_us": {
+        "max": 94067,
+        "mean": 21204.770833333332,
+        "p50": 20386,
+        "p95": 26478,
+        "p99": 47936,
+        "samples": 240
+      },
+      "over_budget": 222,
+      "dropped_us": 943,
+      "sha256": "8f6d572d3fa21df6fea3329aee01d59a021866b8d1bed2205b68cee74bf66734"
+    },
+    {
+      "pixels": [
+        1616,
+        720
+      ],
+      "dpi": 280,
+      "render_timing": true,
+      "updates_hz": 47.972,
+      "ticks_hz": 119.93,
+      "interval_us": {
+        "max": 58121,
+        "mean": 20845.495833333334,
+        "p50": 19908,
+        "p95": 26354,
+        "p99": 53241,
+        "samples": 240
+      },
+      "over_budget": 218,
+      "dropped_us": 0,
+      "sha256": "0f1a43f7aadccea7bbe9472591e4a901506230b6d2213293ba4619579f4505f5"
+    },
+    {
+      "pixels": [
+        1616,
+        720
+      ],
+      "dpi": 280,
+      "render_timing": false,
+      "updates_hz": 43.616,
+      "ticks_hz": 117.58,
+      "interval_us": {
+        "max": 239586,
+        "mean": 22927.570833333335,
+        "p50": 18681,
+        "p95": 49186,
+        "p99": 77910,
+        "samples": 240
+      },
+      "over_budget": 171,
+      "dropped_us": 110637,
+      "sha256": "baa23b29931bf9923dd2590cb2017cc3ea0ff28f6b64f1d3e7ab46fb5338ce34"
+    },
+    {
+      "pixels": [
+        2424,
+        1080
+      ],
+      "dpi": 420,
+      "render_timing": false,
+      "updates_hz": 42.573,
+      "ticks_hz": 120.09,
+      "interval_us": {
+        "max": 70468,
+        "mean": 23489.25,
+        "p50": 22258,
+        "p95": 31886,
+        "p99": 57615,
+        "samples": 240
+      },
+      "over_budget": 236,
+      "dropped_us": 0,
+      "sha256": "07d9897d50a7d443d4edb54cc8342c5b6c2d1af829f0e6ecd1a44e9e74c08247"
+    },
+    {
+      "pixels": [
+        2424,
+        1080
+      ],
+      "dpi": 420,
+      "render_timing": true,
+      "updates_hz": 48.158,
+      "ticks_hz": 119.994,
+      "interval_us": {
+        "max": 77945,
+        "mean": 20764.904166666667,
+        "p50": 20012,
+        "p95": 29141,
+        "p99": 42757,
+        "samples": 240
+      },
+      "over_budget": 202,
+      "dropped_us": 0,
+      "sha256": "a6e89801775f486937223ba133e5bf812aaeb4c80a91eb3bb601e3ca7a989bc1"
+    }
+  ]
+}

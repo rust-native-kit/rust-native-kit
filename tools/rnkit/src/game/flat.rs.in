@@ -1,0 +1,55 @@
+    #[cfg(feature = "scene-window")]
+    fn install(app: &mut rnkit_game::bevy::app::App) {
+        #[cfg(feature = "scene-ui")]
+        {
+            // A font asset with the ID "font" replaces the built-in one.
+            #[cfg(not(rnkit_assets))]
+            let font = rnkit_game::streaming::project_font(
+                app, env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"),
+            );
+            #[cfg(rnkit_assets)]
+            let font = rnkit_game::assets::Bundle::from_bytes(include_bytes!(env!("__PACK_KEY__")))
+                .and_then(|mut bundle| rnkit_game::streaming::packed_font(app, &mut bundle));
+            if let Err(error) = font {
+                eprintln!("Could not load the project font. {error}");
+            }
+        }
+        use rnkit_game::streaming::{self, LoadingBudget};
+        let budget = LoadingBudget::sprites();
+        #[cfg(not(rnkit_assets))]
+        streaming::project_sprites::<Self>(
+            app,
+            |game| streaming::SpriteProject::new(
+                &game.player, env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"),
+            ),
+            budget,
+            None,
+        );
+        #[cfg(rnkit_assets)]
+        if let Err(error) = rnkit_game::assets::Bundle::from_bytes(include_bytes!(env!("__PACK_KEY__")))
+            .and_then(|bundle| streaming::packed_sprites::<Self>(app, |game| &game.player, bundle, budget))
+        {
+            eprintln!("Could not load sprite images. {error}");
+            app.world_mut().write_message(AppExit::error());
+        }
+    }
+
+    #[cfg(feature = "scene-window")]
+    fn present(&self, canvas: &mut Draw2D, frame: FrameTime) {
+        canvas.clear(Ink::srgb_u8(29, 34, 45));
+        if let Some(lens) = self.player.follow_camera(self.camera).lens(canvas.size()) {
+            lens.draw_scene(canvas, &self.player);
+            lens.draw_lights(canvas, &self.player);
+            lens.draw_particles(canvas, &self.player);
+        }
+        self.player.draw_ui(canvas);
+        self.curtain.draw(canvas, frame.alpha);
+    }
+}
+
+fn camera() -> SceneCamera {
+    SceneCamera::Planar {
+        center: Vec2::ZERO,
+        points_per_unit: 72.,
+    }
+}

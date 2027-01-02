@@ -182,8 +182,18 @@ pub(super) fn schedule(ms: u32, tick: Rc<dyn Fn()>) -> Option<rnkit_renderer::Al
 /// The main looper and this single runnable are shared by all Activities.
 /// Neither global reference contains a view or Activity.
 pub(super) fn install_dispatcher() {
-    thread_local! {static REGISTRATION:ListenerScope=ListenerScope::default();}
+    thread_local! {
+        static REGISTRATION: ListenerScope = ListenerScope::default();
+        // A Java finalizer runs off the UI thread. An idle screen may never
+        // receive another touch or frame to drain its local listeners.
+        static RELEASES: rnkit_runtime::dispatch::Subscription = {
+            let signal = rnkit_runtime::dispatch::Subscription::new(rnkit_thread_bound::collect);
+            rnkit_thread_bound::install_release_waker(signal.waker());
+            signal
+        };
+    }
     if rnkit_runtime::dispatch::is_installed() {
+        RELEASES.with(|_| ());
         return;
     }
     attach(|env| {
@@ -199,5 +209,6 @@ pub(super) fn install_dispatcher() {
         rnkit_runtime::dispatch::install(move || {
             attach(|env| handler.get(env).post(action.get(env)))
         });
+        RELEASES.with(|_| ());
     });
 }

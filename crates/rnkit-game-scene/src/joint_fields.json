@@ -1,0 +1,18 @@
+[
+  {"key":"kind", "label":"Type", "kind":"choice", "choices":["hinge","slider","ball","fixed","rope","spring"]},
+  {"key":"target", "label":"Connected to", "kind":"node"},
+  {"key":"anchor", "label":"Pivot", "kind":"vec3", "min":-100000, "max":100000},
+  {"key":"target_anchor", "label":"Target point", "kind":"vec3", "min":-100000, "max":100000},
+  {"key":"axis", "label":"Axis", "kind":"vec3", "min":-1, "max":1},
+  {"key":"limited", "label":"Limits", "kind":"boolean"},
+  {"key":"min", "label":"Lowest", "kind":"number", "min":-100000, "max":100000},
+  {"key":"max", "label":"Highest", "kind":"number", "min":-100000, "max":100000},
+  {"key":"motor", "label":"Motor", "kind":"boolean"},
+  {"key":"speed", "label":"Speed", "kind":"number", "min":-100000, "max":100000},
+  {"key":"strength", "label":"Strength", "kind":"number", "min":0, "max":1000000000},
+  {"key":"length", "label":"Length (0 auto)", "kind":"number", "min":0, "max":100000},
+  {"key":"stiffness", "label":"Stiffness", "kind":"number", "min":0, "max":1000000000},
+  {"key":"damping", "label":"Damping", "kind":"number", "min":0, "max":1000000000},
+  {"key":"collide", "label":"Collide", "kind":"boolean"},
+  {"key":"break_force", "label":"Break force (N)", "kind":"number", "min":0, "max":1000000000}
+]

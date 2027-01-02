@@ -1,5 +1,4 @@
-use crate::{Order, Outcome, Product, Purchase, StoreError};
-use rust_native::Callback;
+use crate::{Listener, Order, Outcome, Product, Purchase, StoreError};
 
 type Answer<T> = Result<T, StoreError>;
 pub(crate) async fn products(_: Vec<String>) -> Answer<Vec<Product>> {
@@ -17,7 +16,7 @@ pub(crate) async fn restore() -> Answer<Vec<Purchase>> {
 pub(crate) async fn finish(_: Purchase, _: bool) -> Answer<()> {
     Err(StoreError::Unsupported)
 }
-pub(crate) fn listen(_: Callback<Purchase>) {}
+pub(crate) fn listen(_: Listener) {}
 pub(crate) async fn store_key(_: String, _: String) -> Answer<String> {
     Err(StoreError::Unsupported)
 }

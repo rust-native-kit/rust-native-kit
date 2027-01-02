@@ -634,6 +634,10 @@ impl HostBuild<'_> {
                 normal_path(&self.generated)
             ))
             .arg(format!("-p:RnkitLibrary={}", normal_path(&library)));
+        // A game view draws with DirectX. See the comment in App.csproj.
+        if graph.links("rnkit-game-windows") {
+            cmd.arg("-p:RnkitDirectX=true");
+        }
         if self.options.windows_portable {
             let archive = portable_windows(&mut cmd, &self.out)?;
             return Ok((archive, "WinUI x64, self-contained portable ZIP, unsigned"));

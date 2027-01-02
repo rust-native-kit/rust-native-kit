@@ -30,7 +30,16 @@ use std::cell::Cell;
 use std::{collections::HashMap, rc::Rc};
 use windows_core::{EventRevoker, HSTRING, Interface, Param, Result};
 
-type CreateFn = dyn Fn() -> Result<FrameworkElement>;
+struct NativeMount(Option<Box<dyn FnOnce()>>);
+impl Drop for NativeMount {
+    fn drop(&mut self) {
+        if let Some(cleanup) = self.0.take() {
+            cleanup();
+        }
+    }
+}
+
+type CreateFn = dyn Fn() -> Result<(FrameworkElement, NativeMount)>;
 type ConfigureFn = dyn Fn(&FrameworkElement) -> Result<()>;
 /// What [`native`] puts in a hook.
 struct Create(Box<CreateFn>);
@@ -47,7 +56,36 @@ where
     T: Interface,
     for<'a> &'a T: Param<FrameworkElement>,
 {
-    NativeView::new(Hook::new(Create(Box::new(move || create()?.cast()))))
+    NativeView::new(Hook::new(Create(Box::new(move || {
+        Ok((create()?.cast()?, NativeMount(None)))
+    }))))
+}
+
+/// Attach native resources to one mount. The returned cleanup runs on the
+/// UI thread when the element is removed, including on a failed mount.
+/// Each window has its own lifetime even when it reuses a declaration.
+pub fn native_with_cleanup<T, D>(create: impl Fn() -> Result<(T, D)> + 'static) -> NativeView
+where
+    T: Interface,
+    for<'a> &'a T: Param<FrameworkElement>,
+    D: FnOnce() + 'static,
+{
+    NativeView::new(Hook::new(Create(Box::new(move || {
+        let (element, cleanup) = create()?;
+        let mount = NativeMount(Some(Box::new(cleanup)));
+        Ok((element.cast()?, mount))
+    }))))
+}
+
+/// Forward captured pointer batches from a custom WinUI element. Dropping
+/// the returned revokers detaches the handlers.
+pub fn watch_pointer(
+    element: &FrameworkElement,
+    capture: bool,
+    receive: impl Fn(rnkit_platform::PointerBatch) + 'static,
+) -> Result<Vec<EventRevoker>> {
+    let send: crate::pointer::Input = Rc::new(move |_, batch| receive(batch));
+    crate::pointer::bind(element, 0, &send, capture)
 }
 
 /// Reach the WinUI control behind a view of the kit.
@@ -586,7 +624,9 @@ enum Native {
     List {
         _mount: rnkit_list::Mount,
     },
-    Other,
+    Other {
+        _mount: NativeMount,
+    },
 }
 
 /// One view of the kit and the element that shows it.
@@ -726,6 +766,22 @@ impl Views {
             match command {
                 Command::Create(id, parent, kind, layout) => {
                     self.create(*id, *parent, kind, *layout)?;
+                }
+                Command::Configure(id, hook) if hook.get::<rnkit_layout::BoundSize>().is_some() => {
+                    let size = hook.get::<rnkit_layout::BoundSize>().unwrap();
+                    let entry = self.control(*id);
+                    // Image creation reserves its initial thumbnail dimensions.
+                    // They must not prevent the same image from shrinking.
+                    if matches!(entry.native, Native::Image(_)) {
+                        entry.element.SetMinWidth(0.0)?;
+                        if size.height.is_some() {
+                            entry.element.SetMinHeight(0.0)?;
+                        }
+                    }
+                    entry.element.SetWidth(size.width.into())?;
+                    if let Some(height) = size.height {
+                        entry.element.SetHeight(height.into())?;
+                    }
                 }
                 Command::Configure(id, hook)
                     if hook.get::<rnkit_platform::DrawerInput>().is_some() =>
@@ -1099,7 +1155,7 @@ impl Views {
                         | Native::Weighted(..)
                         | Native::Overlay(_)
                         | Native::Image(_)
-                        | Native::Other
+                        | Native::Other { .. }
                         | Native::List { .. } => {
                             panic!("text on a view without text")
                         }
@@ -1194,6 +1250,18 @@ impl Views {
 
     fn create(&mut self, id: u64, parent: u64, kind: &Kind, layout: Layout) -> Result<()> {
         assert!(!self.controls.contains_key(&id), "view {id} exists");
+        // Only the main axis of a weighted track provides a viewport.
+        // Setting an explicit fallback length there defeats Grid's stretch.
+        let grow = if layout.grow > 0 {
+            self.controls
+                .get(&parent)
+                .and_then(|entry| match &entry.native {
+                    Native::Weighted(_, axis, _) => Some(*axis),
+                    _ => None,
+                })
+        } else {
+            None
+        };
         let padding = || {
             let inset = f64::from(layout.padding);
             Thickness {
@@ -1257,10 +1325,10 @@ impl Views {
                 })?;
                 view.SetHorizontalContentAlignment(HorizontalAlignment::Left)?;
                 view.SetVerticalContentAlignment(VerticalAlignment::Top)?;
-                if !layout.fill_width {
+                if !layout.fill_width && grow != Some(Axis::Horizontal) {
                     view.SetWidth(layout.min_width.into())?;
                 }
-                if !layout.fill_height {
+                if !layout.fill_height && grow != Some(Axis::Vertical) {
                     view.SetHeight(layout.min_height.into())?;
                 }
                 let pending = Rc::new(Cell::new(None));
@@ -1524,13 +1592,6 @@ impl Views {
                     crate::list::create(create.get::<rnkit_list::Source>().unwrap())?;
                 // Keep the intrinsic viewport on each unbounded axis. A
                 // weighted track only stretches in its own direction.
-                let grow = self
-                    .controls
-                    .get(&parent)
-                    .and_then(|entry| match &entry.native {
-                        Native::Weighted(_, axis, _) if layout.grow > 0 => Some(*axis),
-                        _ => None,
-                    });
                 if layout.fill_width || grow == Some(Axis::Horizontal) {
                     element.SetWidth(f64::NAN)?;
                 }
@@ -1542,7 +1603,10 @@ impl Views {
             Kind::Native(create) => {
                 let create = create.get::<Create>();
                 let create = create.expect("a view declared for Windows");
-                (Native::Other, (create.0)()?)
+                {
+                    let (element, mount) = (create.0)()?;
+                    (Native::Other { _mount: mount }, element)
+                }
             }
         };
         let element = if layout.shaped_surface {
@@ -1810,7 +1874,7 @@ impl Views {
             | Native::Scroll { .. }
             | Native::Button { .. }
             | Native::Field { .. }
-            | Native::Other
+            | Native::Other { .. }
             | Native::List { .. } => {
                 // An element of the app that is not a control has no surface to paint.
                 let Ok(surface) = control.element.cast::<Control>() else {

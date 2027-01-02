@@ -1,0 +1,18 @@
+[
+  {"key":"tone", "label":"Tone", "kind":"choice", "choices":["natural","film","soft","exact"]},
+  {"key":"exposure", "label":"Exposure (stops)", "kind":"number", "min":-10, "max":10},
+  {"key":"auto_exposure", "label":"Adapt to light", "kind":"boolean"},
+  {"key":"smoothing", "label":"Edge smoothing", "kind":"choice", "choices":["auto","off","fast","sharp","steady"]},
+  {"key":"sharpen", "label":"Sharpen", "kind":"number", "min":0, "max":1},
+  {"key":"bloom", "label":"Glow", "kind":"number", "min":0, "max":1},
+  {"key":"occlusion", "label":"Shade in corners", "kind":"boolean"},
+  {"key":"contact_shadows", "label":"Contact shadows", "kind":"boolean"},
+  {"key":"saturation", "label":"Saturation", "kind":"number", "min":0, "max":2},
+  {"key":"contrast", "label":"Contrast", "kind":"number", "min":0.5, "max":2},
+  {"key":"warmth", "label":"Warmth", "kind":"number", "min":-1, "max":1},
+  {"key":"vignette", "label":"Dark corners", "kind":"number", "min":0, "max":1},
+  {"key":"fringe", "label":"Color fringe", "kind":"number", "min":0, "max":1},
+  {"key":"motion_blur", "label":"Motion blur", "kind":"number", "min":0, "max":1},
+  {"key":"focus", "label":"Focus (m, 0 all)", "kind":"number", "min":0, "max":100000},
+  {"key":"aperture", "label":"Lens (f-stops)", "kind":"number", "min":0.1, "max":64}
+]

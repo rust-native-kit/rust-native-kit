@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-31 KST",
+  "machine": "Apple M1 Pro, macOS arm64",
+  "toolchain": "Rust 1.97.1",
+  "target": "rnkit-game --features audio --test playback --profile play",
+  "scope": "CPU wall time in nanoseconds per operation. No GPU, rasterization, window, input or presentation. Time divided by batch size. Percentiles refer to batches, not individual frames.",
+  "fixture": "4,096 nodes, 64 groups with 63 children each. tick_sample includes one step at 120Hz and one fractional sample. 64 moving nodes are leaves. present includes the retained scene presenter and Bevy TransformPlugin. present_drag includes one leaf edit.",
+  "baseline": "The pose baseline precedes all playback optimizations. The presenter baseline already includes incremental pose editing and compares the old full renderer sync with the new SceneSource::scene_player path.",
+  "measurement": {
+    "warmup_batches": 16,
+    "operations_per_batch": 16,
+    "recorded_batches": 128,
+    "runs": 4,
+    "order": [
+      "AB",
+      "BA",
+      "AB",
+      "BA"
+    ],
+    "summary": "median of four per-run percentiles; A before, B after",
+    "columns": [
+      "ns_p50",
+      "ns_p95",
+      "ns_p99"
+    ]
+  },
+  "metrics": {
+    "edit_leaf": {
+      "before": [
+        [137679, 147390, 158294],
+        [138312, 146112, 149817],
+        [138075, 144041, 146523],
+        [138328, 148804, 154239]
+      ],
+      "after": [
+        [112, 114, 114],
+        [91, 101, 1536],
+        [85, 85, 93],
+        [85, 91, 93]
+      ],
+      "before_median": [138193.5, 146751.0, 152028.0],
+      "after_median": [88.0, 96.0, 103.5]
+    },
+    "edit_group": {
+      "before": [
+        [139375, 146992, 149622],
+        [138343, 144742, 147291],
+        [138085, 143666, 149187],
+        [138447, 144888, 148023]
+      ],
+      "after": [
+        [1653, 1661, 1674],
+        [1338, 1367, 1385],
+        [1255, 1291, 2091],
+        [1255, 1268, 1283]
+      ],
+      "before_median": [138395.0, 144815.0, 148605.0],
+      "after_median": [1296.5, 1329.0, 1529.5]
+    },
+    "tick_sample_0": {
+      "before": [
+        [180434, 187690, 191541],
+        [182554, 191968, 198018],
+        [180927, 194486, 200544],
+        [180617, 189434, 191854]
+      ],
+      "after": [
+        [80559, 85182, 88346],
+        [81380, 86601, 88734],
+        [81023, 84960, 88335],
+        [82268, 88721, 90424]
+      ],
+      "before_median": [180772.0, 190701.0, 194936.0],
+      "after_median": [81201.5, 85891.5, 88540.0]
+    },
+    "tick_sample_64": {
+      "before": [
+        [186135, 193164, 198460],
+        [189770, 198054, 204447],
+        [186419, 192460, 194901],
+        [186539, 195343, 197315]
+      ],
+      "after": [
+        [86135, 89916, 91802],
+        [86583, 92135, 114955],
+        [85687, 91578, 93994],
+        [86359, 92700, 98072]
+      ],
+      "before_median": [186479.0, 194253.5, 197887.5],
+      "after_median": [86247.0, 91856.5, 96033.0]
+    },
+    "tick_sample_4096": {
+      "before": [
+        [310601, 320625, 323950],
+        [317359, 342023, 357541],
+        [310552, 321020, 325622],
+        [318148, 330054, 341317]
+      ],
+      "after": [
+        [275570, 282304, 285096],
+        [277200, 291369, 293903],
+        [273755, 279570, 282559],
+        [279833, 292401, 298882]
+      ],
+      "before_median": [313980.0, 325537.0, 333469.5],
+      "after_median": [276385.0, 286836.5, 289499.5]
+    },
+    "present_static": {
+      "before": [
+        [245447, 288020, 547473],
+        [276190, 679197, 3261424],
+        [258937, 313218, 500796],
+        [281328, 700119, 1481804]
+      ],
+      "after": [
+        [56481, 78481, 86669],
+        [60513, 83588, 93218],
+        [56190, 82145, 90645],
+        [56221, 85531, 93195]
+      ],
+      "before_median": [267563.5, 496207.5, 1014638.5],
+      "after_median": [56351.0, 82866.5, 91920.0]
+    },
+    "present_drag": {
+      "before": [
+        [244562, 297773, 320270],
+        [253127, 282062, 302911],
+        [253343, 288716, 302276],
+        [257940, 296033, 301731]
+      ],
+      "after": [
+        [57148, 83674, 94604],
+        [57231, 79513, 90927],
+        [54388, 84989, 93974],
+        [57226, 84932, 94497]
+      ],
+      "before_median": [253235.0, 292374.5, 302593.5],
+      "after_median": [57187.0, 84303.0, 94235.5]
+    }
+  }
+}

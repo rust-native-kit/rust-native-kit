@@ -1,0 +1,11 @@
+[
+  {"key":"move", "label":"Move by", "kind":"vec3", "min":-100000, "max":100000},
+  {"key":"turn", "label":"Turn by (°)", "kind":"vec3", "min":-36000, "max":36000},
+  {"key":"scale", "label":"Scale to", "kind":"vec3", "min":0.001, "max":1000},
+  {"key":"seconds", "label":"Seconds", "kind":"number", "min":0.01, "max":3600},
+  {"key":"repeat", "label":"Repeat", "kind":"choice", "choices":["once","loop","ping_pong"]},
+  {"key":"ease", "label":"Speed", "kind":"choice", "choices":["linear","smooth","in","out"]},
+  {"key":"delay", "label":"Start delay (s)", "kind":"number", "min":0, "max":3600},
+  {"key":"hold", "label":"Rest at ends (s)", "kind":"number", "min":0, "max":3600},
+  {"key":"playing", "label":"Start playing", "kind":"boolean"}
+]

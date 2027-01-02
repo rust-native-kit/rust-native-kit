@@ -1,0 +1,25 @@
+[package]
+name = "rnkit-physics3d"
+description = "Third person movement and Rapier world queries for RNKit games"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+rapier = ["dep:bevy_rapier3d"]
+
+[dependencies]
+bevy.workspace = true
+bevy_rapier3d = { version = "0.37", optional = true, default-features = false, features = ["dim3"] }
+
+# The results are the same with any number of threads. The web has one.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy_rapier3d = { version = "0.37", optional = true, default-features = false, features = ["dim3", "parallel"] }

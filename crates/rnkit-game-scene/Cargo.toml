@@ -1,0 +1,29 @@
+[package]
+name = "rnkit-game-scene"
+description = "Scene data, map validation, editing and import for RNKit games"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[dependencies]
+crc32fast = "1"
+flate2 = "1"
+glam = { version = "0.33", features = ["serde"] }
+rnkit-game-assets.workspace = true
+rnkit-game-navigation.workspace = true
+rnkit-game-save.workspace = true
+rnkit-game-ui.workspace = true
+rnkit-particles.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

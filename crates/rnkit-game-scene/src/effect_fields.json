@@ -1,0 +1,20 @@
+[
+  {"key": "spread", "label": "Distribution", "kind": "choice", "choices": ["planar", "volume"]},
+  {"key": "capacity", "label": "Capacity", "kind": "integer", "min": 1, "max": 4096},
+  {"key": "seed", "label": "Random seed", "kind": "integer", "min": 0, "max": 4294967295},
+  {"key": "burst", "label": "Initial burst", "kind": "integer", "min": 0, "max": 4096},
+  {"key": "rate", "label": "Particles / second", "kind": "number", "min": 0, "max": 10000},
+  {"key": "duration", "label": "Duration (0 loops)", "kind": "number", "min": 0, "max": 3600},
+  {"key": "lifetime", "label": "Lifetime (s)", "kind": "number", "min": 0.001, "max": 120},
+  {"key": "cone", "label": "Half angle (°)", "kind": "number", "min": 0, "max": 180},
+  {"key": "radius", "label": "Spawn radius", "kind": "number", "min": 0, "max": 10000},
+  {"key": "speed", "label": "Launch speed", "kind": "number", "min": 0, "max": 100000},
+  {"key": "jitter", "label": "Variation", "kind": "number", "min": 0, "max": 0.99},
+  {"key": "gravity", "label": "Gravity", "kind": "vec3", "min": -100000, "max": 100000},
+  {"key": "drag", "label": "Drag", "kind": "number", "min": 0, "max": 1000},
+  {"key": "start_size", "label": "Start diameter", "kind": "number", "min": 0, "max": 10000},
+  {"key": "end_size", "label": "End diameter", "kind": "number", "min": 0, "max": 10000},
+  {"key": "start_color", "label": "Start color", "kind": "rgb"},
+  {"key": "end_color", "label": "End color", "kind": "rgb"},
+  {"key": "fade", "label": "Fade out", "kind": "boolean"}
+]

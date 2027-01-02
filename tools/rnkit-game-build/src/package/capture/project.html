@@ -1,0 +1,728 @@
+<!doctype html>
+<!-- RNKit project frame report -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>프로젝트 프레임 분석 · RNKit</title>
+<style>
+:root {
+  color-scheme:dark; --floor:#13151a; --surface:#1b1e25; --sunken:#161920; --hover:#272d37;
+  --edge:#333843; --line:#292e38; --ink:#eef1f6; --muted:#acb5c6; --faint:#8995aa;
+  --sky:#72c6ff; --teal:#52d9c3; --iris:#ac9cff; --warm:#ffc477; --bad:#ff968d;
+  --mono:ui-monospace,"SFMono-Regular","Cascadia Code",Consolas,monospace;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--floor);color:var(--ink);font:14px/1.55 system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+header {background:var(--surface);border-bottom:1px solid var(--edge)}
+header>div,main {width:min(1460px,94%);margin:auto}
+header>div,.row,.cluster,.title,.toolbar,.actions,.legend,.tabs {display:flex;align-items:center}
+.row,.title,.toolbar,header>div {justify-content:space-between}
+.row,.title,.toolbar,.cluster,.legend {gap:12px;flex-wrap:wrap}
+header>div {min-height:60px;gap:12px;padding:10px 0}
+main {padding:26px 0 36px}
+.brand {font-size:16px;font-weight:700;letter-spacing:.1px;gap:9px}
+.brand small {font-size:13px;font-weight:500;letter-spacing:0;border-left:1px solid var(--edge);padding-left:13px;margin-left:5px;color:var(--muted)}
+svg {display:block;flex-shrink:0}
+h1,h2,h3,p,dl,dd {margin:0}
+h1 {font-size:clamp(20px,2.2vw,29px);font-weight:640;line-height:1.35;letter-spacing:-.45px}
+h2 {font-size:15px;letter-spacing:-.25px;font-weight:620}
+h3 {font-weight:600;font-size:13px}
+p,small,.hint,.meta {font-size:12px;color:var(--muted)}
+strong,b {font-weight:600}
+button,select {font:inherit;color:inherit;border-radius:5px;border:1px solid var(--edge);background:#222630;cursor:pointer;min-height:32px;padding:5px 10px;font-size:13px}
+button:hover,select:hover {background:var(--hover)}
+button:disabled {cursor:default;opacity:.45;background:var(--surface)}
+button:focus-visible,select:focus-visible,canvas:focus-visible,input:focus-visible {outline:2px solid var(--sky);outline-offset:2px}
+button svg {width:16px;height:16px;margin:auto}
+.actions {gap:5px}
+.actions button {padding:5px 8px}
+.actions select {min-width:96px}
+.chip {font-size:12px;display:inline-flex;align-items:center;gap:7px;padding:3px 9px;border-radius:4px;color:var(--muted);border:1px solid var(--edge);background:var(--surface)}
+.chip:before {content:"";background:currentColor;width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.warn,.chip.warn {color:var(--warm)}
+.good,.chip.good {color:var(--teal)}
+.fail,.chip.fail {color:var(--bad)}
+.meta {margin-top:6px;font-size:13px;line-height:1.65}
+.meta span+span:before {content:"·";color:var(--faint);margin:0 9px}
+.mono,dd,td:not(:first-child),.kpi b {font:13px/1.55 var(--mono);font-variant-numeric:tabular-nums}
+.box {background:var(--surface);border:1px solid var(--edge);border-radius:8px;min-width:0;overflow:hidden}
+.kpi {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:20px 0 14px}
+.kpi>div {padding:15px 18px 13px;min-width:0}
+.kpi>div+div {border-left:1px solid var(--edge)}
+.kpi b {font-size:clamp(20px,2.12vw,30px);line-height:1.55;font-weight:570;letter-spacing:-.8px}
+.kpi .label {font-size:12px;color:var(--muted);font-weight:580}
+.kpi .unit {font-size:12px;color:var(--muted);padding-left:5px;white-space:nowrap}
+.kpi .hint {display:block;margin-top:1px}
+#issues {border-left:2px solid var(--bad);padding:4px 12px;margin:12px 0;background:#281f24;color:#ffb4ac;font-family:var(--mono);font-size:12px}
+.layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(268px,23%);gap:14px}
+.toolbar {padding:12px 16px;border-bottom:1px solid var(--line)}
+.toolbar .actions {gap:4px}
+.toolbar .actions button {padding:2px 8px;min-height:28px}
+.toolbar .mono,.legend,.axis {font-size:12px;color:var(--muted)}
+.legend {column-gap:18px;padding:12px 16px 2px;font-size:12px}
+.legend span {display:inline-flex;align-items:center;gap:6px}
+.legend i {display:inline-block;width:14px;height:3px;border-radius:1px;background:var(--sky)}
+.legend i.prev {background:var(--iris)}
+.lanes {margin-top:14px}
+.lanes svg {padding:8px 0 0}
+.lanes p {padding:2px 16px 14px}
+.legend i.dash {height:0;background:none;border-top:2px dashed var(--warm)}
+.plot {padding:4px 14px 0}
+canvas {display:block;width:100%;height:248px;touch-action:pan-y;cursor:crosshair;outline-offset:0!important}
+.timeline .bottom {border-top:1px solid var(--line);padding:10px 16px;gap:8px}
+.timeline input {accent-color:var(--sky);margin:0;min-width:72px;flex:1;height:18px}
+#sparse {color:var(--warm);padding:6px 16px}
+#focus {background:var(--sunken);padding:14px 16px 13px;display:flex;flex-direction:column;gap:8px}
+#focus .row {gap:6px}
+#cursor {color:var(--sky);font-size:14px}
+#focus dt,#focus dd {padding:2px 0}
+#detail,#environment {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:14px}
+dt {color:var(--muted);font-size:12px}
+dd {text-align:right}
+#focus dt:nth-of-type(3),#focus dd:nth-of-type(3) {margin-bottom:7px;padding-bottom:8px;border-bottom:1px solid var(--edge)}
+#focus p {margin-top:auto;padding-top:4px}
+.lower {display:grid;grid-template-columns:minmax(0,1.85fr) minmax(295px,1fr);margin-top:14px;gap:14px;align-items:start}
+.tabs {border-bottom:1px solid var(--edge);padding:0 9px;gap:6px;flex-wrap:wrap}
+.tabs button {border:0;border-radius:0;padding:13px 9px 11px;background:none;color:var(--muted);border-bottom:2px solid transparent}
+.tabs button[aria-pressed=true] {color:var(--sky);border-color:var(--sky);font-weight:600}
+.tabs button:hover {color:var(--ink)}
+table {width:100%;border-collapse:collapse;font-size:13px}
+td,th {text-align:right;padding:8px 14px;white-space:nowrap}
+th {background:var(--sunken);color:var(--muted);font-size:12px;font-weight:500}
+td:not(:first-child) {font-size:12px}
+th:first-child,td:first-child {text-align:left;white-space:normal}
+td {border-top:1px solid var(--line)}
+tr[data-go] {cursor:pointer}
+tr[data-go]:hover {background:var(--hover)}
+tr[aria-current=true] {background:#213346;box-shadow:inset 3px 0 var(--sky)}
+td button {min-height:0;color:var(--sky);border:none;background:transparent;padding:0;font:inherit;text-align:left}
+#slow td:first-child {font:12px var(--mono)}
+.scroll {overflow-x:auto}
+#playback {color:var(--sky)}
+.inputControls {display:flex;align-items:center;flex-wrap:wrap;gap:7px;padding:12px 15px}
+.inputControls strong {font-size:13px;margin-right:auto}
+#inputSteps td:nth-child(2),#inputSteps th:nth-child(2) {text-align:left;white-space:normal;min-width:120px;overflow-wrap:anywhere}
+#inputSteps td:first-child {font:12px var(--mono);white-space:nowrap}
+#inputSteps td button {min-height:22px}
+.note,#environment {padding:13px 16px}
+#environment {row-gap:6px}
+#layer {padding:12px 16px;border-top:1px solid var(--edge)}
+#layer svg {width:100%;height:70px;background:var(--sunken);margin-top:10px;border-radius:4px}
+.comparison {margin-top:14px}
+#compare td:first-child,#compare th:first-child {white-space:nowrap;position:sticky;left:0;background:var(--surface)}
+#compare th:first-child {background:var(--sunken)}
+#compare tr[aria-current=true] td:first-child {background:#213346;box-shadow:inset 3px 0 var(--sky)}
+.scroll:focus-visible {outline:1px solid var(--sky);outline-offset:-2px}
+.pan-hint {display:none}
+footer {font-size:12px;color:var(--faint);padding:16px 0}
+[hidden] {display:none!important}
+@media(max-width:1080px) {
+  .kpi>div {padding:12px}
+  .lower {grid-template-columns:minmax(0,1.5fr) minmax(284px,1fr)}
+  td,th {padding:8px 10px}
+  .tabs {gap:0}
+  .tabs button {padding-left:7px;padding-right:7px}
+}
+@media(max-width:880px) {
+  .pan-hint {display:inline}
+  .layout,.lower {grid-template-columns:minmax(0,1fr)}
+  .kpi {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .kpi>div:nth-child(4) {border-left:0}
+  .kpi>div:nth-child(n+4) {border-top:1px solid var(--edge)}
+  .kpi>div:nth-child(5) {grid-column:span 2}
+  .lower {align-items:stretch}
+  #detail {grid-template-columns:1fr auto 1fr auto}
+  #focus dt:nth-of-type(3),#focus dd:nth-of-type(3) {margin-bottom:0;padding-bottom:2px;border:0}
+  canvas {height:214px}
+}
+@media(max-width:580px) {
+  main {padding-top:16px}
+  .brand small {display:none}
+  .kpi {grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0}
+  .kpi>div:nth-child(odd) {border-left:0}
+  .kpi>div:nth-child(even) {border-left:1px solid var(--edge)}
+  .kpi>div:nth-child(3) {border-top:1px solid var(--edge)}
+  .kpi .hint {font-size:11px}
+  .kpi b {font-size:23px}
+  .toolbar {gap:7px;padding:10px 12px}
+  .actions button,.actions select,.toolbar .actions button,#worst {min-height:36px;min-width:36px}
+  .legend {padding-left:12px;gap:8px;font-size:11px}
+  .plot {padding:2px 6px}
+  .timeline .bottom {padding:10px 12px}
+  #detail {grid-template-columns:auto 1fr}
+  #focus {padding:12px}
+  .tabs button {font-size:12px;padding:10px 6px}
+  .tabs {padding:0 4px}
+  td,th {padding:8px}
+  #shortcuts {display:none}
+  canvas {height:195px}
+  .meta {font-size:12px}
+}
+</style>
+</head>
+<body>
+<header><div>
+  <div class="cluster brand">
+    <svg width="25" height="25" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <path d="M3 22V9l6-4v13z" fill="#65bbff"/><path d="M11 23V10l6-4v13z" fill="#ac9cff"/><path d="M19 21V8l6-4v13z" fill="#52d9c3"/>
+    </svg>
+    RNKit <small>프레임 분석</small>
+  </div>
+  <div class="actions">
+    <button id="previous" aria-label="이전 회차" title="이전 회차"><svg viewBox="0 0 16 16"><path d="M10 3 5 8l5 5" stroke="currentColor" fill="none" stroke-width="1.7"/></svg></button>
+    <select id="round" aria-label="실행 회차"></select>
+    <button id="next" aria-label="다음 회차" title="다음 회차"><svg viewBox="0 0 16 16"><path d="m6 3 5 5-5 5" stroke="currentColor" fill="none" stroke-width="1.7"/></svg></button>
+  </div>
+</div></header>
+<main>
+  <div class="title">
+    <div><h1 id="name"></h1><div class="meta" id="meta"></div></div>
+    <div class="cluster"><span class="chip" id="scope"></span><button class="chip" id="playback" aria-controls="panel" hidden></button><span class="chip" id="motion" hidden></span><span class="chip" id="verdict"></span></div>
+  </div>
+  <div id="issues" hidden></div>
+  <div class="kpi box" id="kpis"></div>
+  <div class="layout">
+    <section class="box timeline" aria-label="메인 업데이트">
+      <div class="toolbar">
+        <div class="cluster"><h2>업데이트 간격</h2><span class="mono" id="range"></span></div>
+        <div class="actions">
+          <button id="minus" aria-label="시간축 축소" title="축소 (−)">−</button>
+          <button id="plus" aria-label="시간축 확대" title="확대 (+)">+</button>
+          <button id="reset" title="전체 보기 (0)">전체</button>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i></i>갱신 간격</span><span><i class="prev"></i>직전 메인 CPU</span>
+        <span><i class="dash"></i><span id="target"></span></span>
+      </div>
+      <div class="plot"><canvas id="plot" role="slider" tabindex="0" aria-label="선택 업데이트" aria-describedby="shortcuts">업데이트 간격은 아래 표에서도 확인할 수 있어요.</canvas></div>
+      <div class="row bottom">
+        <span class="hint" id="shortcuts">클릭 또는 ← → 키로 선택</span>
+        <input aria-label="업데이트 탐색" id="seek" type="range" min="0" step="1">
+        <button id="worst">가장 긴 간격</button>
+      </div>
+      <p hidden id="sparse"></p>
+    </section>
+    <section class="box" id="focus">
+      <div class="row"><h2>선택한 업데이트</h2><b class="mono" id="cursor"></b></div>
+      <dl id="detail"></dl>
+      <p>직전 갱신 시작부터의 간격입니다. 갱신 사이에는 렌더링, 동기화와 대기가 포함될 수 있습니다.</p>
+    </section>
+  </div>
+  <section class="box lanes" id="lanes" hidden>
+    <div class="toolbar"><h2>한 프레임이 화면에 나오기까지</h2><small id="lanesNote"></small></div>
+    <svg id="lanesPlot" role="img" aria-label="메인, 렌더, GPU와 화면 표시의 순서"></svg>
+    <p>모두 같은 시계로 잰 실제 시각입니다. 밝은 색이 선택한 프레임이고 흐린 색은 앞뒤 프레임입니다. GPU 막대는 첫 작업의 시작부터 마지막 작업의 끝까지입니다.</p>
+  </section>
+  <div class="lower">
+    <section class="box">
+      <nav class="tabs" id="tabs" aria-label="상세 통계">
+        <button data-view="cpu" aria-pressed="true">메인 CPU</button>
+        <button data-view="render">렌더 CPU</button>
+        <button data-view="gpu">GPU 패스</button>
+        <button data-view="display">화면 표시</button>
+        <button id="inputTab" data-view="input" hidden>입력 재생</button>
+        <button data-view="counters">게임 수치</button>
+        <button data-view="env">실행 환경</button>
+      </nav>
+      <div id="panel"></div>
+    </section>
+    <section class="box">
+      <div class="toolbar"><h2 id="slowTitle">긴 업데이트 간격</h2><small>선택해서 이동</small></div>
+      <div id="slow"></div>
+    </section>
+  </div>
+  <section class="box comparison" id="comparison">
+    <div class="toolbar"><h2>회차 비교</h2><small><span class="pan-hint">좌우 스크롤 · </span>준비 구간 제외</small></div>
+    <div id="compare"></div>
+  </section>
+  <footer id="foot"></footer>
+  <noscript>리포트를 탐색하려면 JavaScript를 지원하는 브라우저에서 열어 주세요.</noscript>
+</main>
+<script type="application/json" id="capture">{{RNKIT_PROJECT}}</script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const runs = JSON.parse($("capture").textContent);
+const canvas = $("plot"), ctx = canvas.getContext("2d");
+const palette = getComputedStyle(document.documentElement);
+const color = key => palette.getPropertyValue("--" + key).trim();
+const f = (n,p=2) => Number.isFinite(n) ? n.toFixed(p) : "—";
+const ms = v => v == null ? "미측정" : f(v/1000,3) + " ms";
+const clamp = (n,a,b) => Math.min(b,Math.max(a,n));
+const count = n => n.toLocaleString("ko-KR");
+const kind = {android_emulator:"Android 에뮬레이터",android_usb:"Android USB",android_unclassified:"Android 기기 미확인",
+  desktop:"데스크톱",ios_simulator:"iOS 시뮬레이터",ios_device:"iOS 기기"};
+const label = (run) => run.display_hz != null ? f(run.display_hz) : run.stats.display ? "기록 불완전" : "미측정";
+let current, points, selected, offset, span, worst, layout, section = "cpu";
+function el(type,text,css) {
+  const element = document.createElement(type);
+  if (text != null) element.textContent = text;
+  if (css) element.className = css;
+  return element;
+}
+function describe(dl,items) {
+  dl.replaceChildren();
+  for (const [name,value,css] of items) dl.append(el("dt",name),el("dd",value,css));
+}
+function table(head,rows,action) {
+  const box = el("div",null,"scroll"), grid = el("table"), header = grid.createTHead().insertRow();
+  for (const name of head) {
+    const cell = el("th",name);
+    cell.scope = "col";
+    header.append(cell);
+  }
+  const body = grid.createTBody();
+  for (const [index,row] of rows.entries()) {
+    const tr = body.insertRow();
+    if (action) {
+      tr.dataset.go = index;
+      tr.onclick = () => action(index);
+    }
+    row.forEach((value,col) => {
+      const cell = tr.insertCell();
+      if (!col && action) cell.append(el("button",value));
+      else cell.textContent = value;
+    });
+  }
+  box.append(grid);
+  return box;
+}
+function metric(name,value,unit,hint,css) {
+  const item=el("div"), main=el("div");
+  main.append(el("b",value,css),el("span",unit,"unit"));
+  item.append(el("div",name,"label"),main,el("div",hint,"hint"));
+  return item;
+}
+function selectRound(i) {
+  current=runs[i];
+  const {stats:s,profile:p,layer:l,package:name,issues,stride}=current;
+  points=current.points;
+  $("name").textContent=name;
+  document.title=name+" · RNKit 프레임 분석";
+  $("round").value=i;
+  $("previous").disabled = i===0;
+  $("next").disabled = i===runs.length-1;
+  $("meta").replaceChildren(...[p.adapter,p.backend,p.pixels.join(" × "),p.present_mode].filter(Boolean).map(x=>el("span",x)));
+  $("scope").textContent=kind[current.kind]+(current.kind==="desktop" ? " · "+p.os : "");
+  const playback=$("playback"), replay=current.input;
+  playback.hidden=!replay;
+  $("inputTab").hidden=!current.script;
+  if(section==="input"&&!current.script)section="cpu";
+  if(replay) {
+    playback.textContent="입력 재생 "+count(replay.ticks)+"틱";
+    const items=[replay.hz+" Hz"];
+    if(replay.pointers) items.push("포인터 이벤트 "+count(replay.pointers)+"건");
+    if(replay.movement_ticks) items.push("직접 입력한 방향 "+count(replay.movement_ticks)+"틱");
+    if(replay.actions) items.push("기본 동작 직접 입력 "+count(replay.actions)+"회");
+    if(replay.secondary) items.push("보조 동작 직접 입력 "+count(replay.secondary)+"회");
+    if(replay.resets) items.push("리셋 "+count(replay.resets)+"회");
+    playback.title=items.join(" · ");
+  }
+  const motion=$("motion"), m=current.motion;
+  motion.hidden=!m;
+  if(m) {
+    const states={uniform:"단색 화면",unsupported:"읽기 미지원",resized:"창 크기 변경",timed_out:"읽기 시간 초과"};
+    motion.textContent=m.status==="compared" ? "색 변화 "+count(m.changed)+" / "+count(m.samples)+"점" : states[m.status];
+    motion.title="계측 후 게임 창의 RGB 표본을 비교합니다. OS 표시 기록과 별도입니다.";
+  }
+  const verdict=$("verdict");
+  const validated=[];
+  if(current.input)validated.push("입력");
+  if(current.motion_requested)validated.push("화면 변화");
+  if(current.thresholds)validated.push("성능 기준");
+  verdict.textContent=issues.length ? "확인 필요" : validated.length ? validated.join(" · ")+" 확인" : "계측 완료";
+  verdict.title=current.thresholds ? "지정한 성능 한계값을 검사합니다." : "성능 한계값을 지정하지 않아 시간 예산 초과 횟수는 판정에서 제외합니다.";
+  verdict.className="chip "+(issues.length?"fail":"good");
+  $("issues").hidden=!issues.length;
+  $("issues").replaceChildren(...issues.map(x=>el("div",x)));
+  $("target").textContent=p.target_hz+" Hz 예산 · "+f(1000/p.target_hz)+" ms";
+  const percent = s.over_budget/s.interval.samples * 100;
+  $("kpis").replaceChildren(
+    metric("메인 갱신",f(s.hz),"회/초",count(s.interval.samples)+"개 간격",""),
+    metric("시뮬레이션",f(s.tick_hz),"틱/초",p.simulation_hz ? "설정 "+p.simulation_hz+" Hz":"고정 틱",""),
+    metric("갱신 간격 p95",f(s.interval.p95/1000),"ms","p99  "+f(s.interval.p99/1000)+" ms",s.interval.p95>Math.ceil(1e6/p.target_hz)?"warn":""),
+    metric("시간 예산 초과",count(s.over_budget),"회",f(percent,1)+"% · "+p.target_hz+" Hz 기준",percent>0?"warn":"good"),
+    l ? metric("레이어 표시 표본",f(l.hz),"장/초","계측 직후 · 판정 제외","") :
+        metric("화면 표시",label(current),current.display_hz==null ? "" : "장/초",s.display ? "OS · "+s.display.source:"OS 시각 기록 없음","")
+  );
+  const order=points.map((_,j)=>j).sort((a,b)=>points[b][1]-points[a][1]).slice(0,6);
+  worst=order[0];
+  $("slow").replaceChildren(table(["업데이트","간격 (ms)","직전 CPU","틱 수"],order.map(n=>{
+    const [id,gap,prev,,,,steps]=points[n];
+    return ["#"+id,f(gap/1000),f(prev/1000),steps];
+  }), k=>{choose(order[k]);canvas.focus({preventScroll:true});canvas.scrollIntoView({block:"nearest"});}));
+  $("slow").querySelectorAll("tr[data-go]").forEach((tr,j)=>tr.dataset.point=order[j]);
+  $("slowTitle").textContent=stride>1 ? "구간별 최대 간격" : "긴 업데이트 간격";
+  $("sparse").hidden=stride===1;
+  $("sparse").textContent=stride+"개씩 묶어 간격이 가장 긴 갱신을 그렸습니다. 통계는 전체 표본 기준입니다.";
+  $("comparison").hidden=runs.length<2;
+  $("compare").querySelectorAll("tr[data-go]").forEach((row,k)=>row.setAttribute("aria-current",k===i));
+  $("foot").textContent="준비 "+p.warmup+"회 제외 · 메인 갱신 "+count(s.interval.samples)+"회 · 렌더 CPU 표본 "+count(s.render_cpu.total.samples)+"개 · 시뮬레이션에서 버린 시간 "+ms(s.dropped_us);
+  $("seek").max=points.length-1;
+  canvas.setAttribute("aria-valuemin",points[0][0]);
+  canvas.setAttribute("aria-valuemax",points[points.length-1][0]);
+  offset=0;span=points.length;
+  selected=worst;
+  openSection(section);
+  choose(worst);
+}
+function choose(i) {
+  selected=clamp(i,0,points.length-1);
+  if (selected<offset || selected>=offset+span) offset=clamp(selected-Math.floor(span/2),0,points.length-span);
+  const [id,gap,previous,main,sim,present,steps,dropped,input,tick]=points[selected];
+  $("cursor").textContent="#"+id;
+  $("seek").value=selected;
+  $("seek").setAttribute("aria-valuetext","업데이트 "+id);
+  canvas.setAttribute("aria-valuenow",id);
+  canvas.setAttribute("aria-valuetext","업데이트 "+id+", "+ms(gap));
+  describe($("detail"),[
+    ["갱신 간격",ms(gap),gap>Math.ceil(1e6/current.profile.target_hz)?"warn":"good"],
+    ["직전 메인 CPU",ms(previous)],
+    ["갱신 사이",ms(Math.max(0,gap-previous))],
+    ["현재 메인 CPU",ms(main)],["시뮬레이션",ms(sim)],["표시 준비",ms(present)],
+    ["실행 틱",steps+"회 · #"+tick],["입력 → 틱",ms(input)],["버린 시간",ms(dropped),dropped>0?"warn":""]
+  ]);
+  $("slow").querySelectorAll("tr[data-point]").forEach(row=>row.setAttribute("aria-current",Number(row.dataset.point)===selected));
+  $("range").textContent="#"+points[offset][0]+" – "+points[offset+span-1][0];
+  $("minus").disabled=$("reset").disabled=span>=points.length;
+  $("plus").disabled=span<=Math.min(8,points.length);
+  if(section==="input")showReplay();
+  drawLanes();
+  draw();
+}
+function drawLanes() {
+  const mine=points[selected][10], box=$("lanes"), plot=$("lanesPlot");
+  box.hidden=!mine;
+  if(!mine) return;
+  const end=l=>Math.max(l[0][1],l[1]?l[1][1]:0,l[2]?l[2][1]:0,l[3]??0);
+  const from=mine[0][0], to=Math.max(end(mine),from+1), pad=(to-from)*.12;
+  const width=Math.max(280,plot.clientWidth||box.clientWidth-32), left=58, usable=width-left-12;
+  const x=t=>left+usable*(t-from+pad)/(to-from+2*pad);
+  plot.setAttribute("viewBox","0 0 "+width+" 156");
+  plot.style.cssText="display:block;width:100%;height:156px";
+  plot.replaceChildren();
+  const shape=(name,attributes,text)=>{
+    const node=document.createElementNS("http://www.w3.org/2000/svg",name);
+    for(const [k,v] of Object.entries(attributes)) node.setAttribute(k,v);
+    if(text!=null) node.textContent=text;
+    plot.append(node);
+  };
+  const lanes=[["메인","sky"],["렌더","iris"],["GPU","teal"],["화면","warm"]];
+  lanes.forEach(([name],i)=>{
+    shape("text",{x:left-10,y:27+i*31,fill:color("muted"),"font-size":12,"text-anchor":"end"},name);
+    shape("line",{x1:left,x2:width-12,y1:38+i*31,y2:38+i*31,stroke:color("line")||"#2a3b4a","stroke-width":1});
+  });
+  // Say so when the system reports no display times at all.
+  const seen=points.some(p=>p[10]?.[3]!=null);
+  if(!seen) shape("text",{x:left+8,y:27+3*31,fill:color("faint"),"font-size":12},"이 시스템에서는 표시 시각을 재지 못합니다");
+  for(let j=selected-5;j<=selected+5;j++) {
+    const l=points[j]?.[10];
+    if(!l) continue;
+    const opacity=j===selected?1:.22;
+    l.slice(0,3).forEach((s,i)=>{
+      if(!s) return;
+      const a=clamp(x(s[0]),left,width-12), b=clamp(x(s[1]),left,width-12);
+      if(b>left&&a<width-12) shape("rect",{x:a,y:13+i*31,width:Math.max(1.5,b-a),height:19,rx:3,fill:color(lanes[i][1]),opacity});
+    });
+    if(l[3]!=null&&x(l[3])>left&&x(l[3])<width-12) shape("rect",{x:x(l[3])-1.5,y:104,width:3,height:22,rx:1.5,fill:color("warm"),opacity});
+  }
+  for(let k=0;k<=4;k++) {
+    const t=from+(to-from)*k/4;
+    shape("text",{x:x(t),y:149,fill:color("muted"),"font-size":11,"text-anchor":"middle"},f((t-from)/1000,1)+(k===4?" ms":""));
+  }
+  const parts=["메인 "+ms(mine[0][1]-mine[0][0])];
+  if(mine[1]) parts.push("렌더 "+ms(mine[1][1]-mine[1][0]));
+  if(mine[2]) parts.push("GPU "+ms(mine[2][1]-mine[2][0]));
+  if(mine[3]!=null) parts.push("시작 → 화면 "+ms(mine[3]-mine[0][0]));
+  $("lanesNote").textContent="#"+points[selected][0]+"  ·  "+parts.join("  ·  ");
+}
+function zoom(scale) {
+  const part=(selected-offset)/(span-1);
+  span=scale===0?points.length:clamp(Math.round(span*scale),Math.min(8,points.length),points.length);
+  offset=clamp(selected-Math.round((span-1)*part),0,points.length-span);
+  choose(selected);
+}
+// Bucket only when several samples share a screen pixel. Show the largest
+// interval in a pixel, even if it is a single isolated spike.
+function draw() {
+  if(!points) return;
+  const width=canvas.clientWidth,height=canvas.clientHeight,ratio=window.devicePixelRatio||1;
+  if(width<110 || height<80) return;
+  const w=Math.round(width*ratio),h=Math.round(height*ratio);
+  if(canvas.width!==w || canvas.height!==h){canvas.width=w;canvas.height=h;}
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+  ctx.clearRect(0,0,width,height);
+  const left=51,right=width-13,top=19,bottom=height-29,usable=right-left;
+  layout={left,usable};
+  const target=1e6/current.profile.target_hz;
+  let peak=target;
+  for(let j=offset;j<offset+span;j++) peak=Math.max(peak,points[j][1],points[j][2]);
+  const step=10**Math.floor(Math.log10(peak/4));
+  const ceiling=step*Math.ceil(peak*1.11/step);
+  const x=i=>left+usable*(i-offset)/(span-1), y=t=>bottom-(bottom-top)*t/ceiling;
+  function line(x1,y1,x2,y2,c) {
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.strokeStyle=c;ctx.stroke();
+  }
+  ctx.font="11px "+color("mono");
+  ctx.lineWidth=1;
+  ctx.fillStyle=color("faint");
+  ctx.textAlign="right";
+  for (let j=0;j<=4;j++) {
+    const gap=j*ceiling/4,yy=y(gap);
+    line(left,yy,right,yy,color("edge"));
+    ctx.fillText(f(gap/1000,ceiling>=1e5?0:ceiling<10000?2:1),left-9,yy+3,left-10);
+  }
+  ctx.fillText("ms",left-9,10);
+  const marks=Math.min(span-1,Math.max(1,Math.floor(usable/90)));
+  for(let j=0;j<=marks;j++){
+    const i=offset+Math.round((span-1)*j/marks);
+    line(x(i),top,x(i),bottom,color("line"));
+    ctx.textAlign=j===0?"left":j===marks?"right":"center";
+    ctx.fillText("#"+points[i][0],x(i),height-7);
+  }
+  function path(column,ink,fill) {
+    ctx.beginPath();
+    const step=Math.max(1,Math.ceil(span/(usable*ratio)));
+    for(let i=offset;i<offset+span;i+=step){
+      let j=i;
+      for(let k=i+1;k<Math.min(offset+span,i+step);k++) if(points[k][column]>points[j][column])j=k;
+      ctx.lineTo(x(j),y(points[j][column]));
+    }
+    ctx.lineWidth=1.5;ctx.lineJoin="round";
+    ctx.strokeStyle=ink;ctx.stroke();
+    if(fill){
+      ctx.lineTo(right,bottom);ctx.lineTo(left,bottom);ctx.closePath();
+      const g=ctx.createLinearGradient(0,top,0,bottom);
+      g.addColorStop(0,ink+"45");g.addColorStop(1,ink+"00");ctx.fillStyle=g;ctx.fill();
+    }
+  }
+  path(1,color("sky"),true);
+  path(2,color("iris"),false);
+  ctx.lineWidth=1.2;ctx.setLineDash([5,5]);
+  line(left,y(target),right,y(target),color("warm"));
+  ctx.setLineDash([]);
+  const sx=x(selected);
+  line(sx,top-4,sx,bottom,color("ink"));
+  for (const [col,ink] of [[1,"sky"],[2,"iris"]]) {
+    ctx.beginPath();ctx.arc(sx,y(points[selected][col]),4.6,0,2*Math.PI);
+    ctx.fillStyle=color(ink);ctx.fill();ctx.strokeStyle=color("floor");ctx.lineWidth=2;ctx.stroke();
+  }
+}
+function pointAt(e) {
+  if (!layout) return;
+  const dx=e.clientX-canvas.getBoundingClientRect().left-layout.left;
+  choose(offset+Math.round(clamp(dx/layout.usable,0,1)*(span-1)));
+}
+canvas.onpointerdown=e=>{
+  if (e.button!==0) return;
+  canvas.setPointerCapture(e.pointerId);
+  canvas.focus({preventScroll:true});
+  pointAt(e);
+};
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId))pointAt(e);};
+canvas.onkeydown=e=>{
+  if(e.metaKey||e.altKey||e.ctrlKey) return;
+  const step=e.shiftKey?10:1;
+  switch(e.key) {
+    case "ArrowRight":case "ArrowUp":choose(selected+step);break;
+    case "ArrowLeft":case "ArrowDown":choose(selected-step);break;
+    case "Home":choose(0);break;
+    case "End":choose(points.length-1);break;
+    case "=":case "+":zoom(0.5);break;
+    case "-":zoom(2);break;
+    case "0":zoom(0);break;
+    default:return;
+  }
+  e.preventDefault();
+};
+$("plus").onclick=()=>zoom(.5);
+$("minus").onclick=()=>zoom(2);
+$("reset").onclick=()=>zoom(0);
+$("worst").onclick=()=>choose(worst);
+$("seek").oninput=e=>choose(Number(e.target.value));
+$("previous").onclick=()=>selectRound(current.round-2);
+$("next").onclick=()=>selectRound(current.round);
+$("round").onchange=e=>selectRound(Number(e.target.value));
+new ResizeObserver(()=>{draw();if(points)drawLanes();}).observe(canvas);
+
+function showLayer(layer,panel) {
+  const block=el("div");block.id="layer";
+  const times=layer.offsets_ns;
+  block.append(el("h3","SurfaceFlinger · 계측 직후 레이어 표본"),
+    el("p",f(layer.hz)+"장/초  ·  p95 "+f(layer.p95_ns/1e6)+" ms  ·  "+times.length+"개 시각  ·  화면 "+f(1e9/layer.refresh_period_ns)+" Hz"));
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),plot=document.createElementNS(ns,"polyline");
+  svg.setAttribute("viewBox","0 0 560 70");svg.setAttribute("preserveAspectRatio","none");
+  svg.setAttribute("role","img");svg.setAttribute("aria-label","레이어 표시 간격의 변화");
+  const gaps=times.slice(1).map((t,i)=>t-times[i]),max=Math.max(...gaps);
+  plot.setAttribute("points",gaps.map((g,i)=>[5+550*i/Math.max(1,gaps.length-1),66-60*g/max].join(",")).join(" "));
+  plot.setAttribute("fill","none");plot.setAttribute("stroke",color("teal"));plot.setAttribute("stroke-width",1.5);
+  svg.append(plot);block.append(svg);
+  const limits=el("div",null,"row");
+  limits.append(el("small","표시 간격 "+f(Math.min(...gaps)/1e6)+" – "+f(max/1e6)+" ms"),el("small","끝 미확정 "+layer.unresolved_tail+"개"));
+  block.append(limits);
+  panel.append(block);
+}
+// The primary interval belongs to the start of the update. A scripted
+// contact belongs to a simulation tick within it. Never snap to a later
+// retained update when the one containing the tick has been decimated.
+function firstSample(tick) {
+  let lo=0,hi=points.length;
+  while(lo<hi) {
+    const mid=(lo+hi)>>>1;
+    if(points[mid][9]<tick) lo=mid+1; else hi=mid;
+  }
+  return lo;
+}
+function updateForTick(tick) {
+  const index=firstSample(tick), point=points[index];
+  return point && tick>point[9]-point[6] ? index : -1;
+}
+function stepCaption(s) {
+  const parts=[];
+  const axis=v=>v.map(x=>String(Number(x.toFixed(3)))).join(", ");
+  if(s.direction)parts.push("방향 ("+axis(s.direction)+")");
+  if(s.action)parts.push("기본 동작");
+  if(s.secondary)parts.push("보조 동작");
+  if(s.reset)parts.push("리셋");
+  const phases={down:"누름",move:"이동",up:"놓음",cancel:"취소"};
+  for(const e of s.pointers??[]) parts.push("#"+e.id+" "+phases[e.phase]+" ("+axis(e.at)+")");
+  return parts.join(" · ")||"새 입력 없음";
+}
+function showReplay() {
+  const {script,input}=current, panel=$("panel");
+  if(!script || !input || input.error) {
+    panel.replaceChildren(el("p",input?.error||"확인할 수 있는 입력 재생 기록이 없습니다.","note"));
+    return;
+  }
+  const length=script.steps.reduce((total,s)=>total+s.ticks,0);
+  const lastTick=Math.min(input.ticks,points.at(-1)[9]);
+  const tick=points[selected][9];
+  const cycle=Math.floor(Math.max(0, Math.min(tick,lastTick)-1)/length);
+  const first=cycle*length+1;
+  const active=points[selected][6]>0 && tick>0 && tick<=lastTick;
+  if($("inputSteps")?.dataset.first!==String(first)) {
+    const bar=el("div",null,"inputControls");
+    const earlier=el("button","이전 주기"), later=el("button","다음 주기");
+    earlier.id="earlier";later.id="later";
+    const before=firstSample(first)-1, after=firstSample(first+length);
+    earlier.disabled=cycle===0 || before<0;
+    later.disabled=after>=points.length || points[after]?.[9]>lastTick;
+    earlier.onclick=()=>{choose(before); $("earlier")?.focus({preventScroll:true});};
+    later.onclick=()=>{choose(after); $("later")?.focus({preventScroll:true});};
+    bar.append(el("strong",count(cycle+1)+"번째 주기 · "+count(length)+"틱"),earlier,later);
+    const indices=[],starts=[];
+    let start=first;
+    const rows=script.steps.map(s=>{
+      const end=start+s.ticks-1;
+      const i=start<=lastTick ? updateForTick(start) : -1;
+      const label=start>lastTick?"측정 후":start<points[0][9]-points[0][6]+1?"준비 구간":"표본 없음";
+      const row=["#"+start,stepCaption(s),i<0?label:"#"+points[i][0],i<0?"—":f(points[i][4]/1000,3)];
+      indices.push(i);starts.push(start);start=end+1;
+      return row;
+    });
+    const block=table(["시작 틱","입력","업데이트","시뮬레이션 (ms)"],rows,index=>{
+      const i=indices[index];
+      if(i<0)return;
+      choose(i);
+      canvas.focus({preventScroll:true});
+      canvas.scrollIntoView({block:"nearest"});
+    });
+    block.id="inputSteps";
+    block.dataset.first=first;
+    block.querySelectorAll("tr[data-go]").forEach((row,k)=>{
+      row.dataset.tick=starts[k];
+      row.dataset.end=starts[k]+script.steps[k].ticks-1;
+      if(indices[k]<0) {
+        const button=row.querySelector("button");
+        button.replaceWith(button.textContent);
+        row.removeAttribute("data-go");
+        row.onclick=null;
+      } else {
+        row.querySelector("button").setAttribute("aria-label",starts[k]+"틱이 실행된 업데이트로 이동");
+      }
+    });
+    const info=el("p",null,"note");info.id="inputStatus";
+    panel.replaceChildren(bar,block,info);
+  }
+  const firstTick=tick-points[selected][6]+1;
+  $("inputSteps").querySelectorAll("tbody tr").forEach(row=>{
+    const hit=active && Number(row.dataset.tick)<=tick && Number(row.dataset.end)>=firstTick;
+    row.setAttribute("aria-current",hit);
+  });
+  const position=tick>lastTick?"입력 재생 종료":!active?"이번 갱신에 실행한 틱 없음":(firstTick===tick?"#"+tick:"#"+firstTick+" – #"+tick);
+  $("inputStatus").textContent=position+" · 시작 틱을 누르면 해당 갱신으로 이동합니다. 시간은 그 갱신의 시뮬레이션 전체입니다. 입력은 게임 규칙에서 처리되며 결과는 게임 수치에서 확인할 수 있습니다.";
+}
+$("playback").onclick=()=>{
+  openSection("input");
+  $("inputTab").focus({preventScroll:true});
+  $("tabs").scrollIntoView({block:"nearest"});
+};
+function openSection(name) {
+  section=name;
+  for(const b of $("tabs").children)b.setAttribute("aria-pressed",b.dataset.view===name);
+  const {stats:s,profile:p,layer:l}=current, panel=$("panel");
+  panel.replaceChildren();
+  const note=text=>panel.append(el("p",text,"note"));
+  const rows=entries=>{
+    const values=entries.filter(([,v])=>v && v.samples);
+    if(values.length)panel.append(table(["구간 (ms)","표본","p50","p95","p99","최대"],values.map(([k,v])=>
+      [k,count(v.samples),...[v.p50,v.p95,v.p99,v.max].map(t=>f(t/1000,2))])));
+    return values.length;
+  };
+  if (name==="cpu") {
+    rows([["갱신 간격",s.interval],["갱신 사이",s.between_updates],["메인 CPU",s.main],["시뮬레이션",s.simulation],["표시 준비",s.presentation],["입력 → 틱",s.input_to_tick]]);
+    note("시간 예산의 1.5배 초과 "+count(s.late)+"회 · 2배 초과 "+count(s.stalls)+"회. 입력 지연은 다음 틱까지의 시간입니다.");
+  } else if (name==="render") {
+    const r=s.render_cpu;
+    if(rows([["렌더 스케줄",r.total],["표면 준비",r.acquire],["렌더 그래프",r.graph],["제출",r.submit],["후처리 및 표시",r.present_tail]]))
+      note("렌더 스레드의 CPU 구간입니다. 렌더와 메인 스레드는 독립적으로 진행돼 개별 업데이트와 직접 연결할 수 없습니다.");
+    else note("렌더 CPU 표본이 없습니다. --render-stats 옵션을 사용해 측정할 수 있습니다.");
+  } else if (name==="gpu") {
+    const passes=Object.entries(s.gpu).sort((a,b)=>b[1].p95-a[1].p95);
+    if(rows(passes))note("GPU 패스는 겹칠 수 있습니다. 합계로 프레임 시간을 계산할 수 없습니다.");
+    else note(!p.gpu_requested ? "GPU 패스 계측을 요청하지 않았습니다. 지원 기기에서는 --gpu-passes 옵션으로 측정할 수 있습니다.":
+      p.gpu_timestamp_queries===false ? "이 장치에서 GPU 타임스탬프 쿼리가 비활성화되어 있습니다.":"확인할 수 있는 GPU 패스가 없습니다.");
+  } else if(name==="input") {
+    showReplay();
+  } else if(name==="counters") {
+    const entries = current.counters ?? [];
+    if (entries.length) {
+      panel.append(table(["항목","마지막 측정값"],entries.map(([key,value]) =>
+        [key, BigInt(value).toLocaleString("ko-KR")])));
+      note("마지막으로 측정한 게임 상태입니다. 이후의 화면 변화 검사는 포함하지 않습니다.");
+    } else {
+      note("이 기록에는 게임 수치가 없습니다. GameScene::counters에서 필요한 값을 등록한 뒤 다시 측정하세요.");
+    }
+  } else if(name==="display") {
+    const d=s.display;
+    if(d){
+      rows([["표시 간격",d.interval]]);
+      note([d.source,"표시 "+d.presented,"건너뜀 "+d.skipped,"대기 "+d.pending,"미측정 "+d.unavailable,"시각 오류 "+d.invalid].join(" · "));
+      if(current.display_hz==null)note("기록이 불완전해 표시 성능을 판정할 수 없습니다.");
+    } else note("개별 업데이트에 대응하는 OS 표시 시각이 없습니다. 메인 갱신 빈도로 표시 성능을 판정하지 않습니다.");
+    if(l){
+      showLayer(l,panel);
+      note("레이어 표본은 별도 시간 구간에서 얻습니다. 위 타임라인과 대응하지 않아 표시 예산 판정에서 제외합니다.");
+    }
+  } else {
+    const dl=el("dl");dl.id="environment";
+    describe(dl,[["실행 환경",kind[current.kind]],["플랫폼",p.os+" · "+p.arch],["렌더러",p.backend],["장치",p.adapter],
+      ["드라이버",p.driver||"미측정"],["창 픽셀",p.pixels.join(" × ")],["장면 픽셀",p.scene_pixels?.join(" × ")||"미측정"],
+      ["첫 갱신",ms(p.first_update)],["첫 렌더",ms(p.first_render)],["게임 시작",ms(p.gameplay_start)],
+      ["시작 → 종료 열 상태",[p.power_at_start?.thermal,p.power_at_end?.thermal].map(x=>x??"미측정").join(" → ")]]);
+    panel.append(dl);
+  }
+}
+for (const b of $("tabs").children)b.onclick=()=>openSection(b.dataset.view);
+for (const r of runs)$("round").add(new Option(r.round+" / "+runs.length+" 회차",r.round-1));
+$("compare").append(table(["회차","갱신/초","틱/초","p95 (ms)","p99 (ms)","초과 횟수","OS 표시/초","레이어 표본/초"],runs.map(r=>
+  [r.round+"회",f(r.stats.hz),f(r.stats.tick_hz),f(r.stats.interval.p95/1000),f(r.stats.interval.p99/1000),count(r.stats.over_budget),label(r),f(r.layer?.hz)]),
+  i=>{ selectRound(i);$("name").scrollIntoView({block:"center"});$("round").focus({preventScroll:true}); }));
+selectRound(0);
+</script>
+</body>
+</html>

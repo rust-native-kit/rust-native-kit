@@ -1,0 +1,53 @@
+[package]
+name = "rnkit-studio"
+description = "RNKit scene authoring and isolated 2D and 3D play preview"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+default = ["desktop"]
+window-check = ["desktop", "project-runtime"]
+# Enabled by the companion launcher. Headless checks require no window host.
+project-runtime = []
+desktop = ["dep:rust-native-kit","rnkit-game/native","rnkit-game/audio","rnkit-game/2d","rnkit-game/3d", "dep:objc2-app-kit", "dep:objc2-foundation", "dep:tempfile"]
+
+[dependencies]
+tempfile = { version = "3", optional = true }
+rnkit-asset-compiler.workspace = true
+rnkit-game = { workspace = true, features = ["physics2d", "physics3d"] }
+rust-native-kit = { workspace = true, optional = true }
+anyhow = "1"
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+tempfile = "3"
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6"
+rnkit-platform.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString", "NSUserDefaults"], optional = true }
+objc2-app-kit = { version = "0.3.2", optional = true, default-features = false, features = ["NSApplication","NSEvent","NSWindow","NSGraphicsContext","NSView","NSButton","NSTextField","NSTextView","NSTextInputClient","NSControl"] }
+
+[target.'cfg(windows)'.dependencies]
+rnkit-build.workspace = true
+rnkit-windows.workspace = true
+
+[[example]]
+name = "rnkit-studio-check"
+path = "examples/window.rs"
+required-features = ["desktop"]

@@ -62,10 +62,12 @@ fn weighted(node: Node, axis: Axis, weight: u16) -> Node {
         layout.grow = weight;
         match axis {
             Axis::Horizontal => {
+                attributes.allocated[0] = true;
                 layout.fill_width = false;
                 layout.fixed_width = false;
             }
             Axis::Vertical => {
+                attributes.allocated[1] = true;
                 layout.fill_height = false;
                 layout.fixed_height = false;
             }

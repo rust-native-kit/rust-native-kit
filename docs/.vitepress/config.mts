@@ -61,7 +61,7 @@ export default defineConfig({
   description,
   cleanUrls: true,
   lastUpdated: true,
-  srcExclude: ['node_modules/**'],
+  srcExclude: ['node_modules/**', '**/*.ko.md'],
   sitemap: { hostname: site },
   transformPageData(pageData) {
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')

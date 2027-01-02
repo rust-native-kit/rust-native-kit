@@ -1,0 +1,10 @@
+[
+  {"key":"color_image", "label":"Picture", "kind":"asset"},
+  {"key":"normal_image", "label":"Bump image", "kind":"asset"},
+  {"key":"color", "label":"Tint", "kind":"rgb"},
+  {"key":"opacity", "label":"Opacity", "kind":"number", "min":0, "max":1},
+  {"key":"roughness", "label":"Roughness", "kind":"integer", "min":0, "max":255},
+  {"key":"metallic", "label":"Metal", "kind":"integer", "min":0, "max":255},
+  {"key":"brightness", "label":"Glow", "kind":"number", "min":0, "max":1000},
+  {"key":"angle", "label":"Max slope (°)", "kind":"number", "min":1, "max":90}
+]

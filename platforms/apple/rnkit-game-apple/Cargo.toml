@@ -1,0 +1,64 @@
+[package]
+name = "rnkit-game-apple"
+description = "Native GPU view for RNKit games on Apple"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.game-apple"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+frameworks = ["CoreHaptics", "GameController"]
+
+[package.metadata.rnkit.extension.macos]
+frameworks = ["CoreHaptics", "GameController"]
+
+[features]
+default = ["view", "present"]
+present = ["dep:rnkit-gpu", "rnkit-gpu/render", "dep:objc2", "dep:objc2-foundation", "objc2-foundation/NSProcessInfo", "dep:objc2-quartz-core", "dep:objc2-app-kit"]
+# Game controllers, and shaking them.
+pads = ["dep:objc2", "dep:objc2-foundation", "dep:objc2-game-controller", "dep:objc2-core-haptics"]
+# Standalone games: put their window into the scene that iOS made.
+scene = ["dep:objc2", "dep:objc2-foundation", "objc2-foundation/NSProcessInfo", "dep:objc2-ui-kit", "dep:objc2-quartz-core", "dep:raw-window-handle", "pads"]
+view = [
+    "dep:bevy", "dep:rnkit-gpu", "rnkit-gpu/native-window", "dep:rnkit-dispatch", "dep:rnkit-game-input",
+    "dep:rust-native-kit", "dep:rnkit-thread-bound", "dep:objc2", "dep:objc2-foundation", "objc2-foundation/NSProcessInfo",
+    "dep:objc2-quartz-core", "dep:raw-window-handle", "dep:objc2-app-kit", "dep:objc2-ui-kit"
+]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+bevy = { workspace = true, optional = true, features = ["default_app", "bevy_winit", "x11", "bevy_render", "multi_threaded"] }
+rnkit-gpu = { workspace = true, optional = true }
+rnkit-dispatch = { workspace = true, optional = true }
+rnkit-game-input = { workspace = true, optional = true, features = ["native"] }
+rust-native-kit = { workspace = true, optional = true }
+rnkit-thread-bound = { workspace = true, optional = true }
+objc2 = { version = "0.6", optional = true }
+objc2-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSObject", "NSRunLoop", "NSNotification", "NSString"] }
+objc2-quartz-core = { version = "0.3.2", optional = true, default-features = false, features = ["std", "CADisplayLink", "CAFrameRateRange", "CALayer", "CAMetalLayer", "CABase", "objc2-core-foundation"] }
+raw-window-handle = { version = "0.6", optional = true }
+objc2-game-controller = { version = "0.3.2", optional = true, default-features = false, features = ["std", "GCController", "GCControllerAxisInput", "GCControllerButtonInput", "GCControllerDirectionPad", "GCControllerElement", "GCDevice", "GCDeviceHaptics", "GCExtendedGamepad", "GCPhysicalInputProfile"] }
+objc2-core-haptics = { version = "0.3.2", optional = true, default-features = false, features = ["std", "CHHapticEngine", "CHHapticEvent", "CHHapticParameter", "CHHapticPattern", "CHHapticPatternPlayer"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3.2", optional = true, default-features = false, features = ["std", "NSApplication", "NSResponder", "NSView", "NSScreen", "NSEvent", "NSWindow", "objc2-quartz-core"] }
+objc2-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["NSArray", "NSDate", "NSTimer", "NSNotification", "NSString"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2-ui-kit = { version = "0.3.2", optional = true, default-features = false, features = ["std", "UIView", "UIScreen", "UIWindow", "UIApplication", "UIResponder", "UIScene", "UISceneDefinitions", "UIWindowScene", "UIWindowSceneGeometry", "UIFeedbackGenerator", "UIImpactFeedbackGenerator", "UINotificationFeedbackGenerator", "UISelectionFeedbackGenerator", "objc2-core-foundation"] }
+objc2-foundation = { version = "0.3.2", optional = true, default-features = false, features = ["NSArray", "NSEnumerator", "NSSet"] }

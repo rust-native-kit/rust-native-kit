@@ -1,0 +1,866 @@
+[
+  {
+    "id": "court-v1-a1",
+    "args": "--replay --balanced",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2048,
+        1152
+      ],
+      "warmup": 120,
+      "first_update": 232161,
+      "first_render": 286024,
+      "pipelines_ready": 566518,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 119.48193109440108,
+      "interval": {
+        "samples": 1812,
+        "mean": 8369.46633554084,
+        "p50": 8338,
+        "p95": 8916,
+        "p99": 9924,
+        "max": 39550
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2337.9602649006624,
+        "p50": 1157,
+        "p95": 6198,
+        "p99": 6613,
+        "max": 8712
+      },
+      "simulation": {
+        "samples": 908,
+        "mean": 61.319383259911895,
+        "p50": 50,
+        "p95": 202,
+        "p99": 250,
+        "max": 431
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 63.208057395143484,
+        "p50": 56,
+        "p95": 114,
+        "p99": 158,
+        "max": 514
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 7,
+      "stalls": 1,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v1-a2",
+    "args": "--replay --balanced",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2048,
+        1152
+      ],
+      "warmup": 120,
+      "first_update": 248589,
+      "first_render": 303212,
+      "pipelines_ready": 576079,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 119.54948055354839,
+      "interval": {
+        "samples": 1812,
+        "mean": 8364.737306843268,
+        "p50": 8338,
+        "p95": 8961,
+        "p99": 10054,
+        "max": 39893
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2422.226269315673,
+        "p50": 1179,
+        "p95": 6190,
+        "p99": 6441,
+        "max": 6861
+      },
+      "simulation": {
+        "samples": 908,
+        "mean": 60.47356828193833,
+        "p50": 49,
+        "p95": 195,
+        "p99": 251,
+        "max": 392
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 62.262693156732894,
+        "p50": 57,
+        "p95": 102,
+        "p99": 144,
+        "max": 624
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 4,
+      "stalls": 1,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v1-a3",
+    "args": "--replay --balanced",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2048,
+        1152
+      ],
+      "warmup": 120,
+      "first_update": 250742,
+      "first_render": 305039,
+      "pipelines_ready": 591477,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 119.41917203630052,
+      "interval": {
+        "samples": 1812,
+        "mean": 8373.864790286976,
+        "p50": 8333,
+        "p95": 9016,
+        "p99": 11039,
+        "max": 39352
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2303.158940397351,
+        "p50": 1175,
+        "p95": 6157,
+        "p99": 6553,
+        "max": 7905
+      },
+      "simulation": {
+        "samples": 908,
+        "mean": 60.209251101321584,
+        "p50": 48,
+        "p95": 191,
+        "p99": 243,
+        "max": 306
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 62.453090507726266,
+        "p50": 56,
+        "p95": 106,
+        "p99": 139,
+        "max": 697
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 8,
+      "stalls": 2,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v1-b1",
+    "args": "--replay --high",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 240885,
+      "first_render": 299650,
+      "pipelines_ready": 564435,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 114.08637434068999,
+      "interval": {
+        "samples": 1812,
+        "mean": 8765.288631346579,
+        "p50": 8365,
+        "p95": 13110,
+        "p99": 17448,
+        "max": 45905
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2232.974613686534,
+        "p50": 1167,
+        "p95": 6120,
+        "p99": 14017,
+        "max": 15035
+      },
+      "simulation": {
+        "samples": 949,
+        "mean": 57.91570073761854,
+        "p50": 49,
+        "p95": 189,
+        "p99": 230,
+        "max": 334
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 68.54028697571744,
+        "p50": 59,
+        "p95": 126,
+        "p99": 192,
+        "max": 746
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 93,
+      "stalls": 64,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v1-b2",
+    "args": "--replay --high",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 240593,
+      "first_render": 295223,
+      "pipelines_ready": 557901,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 113.9744500984382,
+      "interval": {
+        "samples": 1812,
+        "mean": 8773.896247240618,
+        "p50": 8368,
+        "p95": 12715,
+        "p99": 17610,
+        "max": 39730
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2243.5005518763796,
+        "p50": 1158,
+        "p95": 6148,
+        "p99": 12254,
+        "max": 14747
+      },
+      "simulation": {
+        "samples": 949,
+        "mean": 61.620653319283456,
+        "p50": 46,
+        "p95": 197,
+        "p99": 283,
+        "max": 1144
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 67.86147902869757,
+        "p50": 59,
+        "p95": 120,
+        "p99": 187,
+        "max": 729
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 92,
+      "stalls": 70,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v1-b3",
+    "args": "--replay --high",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 239469,
+      "first_render": 293619,
+      "pipelines_ready": 545964,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 114.38419796192862,
+      "interval": {
+        "samples": 1812,
+        "mean": 8742.46633554084,
+        "p50": 8383,
+        "p95": 11430,
+        "p99": 17284,
+        "max": 39608
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2285.0673289183223,
+        "p50": 1179,
+        "p95": 6118,
+        "p99": 14049,
+        "max": 14731
+      },
+      "simulation": {
+        "samples": 949,
+        "mean": 59.86933614330874,
+        "p50": 48,
+        "p95": 191,
+        "p99": 290,
+        "max": 351
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 67.54525386313466,
+        "p50": 59,
+        "p95": 124,
+        "p99": 198,
+        "max": 324
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 87,
+      "stalls": 61,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v2-a1",
+    "args": "--replay --high --scale=0.80",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2048,
+        1152
+      ],
+      "warmup": 120,
+      "first_update": 301266,
+      "first_render": 367619,
+      "pipelines_ready": 653214,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 116.72725382322017,
+      "interval": {
+        "samples": 1812,
+        "mean": 8566.979580573952,
+        "p50": 8361,
+        "p95": 9507,
+        "p99": 16482,
+        "max": 65063
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2227.8399558498895,
+        "p50": 1170,
+        "p95": 6009,
+        "p99": 6587,
+        "max": 14406
+      },
+      "simulation": {
+        "samples": 925,
+        "mean": 61.68324324324324,
+        "p50": 49,
+        "p95": 195,
+        "p99": 263,
+        "max": 540
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 66.81843267108168,
+        "p50": 58,
+        "p95": 124,
+        "p99": 192,
+        "max": 672
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 36,
+      "stalls": 16,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v2-a2",
+    "args": "--replay --high --scale=0.80",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2048,
+        1152
+      ],
+      "warmup": 120,
+      "first_update": 229713,
+      "first_render": 286837,
+      "pipelines_ready": 570830,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 117.96411898673509,
+      "interval": {
+        "samples": 1812,
+        "mean": 8477.153973509934,
+        "p50": 8332,
+        "p95": 9453,
+        "p99": 14785,
+        "max": 75248
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2303.6611479028697,
+        "p50": 1190,
+        "p95": 6043,
+        "p99": 6707,
+        "max": 14261
+      },
+      "simulation": {
+        "samples": 918,
+        "mean": 61.589324618736384,
+        "p50": 49,
+        "p95": 192,
+        "p99": 241,
+        "max": 692
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 67.2991169977925,
+        "p50": 60,
+        "p95": 120,
+        "p99": 168,
+        "max": 355
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 24,
+      "stalls": 13,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v2-a3",
+    "args": "--replay --high --scale=0.80",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2048,
+        1152
+      ],
+      "warmup": 120,
+      "first_update": 249473,
+      "first_render": 303375,
+      "pipelines_ready": 586063,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 115.44471220850131,
+      "interval": {
+        "samples": 1812,
+        "mean": 8662.155077262692,
+        "p50": 8378,
+        "p95": 10107,
+        "p99": 17264,
+        "max": 39816
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2369.7433774834435,
+        "p50": 1201,
+        "p95": 6060,
+        "p99": 6749,
+        "max": 14803
+      },
+      "simulation": {
+        "samples": 935,
+        "mean": 70.54010695187166,
+        "p50": 53,
+        "p95": 203,
+        "p99": 316,
+        "max": 1330
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 66.50165562913908,
+        "p50": 58,
+        "p95": 123,
+        "p99": 180,
+        "max": 512
+      },
+      "input_to_tick": {
+        "samples": 1,
+        "mean": 183.0,
+        "p50": 183,
+        "p95": 183,
+        "p99": 183,
+        "max": 183
+      },
+      "late": 59,
+      "stalls": 30,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v2-b1",
+    "args": "--replay --high",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 252046,
+      "first_render": 307998,
+      "pipelines_ready": 566725,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 114.44834570979765,
+      "interval": {
+        "samples": 1812,
+        "mean": 8737.566225165563,
+        "p50": 8367,
+        "p95": 11150,
+        "p99": 17344,
+        "max": 39592
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2203.9128035320086,
+        "p50": 1148,
+        "p95": 6120,
+        "p99": 13743,
+        "max": 14838
+      },
+      "simulation": {
+        "samples": 946,
+        "mean": 59.63530655391121,
+        "p50": 48,
+        "p95": 194,
+        "p99": 284,
+        "max": 538
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 65.43046357615894,
+        "p50": 59,
+        "p95": 112,
+        "p99": 164,
+        "max": 830
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 83,
+      "stalls": 74,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v2-b2",
+    "args": "--replay --high",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 249842,
+      "first_render": 305578,
+      "pipelines_ready": 562517,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 114.63128549687129,
+      "interval": {
+        "samples": 1812,
+        "mean": 8723.62196467991,
+        "p50": 8373,
+        "p95": 11360,
+        "p99": 17270,
+        "max": 38376
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2097.679911699779,
+        "p50": 1131,
+        "p95": 6100,
+        "p99": 7539,
+        "max": 14411
+      },
+      "simulation": {
+        "samples": 935,
+        "mean": 57.73262032085562,
+        "p50": 47,
+        "p95": 192,
+        "p99": 236,
+        "max": 329
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 64.87306843267108,
+        "p50": 59,
+        "p95": 112,
+        "p99": 148,
+        "max": 371
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 85,
+      "stalls": 67,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  },
+  {
+    "id": "court-v2-b3",
+    "args": "--replay --high",
+    "config": {
+      "name": "Skyreach",
+      "target_hz": 120,
+      "pixels": [
+        2560,
+        1440
+      ],
+      "scene_pixels": [
+        2560,
+        1440
+      ],
+      "warmup": 120,
+      "first_update": 313128,
+      "first_render": 368185,
+      "pipelines_ready": 621699,
+      "startup_timeout": false,
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "os": "macos",
+      "arch": "aarch64"
+    },
+    "summary": {
+      "hz": 118.98553406446837,
+      "interval": {
+        "samples": 1812,
+        "mean": 8404.383002207505,
+        "p50": 8339,
+        "p95": 10637,
+        "p99": 17092,
+        "max": 38856
+      },
+      "main": {
+        "samples": 1812,
+        "mean": 2150.974613686534,
+        "p50": 1139,
+        "p95": 5958,
+        "p99": 6849,
+        "max": 14909
+      },
+      "simulation": {
+        "samples": 911,
+        "mean": 60.02085620197585,
+        "p50": 47,
+        "p95": 192,
+        "p99": 262,
+        "max": 873
+      },
+      "presentation": {
+        "samples": 1812,
+        "mean": 63.863686534216335,
+        "p50": 56,
+        "p95": 114,
+        "p99": 174,
+        "max": 452
+      },
+      "input_to_tick": {
+        "samples": 0,
+        "mean": 0.0,
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "max": 0
+      },
+      "late": 81,
+      "stalls": 46,
+      "dropped_us": 0,
+      "gpu": {}
+    }
+  }
+]

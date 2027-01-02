@@ -1,0 +1,87 @@
+[package]
+name = "rnkit-game"
+description = "Build native 2D and 3D games and embed them in Rust Native Kit apps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+shader = ["dep:rnkit-shader"]
+default = ["2d", "3d", "window", "native"]
+window = ["dep:rnkit-game-host", "dep:rnkit-game-apple", "dep:rnkit-game-android", "dep:rnkit-game-windows", "rnkit-game-windows/present"]
+2d = ["dep:rnkit-render2d", "rnkit-game-assets/texture-import", "rnkit-game-host?/2d", "rnkit-game-apple?/present", "rnkit-game-android?/present"]
+3d = ["dep:rnkit-render3d", "rnkit-game-assets/images", "rnkit-game-assets/texture-import", "rnkit-game-assets/glb", "bevy/jpeg", "bevy/ktx2", "rnkit-game-host?/3d", "rnkit-game-apple?/present", "rnkit-game-android?/present"]
+physics2d = ["rnkit-physics2d/rapier", "dep:rayon"]
+physics3d = ["rnkit-physics3d/rapier", "dep:rayon"]
+physics-2d = ["physics2d"]
+physics-3d = ["physics3d"]
+native = ["window", "dep:rust-native-kit", "rnkit-game-apple/view", "rnkit-game-android/view", "rnkit-game-windows/view"]
+net = ["dep:rnkit-game-net"]
+net-lightyear = ["net", "rnkit-game-net/lightyear"]
+# Encrypted Internet play with sign-in. Not for the web.
+net-online = ["net", "dep:rnkit-game-online"]
+audio = ["dep:rnkit-game-audio", "rnkit-game-host?/audio", "rnkit-game-assets/audio"]
+
+[dependencies]
+rnkit-game-net = { workspace = true, optional = true }
+rnkit-game-online = { workspace = true, optional = true }
+rnkit-shader = { workspace = true, optional = true }
+rnkit-game-save.workspace = true
+rnkit-game-story.workspace = true
+rnkit-game-generate.workspace = true
+rnkit-game-navigation.workspace = true
+rnkit-game-inspect.workspace = true
+rnkit-game-ai.workspace = true
+rnkit-particles.workspace = true
+rnkit-game-ui = { workspace = true, features = ["runtime"] }
+rnkit-game-animation.workspace = true
+rnkit-render.workspace = true
+rnkit-game-assets.workspace = true
+bevy.workspace = true
+rnkit-game-core.workspace = true
+rnkit-game-input.workspace = true
+rnkit-game-scene.workspace = true
+rnkit-gpu.workspace = true
+rnkit-game-host = { workspace = true, optional = true }
+rnkit-render2d = { workspace = true, optional = true }
+rnkit-render3d = { workspace = true, optional = true }
+rnkit-physics2d.workspace = true
+rnkit-physics3d.workspace = true
+rnkit-game-audio = { workspace = true, optional = true, features = ["output"] }
+rust-native-kit = { workspace = true, optional = true, features = ["canvas"] }
+
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+rnkit-game-apple = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-game-android = { workspace = true, optional = true }
+
+[target.'cfg(windows)'.dependencies]
+rnkit-game-windows = { workspace=true, optional=true }
+blake3 = { version = "1", optional = true, features = ["pure"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rayon = { version = "1.12", optional = true }
+
+[dev-dependencies]
+rnkit-heap-count = { path = "../../tools/rnkit-heap-count" }
+serde_json = "1"
+tempfile = "3"
+image = { version = "0.25.10", default-features = false, features = ["png"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2 = "0.6"
+objc2-app-kit = {version="0.3.2", default-features=false, features=["NSApplication","NSEvent","NSWindow","NSGraphicsContext"]}
+
+[[example]]
+name="rnkit-game-view-audio"
+path="examples/view_audio.rs"
+required-features=["native","2d","audio"]

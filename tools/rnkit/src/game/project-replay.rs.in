@@ -1,0 +1,29 @@
+//! Replay one take from Studio. Example from the project root
+//! `rnkit game test --input-script checks/take-001.input.json`
+use __LIB__::ProjectScene;
+use rnkit_game::{inspect::Counters, prelude::*};
+
+#[test]
+#[ignore = "Run with rnkit game test --input-script PATH"]
+fn rnkit_input_replay() -> Result<(), Box<dyn std::error::Error>> {
+    let Some(run) = std::env::var_os("RNKIT_TEST_REPLAY") else {
+        eprintln!("Choose a recording with rnkit game test --input-script PATH");
+        return Ok(());
+    };
+    let run = std::path::Path::new(&run);
+    let input = InputScript::open(run.join("input.json"))
+        .map_err(|e| format!("Invalid input script — {e}"))?;
+    let scene = ProjectScene::load().map_err(|e| format!("scenes/main.scene — {e}"))?;
+    let mut game = SceneTest::for_input(scene, &input)?;
+    let report = game.play_input(&input)?;
+    if report.ticks != u64::from(input.ticks()) {
+        return Err(format!("Replayed {} of {} ticks.", report.ticks, input.ticks()).into());
+    }
+
+    // Add game-specific assertions here, or use --expect "Counter=Value".
+    let mut counters = Counters::default();
+    game.scene().counters(&mut counters);
+    let mut out = std::fs::File::create_new(run.join("result.json"))?;
+    std::io::Write::write_all(&mut out, &report.encode_with_counters(&counters)?)?;
+    Ok(())
+}

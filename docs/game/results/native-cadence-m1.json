@@ -1,0 +1,302 @@
+{
+  "date": "2026-12-30",
+  "device": "MacBook Pro, Apple M1 Pro",
+  "driver": "RNKit GameView, Metal, 120 Hz",
+  "scene": "rnkit-view-profiler, 660 x 300 pt window, 192 pt game view",
+  "clock": "120 Hz simulation, measured using monotonic process time. Polls and updates are CPU events, not scanout.",
+  "conditions": "Concurrent Cargo builds. First segment starts 2 seconds after launch, subsequent segments 500 ms after switching. Each window is >=2.5 seconds.",
+  "command": "cargo run --profile play -p rnkit-game-profiler --features native-test --bin rnkit-view-profiler",
+  "runs": [
+    {
+      "profile": "dev",
+      "park_idle_links": false,
+      "segments": [
+        {
+          "commands": 0,
+          "mode": "Display",
+          "native_polls": 197,
+          "poll_hz": 78.1158019076955,
+          "requested_hz": 120,
+          "seconds": 2.521896917,
+          "simulation_hz": 120,
+          "steps": 302,
+          "tick_hz": 119.75112779758398,
+          "update_hz": 78.1158019076955,
+          "updates": 197
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 120 }",
+          "native_polls": 186,
+          "poll_hz": 73.92601107868079,
+          "requested_hz": 120,
+          "seconds": 2.516029166,
+          "simulation_hz": 120,
+          "steps": 302,
+          "tick_hz": 120.03040508473978,
+          "update_hz": 73.92601107868079,
+          "updates": 186
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 60 }",
+          "native_polls": 151,
+          "poll_hz": 60.05514433575438,
+          "requested_hz": 60,
+          "seconds": 2.514355792,
+          "simulation_hz": 120,
+          "steps": 302,
+          "tick_hz": 120.11028867150875,
+          "update_hz": 60.05514433575438,
+          "updates": 151
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 30 }",
+          "native_polls": 75,
+          "poll_hz": 29.84100859823901,
+          "requested_hz": 30,
+          "seconds": 2.513319875,
+          "simulation_hz": 120,
+          "steps": 300,
+          "tick_hz": 119.36403439295604,
+          "update_hz": 29.84100859823901,
+          "updates": 75
+        },
+        {
+          "commands": 1,
+          "mode": "OnDemand",
+          "native_polls": 300,
+          "poll_hz": 119.79910289440123,
+          "requested_hz": null,
+          "seconds": 2.504192375,
+          "simulation_hz": 120,
+          "steps": 1,
+          "tick_hz": 0.3993303429813374,
+          "update_hz": 0.3993303429813374,
+          "updates": 1
+        },
+        {
+          "commands": 0,
+          "mode": "Paused",
+          "native_polls": 301,
+          "poll_hz": 120.0026173328332,
+          "requested_hz": null,
+          "seconds": 2.508278625,
+          "simulation_hz": 120,
+          "steps": 0,
+          "tick_hz": 0.0,
+          "update_hz": 0.0,
+          "updates": 0
+        },
+        {
+          "commands": 0,
+          "mode": "Display",
+          "native_polls": 159,
+          "poll_hz": 63.01556631445024,
+          "requested_hz": 120,
+          "seconds": 2.5231860839999998,
+          "simulation_hz": 120,
+          "steps": 302,
+          "tick_hz": 119.68994356581115,
+          "update_hz": 63.01556631445024,
+          "updates": 159
+        }
+      ]
+    },
+    {
+      "profile": "play",
+      "park_idle_links": false,
+      "segments": [
+        {
+          "commands": 0,
+          "mode": "Display",
+          "native_polls": 301,
+          "poll_hz": 120.00272301727051,
+          "requested_hz": 120,
+          "seconds": 2.508276416,
+          "simulation_hz": 120,
+          "steps": 301,
+          "tick_hz": 120.00272301727051,
+          "update_hz": 120.00272301727051,
+          "updates": 301
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 120 }",
+          "native_polls": 302,
+          "poll_hz": 119.99611005987587,
+          "requested_hz": 120,
+          "seconds": 2.51674825,
+          "simulation_hz": 120,
+          "steps": 302,
+          "tick_hz": 119.99611005987587,
+          "update_hz": 119.99611005987587,
+          "updates": 302
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 60 }",
+          "native_polls": 151,
+          "poll_hz": 59.999670200488296,
+          "requested_hz": 60,
+          "seconds": 2.5166805,
+          "simulation_hz": 120,
+          "steps": 302,
+          "tick_hz": 119.99934040097659,
+          "update_hz": 59.999670200488296,
+          "updates": 151
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 30 }",
+          "native_polls": 75,
+          "poll_hz": 29.80183666859754,
+          "requested_hz": 30,
+          "seconds": 2.516623416,
+          "simulation_hz": 120,
+          "steps": 300,
+          "tick_hz": 119.20734667439017,
+          "update_hz": 29.80183666859754,
+          "updates": 75
+        },
+        {
+          "commands": 1,
+          "mode": "OnDemand",
+          "native_polls": 300,
+          "poll_hz": 119.80116002464909,
+          "requested_hz": null,
+          "seconds": 2.504149375,
+          "simulation_hz": 120,
+          "steps": 1,
+          "tick_hz": 0.39933720008216367,
+          "update_hz": 0.39933720008216367,
+          "updates": 1
+        },
+        {
+          "commands": 0,
+          "mode": "Paused",
+          "native_polls": 300,
+          "poll_hz": 119.9998640161541,
+          "requested_hz": null,
+          "seconds": 2.500002833,
+          "simulation_hz": 120,
+          "steps": 0,
+          "tick_hz": 0.0,
+          "update_hz": 0.0,
+          "updates": 0
+        },
+        {
+          "commands": 0,
+          "mode": "Display",
+          "native_polls": 281,
+          "poll_hz": 111.94761779576731,
+          "requested_hz": 120,
+          "seconds": 2.5101025420000003,
+          "simulation_hz": 120,
+          "steps": 301,
+          "tick_hz": 119.91541977411374,
+          "update_hz": 111.94761779576731,
+          "updates": 281
+        }
+      ]
+    },
+    {
+      "profile": "play",
+      "park_idle_links": true,
+      "segments": [
+        {
+          "commands": 0,
+          "mode": "Display",
+          "native_polls": 301,
+          "poll_hz": 119.66770744149996,
+          "requested_hz": 120,
+          "seconds": 2.515298458,
+          "simulation_hz": 120,
+          "steps": 302,
+          "tick_hz": 120.0652745758571,
+          "update_hz": 119.66770744149996,
+          "updates": 301
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 120 }",
+          "native_polls": 301,
+          "poll_hz": 120.00193955028517,
+          "requested_hz": 120,
+          "seconds": 2.5082927919999998,
+          "simulation_hz": 120,
+          "steps": 301,
+          "tick_hz": 120.00193955028517,
+          "update_hz": 120.00193955028517,
+          "updates": 301
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 60 }",
+          "native_polls": 150,
+          "poll_hz": 59.912315330897464,
+          "requested_hz": 60,
+          "seconds": 2.503658875,
+          "simulation_hz": 120,
+          "steps": 300,
+          "tick_hz": 119.82463066179493,
+          "update_hz": 59.912315330897464,
+          "updates": 150
+        },
+        {
+          "commands": 0,
+          "mode": "Continuous { fps: 30 }",
+          "native_polls": 76,
+          "poll_hz": 30.242995509046885,
+          "requested_hz": 30,
+          "seconds": 2.5129785829999998,
+          "simulation_hz": 120,
+          "steps": 304,
+          "tick_hz": 120.97198203618754,
+          "update_hz": 30.242995509046885,
+          "updates": 76
+        },
+        {
+          "commands": 1,
+          "mode": "OnDemand",
+          "native_polls": 1,
+          "poll_hz": 0.39927993855880306,
+          "requested_hz": null,
+          "seconds": 2.5045085,
+          "simulation_hz": 120,
+          "steps": 1,
+          "tick_hz": 0.39927993855880306,
+          "update_hz": 0.39927993855880306,
+          "updates": 1
+        },
+        {
+          "commands": 0,
+          "mode": "Paused",
+          "native_polls": 0,
+          "poll_hz": 0.0,
+          "requested_hz": null,
+          "seconds": 2.516548167,
+          "simulation_hz": 120,
+          "steps": 0,
+          "tick_hz": 0.0,
+          "update_hz": 0.0,
+          "updates": 0
+        },
+        {
+          "commands": 0,
+          "mode": "Display",
+          "native_polls": 301,
+          "poll_hz": 120.00399684275305,
+          "requested_hz": 120,
+          "seconds": 2.508249791,
+          "simulation_hz": 120,
+          "steps": 301,
+          "tick_hz": 120.00399684275305,
+          "update_hz": 120.00399684275305,
+          "updates": 301
+        }
+      ]
+    }
+  ]
+}

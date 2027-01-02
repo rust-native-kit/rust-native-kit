@@ -39,6 +39,23 @@ mod splash;
 pub use splash::{AdaptiveIcon, Background, Splash};
 mod web;
 pub use scaffold::{Init, Starter, add_targets};
+/// The entry of a Windows app, for a tool that builds its own host.
+pub const WINDOWS_ENTRY: &str = include_str!("../templates/hosts/windows/entry.rs");
+/// The files of its .NET project.
+pub const WINDOWS_HOST: [(&str, &str); 3] = [
+    (
+        "App.xaml",
+        include_str!("../templates/hosts/windows/App.xaml"),
+    ),
+    (
+        "App.csproj",
+        include_str!("../templates/hosts/windows/App.csproj"),
+    ),
+    (
+        "Program.cs",
+        include_str!("../templates/hosts/windows/Program.cs"),
+    ),
+];
 
 /// The first numbers of a version, which decide whether two releases of the
 /// kit work together: `0.1` of `0.1.7` and `1` of `1.4.2`. Cargo reads

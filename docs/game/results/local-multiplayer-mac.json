@@ -1,0 +1,612 @@
+{
+  "date": "2026-12-31",
+  "host": "macOS AppKit",
+  "sdk": "rnkit-game",
+  "mode": "Studio --with-game --play",
+  "notes": [
+    "Two separate windows. Test input runs for one second of an eight-second session. The server starts before the hosts and exits after both clients.",
+    "Fixed ticks do not measure scanout. Occlusion paused a client in an earlier overlapping-window test.",
+    "Unchanged build-host commands use a warm shared Cargo target. Times include CLI and bundle preparation, excluding window startup."
+  ],
+  "build_host": {
+    "2d": [
+      {
+        "seconds": 13.178,
+        "compiles": 1,
+        "same_app": false
+      },
+      {
+        "seconds": 2.263,
+        "compiles": 0,
+        "same_app": true
+      },
+      {
+        "seconds": 2.116,
+        "compiles": 0,
+        "same_app": true
+      }
+    ],
+    "3d": [
+      {
+        "seconds": 10.682,
+        "compiles": 1,
+        "same_app": false
+      },
+      {
+        "seconds": 2.044,
+        "compiles": 0,
+        "same_app": true
+      },
+      {
+        "seconds": 2.033,
+        "compiles": 0,
+        "same_app": true
+      }
+    ]
+  },
+  "checks": [
+    {
+      "dimension": "2d",
+      "after_reconnect": [
+        {
+          "acknowledged": 120,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  2.5,
+                  0.0
+                ]
+              },
+              {
+                "owner": 3,
+                "position": [
+                  -1.9999994039535522,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 1,
+          "tick": 120
+        },
+        {
+          "acknowledged": 60,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  2.5,
+                  0.0
+                ]
+              },
+              {
+                "owner": 3,
+                "position": [
+                  -1.9999994039535522,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 3,
+          "tick": 120
+        }
+      ],
+      "before_reconnect": [
+        {
+          "acknowledged": 60,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  1.9999994039535522,
+                  0.0
+                ]
+              },
+              {
+                "owner": 2,
+                "position": [
+                  -1.9999994039535522,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 1,
+          "tick": 60
+        },
+        {
+          "acknowledged": 60,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  1.9999994039535522,
+                  0.0
+                ]
+              },
+              {
+                "owner": 2,
+                "position": [
+                  -1.9999994039535522,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 2,
+          "tick": 60
+        }
+      ],
+      "server": {
+        "discarded": {
+          "nanos": 0,
+          "secs": 0
+        },
+        "expired": 0,
+        "inputs": {
+          "accepted": 240,
+          "consumed": 240,
+          "peak_pending": 2,
+          "pending": 0,
+          "rejected": 0
+        },
+        "joined": 3,
+        "left": 3,
+        "online": 0,
+        "publications": 40,
+        "simulation_hz": 60,
+        "skipped_publications": 0,
+        "snapshot_hz": 20,
+        "tick": 120
+      },
+      "traffic": {
+        "budget_hits": 0,
+        "bytes_in": 9534,
+        "bytes_out": 4236,
+        "dropped": 0,
+        "received": 246,
+        "rejected": 0,
+        "sent": 86,
+        "snapshots": 83
+      }
+    },
+    {
+      "dimension": "3d",
+      "after_reconnect": [
+        {
+          "acknowledged": 240,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  2.5,
+                  0.0
+                ]
+              },
+              {
+                "owner": 3,
+                "position": [
+                  -1.9999988079071045,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 1,
+          "tick": 240
+        },
+        {
+          "acknowledged": 120,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  2.5,
+                  0.0
+                ]
+              },
+              {
+                "owner": 3,
+                "position": [
+                  -1.9999988079071045,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 3,
+          "tick": 240
+        }
+      ],
+      "before_reconnect": [
+        {
+          "acknowledged": 120,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  1.9999988079071045,
+                  0.0
+                ]
+              },
+              {
+                "owner": 2,
+                "position": [
+                  -1.9999988079071045,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 1,
+          "tick": 120
+        },
+        {
+          "acknowledged": 120,
+          "state": {
+            "actors": [
+              {
+                "owner": 1,
+                "position": [
+                  1.9999988079071045,
+                  0.0
+                ]
+              },
+              {
+                "owner": 2,
+                "position": [
+                  -1.9999988079071045,
+                  0.0
+                ]
+              }
+            ]
+          },
+          "stream": 2,
+          "tick": 120
+        }
+      ],
+      "server": {
+        "discarded": {
+          "nanos": 0,
+          "secs": 0
+        },
+        "expired": 0,
+        "inputs": {
+          "accepted": 480,
+          "consumed": 480,
+          "peak_pending": 2,
+          "pending": 0,
+          "rejected": 0
+        },
+        "joined": 3,
+        "left": 3,
+        "online": 0,
+        "publications": 40,
+        "simulation_hz": 120,
+        "skipped_publications": 0,
+        "snapshot_hz": 20,
+        "tick": 240
+      },
+      "traffic": {
+        "budget_hits": 0,
+        "bytes_in": 19007,
+        "bytes_out": 4293,
+        "dropped": 0,
+        "received": 486,
+        "rejected": 0,
+        "sent": 86,
+        "snapshots": 83
+      }
+    }
+  ],
+  "live": [
+    {
+      "dimension": "3d",
+      "coalesce_idle_motion": false,
+      "viewport_width": 1113,
+      "clients_at_5s": [
+        {
+          "tick": 600,
+          "seat": 1,
+          "ack": 576,
+          "sent": 591,
+          "rejected": 0,
+          "snaps": 100,
+          "states": [
+            -0.4999997,
+            -1.0999999,
+            0.4999997,
+            1.0999999
+          ]
+        },
+        {
+          "tick": 600,
+          "seat": 0,
+          "ack": 580,
+          "sent": 593,
+          "rejected": 0,
+          "snaps": 102,
+          "states": [
+            -0.4999997,
+            -1.0999999,
+            0.4999997,
+            1.0999999
+          ]
+        }
+      ],
+      "server": {
+        "discarded": {
+          "nanos": 0,
+          "secs": 0
+        },
+        "expired": 0,
+        "inputs": {
+          "accepted": 1898,
+          "cleared_on_leave": 18,
+          "consumed": 1880,
+          "peak_pending": 24,
+          "peak_per_player": 12,
+          "pending": 0,
+          "rejected": 6,
+          "rejected_full": 6,
+          "rejected_input": 0,
+          "rejected_sequence": 0,
+          "rejected_stale": 0,
+          "rejected_stream": 0
+        },
+        "joined": 2,
+        "left": 2,
+        "online": 0,
+        "publications": 400,
+        "simulation_hz": 120,
+        "skipped_publications": 0,
+        "snapshot_hz": 20,
+        "tick": 2400
+      },
+      "traffic": {
+        "budget_hits": 0,
+        "bytes_in": 76022,
+        "bytes_out": 16788,
+        "dropped": 0,
+        "received": 1908,
+        "rejected": 6,
+        "sent": 325,
+        "snapshots": 323
+      }
+    },
+    {
+      "dimension": "3d",
+      "coalesce_idle_motion": true,
+      "viewport_width": 1113,
+      "clients_at_5s": [
+        {
+          "tick": 600,
+          "seat": 0,
+          "ack": 590,
+          "sent": 591,
+          "rejected": 0,
+          "snaps": 102,
+          "states": [
+            0.4999997,
+            1.0999999,
+            -0.4999997,
+            -1.0999999
+          ]
+        },
+        {
+          "tick": 600,
+          "seat": 1,
+          "ack": 586,
+          "sent": 590,
+          "rejected": 0,
+          "snaps": 101,
+          "states": [
+            0.4999997,
+            1.0999999,
+            -0.4999997,
+            -1.0999999
+          ]
+        }
+      ],
+      "server": {
+        "discarded": {
+          "nanos": 0,
+          "secs": 0
+        },
+        "expired": 0,
+        "inputs": {
+          "accepted": 1902,
+          "cleared_on_leave": 0,
+          "coalesced_idle": 224,
+          "consumed": 1678,
+          "peak_pending": 6,
+          "peak_per_player": 3,
+          "pending": 0,
+          "rejected": 0,
+          "rejected_full": 0,
+          "rejected_input": 0,
+          "rejected_sequence": 0,
+          "rejected_stale": 0,
+          "rejected_stream": 0
+        },
+        "joined": 2,
+        "left": 2,
+        "online": 0,
+        "publications": 400,
+        "simulation_hz": 120,
+        "skipped_publications": 0,
+        "snapshot_hz": 20,
+        "tick": 2400
+      },
+      "traffic": {
+        "budget_hits": 0,
+        "bytes_in": 75942,
+        "bytes_out": 16845,
+        "dropped": 0,
+        "received": 1906,
+        "rejected": 0,
+        "sent": 326,
+        "snapshots": 324
+      }
+    },
+    {
+      "dimension": "2d",
+      "coalesce_idle_motion": true,
+      "viewport_width": 910,
+      "clients_at_5s": [
+        {
+          "tick": 300,
+          "seat": 1,
+          "ack": 296,
+          "sent": 297,
+          "rejected": 0,
+          "snaps": 105,
+          "states": [
+            -0.49999985,
+            -1.0999997,
+            0.49999985,
+            1.0999997
+          ]
+        },
+        {
+          "tick": 300,
+          "seat": 0,
+          "ack": 297,
+          "sent": 298,
+          "rejected": 0,
+          "snaps": 102,
+          "states": [
+            -0.49999985,
+            -1.0999997,
+            0.49999985,
+            1.0999997
+          ]
+        }
+      ],
+      "server": {
+        "discarded": {
+          "nanos": 0,
+          "secs": 0
+        },
+        "expired": 0,
+        "inputs": {
+          "accepted": 955,
+          "cleared_on_leave": 0,
+          "coalesced_idle": 134,
+          "consumed": 821,
+          "peak_pending": 4,
+          "peak_per_player": 2,
+          "pending": 0,
+          "rejected": 0,
+          "rejected_full": 0,
+          "rejected_input": 0,
+          "rejected_sequence": 0,
+          "rejected_stale": 0,
+          "rejected_stream": 0
+        },
+        "joined": 2,
+        "left": 2,
+        "online": 0,
+        "publications": 400,
+        "simulation_hz": 60,
+        "skipped_publications": 0,
+        "snapshot_hz": 20,
+        "tick": 1200
+      },
+      "traffic": {
+        "budget_hits": 0,
+        "bytes_in": 38062,
+        "bytes_out": 16962,
+        "dropped": 0,
+        "received": 959,
+        "rejected": 0,
+        "sent": 329,
+        "snapshots": 327
+      }
+    },
+    {
+      "dimension": "3d",
+      "coalesce_idle_motion": true,
+      "viewport_width": 910,
+      "clients_at_5s": [
+        {
+          "tick": 600,
+          "seat": 0,
+          "ack": 592,
+          "sent": 594,
+          "rejected": 0,
+          "snaps": 102,
+          "states": [
+            0.4999997,
+            1.0999999,
+            -0.4999997,
+            -1.0999999
+          ]
+        },
+        {
+          "tick": 600,
+          "seat": 1,
+          "ack": 588,
+          "sent": 594,
+          "rejected": 0,
+          "snaps": 101,
+          "states": [
+            0.4999997,
+            1.0999999,
+            -0.4999997,
+            -1.0999999
+          ]
+        }
+      ],
+      "server": {
+        "discarded": {
+          "nanos": 0,
+          "secs": 0
+        },
+        "expired": 0,
+        "inputs": {
+          "accepted": 1909,
+          "cleared_on_leave": 1,
+          "coalesced_idle": 469,
+          "consumed": 1439,
+          "peak_pending": 4,
+          "peak_per_player": 2,
+          "pending": 0,
+          "rejected": 0,
+          "rejected_full": 0,
+          "rejected_input": 0,
+          "rejected_sequence": 0,
+          "rejected_stale": 0,
+          "rejected_stream": 0
+        },
+        "joined": 2,
+        "left": 2,
+        "online": 0,
+        "publications": 400,
+        "simulation_hz": 120,
+        "skipped_publications": 0,
+        "snapshot_hz": 20,
+        "tick": 2400
+      },
+      "traffic": {
+        "budget_hits": 0,
+        "bytes_in": 76222,
+        "bytes_out": 16859,
+        "dropped": 0,
+        "received": 1913,
+        "rejected": 0,
+        "sent": 326,
+        "snapshots": 324
+      }
+    }
+  ]
+}

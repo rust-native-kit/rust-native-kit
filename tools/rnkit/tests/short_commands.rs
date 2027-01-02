@@ -1,5 +1,34 @@
 use std::process::Command;
 
+// Run the actual binary. A test thread has a different stack from the
+// Windows executable's main thread, which used to overflow in clap.
+#[test]
+fn cli_startup_and_game_subcommands_fit_the_platform_main_stack() {
+    let dir = tempfile::tempdir().unwrap();
+    for args in [
+        &["--version"][..],
+        &["game", "init", "--help"],
+        &["game", "run", "--help"],
+        &["game", "studio", "--help"],
+        &["game", "server", "--help"],
+        &["game", "test", "--help"],
+        &["game", "profile", "--help"],
+        &["game", "lifetime", "--help"],
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_rnkit"))
+            .current_dir(dir.path())
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success() && !output.stdout.is_empty(),
+            "{args:?} exited with {}: {}",
+            output.status,
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+}
+
 #[test]
 fn short_platform_commands_and_disambiguation() {
     let dir = tempfile::tempdir().unwrap();

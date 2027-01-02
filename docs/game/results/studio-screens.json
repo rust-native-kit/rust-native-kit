@@ -1,0 +1,692 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "offscreen": {
+    "test": "editor_commands_reach_the_gpu_and_survive_detach",
+    "hosts": [
+      "Metal IntegratedGpu Apple M1 Pro",
+      "Dx12 DiscreteGpu NVIDIA GeForce GTX 1660 SUPER"
+    ],
+    "physical_px": [
+      400,
+      300
+    ],
+    "scale": 1.5,
+    "matches_in_a_row": 2,
+    "format": "Bgra8UnormSrgb",
+    "checks": [
+      "pause and step",
+      "save and reload",
+      "2D and 3D phone in portrait and landscape",
+      "abandon uncommitted play on detach",
+      "reject commands from a stale view"
+    ],
+    "readback_rgba": {
+      "free": [
+        [
+          200,
+          150
+        ],
+        [
+          246,
+          150
+        ],
+        [
+          285,
+          150
+        ]
+      ],
+      "portrait": [
+        [
+          200,
+          150
+        ],
+        [
+          15,
+          150
+        ],
+        [
+          200,
+          10
+        ],
+        [
+          200,
+          18
+        ]
+      ],
+      "landscape": [
+        [
+          200,
+          150
+        ],
+        [
+          200,
+          10
+        ],
+        [
+          15,
+          150
+        ],
+        [
+          24,
+          150
+        ]
+      ]
+    },
+    "matching_samples": 33,
+    "max_abs_channel_delta": 0,
+    "samples": [
+      {
+        "case": "Planar",
+        "rgba": [
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Planar phone rotated=false guides=true",
+        "rgba": [
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            17,
+            19,
+            25,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ],
+          [
+            67,
+            136,
+            121,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Planar phone rotated=false guides=false",
+        "rgba": [
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            17,
+            19,
+            25,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Planar phone rotated=true guides=false",
+        "rgba": [
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            17,
+            19,
+            25,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Planar phone rotated=true guides=true",
+        "rgba": [
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            17,
+            19,
+            25,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ],
+          [
+            67,
+            136,
+            121,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Spatial phone rotated=true guides=true",
+        "rgba": [
+          [
+            232,
+            87,
+            68,
+            255
+          ],
+          [
+            17,
+            19,
+            25,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ],
+          [
+            67,
+            136,
+            121,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Spatial phone rotated=false guides=true",
+        "rgba": [
+          [
+            232,
+            87,
+            68,
+            255
+          ],
+          [
+            17,
+            19,
+            25,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ],
+          [
+            67,
+            136,
+            121,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Spatial",
+        "rgba": [
+          [
+            232,
+            87,
+            68,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ]
+        ]
+      },
+      {
+        "case": "Planar",
+        "rgba": [
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            226,
+            45,
+            21,
+            255
+          ],
+          [
+            29,
+            34,
+            45,
+            255
+          ]
+        ]
+      }
+    ]
+  },
+  "macos": {
+    "display": "Metal presentedTime on the RNKit game_view. AppKit window, isolated temporary project and preferences. Original own-window PNGs in screenshots/.",
+    "captures": [
+      {
+        "fixture": "2d",
+        "window_points": [
+          1420,
+          864
+        ],
+        "flags": "--review-scene FILE --keys --planar",
+        "checks": [
+          "Passed hidden commands and Metal presentation after restore.",
+          "Passed reference screens, orientation, guides and document preservation.",
+          "Passed native controls. 1889 nodes in temporary scene copy."
+        ],
+        "observed_before_home": {
+          "updates": 37,
+          "ready": 34,
+          "displayed": 18,
+          "skipped": 16,
+          "pending": 0,
+          "retries": 16
+        },
+        "transitions": [
+          {
+            "button": "Screen · Phone  390 × 844",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Rotate reference screen",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          },
+          {
+            "button": "Toggle safe area and thirds",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          },
+          {
+            "button": "Toggle safe area and thirds",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Screen · Tablet  1024 × 768",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Screen · Free aspect",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          }
+        ],
+        "scene_nodes": 1889,
+        "png_sha256": "ca3110a9ba4d8f8f55094a8fb96c1ec976e9d5a16567f3bf1009f8f291d320e8",
+        "png": "studio-phone-2d.png"
+      },
+      {
+        "fixture": "3d",
+        "window_points": [
+          1420,
+          864
+        ],
+        "flags": "--review-scene FILE --keys",
+        "checks": [
+          "Passed hidden commands and Metal presentation after restore.",
+          "Passed reference screens, orientation, guides and document preservation.",
+          "Passed native controls. 317 nodes in temporary scene copy."
+        ],
+        "observed_before_home": {
+          "updates": 33,
+          "ready": 31,
+          "displayed": 19,
+          "skipped": 12,
+          "pending": 0,
+          "retries": 12
+        },
+        "transitions": [
+          {
+            "button": "Screen · Phone  390 × 844",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          },
+          {
+            "button": "Rotate reference screen",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          },
+          {
+            "button": "Toggle safe area and thirds",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Toggle safe area and thirds",
+            "delta": {
+              "updates": 3,
+              "ready": 3,
+              "displayed": 1,
+              "skipped": 2,
+              "retries": 2
+            }
+          },
+          {
+            "button": "Screen · Tablet  1024 × 768",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          },
+          {
+            "button": "Screen · Free aspect",
+            "delta": {
+              "updates": 2,
+              "ready": 2,
+              "displayed": 1,
+              "skipped": 1,
+              "retries": 1
+            }
+          }
+        ],
+        "scene_nodes": 317,
+        "png_sha256": "784d3daae4e136eecab18f491a93f742130f494059ec6ec2672934b4144d306d",
+        "png": "studio-phone-3d.png"
+      },
+      {
+        "fixture": "compact",
+        "window_points": [
+          1120,
+          732
+        ],
+        "flags": "--screens --keys --compact --audio",
+        "checks": [
+          "Passed hidden commands and Metal presentation after restore.",
+          "Passed reference screens, orientation, guides and document preservation.",
+          "Passed audio inspector, selected clip, loop, spatial, bus, listener and save.",
+          "Passed native audio playback. Playing   /   116.1 updates/s   /   120.0 ticks/s   /   62   /   Audio 1 • 48000 Hz",
+          "Passed empty name protection, F2 rename, ⌘S while editing, #ID, arrow navigation, undo / redo.",
+          "Passed Studio keymaps and focus. Unity Q/W/E/R/T/Y and transport, Blender G X 2, R Z 90 cancel, F2 edit, search, panels, timeline.",
+          "Passed native controls. 8 live nodes, 8 saved nodes, link/sync/unlink/undo, 2D and 3D, step 63 -> 64, stopped at zero."
+        ],
+        "observed_before_home": {
+          "updates": 25,
+          "ready": 22,
+          "displayed": 19,
+          "skipped": 3,
+          "pending": 0,
+          "retries": 1
+        },
+        "transitions": [
+          {
+            "button": "Screen · Phone  390 × 844",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Rotate reference screen",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Toggle safe area and thirds",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Toggle safe area and thirds",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Screen · Tablet  1024 × 768",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Frame all",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Screen · Free aspect",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          },
+          {
+            "button": "Home",
+            "delta": {
+              "updates": 1,
+              "ready": 1,
+              "displayed": 1,
+              "skipped": 0,
+              "retries": 0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "limits": [
+    "Observed samples only. No whole-frame equivalence for these nine states.",
+    "WinUI native desktop interaction and actual mobile hardware not measured. Insets are sample layout values."
+  ]
+}

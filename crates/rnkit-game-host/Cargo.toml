@@ -1,0 +1,42 @@
+[package]
+name = "rnkit-game-host"
+description = "Window host, touch controls and frame management for RNKit games"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+2d = ["bevy/bevy_sprite_render", "bevy/bevy_text", "rnkit-gpu/render"]
+3d = ["bevy/3d_bevy_render", "rnkit-gpu/render"]
+audio = ["dep:rnkit-game-audio"]
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_winit", "x11", "default_font", "default_app", "multi_threaded"] }
+rnkit-game-core.workspace = true
+rnkit-game-ui = { workspace = true, features = ["runtime"] }
+rnkit-gpu.workspace = true
+rnkit-game-audio = {workspace = true, optional = true, features = ["output"]}
+
+# Game controllers. Phones have their own way.
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+bevy = { workspace = true, features = ["bevy_gilrs"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+rnkit-game-apple = { workspace = true, features = ["pads"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+rnkit-game-apple = { workspace = true, features = ["scene"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-game-android = { workspace = true, features = ["pads"] }
+android_system_properties = "0.1.7"
+bevy = { workspace = true, features = ["android-native-activity"] }
+rnkit-gpu = { workspace = true, features = ["render"] }

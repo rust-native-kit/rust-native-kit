@@ -1,0 +1,20 @@
+[package]
+name = "skyreach"
+description = "Skyreach, a third-person action role playing game built on RNKit"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["audio"]
+audio = ["rnkit-game/audio"]
+packaged = []
+qa-replay = []
+
+[lib]
+crate-type = ["rlib"]
+
+[dependencies]
+rnkit-game = { path = "../../crates/rnkit-game", default-features = false, features = ["window", "2d", "3d", "physics3d"] }

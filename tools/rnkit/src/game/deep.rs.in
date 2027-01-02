@@ -1,0 +1,89 @@
+    const CANVAS: bool = cfg!(feature = "scene-ui");
+    const OVERLAY: bool = true;
+
+    #[cfg(feature = "scene-ui")]
+    fn present(&self, canvas: &mut Draw2D, frame: FrameTime) {
+        self.player.draw_ui(canvas);
+        self.curtain.draw(canvas, frame.alpha);
+    }
+
+    #[cfg(feature = "scene-window")]
+    fn install(app: &mut rnkit_game::bevy::app::App) {
+        #[cfg(feature = "scene-ui")]
+        {
+            // A font asset with the ID "font" replaces the built-in one.
+            #[cfg(not(rnkit_assets))]
+            let font = rnkit_game::streaming::project_font(
+                app, env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"),
+            );
+            #[cfg(rnkit_assets)]
+            let font = rnkit_game::assets::Bundle::from_bytes(include_bytes!(env!("__PACK_KEY__")))
+                .and_then(|mut bundle| rnkit_game::streaming::packed_font(app, &mut bundle));
+            if let Err(error) = font {
+                eprintln!("Could not load the project font. {error}");
+            }
+            // Images of HUD controls.
+            use rnkit_game::streaming::{self, LoadingBudget};
+            let budget = LoadingBudget::sprites();
+            #[cfg(not(rnkit_assets))]
+            streaming::project_sprites::<Self>(
+                app,
+                |game| streaming::SpriteProject::new(
+                    &game.player, env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"),
+                ),
+                budget,
+                None,
+            );
+            #[cfg(rnkit_assets)]
+            if let Err(error) = rnkit_game::assets::Bundle::from_bytes(include_bytes!(env!("__PACK_KEY__")))
+                .and_then(|bundle| streaming::packed_sprites::<Self>(app, |game| &game.player, bundle, budget))
+            {
+                eprintln!("Could not load sprite images. {error}");
+                app.world_mut().write_message(rnkit_game::bevy::app::AppExit::error());
+            }
+        }
+        use rnkit_game::streaming;
+        #[cfg(not(rnkit_assets))]
+        let loading = streaming::project_models::<Self>(
+            app,
+            |game| streaming::ModelProject::new(
+                &game.player, env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"),
+            ),
+            None,
+        );
+        #[cfg(rnkit_assets)]
+        let loading = rnkit_game::assets::Bundle::from_bytes(include_bytes!(env!("__PACK_KEY__")))
+            .and_then(|bundle| streaming::packed_models::<Self>(app, |game| &game.player, bundle));
+        if let Err(error) = loading {
+            eprintln!("Could not load 3D models. {error}");
+            app.world_mut().write_message(AppExit::error());
+        }
+        rnkit_game::scene::install_scene_renderer::<Self>(app);
+    }
+}
+
+#[cfg(feature = "scene-window")]
+impl rnkit_game::scene::SceneSource for ProjectScene {
+    fn scene_camera(&self) -> SceneCamera {
+        self.player.follow_camera(self.camera)
+    }
+
+    fn scene_nodes(&self) -> &[rnkit_game::scene::RenderNode] {
+        self.player.nodes()
+    }
+
+    fn scene_player(&self) -> Option<&rnkit_game::scene::ScenePlayer> {
+        Some(&self.player)
+    }
+}
+
+fn camera() -> SceneCamera {
+    SceneCamera::Spatial {
+        pose: rnkit_game::render::CameraPose {
+            // Beside the sun, so that shadows can be seen.
+            eye: vec3(-4.9, 2.5, 5.2),
+            target: vec3(0., 0.35, 0.),
+        },
+        fov_y: 48f32.to_radians(),
+    }
+}

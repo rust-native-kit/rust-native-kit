@@ -1,0 +1,322 @@
+diff --git a/game/apple/Cargo.toml b/game/apple/Cargo.toml
+--- a/game/apple/Cargo.toml
++++ b/game/apple/Cargo.toml
+@@ -25,5 +25,6 @@
+ rnkit-gallery = { path = "../gallery" }
+
+ [[example]]
+-name = "ios_host"
++name = "ios_lifetime"
++path = "examples/ios_host.rs"
+ crate-type = ["staticlib"]
+diff --git a/game/apple/Host.h b/game/apple/Host.h
+--- a/game/apple/Host.h
++++ b/game/apple/Host.h
+@@ -4,3 +4,8 @@
+ uint64_t game_frame(NSInteger index);
+ void game_suspend(NSInteger index);
+ void game_close(NSInteger index);
++
++uint64_t qa_measure(NSInteger index);
++void qa_poll(NSInteger frame);
++void qa_enable_auto_clock(void);
++uint64_t qa_clock(NSInteger index);
+diff --git a/game/apple/Host.swift b/game/apple/Host.swift
+--- a/game/apple/Host.swift
++++ b/game/apple/Host.swift
+@@ -51,6 +51,7 @@
+     override var prefersHomeIndicatorAutoHidden: Bool { true }
+     override func viewDidLoad() {
+         super.viewDidLoad()
++        if autoClock { qa_enable_auto_clock() }
+         view.backgroundColor = UIColor(red: 0.055, green: 0.11, blue: 0.19, alpha: 1)
+         toggle.setTitle("Resize game", for: .normal)
+         toggle.tintColor = .systemMint
+@@ -133,41 +134,93 @@
+         }
+         surfaces.removeAll()
+     }
++    private let autoClock = CommandLine.arguments.contains("--auto-clock")
++    private var heldAtReturn: UInt64 = 0
++    private var heldAfterOne: UInt64 = 0
++    private var stoppedAt: UInt64 = 0
++    private let earlyClose = CommandLine.arguments.contains("--early-close")
++    private var closedAt = 0.0
++    private var releaseMicros: UInt64 = 0
++    private var afterTen: UInt64 = 0
++    private var roots = NSHashTable<UIView>.weakObjects()
++    private var weakChildren = NSHashTable<UIView>.weakObjects()
++    private var metal = NSHashTable<CAMetalLayer>.weakObjects()
++    private var lastClose = 0
++    private var seenMetal = 0
++    private var directLayers = 0
++    private var seenSub = 0
++    private var activeFrames = 0
++    private var seenTicks: UInt64 = 0
++    private var noTick = 0
++    private func watchLayers(_ layer:CALayer){
++        if let m = layer as? CAMetalLayer {metal.add(m);seenMetal+=1}
++        for s in layer.sublayers ?? [] {watchLayers(s)}
++    }
++    private func watchChildren(_ root:UIView) {
++        if root.layer is CAMetalLayer { directLayers += 1 }
++        for s in root.subviews { weakChildren.add(s); seenSub += 1; watchChildren(s) }
++    }
+     @objc private func draw() {
+         guard view.window != nil else { return }
+         frame += 1
+-        for i in surfaces.indices {
+-            let value = game_frame(i)
+-            if i == 0 {
+-                precondition(value >= ticks, "A resize discarded the live session")
+-                ticks = value
++        if surfaces.isEmpty {
++            let passed = frame-lastClose
++            if autoClock && passed == 1 { heldAfterOne = qa_clock(1) }
++            if passed <= 120 {
++                qa_poll(passed)
++                if qa_measure(10) == UInt64(passed) {
++                    releaseMicros = UInt64((CACurrentMediaTime() - closedAt) * 1_000_000)
++                }
++                if passed == 10 { afterTen = qa_measure(5) }
+             }
+-        }
+-        guard (stress || reopen || alternate) && frame >= 60 && transitions < cycles
+-                && frame % 6 == 0 && !surfaces.isEmpty else { return }
+-        if alternate {
+-            let previous = surfaces.count
+-            second.sendActions(for: .touchUpInside)
+-            precondition(surfaces.count == 3 - previous, "Second view did not toggle")
+-            transitions += 1
++            // Sample every view after the same ten callbacks. If a task
++            // outlives this deadline, record how long it actually takes.
++            if passed < 10 { return }
++            if passed < 120 && qa_measure(5) > 0 { return }
++            if transitions == cycles {
++                if samples.last?["transition"] != UInt64(transitions) ||
++                    passed == 20 || passed == 120 || passed == 360 {
++                    writeProgress()
++                }
++                if passed == 360 { link?.isPaused = true }
++                return
++            }
+             writeProgress()
++            guard let next=game_open(0) else { fatalError("remount") }
++            surfaces.append(next)
++            view.addSubview(next)
++            view.setNeedsLayout()
++            view.layoutIfNeeded()
++            ticks=0
++            activeFrames=0
+             return
+         }
+-        let index = surfaces.count - 1
+-        game_suspend(index)
+-        surfaces[index].removeFromSuperview()
+-        if reopen {
+-            game_close(index)
+-            if index == 0 { ticks = 0 }
+-            guard let next = game_open(index) else { fatalError("Remount failed") }
+-            surfaces[index] = next
+-        }
+-        view.addSubview(surfaces[index])
+-        resize()
+-        transitions += 1
+-        writeProgress()
+-    }
+-
++        ticks=game_frame(0)
++        activeFrames+=1
++        let minimum = earlyClose ? 5 : (transitions < 2 ? 60 : 18)
++        if activeFrames < minimum || (ticks == 0 && activeFrames < 90) { return }
++        let root=surfaces.removeLast()
++        roots.add(root)
++        watchLayers(root.layer)
++        watchChildren(root)
++        precondition(directLayers == transitions + 1 && seenMetal == directLayers,
++                     "Expected one Metal backing layer per game view")
++        if autoClock { precondition(qa_clock(1) == 1, "Missing game clock observer") }
++        game_suspend(0)
++        root.removeFromSuperview()
++        game_close(0)
++        if autoClock {
++            heldAtReturn = qa_clock(1)
++            stoppedAt = qa_clock(2)
++        }
++        closedAt = CACurrentMediaTime()
++        releaseMicros = 0
++        afterTen = 0
++        transitions+=1
++        seenTicks+=ticks
++        if ticks == 0 {noTick+=1}
++        lastClose=frame
++    }
+     private func writeProgress() {
+         var stats = task_vm_info_data_t()
+         var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: stats) / MemoryLayout<integer_t>.size)
+@@ -177,14 +230,30 @@
+             }
+         }
+         if result == KERN_SUCCESS { peakBytes = max(peakBytes, stats.phys_footprint) }
+-        if transitions == 1 || transitions % 10 == 0 || transitions == cycles {
+-            samples.append(["transition": UInt64(transitions), "ticks": ticks,
+-                            "bytes": stats.phys_footprint, "peak_bytes": peakBytes,
+-                            "views": UInt64(surfaces.count)])
+-            let name = alternate ? "toggle.json" : (reopen ? "remount.json" : "resize.json")
+-            let url = URL.documentsDirectory.appendingPathComponent(name)
+-            do { try JSONSerialization.data(withJSONObject: samples).write(to: url, options: .atomic) }
+-            catch { print(error) }
+-        }
++        var row:[String: UInt64] = ["transition":UInt64(transitions),"ticks":ticks,"total_ticks":seenTicks,"no_ticks":UInt64(noTick),"footprint_bytes":stats.phys_footprint, "wait_frames":UInt64(frame-lastClose)]
++        row["root_views"]=UInt64(roots.allObjects.count)
++        row["subviews"]=UInt64(weakChildren.allObjects.count)
++        row["metal_layers"]=UInt64(metal.allObjects.count)
++        row["layers_seen"]=UInt64(seenMetal)
++        row["subviews_seen"]=UInt64(seenSub)
++        row["active_frames"] = UInt64(activeFrames)
++        row["gpu_release_us"] = releaseMicros
++        row["wgpu_after_10"] = afterTen
++        let keys = ["rust_bytes", "rust_allocations", "main_worlds", "render_worlds", "opened",
++                    "wgpu_owned", "wgpu_owned_sum", "dimension", "before_gpu", "wgpu_at_close",
++                    "gpu_release_frame", "creating_pipelines"]
++        for (i, key) in keys.enumerated() { row[key] = qa_measure(i) }
++        if autoClock {
++            row["auto_clock"] = 1
++            row["during_close"] = qa_clock(0)
++            row["at_return"] = heldAtReturn
++            row["after_one"] = heldAfterOne
++            row["after_idle"] = qa_clock(1)
++            row["extra_ticks"] = qa_clock(2) - stoppedAt
++        }
++        samples.append(row)
++        let url = URL.documentsDirectory.appendingPathComponent("lifetime.json")
++        do {try JSONSerialization.data(withJSONObject: samples).write(to:url,options:.atomic)}
++        catch {print(error)}
+     }
+ }
+diff --git a/game/apple/ios.sh b/game/apple/ios.sh
+--- a/game/apple/ios.sh
++++ b/game/apple/ios.sh
+@@ -7,8 +7,8 @@
+ profile="${GAME_PROFILE:-dev}"
+ folder="$profile"
+ if [[ "$profile" == dev ]]; then folder=debug; fi
+-bundle_id=dev.rnkit.gamehost
+-bundle=GameHost.app
++bundle_id=dev.rnkit.gameqa
++bundle=RNKitLifetime.app
+ case "${RNKIT_IOS_TARGET:-sim}" in
+     sim)
+         export CFLAGS_aarch64_apple_ios_sim="${CFLAGS_aarch64_apple_ios_sim:--mios-simulator-version-min=16.0}"
+@@ -37,7 +37,7 @@
+ esac
+ base="${CARGO_TARGET_DIR:-$PWD/target}/$target/$folder"
+ if [[ ${1:-} != link ]]; then
+-    cargo build --locked --profile "$profile" --target "$target" -p sunward-apple --example ios_host
++    cargo build --locked --profile "$profile" --target "$target" -p sunward-apple --example ios_lifetime
+ fi
+ out="$base/$bundle"
+ mkdir -p "$out"
+@@ -47,7 +47,7 @@
+ sdk="$(xcrun --sdk "$platform" --show-sdk-path)"
+ xcrun --sdk "$platform" swiftc -sdk "$sdk" -target "$swift_target" \
+     -parse-as-library -import-objc-header apple/Host.h apple/Host.swift \
+-    "$base/examples/libios_host.a" -o "$out/GameHost" -Xlinker -dead_strip \
++    "$base/examples/libios_lifetime.a" -o "$out/GameHost" -Xlinker -dead_strip \
+     -framework Security -framework ImageIO -framework QuartzCore -framework Network \
+     -framework UserNotifications -framework UIKit -framework Foundation -framework CoreFoundation \
+     -framework CoreGraphics -framework Metal -liconv
+diff --git a/game/apple/examples/ios_host.rs b/game/apple/examples/ios_host.rs
+--- a/game/apple/examples/ios_host.rs
++++ b/game/apple/examples/ios_host.rs
+@@ -7,7 +7,7 @@
+ use std::{cell::RefCell, ffi::c_void, time::Instant};
+ struct Mounted {
+     host: Host<UIKit>,
+-    driver: FrameDriver,
++    driver: Option<FrameDriver>,
+ }
+ thread_local! {
+     static VIEWS: RefCell<[Option<Mounted>;2]> = const {RefCell::new([None,None])};
+@@ -23,17 +23,27 @@
+             return std::ptr::null();
+         }
+         let host = Host::new(UIKit::new);
+-        let driver = FrameDriver::default();
+-        let mode = if index == 0 {
++        let mode = if OPENED.load(Relaxed).is_multiple_of(2) {
+             Mode::Harbor
+         } else {
+             Mode::Grove
+         };
+-        host.mount(
+-            driver
+-                .view(move |app| rnkit_gallery::install(app, mode))
+-                .fill(),
+-        );
++        let driver = if AUTO_CLOCK.load(Relaxed) != 0 {
++            CLOCK_TICKS.store(0, Relaxed);
++            host.mount(clock_screen(mode));
++            None
++        } else {
++            let driver = FrameDriver::default();
++            host.mount(
++                driver
++                    .view(move |app| {
++                        rnkit_gallery::install(app, mode);
++                        register(app, mode);
++                    })
++                    .fill(),
++            );
++            Some(driver)
++        };
+         let root = host.with_runtime(|ui| std::ptr::from_ref(ui.renderer().root()).cast());
+         *slot = Some(Mounted { host, driver });
+         root
+@@ -41,12 +51,15 @@
+ }
+ #[unsafe(no_mangle)]
+ pub extern "C" fn game_frame(index: usize) -> u64 {
++    if AUTO_CLOCK.load(Relaxed) != 0 {
++        return CLOCK_TICKS.load(Relaxed) as u64;
++    }
+     let driver = VIEWS.with(|views| {
+         views
+             .borrow()
+             .get(index)?
+             .as_ref()
+-            .map(|v| v.driver.clone())
++            .and_then(|v| v.driver.clone())
+     });
+     driver
+         .and_then(|d| {
+@@ -60,7 +73,9 @@
+ pub extern "C" fn game_suspend(index: usize) {
+     VIEWS.with(|views| {
+         if let Some(Some(v)) = views.borrow().get(index) {
+-            v.driver.suspend();
++            if let Some(driver) = &v.driver {
++                driver.suspend();
++            }
+         }
+     });
+ }
+@@ -68,6 +83,18 @@
+ pub extern "C" fn game_close(index: usize) {
+     let view = VIEWS.with(|views| views.borrow_mut().get_mut(index).and_then(Option::take));
+     if let Some(view) = view {
++        BEFORE.store(owned(), Relaxed);
+         view.host.close();
++        HELD_IN_CLOSE.store(CLOCK_OBSERVERS.load(Relaxed), Relaxed);
++        drop(view.driver);
++        let live = owned();
++        AT_CLOSE.store(live, Relaxed);
++        LIVE.store(live, Relaxed);
++        RELEASE_FRAME.store(0, Relaxed);
++        if live == 0 {
++            TRACK.with(|t| t.take());
++        }
+     }
+ }
++
++include!("../../diagnostics/ios_probe.rs");

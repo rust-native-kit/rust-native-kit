@@ -1,0 +1,75 @@
+//! Run with `rnkit game test --headless --check walk`. Tune the last few
+//! checks with your level. This test opens no window or audio device.
+use __LIB__::ProjectScene;
+use rnkit_game::{InputScript, prelude::SceneTest, scene::BodySpace};
+
+#[test]
+#[ignore = "Use rnkit game test --headless --check walk to verify the starter controls"]
+fn walk_jump_return() -> Result<(), Box<dyn std::error::Error>> {
+    const INPUT: &str = "checks/walk.input.json";
+    let script = InputScript::open(INPUT).map_err(|e| format!("{INPUT} — {e}"))?;
+    let scene = ProjectScene::load().map_err(|e| format!("scenes/main.scene — {e}"))?;
+    let id = scene
+        .player
+        .local_character(BodySpace::__SPACE__)
+        .ok_or("No local player in scenes/main.scene. In Studio choose a Character and set Control to Local.")?;
+    let start = scene.player.local(id)?.translation;
+    let mut game = SceneTest::new(scene);
+    let mut right = 0.0_f32;
+    let mut jumps = Vec::new();
+    let mut landings = Vec::new();
+    let mut touched_ground = false;
+    let mut missing = None;
+    let replay = game.play_input_with(&script, |tick, scene| {
+        let player = &scene.player;
+        let (Ok(pose), Some(character)) = (player.local(id), player.character(id)) else {
+            missing.get_or_insert(tick);
+            return;
+        };
+        let state = character.state();
+        touched_ground |= state.grounded;
+        right = right.max(pose.translation.x - start.x);
+        if state.jumped {
+            jumps.push(tick);
+        }
+        if state.landed && jumps.len() > landings.len() {
+            landings.push(tick);
+        }
+    });
+    let report = replay.map_err(|e| format!("{INPUT} — {e}"))?;
+    if let Some(tick) = missing {
+        return Err(format!("Player disappeared at tick {tick}. Check where your game removes the Character or changes scenes.").into());
+    }
+
+    let player = &game.scene().player;
+    let end = player.local(id)?.translation;
+    let grounded = player.character(id).ok_or("Missing Character")?.grounded();
+    let back = right - (end.x - start.x);
+    println!(
+        "Walk · {} ticks at {} Hz · right {right:.2} · back {back:.2} · jumps {jumps:?} · landings {landings:?} · grounded {grounded}",
+        report.ticks, report.hz
+    );
+    if report.ticks != u64::from(script.ticks()) {
+        return Err(format!(
+            "Only ran {} of {} ticks in {INPUT}.",
+            report.ticks,
+            script.ticks()
+        )
+        .into());
+    }
+    if !touched_ground {
+        return Err("Player never touched ground in scenes/main.scene. Check the floor under Player and its collision layers in Studio. Save and run again.".into());
+    }
+    if right <= 0.25 || back <= 0.25 {
+        return Err(format!("Expected movement in both directions. Check Move in {INPUT} and the path beside Player.").into());
+    }
+    if jumps.len() != 2 {
+        return Err(format!("Expected two jumps, got {}. Check Jump in {INPUT} and ground contact before each jump.", jumps.len()).into());
+    }
+    if !grounded || landings.len() != jumps.len() {
+        return Err(
+            "The player missed a landing. Check Floor collision, gaps and jump timing.".into(),
+        );
+    }
+    Ok(())
+}

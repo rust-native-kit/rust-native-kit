@@ -1,0 +1,7 @@
+## Place a picture or an animated sheet
+
+1. Open **Project** in the bottom dock. Use **Add image** and choose a PNG, JPEG or WebP file up to 32 MiB. Studio copies the file into the project. Type `type:image` in the asset search box to browse pictures.
+2. **Place** makes a new sprite at the center of the 2D view. **Assign** changes the picture of the selected object. The object keeps its name, motion and transform. Undoing either edit leaves the picture in the project.
+3. Leave **Columns** and **Rows** at 1 for a still image. For a 4 × 2 sheet enter 4 columns, 2 rows, 12 frames/s and **Ping-pong**. Studio reads from the top left across each row. In **Advanced settings**, set **First cell** to 4 and **Frames** to 4 to use only the bottom row.
+4. Press **Apply changes**, **Play** and **Pause**. Check **Sprite cell** in Inspector. **Step** advances one simulation tick. At __HZ__ ticks/s, one frame at 12 frames/s takes __CELL_TICKS__ ticks. **Stop** returns to editing.
+5. **Save** and run `rnkit game run`. To re-read files edited outside Studio use **Refresh**. Run `rnkit game doctor` before packaging to catch missing pictures and invalid grid sizes.

@@ -1,0 +1,2870 @@
+{
+ "version": 1,
+ "name": "Bag",
+ "next_id": 50,
+ "nodes": {
+  "1": {
+   "name": "Bag",
+   "components": {
+    "rnkit.widget": {
+     "kind": "panel",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 40,
+     "anchor": [
+      0.5,
+      0.5
+     ],
+     "pivot": [
+      0.5,
+      0.5
+     ],
+     "offset": [
+      0,
+      0
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      348,
+      240
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 14,
+     "opacity": 0.96,
+     "radius": 16,
+     "value": 1
+    }
+   }
+  },
+  "2": {
+   "name": "Place 1",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      12,
+      12
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "3": {
+   "name": "Count",
+   "parent": 2,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "4": {
+   "name": "Place 2",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      67,
+      12
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "5": {
+   "name": "Count",
+   "parent": 4,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "6": {
+   "name": "Place 3",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      122,
+      12
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "7": {
+   "name": "Count",
+   "parent": 6,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "8": {
+   "name": "Place 4",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      177,
+      12
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "9": {
+   "name": "Count",
+   "parent": 8,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "10": {
+   "name": "Place 5",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      232,
+      12
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "11": {
+   "name": "Count",
+   "parent": 10,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "12": {
+   "name": "Place 6",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      287,
+      12
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "13": {
+   "name": "Count",
+   "parent": 12,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "14": {
+   "name": "Place 7",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      12,
+      67
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "15": {
+   "name": "Count",
+   "parent": 14,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "16": {
+   "name": "Place 8",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      67,
+      67
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "17": {
+   "name": "Count",
+   "parent": 16,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "18": {
+   "name": "Place 9",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      122,
+      67
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "19": {
+   "name": "Count",
+   "parent": 18,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "20": {
+   "name": "Place 10",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      177,
+      67
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "21": {
+   "name": "Count",
+   "parent": 20,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "22": {
+   "name": "Place 11",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      232,
+      67
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "23": {
+   "name": "Count",
+   "parent": 22,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "24": {
+   "name": "Place 12",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      287,
+      67
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "25": {
+   "name": "Count",
+   "parent": 24,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "26": {
+   "name": "Place 13",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      12,
+      122
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "27": {
+   "name": "Count",
+   "parent": 26,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "28": {
+   "name": "Place 14",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      67,
+      122
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "29": {
+   "name": "Count",
+   "parent": 28,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "30": {
+   "name": "Place 15",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      122,
+      122
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "31": {
+   "name": "Count",
+   "parent": 30,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "32": {
+   "name": "Place 16",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      177,
+      122
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "33": {
+   "name": "Count",
+   "parent": 32,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "34": {
+   "name": "Place 17",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      232,
+      122
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "35": {
+   "name": "Count",
+   "parent": 34,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "36": {
+   "name": "Place 18",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      287,
+      122
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "37": {
+   "name": "Count",
+   "parent": 36,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "38": {
+   "name": "Place 19",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      12,
+      177
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "39": {
+   "name": "Count",
+   "parent": 38,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "40": {
+   "name": "Place 20",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      67,
+      177
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "41": {
+   "name": "Count",
+   "parent": 40,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "42": {
+   "name": "Place 21",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      122,
+      177
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "43": {
+   "name": "Count",
+   "parent": 42,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "44": {
+   "name": "Place 22",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      177,
+      177
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "45": {
+   "name": "Count",
+   "parent": 44,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "46": {
+   "name": "Place 23",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      232,
+      177
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "47": {
+   "name": "Count",
+   "parent": 46,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  },
+  "48": {
+   "name": "Place 24",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0,
+      0
+     ],
+     "pivot": [
+      0,
+      0
+     ],
+     "offset": [
+      287,
+      177
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      49,
+      49
+     ],
+     "children": "overlay",
+     "padding": 6,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 12,
+     "opacity": 1,
+     "radius": 9,
+     "value": 1,
+     "carry": "item",
+     "accept": "item",
+     "feel": "light"
+    }
+   }
+  },
+  "49": {
+   "name": "Count",
+   "parent": 48,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      1,
+      1
+     ],
+     "pivot": [
+      1,
+      1
+     ],
+     "offset": [
+      -3,
+      -1
+     ],
+     "stretch": [
+      0,
+      0
+     ],
+     "size": [
+      36,
+      18
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 13,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "end",
+     "wrap": true
+    }
+   }
+  }
+ }
+}

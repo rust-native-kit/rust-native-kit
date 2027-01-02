@@ -1,0 +1,363 @@
+{
+  "date": "2026-12-30",
+  "device": "MacBook Pro • Apple M1 Pro",
+  "system": "macOS 27.2.1 (26B131)",
+  "rust": "1.97.1",
+  "engine": "rnkit-game 0.4.3 • Metal • macOS • play builds with QA replay",
+  "workload": "Existing reference games at full workload. First pair uses 1290 frames. Second series uses 1890 frames. Each launch includes 90 warmup frames. Startup is measured separately. No claims about the state of OS caches.",
+  "command": "--hz 120 --render-timing --warmup 90 --frames <frames>",
+  "units": "MTLDrawable.presentedTime for displayed frames. Intervals and startup values are in microseconds. A missing display rate means that the trace failed validation.",
+  "runs": [
+    {
+      "order": 1,
+      "trace_sha256": "a3b6ce276a10e72de1f2a439fdcd6e4e5cc8843bb4636eadca4d0c03fd2c784f",
+      "profile": {
+        "power_at_start": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "power_at_end": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "name": "Bloomfall",
+        "target_hz": 120,
+        "simulation_hz": 60,
+        "canvas_samples": 4,
+        "pixels": [
+          2560,
+          1440
+        ],
+        "gameplay_start": 10333349,
+        "scene_pixels": null,
+        "warmup": 90,
+        "pipelines_ready": null,
+        "startup_timeout": true,
+        "workload": "full",
+        "present_mode": "Fifo",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal"
+      },
+      "main_hz": 108.80602524245383,
+      "simulation_hz": 60.02465725875369,
+      "loop_interval": {
+        "samples": 1200,
+        "mean": 9190.6675,
+        "p50": 8355,
+        "p95": 17576,
+        "p99": 27833,
+        "max": 53725
+      },
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1200,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          339,
+          340
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 93,
+          "stalls": 31,
+          "longest_late_run": 4
+        },
+        "interval": {
+          "samples": 1199,
+          "mean": 9194.858215179316,
+          "p50": 8333,
+          "p95": 16667,
+          "p99": 25000,
+          "max": 41666
+        },
+        "hz": 108.75385089392744
+      }
+    },
+    {
+      "order": 2,
+      "trace_sha256": "e038071c4b9c1806db2719fe5a39e0c39110c0e5c031a9526c5fd5af8518a38f",
+      "profile": {
+        "power_at_start": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "power_at_end": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "name": "Skyreach",
+        "target_hz": 120,
+        "simulation_hz": 60,
+        "canvas_samples": 1,
+        "pixels": [
+          2560,
+          1440
+        ],
+        "gameplay_start": 9481159,
+        "scene_pixels": [
+          2560,
+          1440
+        ],
+        "warmup": 90,
+        "pipelines_ready": null,
+        "startup_timeout": true,
+        "workload": "full",
+        "present_mode": "Fifo",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal"
+      },
+      "main_hz": 112.4382152007472,
+      "simulation_hz": 57.156092727046484,
+      "loop_interval": {
+        "samples": 1200,
+        "mean": 8893.773333333333,
+        "p50": 8337,
+        "p95": 9273,
+        "p99": 11182,
+        "max": 609644
+      },
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1200,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 1,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": null,
+        "cadence": null,
+        "interval": {
+          "samples": 0,
+          "mean": 0.0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "max": 0
+        },
+        "hz": null
+      }
+    },
+    {
+      "order": 3,
+      "trace_sha256": "8c4a3812bb46f9a4b3a07fd0637b301f8916707322242c2fcc3b51d260cc3db5",
+      "profile": {
+        "power_at_start": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "power_at_end": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "name": "Skyreach",
+        "target_hz": 120,
+        "simulation_hz": 60,
+        "canvas_samples": 1,
+        "pixels": [
+          2560,
+          1440
+        ],
+        "gameplay_start": 659734,
+        "scene_pixels": [
+          2560,
+          1440
+        ],
+        "warmup": 90,
+        "pipelines_ready": 657056,
+        "startup_timeout": false,
+        "workload": "full",
+        "present_mode": "Fifo",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal"
+      },
+      "main_hz": 118.55633945446301,
+      "simulation_hz": 60.00268069056434,
+      "loop_interval": {
+        "samples": 1800,
+        "mean": 8434.808333333332,
+        "p50": 8353,
+        "p95": 9277,
+        "p99": 12648,
+        "max": 39802
+      },
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1800,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          234,
+          235
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 20,
+          "stalls": 1,
+          "longest_late_run": 3
+        },
+        "interval": {
+          "samples": 1799,
+          "mean": 8434.926070038911,
+          "p50": 8333,
+          "p95": 8333,
+          "p99": 16666,
+          "max": 33333
+        },
+        "hz": 118.55147006815338
+      }
+    },
+    {
+      "order": 4,
+      "trace_sha256": "cdc0d1dd87feb52917b3605ccc6716b4d0dc8790d3802fe2f225e3e392cd4884",
+      "profile": {
+        "power_at_start": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "power_at_end": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "name": "Bloomfall",
+        "target_hz": 120,
+        "simulation_hz": 60,
+        "canvas_samples": 4,
+        "pixels": [
+          2560,
+          1440
+        ],
+        "gameplay_start": 596000,
+        "scene_pixels": null,
+        "warmup": 90,
+        "pipelines_ready": 583543,
+        "startup_timeout": false,
+        "workload": "full",
+        "present_mode": "Fifo",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal"
+      },
+      "main_hz": 119.03152774849751,
+      "simulation_hz": 60.0447928864643,
+      "loop_interval": {
+        "samples": 1800,
+        "mean": 8401.135555555555,
+        "p50": 8333,
+        "p95": 9181,
+        "p99": 13716,
+        "max": 34783
+      },
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1800,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          991,
+          992
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 12,
+          "stalls": 1,
+          "longest_late_run": 1
+        },
+        "interval": {
+          "samples": 1799,
+          "mean": 8397.860478043358,
+          "p50": 8333,
+          "p95": 8333,
+          "p99": 8334,
+          "max": 29166
+        },
+        "hz": 119.07463421360191
+      }
+    },
+    {
+      "order": 5,
+      "trace_sha256": "d3fa64dc0b406b759515b8ee70b642748c8d3a12e6122802a87886b5a48ecd69",
+      "profile": {
+        "power_at_start": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "power_at_end": {
+          "thermal": "nominal",
+          "low_power_mode": false
+        },
+        "name": "Skyreach",
+        "target_hz": 120,
+        "simulation_hz": 60,
+        "canvas_samples": 1,
+        "pixels": [
+          2560,
+          1440
+        ],
+        "gameplay_start": 1155068,
+        "scene_pixels": [
+          2560,
+          1440
+        ],
+        "warmup": 90,
+        "pipelines_ready": 1152076,
+        "startup_timeout": false,
+        "workload": "full",
+        "present_mode": "Fifo",
+        "adapter": "Apple M1 Pro",
+        "backend": "Metal"
+      },
+      "main_hz": 118.43794562277041,
+      "simulation_hz": 59.94276025685769,
+      "loop_interval": {
+        "samples": 1800,
+        "mean": 8443.24,
+        "p50": 8334,
+        "p95": 9611,
+        "p99": 13421,
+        "max": 35998
+      },
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1800,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          153,
+          154
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 20,
+          "stalls": 2,
+          "longest_late_run": 2
+        },
+        "interval": {
+          "samples": 1799,
+          "mean": 8444.19010561423,
+          "p50": 8333,
+          "p95": 8333,
+          "p99": 16666,
+          "max": 33333
+        },
+        "hz": 118.42153831717629
+      }
+    }
+  ]
+}

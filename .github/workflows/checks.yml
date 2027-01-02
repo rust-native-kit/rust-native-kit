@@ -71,7 +71,7 @@ jobs:
           echo "AR_aarch64_linux_android=$tools/llvm-ar" >> "$GITHUB_ENV"
       - run: >-
           sh scripts/ci.sh cargo check --locked --target ${{ matrix.target }}
-          -p ${{ matrix.package }} -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
+          -p ${{ matrix.package }} -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-scores -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
       - run: >-
           sh scripts/ci.sh cargo check --locked --target ${{ matrix.target }}
           -p rust-native-kit --features http,query,grpc,websocket,network

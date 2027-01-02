@@ -1,0 +1,221 @@
+{
+  "date": "2026-12-30",
+  "device": "MacBook Pro • Apple M1 Pro",
+  "system": "macOS 27.2.1 (26B131)",
+  "rust": "1.97.1",
+  "engine": "rnkit-game 0.4.3, Metal, play profile, native + 2d + 3d",
+  "workload": "Standalone game windows with a single primitive from each generated starter scene. Both linked to the same compiled SDK. UI controls, heavier sample games and physical phones excluded.",
+  "order": "2D → 3D → 3D → 2D, after a separate 480-interval launch per dimension",
+  "policy": "Native swapchain, 120 simulation ticks/s, no build of the game running during these launches, --frames 1290 --warmup 90 --render-timing",
+  "timing": "MTLDrawable.presentedTime. Each interval is between successive shown frames. Raw timestamps were measured in ns. Times in the summary are microseconds.",
+  "runs": [
+    {
+      "order": 1,
+      "dimension": "2d",
+      "trace_sha256": "2474b057036be7b15517650a9bf0885d847aa477565c8ee266f64ca7bf50adc5",
+      "pixels": [
+        2304,
+        1440
+      ],
+      "samples": 4,
+      "present_mode": "Fifo",
+      "startup_us": 525246,
+      "main_hz": 120.00484819586713,
+      "loop_interval": {
+        "samples": 1200,
+        "mean": 8332.996666666666,
+        "p50": 8340,
+        "p95": 9587,
+        "p99": 10344,
+        "max": 16988
+      },
+      "tick_hz": 120.00484819586711,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1200,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          320,
+          321
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 0,
+          "stalls": 0,
+          "longest_late_run": 0
+        },
+        "interval": {
+          "samples": 1199,
+          "mean": 8333.10175145955,
+          "p50": 8333,
+          "p95": 8334,
+          "p99": 8334,
+          "max": 8374
+        },
+        "hz": 120.00106690256315
+      },
+      "dropped_simulation_us": 0
+    },
+    {
+      "order": 2,
+      "dimension": "3d",
+      "trace_sha256": "7af92d710340b7cd7deb81e5136cd3caaaa48bd93d7540870f6db9f5392e2fcd",
+      "pixels": [
+        2304,
+        1440
+      ],
+      "samples": null,
+      "present_mode": "Fifo",
+      "startup_us": 504021,
+      "main_hz": 119.51035412810175,
+      "loop_interval": {
+        "samples": 1200,
+        "mean": 8367.475833333334,
+        "p50": 8332,
+        "p95": 8790,
+        "p99": 10257,
+        "max": 29531
+      },
+      "tick_hz": 120.00831393696885,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1200,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          576,
+          577
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 5,
+          "stalls": 0,
+          "longest_late_run": 2
+        },
+        "interval": {
+          "samples": 1199,
+          "mean": 8367.756463719767,
+          "p50": 8333,
+          "p95": 8333,
+          "p99": 8333,
+          "max": 16667
+        },
+        "hz": 119.50271421845328
+      },
+      "dropped_simulation_us": 0
+    },
+    {
+      "order": 3,
+      "dimension": "3d",
+      "trace_sha256": "c2e00bfa0aa53d12d99bead0808d9640a81ce60a4c8b35df587dcbf7bc04e3c5",
+      "pixels": [
+        2304,
+        1440
+      ],
+      "samples": null,
+      "present_mode": "Fifo",
+      "startup_us": 375556,
+      "main_hz": 120.00744046130859,
+      "loop_interval": {
+        "samples": 1200,
+        "mean": 8332.816666666668,
+        "p50": 8333,
+        "p95": 8687,
+        "p99": 8973,
+        "max": 11278
+      },
+      "tick_hz": 120.00744046130858,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1200,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          544,
+          545
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 0,
+          "stalls": 0,
+          "longest_late_run": 0
+        },
+        "interval": {
+          "samples": 1199,
+          "mean": 8333.003336113428,
+          "p50": 8333,
+          "p95": 8333,
+          "p99": 8333,
+          "max": 8360
+        },
+        "hz": 120.00105438791324
+      },
+      "dropped_simulation_us": 0
+    },
+    {
+      "order": 4,
+      "dimension": "2d",
+      "trace_sha256": "00b4769c8d3da0b252592bde41020a95b974842c2d7435afa845a7121834e6be",
+      "pixels": [
+        2304,
+        1440
+      ],
+      "samples": 4,
+      "present_mode": "Fifo",
+      "startup_us": 444485,
+      "main_hz": 119.89203722048296,
+      "loop_interval": {
+        "samples": 1200,
+        "mean": 8340.8375,
+        "p50": 8334,
+        "p95": 9568,
+        "p99": 11303,
+        "max": 16652
+      },
+      "tick_hz": 119.99194725150002,
+      "display": {
+        "source": "metal_drawable",
+        "presented": 1200,
+        "skipped": 0,
+        "pending": 0,
+        "unavailable": 0,
+        "invalid": 0,
+        "unresolved_tail": 0,
+        "skipped_boundary": false,
+        "longest_gap": [
+          1095,
+          1096
+        ],
+        "cadence": {
+          "target_hz": 120,
+          "late": 0,
+          "stalls": 0,
+          "longest_late_run": 0
+        },
+        "interval": {
+          "samples": 1199,
+          "mean": 8333.045871559632,
+          "p50": 8333,
+          "p95": 8333,
+          "p99": 8334,
+          "max": 8334
+        },
+        "hz": 120.00105238220664
+      },
+      "dropped_simulation_us": 0
+    }
+  ]
+}

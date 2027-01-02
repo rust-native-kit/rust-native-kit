@@ -1,0 +1,4 @@
+[
+  {"key":"steps", "label":"Steps", "kind":"text", "max_bytes":65536, "multiline":true},
+  {"key":"playing", "label":"Begin with the scene", "kind":"boolean"}
+]

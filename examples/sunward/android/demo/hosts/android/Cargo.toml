@@ -1,0 +1,16 @@
+[package]
+name = "rnkit-host-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "entry.rs"
+
+[features]
+rnkit-dev = ["rust-native-kit/live"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+app = { path = "../..", package = "sunward-android" }
+rust-native-kit = { path = "../../../../../../crates/rust-native-kit" }

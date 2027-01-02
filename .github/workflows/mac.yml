@@ -38,5 +38,5 @@ jobs:
         run: sh scripts/ci.sh cargo clippy --locked --all-targets -p rnkit-swift -p rnkit-macos -p rnkit-apple -- -D warnings
       - name: Check the code for iOS
         run: |
-          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
+          sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rnkit-ios -p counter -p rnkit-media -p rnkit-webview -p rnkit-store -p rnkit-scores -p rnkit-push -p rnkit-gl -p rnkit-raster -p rnkit-av -p rnkit-editor -p rnkit-output
           sh scripts/ci.sh cargo check --locked --target aarch64-apple-ios -p rust-native-kit --features http,query,grpc,websocket,network

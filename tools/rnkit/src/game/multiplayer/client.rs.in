@@ -1,0 +1,328 @@
+//! Local prediction and correction use the exact same Position::apply as the server.
+use crate::ProjectScene;
+use game_rules::{Position, SCHEMA, SEATS, SNAPSHOT_HZ, State};
+use rnkit_game::{
+    GameScene, Input,
+    net::{Interpolation, LocalClient, Motion, NetError, PlayerId, Prediction, Protocol, Snapshot, StreamId},
+    online::{DeviceKey, OnlineClient, Status, Trust},
+    prelude::vec3,
+    scene::{LocalTransform, NodeId, SceneDocument, ScenePlayer, SceneResult},
+};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+/// Address and fingerprint of your server for a released game. The server
+/// prints both. With a certificate of a public authority the fingerprint stays
+/// empty. None plays solo.
+const SERVER: Option<(&str, &str)> = None;
+/// Folder of this device's key. Changing it makes everybody a new player.
+const APP: &str = env!("CARGO_PKG_NAME");
+
+/// Where to play.
+#[derive(Clone)]
+enum Place {
+    /// A development server on this computer.
+    Local(u16),
+    Online { address: String, key: String },
+}
+impl Place {
+    fn choose() -> Option<Self> {
+        let read = |name: &str| std::env::var(name).ok();
+        if let Some(port) = read("RNKIT_GAME_PORT").and_then(|p| p.parse().ok()) {
+            return Some(Self::Local(port));
+        }
+        if let Some(address) = read("RNKIT_GAME_SERVER") {
+            let key = read("RNKIT_GAME_SERVER_KEY").unwrap_or_default();
+            return Some(Self::Online { address, key });
+        }
+        SERVER.map(|(address, key)| Self::Online { address: address.into(), key: key.into() })
+    }
+}
+impl std::fmt::Display for Place {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Local(port) => write!(f, "local server on port {port}"),
+            Self::Online { address, .. } => write!(f, "server {address}"),
+        }
+    }
+}
+
+/// Both transports carry the same inputs and views.
+enum Client {
+    Local(LocalClient<State>),
+    Online(Box<OnlineClient<State>>),
+}
+impl Client {
+    fn open(place: &Place) -> Result<Self> {
+        let protocol = Protocol { schema: SCHEMA, rate: ProjectScene::TICK_RATE };
+        Ok(match place {
+            Place::Local(port) => Self::Local(LocalClient::connect(*port, protocol)?),
+            Place::Online { address, key } => {
+                let trust = if key.is_empty() { Trust::Public } else { Trust::Pinned(key.parse()?) };
+                // Two windows on one computer need two identities.
+                let name = std::env::var("RNKIT_GAME_PROFILE").unwrap_or_else(|_| "player".into());
+                let folder = rnkit_game::checkpoint::data_folder(APP).ok_or("no private folder for this game")?;
+                std::fs::create_dir_all(&folder)?;
+                let device = DeviceKey::load_or_create(folder.join(name).with_extension("key"))?;
+                Self::Online(Box::new(OnlineClient::with_device(address, trust, protocol, &device)?))
+            }
+        })
+    }
+    fn poll(&mut self) -> Result<Option<Snapshot<State>>> {
+        Ok(match self {
+            Self::Local(c) => c.poll()?,
+            Self::Online(c) => c.poll()?,
+        })
+    }
+    fn send_frame(&mut self, frame: rnkit_game::net::InputFrame<Motion>) -> Result<()> {
+        Ok(match self {
+            Self::Local(c) => c.send_frame(frame)?,
+            Self::Online(c) => c.send_frame(frame)?,
+        })
+    }
+    fn resend(&mut self) -> Result<()> {
+        Ok(match self {
+            Self::Local(c) => c.resend()?,
+            Self::Online(c) => c.resend()?,
+        })
+    }
+    fn connected(&self) -> bool {
+        match self { Self::Local(c) => c.connected(), Self::Online(c) => c.connected() }
+    }
+    fn returning(&self) -> bool {
+        matches!(self, Self::Online(c) if c.status() == Status::Reconnecting)
+    }
+    fn player(&self) -> Option<PlayerId> {
+        match self { Self::Local(c) => c.player(), Self::Online(c) => c.player() }
+    }
+    fn stream(&self) -> Option<StreamId> {
+        match self { Self::Local(c) => c.stream(), Self::Online(c) => c.stream() }
+    }
+    fn unconfirmed(&self) -> u64 {
+        match self {
+            Self::Local(c) => c.sent_sequence().saturating_sub(c.acknowledged()),
+            Self::Online(c) => c.sent_sequence().saturating_sub(c.acknowledged()),
+        }
+    }
+    fn catching_up(&self) -> bool {
+        match self { Self::Local(c) => c.catching_up(), Self::Online(c) => c.catching_up() }
+    }
+    fn counters(&self, values: &mut rnkit_game::inspect::Counters) {
+        match self {
+            Self::Local(c) => {
+                let traffic = c.traffic();
+                values.set("Snapshots", traffic.snapshots);
+                values.set("Rejected", traffic.rejected);
+                values.set("Catch-up batches", traffic.budget_hits);
+            }
+            Self::Online(c) => {
+                values.set("Snapshots", c.snapshots());
+                values.set("Rejected", c.rejected());
+                values.set("Round trip ms", c.round_trip().map_or(0, |t| t.as_millis() as u64));
+            }
+        }
+    }
+}
+
+pub struct Room {
+    actors: [NodeId; SEATS],
+    status: Option<NodeId>,
+    origins: [LocalTransform; SEATS],
+    positions: [Position; SEATS],
+    mode: Mode,
+    label: &'static str,
+}
+enum Mode {
+    Offline,
+    Joining(Place),
+    Playing(Box<Connection>),
+    Retry(Place),
+}
+
+impl Room {
+    pub fn new(doc: &SceneDocument) -> SceneResult<Self> {
+        let actors = [doc.find("Player 1")?, doc.find("Player 2")?];
+        Ok(Self {
+            actors,
+            status: doc.find_optional("Connection")?,
+            origins: [doc.node(actors[0])?.local, doc.node(actors[1])?.local],
+            positions: Default::default(),
+            mode: Place::choose().map_or(Mode::Offline, Mode::Joining),
+            label: "",
+        })
+    }
+
+    pub fn counters(&self, values: &mut rnkit_game::inspect::Counters) {
+        if let Mode::Playing(c) = &self.mode {
+            values.set("Connected", u64::from(c.client.connected()));
+            values.set("Unconfirmed", c.client.unconfirmed());
+            values.set("Corrections", c.corrections);
+            c.client.counters(values);
+            if c.remote_owner.is_some() {
+                values.set("Remote holds", c.remote.held_ticks());
+            }
+        } else {
+            values.set("Connected", 0);
+        }
+    }
+
+    pub fn step(&mut self, player: &mut ScenePlayer, input: Input) {
+        let motion = Motion {
+            direction: input.direction.clamp_length_max(1.).to_array(),
+            action: input.action,
+            secondary: input.secondary,
+        };
+        let label = match self.update(motion) {
+            Ok(label) => label,
+            Err((place, error)) => {
+                eprintln!("Cannot play on the {place}. {error} Press Space to retry.");
+                self.mode = Mode::Retry(place);
+                "Offline   /   Space to reconnect"
+            }
+        };
+        if label != self.label {
+            self.label = label;
+            // The status label may have been removed by the designer.
+            if let Some(id) = self.status && player.ui().get(id.0).is_some() {
+                let _ = player.ui_mut().set_label(id.0, label);
+            }
+        }
+        for (i, &node) in self.actors.iter().enumerate() {
+            let mut local = self.origins[i];
+            let [x, y] = self.positions[i].0;
+            local.translation += __OFFSET__;
+            if let Err(error) = player.queue_local(node, local) {
+                eprintln!("Cannot place player {} ({error})", i + 1);
+            }
+        }
+    }
+
+    fn update(&mut self, motion: Motion) -> std::result::Result<&'static str, (Place, Box<dyn std::error::Error>)> {
+        match &self.mode {
+            Mode::Offline => {
+                self.positions[0].apply(&motion, ProjectScene::TICK_RATE.delta());
+                return Ok("Solo   /   WASD or arrow keys");
+            }
+            Mode::Retry(_) if !motion.action => return Ok("Offline   /   Space to reconnect"),
+            Mode::Joining(place) | Mode::Retry(place) => {
+                let place = place.clone();
+                self.mode = Mode::Playing(Box::new(Connection::new(place.clone()).map_err(|e| (place, e))?));
+            }
+            Mode::Playing(_) => {}
+        }
+        let Mode::Playing(c) = &mut self.mode else { unreachable!() };
+        c.step(motion, &mut self.positions).map_err(|e| (c.place.clone(), e))
+    }
+}
+
+struct Connection {
+    place: Place,
+    client: Client,
+    /// Changes when the connection came back after a break.
+    stream: Option<StreamId>,
+    prediction: Option<Prediction<Motion, Position>>,
+    remote: Interpolation<Position>,
+    remote_owner: Option<PlayerId>,
+    seat: usize,
+    /// Server views that moved the local player after it was already drawn.
+    corrections: u64,
+}
+
+impl Connection {
+    fn new(place: Place) -> Result<Self> {
+        Ok(Self {
+            client: Client::open(&place)?,
+            place,
+            stream: None,
+            prediction: None,
+            remote: Interpolation::new(ProjectScene::TICK_RATE, SNAPSHOT_HZ)?,
+            remote_owner: None,
+            seat: 0,
+            corrections: 0,
+        })
+    }
+
+    fn step(&mut self, motion: Motion, out: &mut [Position; SEATS]) -> Result<&'static str> {
+        let rate = ProjectScene::TICK_RATE;
+        let view = self.client.poll()?;
+        if self.client.stream() != self.stream {
+            // Inputs of the old connection are void. Start from the next view.
+            self.stream = self.client.stream();
+            self.prediction = None;
+        }
+        if self.client.returning() {
+            return Ok("Connection lost   /   Returning...");
+        }
+        if let Some(view) = view
+            && let Some(id) = self.client.player()
+            && let Some(seat) = view.state.seat(id)
+        {
+            self.seat = seat;
+            let remote = view.state.actors[1 - seat];
+            if self.remote_owner != remote.owner {
+                // A new connection must never inherit the previous player's motion.
+                self.remote.clear();
+                self.remote_owner = remote.owner;
+            }
+            self.remote.push(view.tick, remote.position)?;
+            let mine = view.map_state(|s| s.actors[seat].position);
+            if let Some(prediction) = &mut self.prediction {
+                let drawn = *prediction.state();
+                prediction.reconcile(mine)?;
+                let now = prediction.state();
+                self.corrections += u64::from(drawn.0.iter().zip(now.0).any(|(a, b)| (a - b).abs() > 0.001));
+            } else {
+                self.prediction = Some(Prediction::<Motion, Position>::new(mine, rate, 128, Position::apply)?);
+            }
+        }
+        let Some(prediction) = &mut self.prediction else { return Ok("Connecting...") };
+        match prediction.predict(motion) {
+            Ok(frame) => self.client.send_frame(frame)?,
+            // A long interruption. Wait here and keep offering what the server missed.
+            Err(NetError::Full) => self.client.resend()?,
+            Err(error) => return Err(error.into()),
+        }
+        out[self.seat] = *prediction.state();
+        // Smooth the remote player only. Local prediction is already visible.
+        if let Some(pair) = self.remote.advance() {
+            out[1 - self.seat] = pair.interpolate(|a, b, t| {
+                Position(std::array::from_fn(|i| a.0[i] + t * (b.0[i] - a.0[i])))
+            });
+        }
+        if self.client.catching_up() {
+            return Ok("Synchronizing...");
+        }
+        Ok(if self.seat == 0 { "Player 1   /   Teal" } else { "Player 2   /   Amber" })
+    }
+}
+
+// Position the windows before creating their swapchains. A completely
+// obscured window can stop presenting and sending local input.
+#[cfg(feature = "scene-window")]
+pub(super) fn preview_window(window: &mut rnkit_game::bevy::window::Window) {
+    use rnkit_game::bevy::{math::IVec2, window::WindowPosition};
+    let (tag,x) = match std::env::var("RNKIT_PAIR_WINDOW").as_deref() {
+        Ok("A") => ("A",12),
+        Ok("B") => ("B",652),
+        _ => return,
+    };
+    window.title = format!("{}   /   Window {tag}", window.title);
+    window.resolution.set(620.,388.);
+    window.position = WindowPosition::At(IVec2::new(x,100));
+}
+
+#[cfg(feature = "scene-window")]
+#[path="preview.rs"]
+mod preview;
+
+#[cfg(feature = "scene-window")]
+pub(super) fn watch_preview(app: &mut rnkit_game::bevy::app::App) -> std::io::Result<()> {
+    use rnkit_game::bevy::{app::{AppExit,PreUpdate}, ecs::message::MessageWriter};
+    if matches!(std::env::var("RNKIT_PAIR_WINDOW").as_deref(),Ok("A"|"B")) {
+        let closed = preview::owner_closed()?;
+        app.add_systems(PreUpdate, move |mut exit: MessageWriter<AppExit>| {
+            if closed() { exit.write(AppExit::Success); }
+        });
+    }
+    Ok(())
+}

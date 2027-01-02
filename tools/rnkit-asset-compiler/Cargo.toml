@@ -1,0 +1,32 @@
+[package]
+name = "rnkit-asset-compiler"
+description = "Compile RNKit game content into indexed target packages"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-game-audio.workspace = true
+rnkit-game-assets = { workspace = true, features = ["audio", "texture-import", "glb"] }
+rnkit-game-scene.workspace = true
+rnkit-game-save.workspace = true
+rnkit-game-story.workspace = true
+rnkit-shader.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+ttf-parser = "0.25"
+blake3 = "1"
+flate2 = "1"
+crc32fast = "1"
+
+[dev-dependencies]
+image = { version = "0.25.10", default-features = false, features = ["png","jpeg","webp"] }
+tempfile = "3"

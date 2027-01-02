@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "components": {
+    "demo.control": {
+      "label": "Control surface",
+      "defaults": {
+        "active": true,
+        "limit": 10,
+        "gain": 0.4,
+        "caption": "시작",
+        "mode": "Input",
+        "axis": [
+          -1,
+          1
+        ],
+        "pivot": [
+          1,
+          0,
+          0
+        ],
+        "tint": [
+          73,
+          198,
+          182
+        ],
+        "target": null,
+        "clip": null,
+        "private": {
+          "serial": 27,
+          "opaque": [
+            2,
+            3,
+            1
+          ]
+        }
+      },
+      "fields": [
+        {
+          "key": "active",
+          "kind": "boolean",
+          "label": "Active"
+        },
+        {
+          "key": "limit",
+          "kind": "integer",
+          "label": "Capacity",
+          "min": 0,
+          "max": 128
+        },
+        {
+          "key": "gain",
+          "kind": "number",
+          "label": "Gain",
+          "min": 0,
+          "max": 1
+        },
+        {
+          "key": "caption",
+          "kind": "text",
+          "label": "Caption",
+          "max_bytes": 24
+        },
+        {
+          "key": "mode",
+          "kind": "choice",
+          "label": "Role",
+          "choices": [
+            "Input",
+            "Output",
+            "Monitor"
+          ]
+        },
+        {
+          "key": "axis",
+          "kind": "vec2",
+          "label": "Limits",
+          "min": -1,
+          "max": 1
+        },
+        {
+          "key": "pivot",
+          "kind": "vec3",
+          "label": "Pivot"
+        },
+        {
+          "key": "tint",
+          "kind": "rgb",
+          "label": "Tint"
+        },
+        {
+          "key": "target",
+          "kind": "node",
+          "label": "Target"
+        },
+        {
+          "key": "clip",
+          "kind": "asset",
+          "label": "Clip"
+        }
+      ]
+    }
+  }
+}

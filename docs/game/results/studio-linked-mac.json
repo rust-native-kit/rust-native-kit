@@ -1,0 +1,39 @@
+{
+  "date": "2026-12-31",
+  "host": "AppKit",
+  "method": "Temporary game init projects with an in-process test pointer, a button, a meter, an emitter and a five-second retirement hook. Fixed steps are not display FPS.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "size_points": [
+        1420,
+        789
+      ],
+      "simulation_hz": 120,
+      "ticks": 600,
+      "emitter_capacity": 500,
+      "active_at_retirement": 268,
+      "dropped": 0,
+      "clicks": 1,
+      "click_tick": 32,
+      "world_retired": true,
+      "screenshot": "../screenshots/studio-runtime-2d.png"
+    },
+    {
+      "dimension": "3d",
+      "size_points": [
+        1420,
+        789
+      ],
+      "simulation_hz": 120,
+      "ticks": 600,
+      "emitter_capacity": 500,
+      "active_at_retirement": 271,
+      "dropped": 0,
+      "clicks": 1,
+      "click_tick": 31,
+      "world_retired": true,
+      "screenshot": "../screenshots/studio-runtime-3d.webp"
+    }
+  ]
+}

@@ -199,7 +199,54 @@ pub async fn consume(purchase: Purchase) -> Result<(), StoreError> {
 /// a purchase here that `purchase` also returned.
 #[api]
 pub fn listen(changed: Callback<Purchase>) {
-    platform::listen(changed);
+    platform::listen(Listener::Screen(changed));
+}
+
+/// What [`listen`] hears, for a program without a screen of RNKit, such as a
+/// game that fills its window by itself. Ask it in every update.
+#[cfg(not(rnkit_vm_guest))]
+pub fn updates() -> Updates {
+    let (to, from) = std::sync::mpsc::channel();
+    platform::listen(Listener::Game(to));
+    Updates(std::sync::Mutex::new(from))
+}
+/// Purchases that were heard. Dropping it stops listening.
+#[cfg(not(rnkit_vm_guest))]
+#[derive(Debug)]
+pub struct Updates(std::sync::Mutex<std::sync::mpsc::Receiver<Purchase>>);
+#[cfg(not(rnkit_vm_guest))]
+impl Updates {
+    /// The next one. Never waits.
+    pub fn next(&self) -> Option<Purchase> {
+        let from = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        from.try_recv().ok()
+    }
+}
+#[cfg(not(rnkit_vm_guest))]
+#[cfg_attr(
+    not(any(target_os = "ios", target_os = "macos", target_os = "android", windows)),
+    allow(dead_code)
+)]
+enum Listener {
+    Screen(Callback<Purchase>),
+    Game(std::sync::mpsc::Sender<Purchase>),
+}
+#[cfg(not(rnkit_vm_guest))]
+#[cfg_attr(
+    not(any(target_os = "ios", target_os = "macos", target_os = "android", windows)),
+    allow(dead_code)
+)]
+impl Listener {
+    /// False when nobody listens any more.
+    fn call(&self, purchase: Purchase) -> bool {
+        match self {
+            Self::Screen(changed) => changed.call(purchase),
+            Self::Game(to) => to.send(purchase).is_ok(),
+        }
+    }
+    fn is_closed(&self) -> bool {
+        matches!(self, Self::Screen(changed) if changed.is_closed())
+    }
 }
 
 /// The key with which your server asks the Microsoft Store about this

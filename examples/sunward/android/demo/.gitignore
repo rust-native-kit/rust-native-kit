@@ -1,0 +1,7 @@
+/target/
+**/.gradle/
+/hosts/android/build/
+/hosts/android/.kotlin/
+**/local.properties
+*.jks
+*.keystore

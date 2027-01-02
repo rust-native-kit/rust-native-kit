@@ -6,7 +6,7 @@ use rnkit_platform::{
 use rnkit_windows_sdk::Microsoft::UI::{
     Input::{PointerDeviceType, PointerPoint},
     Xaml::{
-        Controls::Panel,
+        Controls::{Panel, SwapChainPanel},
         DispatcherTimer, FrameworkElement,
         Input::{ManipulationModes, PointerRoutedEventArgs},
         Media::SolidColorBrush,
@@ -96,7 +96,11 @@ pub(super) fn bind(
     send: &Input,
     capture: bool,
 ) -> Result<Vec<EventRevoker>> {
+    // Empty layout panels need a transparent brush to receive hits.
+    // SwapChainPanel already has a composition surface and WinUI rejects
+    // setting its Background, including a fully transparent brush.
     if let Ok(panel) = surface.cast::<Panel>()
+        && surface.cast::<SwapChainPanel>().is_err()
         && panel.Background().is_err()
     {
         panel.SetBackground(&SolidColorBrush::CreateInstanceWithColor(Color {

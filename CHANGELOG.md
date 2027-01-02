@@ -5,6 +5,19 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## 0.4.4 - 2027-01-02
+
+- `rnkit-game` is new: an engine for 2D and 3D games in a window, in an app and
+  on phones. It has scenes, physics, animation, sound, particles, effects,
+  navigation, AI, saves, touch controls, controllers and networking.
+- `rnkit game` makes, edits, checks, measures and packages a game. RNKit Studio
+  is a visual editor for Mac and Windows. The CLI installs the tools it needs
+  the first time.
+- `rnkit-game-online` runs rooms of a game on a server.
+- `rnkit-scores` is new: leaderboards and achievements of Game Center and
+  Google Play Games.
+- `rnkit_store::updates` reports purchases that finish later.
+
 ## 0.4.3 - 2026-12-29
 
 - `rnkit dev web` builds with `wasm-bindgen` 0.2.131. A new app that got this

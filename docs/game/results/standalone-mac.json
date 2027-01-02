@@ -1,0 +1,627 @@
+{
+  "when": "2026-12-31 KST",
+  "kind": "rnkit game profile",
+  "platform": "MacBook Pro · Apple M1 Pro · Metal",
+  "rust": "1.97.1",
+  "cargo_profile": "play",
+  "unit": {
+    "timings": "us",
+    "rates": "1/s",
+    "drawable_clock": "ns"
+  },
+  "workloads": {
+    "2d": "starter, one rotating rectangle",
+    "3d": "starter, one rotating box"
+  },
+  "notes": [
+    "Windowed, measured by Metal drawable presentation callbacks. Post-capture RGB sampling is a separate motion guard.",
+    "First short 2D run set overlapped local compilation. Kept for comparison only. No concurrent local build for the 720-frame samples.",
+    "These are short checks of the starter scenes and profiler. They establish neither continuous 120 FPS nor performance for other workloads."
+  ],
+  "runs": [
+    {
+      "dimension": "2d",
+      "local_directory": "mac-play-2d-1",
+      "scene_blake2s": "a2e7f1ee0210f7daf7437ddf87240c0acbdb093a05b891d0fa262b6a340ea78d",
+      "limit": 570,
+      "constraints": {
+        "max_present_p95_ms": null,
+        "min_present_fps": null
+      },
+      "rounds": [
+        {
+          "trace_sha256": "95958c73dd20574720a83935401256d4ba4d4c006d00b7f4e66b2b6bd2fb89e7",
+          "capture_id": "18f618589074a8c8-6abb-1",
+          "motion": {
+            "changed": 113,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 119.02524277429987,
+          "tick_hz": 120.01711979741904,
+          "main": {
+            "max": 9357,
+            "mean": 1285.9854166666667,
+            "p50": 621,
+            "p95": 7355,
+            "p99": 7826,
+            "samples": 480
+          },
+          "interval": {
+            "max": 16833,
+            "mean": 8401.579166666666,
+            "p50": 8338,
+            "p95": 9462,
+            "p99": 13512,
+            "samples": 480
+          },
+          "display": {
+            "cadence": {
+              "late": 4,
+              "longest_late_run": 1,
+              "stalls": 0,
+              "target_hz": 120
+            },
+            "hz": 119.0075232195883,
+            "interval": {
+              "max": 16667,
+              "mean": 8402.601252609604,
+              "p50": 8333,
+              "p95": 8333,
+              "p99": 8337,
+              "samples": 479
+            },
+            "invalid": 0,
+            "longest_gap": [
+              470,
+              471
+            ],
+            "pending": 0,
+            "presented": 480,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        },
+        {
+          "trace_sha256": "5b60e02aff632b600fadd43ed06ceb32441407b6508402a6f38706abb959bc1a",
+          "capture_id": "18f6185ab75f4810-6abb-2",
+          "motion": {
+            "changed": 84,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 115.46285812429143,
+          "tick_hz": 120.03326292504462,
+          "main": {
+            "max": 60138,
+            "mean": 1522.19375,
+            "p50": 596,
+            "p95": 7356,
+            "p99": 7817,
+            "samples": 480
+          },
+          "interval": {
+            "max": 81113,
+            "mean": 8660.79375,
+            "p50": 8315,
+            "p95": 9318,
+            "p99": 17660,
+            "samples": 480
+          },
+          "display": {
+            "cadence": {
+              "late": 6,
+              "longest_late_run": 3,
+              "stalls": 2,
+              "target_hz": 120
+            },
+            "hz": 115.42295570418169,
+            "interval": {
+              "max": 116665,
+              "mean": 8663.55114822547,
+              "p50": 8333,
+              "p95": 8333,
+              "p99": 16666,
+              "samples": 479
+            },
+            "invalid": 0,
+            "longest_gap": [
+              226,
+              227
+            ],
+            "pending": 0,
+            "presented": 480,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        }
+      ],
+      "display_change_second_minus_first": {
+        "frames_per_second": -3.5845675154066043,
+        "p95_us": 0,
+        "p99_us": 8329
+      }
+    },
+    {
+      "dimension": "3d",
+      "local_directory": "mac-play-3d-1",
+      "scene_blake2s": "8056c009ee7524a4defe3a3bf9ab5340185ae90d697e9ccdef7fffcba46a6076",
+      "limit": 570,
+      "constraints": {
+        "max_present_p95_ms": null,
+        "min_present_fps": null
+      },
+      "rounds": [
+        {
+          "trace_sha256": "0bb7734d05c0871010a6ad15dce486a62c75fc10b1d08be3edf7fa895be56711",
+          "capture_id": "18f618ae4f59ace8-703b-1",
+          "motion": {
+            "changed": 294,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 119.99664009407735,
+          "tick_hz": 119.99664009407735,
+          "main": {
+            "max": 6774,
+            "mean": 1301.15,
+            "p50": 804,
+            "p95": 6153,
+            "p99": 6615,
+            "samples": 480
+          },
+          "interval": {
+            "max": 10099,
+            "mean": 8333.566666666668,
+            "p50": 8334,
+            "p95": 8818,
+            "p99": 9189,
+            "samples": 480
+          },
+          "display": {
+            "cadence": {
+              "late": 0,
+              "longest_late_run": 0,
+              "stalls": 0,
+              "target_hz": 120
+            },
+            "hz": 120.00124633945812,
+            "interval": {
+              "max": 8336,
+              "mean": 8333.004175365344,
+              "p50": 8333,
+              "p95": 8333,
+              "p99": 8333,
+              "samples": 479
+            },
+            "invalid": 0,
+            "longest_gap": [
+              177,
+              178
+            ],
+            "pending": 0,
+            "presented": 480,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        },
+        {
+          "trace_sha256": "50997da13625929ba7e190627a7e73ab23a5893be6f3092677cc794d7c8e5990",
+          "capture_id": "18f618b1968e21b8-703b-2",
+          "motion": {
+            "changed": 221,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 120.01458177168526,
+          "tick_hz": 120.01458177168526,
+          "main": {
+            "max": 6804,
+            "mean": 1072.2875,
+            "p50": 778,
+            "p95": 5725,
+            "p99": 6555,
+            "samples": 480
+          },
+          "interval": {
+            "max": 9194,
+            "mean": 8332.320833333333,
+            "p50": 8342,
+            "p95": 8785,
+            "p99": 9023,
+            "samples": 480
+          },
+          "display": {
+            "cadence": {
+              "late": 0,
+              "longest_late_run": 0,
+              "stalls": 0,
+              "target_hz": 120
+            },
+            "hz": 120.00122006417904,
+            "interval": {
+              "max": 8337,
+              "mean": 8333.004175365344,
+              "p50": 8333,
+              "p95": 8333,
+              "p99": 8333,
+              "samples": 479
+            },
+            "invalid": 0,
+            "longest_gap": [
+              125,
+              126
+            ],
+            "pending": 0,
+            "presented": 480,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        }
+      ],
+      "display_change_second_minus_first": {
+        "frames_per_second": -2.6275279083165515e-05,
+        "p95_us": 0,
+        "p99_us": 0
+      }
+    },
+    {
+      "dimension": "2d",
+      "local_directory": "mac-play-2d-2",
+      "scene_blake2s": "a2e7f1ee0210f7daf7437ddf87240c0acbdb093a05b891d0fa262b6a340ea78d",
+      "limit": 810,
+      "constraints": {
+        "max_present_p95_ms": 10.0,
+        "min_present_fps": 110.0
+      },
+      "rounds": [
+        {
+          "trace_sha256": "7f38335005caa203e822d420694b0067dae5804a7cbe663f63a4ecef6f6ac6bb",
+          "capture_id": "18f618b78e7a10d0-8344-1",
+          "motion": {
+            "changed": 85,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 118.0208687122743,
+          "tick_hz": 119.98788319081218,
+          "main": {
+            "max": 9585,
+            "mean": 1729.1972222222223,
+            "p50": 752,
+            "p95": 7480,
+            "p99": 8012,
+            "samples": 720
+          },
+          "interval": {
+            "max": 41456,
+            "mean": 8473.077777777778,
+            "p50": 8320,
+            "p95": 9540,
+            "p99": 16729,
+            "samples": 720
+          },
+          "display": {
+            "cadence": {
+              "late": 9,
+              "longest_late_run": 2,
+              "stalls": 2,
+              "target_hz": 120
+            },
+            "hz": 118.03120986405857,
+            "interval": {
+              "max": 33333,
+              "mean": 8472.12378303199,
+              "p50": 8333,
+              "p95": 8334,
+              "p99": 16666,
+              "samples": 719
+            },
+            "invalid": 0,
+            "longest_gap": [
+              152,
+              153
+            ],
+            "pending": 0,
+            "presented": 720,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        },
+        {
+          "trace_sha256": "515f06b59b6dd8f14676db6f92e779212a26e6d6357a6b45cc2bc3876f6e53d1",
+          "capture_id": "18f618b97a8f58f8-8344-2",
+          "motion": {
+            "changed": 80,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 119.68085106382979,
+          "tick_hz": 120.01329787234044,
+          "main": {
+            "max": 14484,
+            "mean": 1896.35,
+            "p50": 747,
+            "p95": 7568,
+            "p99": 8068,
+            "samples": 720
+          },
+          "interval": {
+            "max": 18332,
+            "mean": 8355.555555555555,
+            "p50": 8336,
+            "p95": 9344,
+            "p99": 11066,
+            "samples": 720
+          },
+          "display": {
+            "cadence": {
+              "late": 2,
+              "longest_late_run": 1,
+              "stalls": 0,
+              "target_hz": 120
+            },
+            "hz": 119.66824516527323,
+            "interval": {
+              "max": 16667,
+              "mean": 8356.207232267037,
+              "p50": 8333,
+              "p95": 8333,
+              "p99": 8334,
+              "samples": 719
+            },
+            "invalid": 0,
+            "longest_gap": [
+              430,
+              431
+            ],
+            "pending": 0,
+            "presented": 720,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        }
+      ],
+      "display_change_second_minus_first": {
+        "frames_per_second": 1.6370353012146666,
+        "p95_us": -1,
+        "p99_us": -8332
+      }
+    },
+    {
+      "dimension": "3d",
+      "local_directory": "mac-play-3d-2",
+      "scene_blake2s": "8056c009ee7524a4defe3a3bf9ab5340185ae90d697e9ccdef7fffcba46a6076",
+      "limit": 810,
+      "constraints": {
+        "max_present_p95_ms": 10.0,
+        "min_present_fps": 110.0
+      },
+      "rounds": [
+        {
+          "trace_sha256": "2b0c9b1995621a33983701d886a3dd6dd34f6833abe994668ba9c7017c0d84ad",
+          "capture_id": "18f618bd405b0f98-8475-1",
+          "motion": {
+            "changed": 128,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 120.02776642329927,
+          "tick_hz": 119.86106119215579,
+          "main": {
+            "max": 7038,
+            "mean": 1286.4583333333333,
+            "p50": 777,
+            "p95": 6396,
+            "p99": 6652,
+            "samples": 720
+          },
+          "interval": {
+            "max": 14343,
+            "mean": 8331.405555555555,
+            "p50": 8349,
+            "p95": 8845,
+            "p99": 9278,
+            "samples": 720
+          },
+          "display": {
+            "cadence": {
+              "late": 0,
+              "longest_late_run": 0,
+              "stalls": 0,
+              "target_hz": 120
+            },
+            "hz": 120.00108400867954,
+            "interval": {
+              "max": 8334,
+              "mean": 8333.002781641168,
+              "p50": 8333,
+              "p95": 8333,
+              "p99": 8333,
+              "samples": 719
+            },
+            "invalid": 0,
+            "longest_gap": [
+              376,
+              377
+            ],
+            "pending": 0,
+            "presented": 720,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        },
+        {
+          "trace_sha256": "7e765af7a993773db3c0afc0ea1abbbb47e3e443d7f5c47b008ff8430d412a7d",
+          "capture_id": "18f618bf24fd7f68-8475-2",
+          "motion": {
+            "changed": 126,
+            "frames": 2,
+            "samples": 132768,
+            "status": "compared"
+          },
+          "power": [
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            },
+            {
+              "low_power_mode": false,
+              "thermal": "nominal"
+            }
+          ],
+          "update_hz": 120.00604030402864,
+          "tick_hz": 120.00604030402863,
+          "main": {
+            "max": 7020,
+            "mean": 1319.9458333333334,
+            "p50": 803,
+            "p95": 6240,
+            "p99": 6616,
+            "samples": 720
+          },
+          "interval": {
+            "max": 14436,
+            "mean": 8332.913888888888,
+            "p50": 8327,
+            "p95": 8875,
+            "p99": 9373,
+            "samples": 720
+          },
+          "display": {
+            "cadence": {
+              "late": 0,
+              "longest_late_run": 0,
+              "stalls": 0,
+              "target_hz": 120
+            },
+            "hz": 120.00107317343608,
+            "interval": {
+              "max": 8336,
+              "mean": 8333.005563282337,
+              "p50": 8333,
+              "p95": 8333,
+              "p99": 8333,
+              "samples": 719
+            },
+            "invalid": 0,
+            "longest_gap": [
+              328,
+              329
+            ],
+            "pending": 0,
+            "presented": 720,
+            "skipped": 0,
+            "skipped_boundary": false,
+            "source": "metal_drawable",
+            "unavailable": 0,
+            "unresolved_tail": 0
+          }
+        }
+      ],
+      "display_change_second_minus_first": {
+        "frames_per_second": -1.083524345801834e-05,
+        "p95_us": 0,
+        "p99_us": 0
+      }
+    }
+  ]
+}

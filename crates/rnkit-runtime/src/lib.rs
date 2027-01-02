@@ -93,8 +93,8 @@ fn viewport(mut node: Node) -> Node {
             return node;
         }
         let layout = &mut attributes.layout;
-        layout.fill_width |= !layout.fixed_width;
-        layout.fill_height |= !layout.fixed_height;
+        layout.fill_width |= !layout.fixed_width && !attributes.allocated[0];
+        layout.fill_height |= !layout.fixed_height && !attributes.allocated[1];
     }
     node
 }
@@ -583,26 +583,20 @@ impl<R: Renderer> Runtime<R> {
         let mut layout = attributes.layout.resolved();
         // Choose fallback bounds after page and component modifiers. A
         // scroll view with a stretched axis needs no default minimum there.
+        let [bounded_width, bounded_height] = attributes.bounded_axes();
         if matches!(kind, Kind::Scroll(_)) {
             if layout.min_width == 0 {
-                layout.min_width = if layout.fill_width || layout.fixed_width {
-                    1
-                } else {
-                    300
-                };
+                layout.min_width = if bounded_width { 1 } else { 300 };
             }
             if layout.min_height == 0 {
-                layout.min_height = if layout.fill_height || layout.fixed_height {
-                    1
-                } else {
-                    192
-                };
+                layout.min_height = if bounded_height { 1 } else { 192 };
             }
         }
-        // A filled region has a single active layer. Using the native overlay
-        // keeps that child attached to all edges without a fitting stack.
-        let slot = (layout.fill_height || layout.grow > 0)
-            && layout.fill_width
+        // A bounded region owns one viewport, even when an axis comes from
+        // a fixed or bound size. A fitting vertical stack would measure its
+        // branch at infinite height and expand a nested list to its extent.
+        let slot = bounded_width
+            && bounded_height
             && attributes
                 .native
                 .iter()

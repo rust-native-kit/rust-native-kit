@@ -1,0 +1,25 @@
+[package]
+name = "rnkit-physics2d"
+description = "Swept 2D collisions, platform movement and optional Rapier integration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+rapier = ["dep:bevy_rapier2d"]
+
+[dependencies]
+bevy.workspace = true
+bevy_rapier2d = { version = "0.37", optional = true, default-features = false, features = ["dim2"] }
+
+# The results are the same with any number of threads. The web has one.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+bevy_rapier2d = { version = "0.37", optional = true, default-features = false, features = ["dim2", "parallel"] }

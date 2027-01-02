@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "blossom",
+      "source": "assets/blossom.png",
+      "kind": "texture"
+    },
+    {
+      "id": "enemy",
+      "source": "assets/enemy.png",
+      "kind": "texture"
+    },
+    {
+      "id": "guardian",
+      "source": "assets/guardian.png",
+      "kind": "texture"
+    },
+    {
+      "id": "pass",
+      "source": "assets/pass.txt",
+      "kind": "data"
+    },
+    {
+      "id": "relics",
+      "source": "assets/relics.png",
+      "kind": "texture"
+    },
+    {
+      "id": "terrace",
+      "source": "assets/terrace.png",
+      "kind": "texture"
+    },
+    {
+      "id": "valley",
+      "source": "assets/valley.png",
+      "kind": "texture"
+    },
+    {
+      "id": "theme",
+      "kind": "audio",
+      "source": "assets/silk.ogg",
+      "compress": false
+    }
+  ]
+}

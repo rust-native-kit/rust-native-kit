@@ -62,6 +62,11 @@ pub struct Attributes {
     pub caller: Option<&'static std::panic::Location<'static>>,
     pub(crate) layers: Option<Box<crate::decoration::Layers>>,
     pub layout: Layout,
+    /// Axes allocated by a live size binding or a weighted parent. These are
+    /// known before the first native size is available. Keep this metadata
+    /// local to the view tree instead of extending the renderer wire format.
+    #[doc(hidden)]
+    pub allocated: [bool; 2],
     #[doc(hidden)]
     pub intrinsic: bool,
     pub foreground: Option<Prop<Color>>,
@@ -73,6 +78,14 @@ pub struct Attributes {
 }
 
 impl Attributes {
+    #[doc(hidden)]
+    pub fn bounded_axes(&self) -> [bool; 2] {
+        [
+            self.allocated[0] || self.layout.fixed_width || self.layout.fill_width,
+            self.allocated[1] || self.layout.fixed_height || self.layout.fill_height,
+        ]
+    }
+
     /// Remember the construction site only in developer builds.
     #[doc(hidden)]
     #[cfg_attr(all(debug_assertions, feature = "live"), track_caller)]
@@ -315,6 +328,7 @@ pub trait SizeExt: View + Sized {
             return self.width(read());
         }
         let attrs = self.attributes();
+        attrs.allocated[0] = true;
         attrs.layout.min_width = 0;
         attrs.layout.fixed_width = false;
         attrs.layout.fill_width = false;
@@ -335,6 +349,7 @@ pub trait SizeExt: View + Sized {
             return self.dimensions(w, h);
         }
         let attrs = self.attributes();
+        attrs.allocated = [true; 2];
         attrs.layout.min_width = 0;
         attrs.layout.min_height = 0;
         attrs.layout.fixed_width = false;

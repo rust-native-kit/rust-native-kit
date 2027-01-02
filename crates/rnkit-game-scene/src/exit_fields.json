@@ -1,0 +1,7 @@
+[
+  {"key":"level", "label":"Open level", "kind":"text", "max_bytes":128},
+  {"key":"trigger", "label":"Entered by", "kind":"choice", "choices":["character","any_body"]},
+  {"key":"style", "label":"Change", "kind":"choice", "choices":["cut","fade","circle","wipe"]},
+  {"key":"color", "label":"Change color", "kind":"rgb"},
+  {"key":"seconds", "label":"Change time (s)", "kind":"number", "min":0, "max":10}
+]

@@ -1,8 +1,7 @@
 //! Swift and Kotlin take the same JSON requests and give the same answers.
 //! An answer has the number of its request, and zero is a purchase that
 //! nobody asked for.
-use crate::{Order, Outcome, Product, Purchase, StoreError, platform::send};
-use rust_native::Callback;
+use crate::{Listener, Order, Outcome, Product, Purchase, StoreError, platform::send};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::{
     collections::HashMap,
@@ -31,7 +30,7 @@ enum Response<T> {
 struct Waiting {
     last: u64,
     answers: Option<HashMap<u64, oneshot::Sender<String>>>,
-    listeners: Vec<Callback<Purchase>>,
+    listeners: Vec<Listener>,
 }
 static WAITING: Mutex<Waiting> = Mutex::new(Waiting {
     last: 0,
@@ -102,7 +101,7 @@ pub(crate) async fn restore() -> Result<Vec<Purchase>, StoreError> {
 pub(crate) async fn finish(purchase: Purchase, consume: bool) -> Result<(), StoreError> {
     ask(Request::Finish { purchase, consume }).await
 }
-pub(crate) fn listen(changed: Callback<Purchase>) {
+pub(crate) fn listen(changed: Listener) {
     let mut waiting = waiting();
     waiting.listeners.retain(|one| !one.is_closed());
     waiting.listeners.push(changed);

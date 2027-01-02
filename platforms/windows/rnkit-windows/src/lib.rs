@@ -5,6 +5,10 @@
 //!
 //! On another system only [`Local`] is here, which calls nothing of Windows.
 
+/// Where the C# part of the host is, for a tool that builds its own.
+#[doc(hidden)]
+pub const SOURCES: &str = env!("CARGO_MANIFEST_DIR");
+
 #[cfg(all(windows, feature = "canvas"))]
 mod canvas;
 #[cfg(windows)]
@@ -53,4 +57,4 @@ pub use local::Local;
 #[cfg(windows)]
 pub use rnkit_windows_sdk as sdk;
 #[cfg(windows)]
-pub use views::{NativeExt, Views, native};
+pub use views::{NativeExt, Views, native, native_with_cleanup, watch_pointer};

@@ -2,7 +2,7 @@
 
 The example and test app of this repository. It owns its native host projects, unlike an app that `rnkit init` creates.
 
-Use a Rust 2024 toolchain. The local checks used Rust 1.94.0. Run all commands from the workspace root.
+Use the Rust 1.97.1 toolchain selected by the repository. Run all commands from the workspace root.
 
 ## macOS
 

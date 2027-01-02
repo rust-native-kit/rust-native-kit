@@ -1,0 +1,48 @@
+[package]
+name = "rnkit-game-android"
+description = "Native GPU view for RNKit games on Android"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+# Only shaking a controller needs a permission. Android grants it unasked.
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.game-android"
+optional = true
+
+[package.metadata.rnkit.extension.android]
+permissions = ["android.permission.VIBRATE"]
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[features]
+default = ["view"]
+present = ["dep:rnkit-gpu"]
+# Game controllers and vibration.
+pads = ["dep:rnkit-android-sdk"]
+view = ["pads", "dep:bevy", "dep:cc", "rnkit-gpu/native-window", "dep:rust-native-kit", "dep:rnkit-android-sdk", "dep:raw-window-handle", "dep:rnkit-gpu", "dep:rnkit-game-input", "dep:rnkit-dispatch"]
+
+[build-dependencies]
+cc = { version = "1", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-dispatch = { workspace = true, optional = true }
+rnkit-game-input = { workspace = true, optional = true, features = ["native"] }
+libloading = "0.8.9"
+bevy = { workspace = true, optional = true, features = ["default_app", "bevy_winit", "android-native-activity", "x11", "bevy_render", "multi_threaded"] }
+rust-native-kit = { workspace = true, optional = true }
+rnkit-android-sdk = { workspace = true, optional = true, features = ["android-content", "android-graphics", "android-os", "android-view", "java-io", "java-lang"] }
+ndk = "0.9"
+raw-window-handle = { version = "0.6", optional = true }
+rnkit-gpu = { workspace = true, optional = true, features = ["render"] }

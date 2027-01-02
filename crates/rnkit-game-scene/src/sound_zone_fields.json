@@ -1,0 +1,13 @@
+[
+  {"key":"radius", "label":"Radius (0 all)", "kind":"number", "min":0, "max":100000},
+  {"key":"fade", "label":"Fade (m)", "kind":"number", "min":0, "max":100000},
+  {"key":"sounds", "label":"Sounds", "kind":"choice", "choices":["world","game","music","effects","voice","ambience","ui"]},
+  {"key":"high_cut", "label":"High cut (Hz)", "kind":"number", "min":0, "max":20000},
+  {"key":"low_cut", "label":"Low cut (Hz)", "kind":"number", "min":0, "max":20000},
+  {"key":"echo", "label":"Echo", "kind":"number", "min":0, "max":1},
+  {"key":"echo_time", "label":"Echo time (s)", "kind":"number", "min":0.01, "max":1},
+  {"key":"echo_repeat", "label":"Echo repeat", "kind":"number", "min":0, "max":0.9},
+  {"key":"even", "label":"Even out", "kind":"number", "min":0, "max":1},
+  {"key":"duck", "label":"Quieter by", "kind":"number", "min":0, "max":1},
+  {"key":"duck_by", "label":"While playing", "kind":"choice", "choices":["voice","effects","music","ambience","ui"]}
+]

@@ -1,0 +1,13 @@
+# Run the unit tests of the four patched packages with their own dev dependencies.
+[workspace]
+members = ["bevy_render", "bevy_shader", "bevy_sprite_render", "wgpu-hal"]
+resolver = "3"
+
+[patch.crates-io]
+bevy_render = { path = "bevy_render" }
+bevy_shader = { path = "bevy_shader" }
+bevy_sprite_render = { path = "bevy_sprite_render" }
+wgpu-hal = { path = "wgpu-hal" }
+
+[profile.dev]
+debug = 0

@@ -1,0 +1,1044 @@
+{
+  "date": "2026-12-30",
+  "profile": "play",
+  "machine": "Apple M1 Pro",
+  "sample_rate": 48000,
+  "frames": 256,
+  "warmup": 100,
+  "samples": 3000,
+  "description": "CPU time for one offline block in ns. Compare the scalar mixer and the native-rate branch with identical source data and alternating execution order. The varied group changes playback speed by voice. No device or decoder timing.",
+  "pairs": [
+    {
+      "round": 1,
+      "build": "before",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 1375,
+          "p95": 1500,
+          "p99": 1542,
+          "maximum": 1667
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 8125,
+          "p95": 8958,
+          "p99": 9375,
+          "maximum": 53958
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 23334,
+          "p95": 26000,
+          "p99": 36750,
+          "maximum": 95208
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 61583,
+          "p95": 66792,
+          "p99": 81375,
+          "maximum": 165667
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 122708,
+          "p95": 136000,
+          "p99": 147542,
+          "maximum": 210583
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 1334,
+          "p95": 1375,
+          "p99": 1458,
+          "maximum": 6541
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 8000,
+          "p95": 8334,
+          "p99": 10375,
+          "maximum": 69084
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 23292,
+          "p95": 23750,
+          "p99": 30208,
+          "maximum": 67416
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 61458,
+          "p95": 67333,
+          "p99": 82208,
+          "maximum": 165958
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 122708,
+          "p95": 133333,
+          "p99": 145917,
+          "maximum": 233708
+        }
+      ]
+    },
+    {
+      "round": 1,
+      "build": "after",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 458,
+          "p95": 459,
+          "p99": 500,
+          "maximum": 542
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 834,
+          "p95": 875,
+          "p99": 958,
+          "maximum": 13291
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 1791,
+          "p95": 1875,
+          "p99": 1917,
+          "maximum": 20500
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 4167,
+          "p95": 4292,
+          "p99": 4542,
+          "maximum": 25375
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 7834,
+          "p95": 8167,
+          "p99": 8583,
+          "maximum": 21542
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 791,
+          "p95": 792,
+          "p99": 875,
+          "maximum": 11791
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 3417,
+          "p95": 3500,
+          "p99": 3750,
+          "maximum": 44125
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 9458,
+          "p95": 9667,
+          "p99": 10333,
+          "maximum": 71750
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 24709,
+          "p95": 25875,
+          "p99": 35584,
+          "maximum": 103834
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 48792,
+          "p95": 51750,
+          "p99": 67083,
+          "maximum": 141291
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "build": "after",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 459,
+          "p95": 584,
+          "p99": 625,
+          "maximum": 20083
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 916,
+          "p95": 1000,
+          "p99": 1083,
+          "maximum": 54791
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 1875,
+          "p95": 2041,
+          "p99": 2125,
+          "maximum": 24542
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 4167,
+          "p95": 4292,
+          "p99": 4542,
+          "maximum": 31583
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 7834,
+          "p95": 8000,
+          "p99": 8542,
+          "maximum": 82625
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 791,
+          "p95": 792,
+          "p99": 875,
+          "maximum": 9958
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 3417,
+          "p95": 3542,
+          "p99": 3792,
+          "maximum": 33083
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 9417,
+          "p95": 9584,
+          "p99": 10833,
+          "maximum": 40500
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 24458,
+          "p95": 25458,
+          "p99": 33875,
+          "maximum": 71417
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 48500,
+          "p95": 51750,
+          "p99": 64083,
+          "maximum": 152208
+        }
+      ]
+    },
+    {
+      "round": 2,
+      "build": "before",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 1375,
+          "p95": 1417,
+          "p99": 1541,
+          "maximum": 10500
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 8000,
+          "p95": 8125,
+          "p99": 8667,
+          "maximum": 68000
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 23250,
+          "p95": 24333,
+          "p99": 37375,
+          "maximum": 77917
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 61584,
+          "p95": 66750,
+          "p99": 78000,
+          "maximum": 164625
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 122625,
+          "p95": 134458,
+          "p99": 150250,
+          "maximum": 227792
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 1333,
+          "p95": 1375,
+          "p99": 1500,
+          "maximum": 23875
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 8041,
+          "p95": 8167,
+          "p99": 10792,
+          "maximum": 28750
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 23292,
+          "p95": 24292,
+          "p99": 34083,
+          "maximum": 113458
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 61667,
+          "p95": 64500,
+          "p99": 80166,
+          "maximum": 156833
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 123958,
+          "p95": 136750,
+          "p99": 158250,
+          "maximum": 250708
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "build": "before",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 1375,
+          "p95": 1417,
+          "p99": 1542,
+          "maximum": 57792
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 8000,
+          "p95": 8208,
+          "p99": 12042,
+          "maximum": 57166
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 23291,
+          "p95": 24333,
+          "p99": 36375,
+          "maximum": 63542
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 62375,
+          "p95": 70792,
+          "p99": 85583,
+          "maximum": 158125
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 124375,
+          "p95": 138084,
+          "p99": 170375,
+          "maximum": 1031125
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 1375,
+          "p95": 1375,
+          "p99": 1500,
+          "maximum": 22000
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 8083,
+          "p95": 8292,
+          "p99": 8667,
+          "maximum": 45125
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 23667,
+          "p95": 24834,
+          "p99": 33000,
+          "maximum": 137625
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 61625,
+          "p95": 64959,
+          "p99": 81334,
+          "maximum": 153000
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 122833,
+          "p95": 131375,
+          "p99": 155166,
+          "maximum": 228125
+        }
+      ]
+    },
+    {
+      "round": 3,
+      "build": "after",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 458,
+          "p95": 500,
+          "p99": 583,
+          "maximum": 17209
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 875,
+          "p95": 958,
+          "p99": 1000,
+          "maximum": 1167
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 1792,
+          "p95": 1959,
+          "p99": 2084,
+          "maximum": 31667
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 4167,
+          "p95": 4417,
+          "p99": 4667,
+          "maximum": 15375
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 7917,
+          "p95": 8333,
+          "p99": 8875,
+          "maximum": 68166
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 791,
+          "p95": 834,
+          "p99": 958,
+          "maximum": 20500
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 3417,
+          "p95": 3667,
+          "p99": 3958,
+          "maximum": 51042
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 9542,
+          "p95": 10041,
+          "p99": 14084,
+          "maximum": 62542
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 25500,
+          "p95": 26500,
+          "p99": 40459,
+          "maximum": 996417
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 49458,
+          "p95": 54083,
+          "p99": 70625,
+          "maximum": 140959
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "build": "after",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 458,
+          "p95": 459,
+          "p99": 542,
+          "maximum": 31167
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 875,
+          "p95": 958,
+          "p99": 1041,
+          "maximum": 38583
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 1791,
+          "p95": 1875,
+          "p99": 1959,
+          "maximum": 22667
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 4334,
+          "p95": 4708,
+          "p99": 8084,
+          "maximum": 26959
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 8042,
+          "p95": 8625,
+          "p99": 9208,
+          "maximum": 49000
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 792,
+          "p95": 875,
+          "p99": 958,
+          "maximum": 27250
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 3458,
+          "p95": 3667,
+          "p99": 3875,
+          "maximum": 26333
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 10000,
+          "p95": 10958,
+          "p99": 38875,
+          "maximum": 151041
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 24916,
+          "p95": 27541,
+          "p99": 39000,
+          "maximum": 96458
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 48875,
+          "p95": 52209,
+          "p99": 72459,
+          "maximum": 527417
+        }
+      ]
+    },
+    {
+      "round": 4,
+      "build": "before",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 1334,
+          "p95": 1416,
+          "p99": 1459,
+          "maximum": 42334
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 8042,
+          "p95": 8209,
+          "p99": 8500,
+          "maximum": 75667
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 23292,
+          "p95": 24166,
+          "p99": 26208,
+          "maximum": 70750
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 64125,
+          "p95": 67000,
+          "p99": 91958,
+          "maximum": 716167
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 124083,
+          "p95": 139209,
+          "p99": 158125,
+          "maximum": 202833
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 1375,
+          "p95": 1417,
+          "p99": 1541,
+          "maximum": 20167
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 8042,
+          "p95": 8375,
+          "p99": 14458,
+          "maximum": 36875
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 23334,
+          "p95": 24458,
+          "p99": 37792,
+          "maximum": 65375
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 61542,
+          "p95": 69667,
+          "p99": 83375,
+          "maximum": 128083
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 124208,
+          "p95": 142084,
+          "p99": 161875,
+          "maximum": 241917
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "build": "before",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 1375,
+          "p95": 1416,
+          "p99": 1459,
+          "maximum": 1583
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 8042,
+          "p95": 9084,
+          "p99": 9833,
+          "maximum": 30083
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 23292,
+          "p95": 24334,
+          "p99": 37458,
+          "maximum": 119708
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 61584,
+          "p95": 66958,
+          "p99": 83917,
+          "maximum": 165250
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 122750,
+          "p95": 129333,
+          "p99": 148417,
+          "maximum": 224958
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 1333,
+          "p95": 1417,
+          "p99": 1541,
+          "maximum": 21542
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 8000,
+          "p95": 8125,
+          "p99": 8500,
+          "maximum": 71250
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 23292,
+          "p95": 24000,
+          "p99": 27083,
+          "maximum": 74333
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 61583,
+          "p95": 64083,
+          "p99": 76709,
+          "maximum": 165125
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 122833,
+          "p95": 134792,
+          "p99": 149375,
+          "maximum": 220875
+        }
+      ]
+    },
+    {
+      "round": 5,
+      "build": "after",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 458,
+          "p95": 459,
+          "p99": 541,
+          "maximum": 625
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 875,
+          "p95": 917,
+          "p99": 1000,
+          "maximum": 1125
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 1792,
+          "p95": 1917,
+          "p99": 2042,
+          "maximum": 8833
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 4167,
+          "p95": 4458,
+          "p99": 4791,
+          "maximum": 45709
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 7916,
+          "p95": 8542,
+          "p99": 13833,
+          "maximum": 35667
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 791,
+          "p95": 792,
+          "p99": 834,
+          "maximum": 13750
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 3416,
+          "p95": 3458,
+          "p99": 3542,
+          "maximum": 47709
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 9458,
+          "p95": 9834,
+          "p99": 11542,
+          "maximum": 48791
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 24458,
+          "p95": 25583,
+          "p99": 38333,
+          "maximum": 67375
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 48875,
+          "p95": 54000,
+          "p99": 70750,
+          "maximum": 233500
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "build": "after",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 458,
+          "p95": 459,
+          "p99": 500,
+          "maximum": 583
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 875,
+          "p95": 958,
+          "p99": 1000,
+          "maximum": 2541
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 1750,
+          "p95": 1834,
+          "p99": 1958,
+          "maximum": 17375
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 4166,
+          "p95": 4250,
+          "p99": 4542,
+          "maximum": 43417
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 7834,
+          "p95": 8041,
+          "p99": 8500,
+          "maximum": 45584
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 750,
+          "p95": 792,
+          "p99": 1250,
+          "maximum": 26416
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 3417,
+          "p95": 3500,
+          "p99": 3666,
+          "maximum": 19708
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 9417,
+          "p95": 9625,
+          "p99": 10250,
+          "maximum": 35042
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 24458,
+          "p95": 25375,
+          "p99": 34500,
+          "maximum": 121709
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 48833,
+          "p95": 52416,
+          "p99": 65750,
+          "maximum": 151542
+        }
+      ]
+    },
+    {
+      "round": 6,
+      "build": "before",
+      "ns": [
+        {
+          "mode": "native",
+          "voices": 1,
+          "p50": 1334,
+          "p95": 1417,
+          "p99": 1500,
+          "maximum": 11417
+        },
+        {
+          "mode": "native",
+          "voices": 8,
+          "p50": 7958,
+          "p95": 8250,
+          "p99": 8791,
+          "maximum": 59291
+        },
+        {
+          "mode": "native",
+          "voices": 24,
+          "p50": 23292,
+          "p95": 24333,
+          "p99": 34208,
+          "maximum": 67708
+        },
+        {
+          "mode": "native",
+          "voices": 64,
+          "p50": 64209,
+          "p95": 67542,
+          "p99": 98167,
+          "maximum": 685250
+        },
+        {
+          "mode": "native",
+          "voices": 128,
+          "p50": 122708,
+          "p95": 137208,
+          "p99": 156916,
+          "maximum": 247583
+        },
+        {
+          "mode": "varied",
+          "voices": 1,
+          "p50": 1334,
+          "p95": 1375,
+          "p99": 1417,
+          "maximum": 1625
+        },
+        {
+          "mode": "varied",
+          "voices": 8,
+          "p50": 8041,
+          "p95": 8209,
+          "p99": 8792,
+          "maximum": 75875
+        },
+        {
+          "mode": "varied",
+          "voices": 24,
+          "p50": 23333,
+          "p95": 24250,
+          "p99": 34416,
+          "maximum": 117500
+        },
+        {
+          "mode": "varied",
+          "voices": 64,
+          "p50": 61542,
+          "p95": 65458,
+          "p99": 80209,
+          "maximum": 160042
+        },
+        {
+          "mode": "varied",
+          "voices": 128,
+          "p50": 123000,
+          "p95": 135708,
+          "p99": 150709,
+          "maximum": 266875
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "name": "Player",
+  "next_id": 3,
+  "nodes": {
+    "1": {
+      "name": "Floor",
+      "local": { "translation": [0, -1.5, 0], "scale": [14, 0.5, 14] },
+      "components": {
+        "rnkit.primitive": { "shape": "box", "color": [87, 133, 188] },
+        "rnkit.body": { "space": "3d", "kind": "fixed" }
+      }
+    },
+    "2": {
+      "name": "Player",
+      "local": { "translation": [0, -0.35, 0], "scale": [0.64, 1.8, 0.64] },
+      "components": {
+        "rnkit.primitive": { "shape": "cylinder", "color": [73, 198, 182] },
+        "rnkit.body": { "space": "3d", "kind": "kinematic", "shape": "capsule", "lock_rotation": true },
+        "rnkit.character": { "mode": "walker", "look_speed": 0.15 }
+      }
+    }
+  }
+}

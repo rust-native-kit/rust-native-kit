@@ -1,0 +1,18 @@
+[
+  {"key":"space", "label":"World", "kind":"choice", "choices":["2d","3d"]},
+  {"key":"kind", "label":"Motion", "kind":"choice", "choices":["fixed","dynamic","kinematic"]},
+  {"key":"shape", "label":"Collider", "kind":"choice", "choices":["auto","box","ball","capsule","cylinder","hull","mesh"]},
+  {"key":"size", "label":"Size", "kind":"vec3", "min":0.0001, "max":100000},
+  {"key":"offset", "label":"Center", "kind":"vec3", "min":-100000, "max":100000},
+  {"key":"sensor", "label":"Sensor", "kind":"boolean"},
+  {"key":"gravity_scale", "label":"Gravity", "kind":"number", "min":-100, "max":100},
+  {"key":"bounce", "label":"Bounce", "kind":"number", "min":0, "max":1},
+  {"key":"friction", "label":"Friction", "kind":"number", "min":0, "max":10},
+  {"key":"density", "label":"Density", "kind":"number", "min":0.0001, "max":100000},
+  {"key":"linear_damping", "label":"Linear drag", "kind":"number", "min":0, "max":1000},
+  {"key":"angular_damping", "label":"Spin drag", "kind":"number", "min":0, "max":1000},
+  {"key":"lock_rotation", "label":"Lock spin", "kind":"boolean"},
+  {"key":"continuous", "label":"CCD", "kind":"boolean"},
+  {"key":"layers", "label":"Layers", "kind":"integer", "min":1, "max":65535},
+  {"key":"mask", "label":"Mask", "kind":"integer", "min":0, "max":65535}
+]

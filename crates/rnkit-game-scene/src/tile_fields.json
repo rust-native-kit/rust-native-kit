@@ -1,0 +1,4 @@
+[
+  {"key":"cell_size", "label":"Cell size", "kind":"number", "min":0.0009765625, "max":1024},
+  {"key":"foreground", "label":"Foreground", "kind":"boolean"}
+]

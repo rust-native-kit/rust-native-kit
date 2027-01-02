@@ -1,0 +1,264 @@
+{
+  "date": "2026-12-31 KST",
+  "source": "Android 36 emulator, Apple M1 Pro Vulkan via MoltenVK, QA play, 2424x1080 420 dpi. Separate timed runs with GPU passes enabled. No pixel readback. CPU compilation may overlap. Times in microseconds. Asynchronous samples can be incomplete and overlapping. No queue-to-display timing.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "sha256": "8073d3ede335fbba5025f8011aff3f2fec54c64bdd63de3efe055f1f077ae22c",
+      "warmup": 90,
+      "frames": 330,
+      "hz": 59.98629313201934,
+      "tick_hz": 59.98629313201934,
+      "interval": {
+        "max": 33356,
+        "mean": 16670.475,
+        "p50": 16703,
+        "p95": 19592,
+        "p99": 23193,
+        "samples": 240
+      },
+      "over_budget": 123,
+      "main": {
+        "max": 1616,
+        "mean": 421.26666666666665,
+        "p50": 366,
+        "p95": 672,
+        "p99": 960,
+        "samples": 240
+      },
+      "between_updates": {
+        "max": 33033,
+        "mean": 16248.879166666668,
+        "p50": 16232,
+        "p95": 19188,
+        "p99": 22920,
+        "samples": 240
+      },
+      "render_cpu": {
+        "acquire": {
+          "max": 12409,
+          "mean": 7098.8375,
+          "p50": 7526,
+          "p95": 9529,
+          "p99": 10198,
+          "samples": 240
+        },
+        "graph": {
+          "max": 278,
+          "mean": 65.73333333333333,
+          "p50": 63,
+          "p95": 84,
+          "p99": 118,
+          "samples": 240
+        },
+        "present_tail": {
+          "max": 3617,
+          "mean": 491.8541666666667,
+          "p50": 373,
+          "p95": 1017,
+          "p99": 1942,
+          "samples": 240
+        },
+        "submit": {
+          "max": 11521,
+          "mean": 2522.6291666666666,
+          "p50": 2437,
+          "p95": 3298,
+          "p99": 5026,
+          "samples": 240
+        },
+        "total": {
+          "max": 32383,
+          "mean": 15782.7875,
+          "p50": 15773,
+          "p95": 18458,
+          "p99": 21541,
+          "samples": 240
+        }
+      },
+      "gpu": {
+        "render/auxiliary_views/elapsed_gpu": {
+          "max": 1035,
+          "mean": 69.4438202247191,
+          "p50": 35,
+          "p95": 192,
+          "p99": 235,
+          "samples": 178
+        },
+        "render/main_opaque_pass_2d/elapsed_gpu": {
+          "max": 3780,
+          "mean": 82.54494382022472,
+          "p50": 23,
+          "p95": 144,
+          "p99": 1046,
+          "samples": 178
+        },
+        "render/main_transparent_pass_2d/elapsed_gpu": {
+          "max": 108,
+          "mean": 22.213483146067414,
+          "p50": 21,
+          "p95": 29,
+          "p99": 49,
+          "samples": 178
+        },
+        "render/upscaling/elapsed_gpu": {
+          "max": 352,
+          "mean": 21.146067415730336,
+          "p50": 18,
+          "p95": 30,
+          "p99": 102,
+          "samples": 178
+        }
+      }
+    },
+    {
+      "dimension": "3d",
+      "sha256": "634cdb9c15276a9d425fca13f8025e0420ac3747296b851315c8eb7a45732b41",
+      "warmup": 90,
+      "frames": 330,
+      "hz": 48.36666770789354,
+      "tick_hz": 120.11055814126895,
+      "interval": {
+        "max": 44686,
+        "mean": 20675.395833333332,
+        "p50": 20266,
+        "p95": 26426,
+        "p99": 31282,
+        "samples": 240
+      },
+      "over_budget": 222,
+      "main": {
+        "max": 5329,
+        "mean": 861.05,
+        "p50": 699,
+        "p95": 1854,
+        "p99": 3548,
+        "samples": 240
+      },
+      "between_updates": {
+        "max": 39357,
+        "mean": 19811.05,
+        "p50": 19400,
+        "p95": 25614,
+        "p99": 30032,
+        "samples": 240
+      },
+      "render_cpu": {
+        "acquire": {
+          "max": 2087,
+          "mean": 454.3041666666667,
+          "p50": 376,
+          "p95": 901,
+          "p99": 1426,
+          "samples": 240
+        },
+        "graph": {
+          "max": 456,
+          "mean": 162.27916666666667,
+          "p50": 150,
+          "p95": 230,
+          "p99": 405,
+          "samples": 240
+        },
+        "present_tail": {
+          "max": 3655,
+          "mean": 1060.975,
+          "p50": 596,
+          "p95": 2362,
+          "p99": 3636,
+          "samples": 240
+        },
+        "submit": {
+          "max": 10901,
+          "mean": 5595.354166666667,
+          "p50": 5617,
+          "p95": 8564,
+          "p99": 10184,
+          "samples": 240
+        },
+        "total": {
+          "max": 39289,
+          "mean": 19330.020833333332,
+          "p50": 18936,
+          "p95": 25488,
+          "p99": 29734,
+          "samples": 240
+        }
+      },
+      "gpu": {
+        "render/auxiliary_views/elapsed_gpu": {
+          "max": 1193,
+          "mean": 62.79136690647482,
+          "p50": 29,
+          "p95": 221,
+          "p99": 635,
+          "samples": 139
+        },
+        "render/bin_unpacking/elapsed_gpu": {
+          "max": 1987,
+          "mean": 158.9208633093525,
+          "p50": 113,
+          "p95": 441,
+          "p99": 1563,
+          "samples": 139
+        },
+        "render/early_mesh_preprocessing/elapsed_gpu": {
+          "max": 512,
+          "mean": 98.71223021582733,
+          "p50": 75,
+          "p95": 245,
+          "p99": 477,
+          "samples": 139
+        },
+        "render/main_opaque_pass_2d/elapsed_gpu": {
+          "max": 1688,
+          "mean": 35.0,
+          "p50": 21,
+          "p95": 39,
+          "p99": 134,
+          "samples": 139
+        },
+        "render/main_opaque_pass_3d/elapsed_gpu": {
+          "max": 1584,
+          "mean": 35.115107913669064,
+          "p50": 23,
+          "p95": 32,
+          "p99": 157,
+          "samples": 139
+        },
+        "render/main_transparent_pass_2d/elapsed_gpu": {
+          "max": 750,
+          "mean": 41.07194244604317,
+          "p50": 20,
+          "p95": 184,
+          "p99": 308,
+          "samples": 139
+        },
+        "render/per_view_shadow_pass/elapsed_gpu": {
+          "max": 433,
+          "mean": 35.906474820143885,
+          "p50": 19,
+          "p95": 109,
+          "p99": 408,
+          "samples": 139
+        },
+        "render/uniform_allocation/elapsed_gpu": {
+          "max": 602,
+          "mean": 51.431654676258994,
+          "p50": 20,
+          "p95": 220,
+          "p99": 529,
+          "samples": 139
+        },
+        "render/upscaling/elapsed_gpu": {
+          "max": 216,
+          "mean": 17.928057553956833,
+          "p50": 14,
+          "p95": 25,
+          "p99": 182,
+          "samples": 139
+        }
+      }
+    }
+  ]
+}

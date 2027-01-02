@@ -1,0 +1,613 @@
+{
+  "date": "2026-12-31",
+  "host": "Windows 11 Pro, WinUI 3",
+  "profile": "play",
+  "gpu": "GeForce GTX 1660 SUPER",
+  "backend": "DX12",
+  "refresh_hz": 165,
+  "scene": {
+    "name": "Optics study",
+    "nodes": 317,
+    "sha256": "30d8e16445858639b3942e1f314c87136362bfc86947fbf0542255f705fdc14d"
+  },
+  "notes": [
+    "Rates are observations from separate runs. Hardware input and the light leaving the panel were not measured.",
+    "Windows composition and callback timing can vary with other activity. Counters have gaps, not necessarily dropped frames.",
+    "Scroll position used ScrollViewer.ChangeView. Center hit tests and UI Automation Invoke are distinct checks. No OS pointer injection."
+  ],
+  "units": {
+    "panel": "[logical width, logical height, scale]",
+    "times": "[p50, p95, p99, max]",
+    "scroll": "[rows, extent, viewport, max offset, box y] in logical units",
+    "selected": "[row index, node ID, scroll offset]",
+    "memory": "[switches, tick, private bytes, resident bytes, handles]"
+  },
+  "sidebar": [
+    {
+      "maximized": false,
+      "dimensions": [
+        902,
+        592,
+        1
+      ],
+      "expanded": [
+        1420,
+        721,
+        1
+      ],
+      "scroll": [
+        317,
+        8242,
+        425,
+        7817,
+        630
+      ],
+      "selected": [
+        [
+          316,
+          317,
+          7817
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ]
+      ],
+      "hit_misses": 0,
+      "invoked": [
+        "Position mark",
+        "Shutter release",
+        "Toggle visibility",
+        "Undo",
+        "Box",
+        "Undo",
+        "Play",
+        "Shutter assembly",
+        "Pause",
+        "Stop preview",
+        "Expand viewport",
+        "Expand viewport",
+        "Clear search",
+        "Child",
+        "Undo",
+        "Duplicate",
+        "Delete"
+      ],
+      "filter": "#317",
+      "unchanged": true
+    },
+    {
+      "maximized": true,
+      "dimensions": [
+        1402,
+        737,
+        1
+      ],
+      "expanded": [
+        1920,
+        866,
+        1
+      ],
+      "scroll": [
+        317,
+        8242,
+        570,
+        7672,
+        775
+      ],
+      "selected": [
+        [
+          316,
+          317,
+          7672
+        ],
+        [
+          0,
+          1,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ]
+      ],
+      "hit_misses": 0,
+      "invoked": [
+        "Position mark",
+        "Shutter release",
+        "Toggle visibility",
+        "Undo",
+        "Box",
+        "Undo",
+        "Play",
+        "Shutter assembly",
+        "Pause",
+        "Stop preview",
+        "Expand viewport",
+        "Expand viewport",
+        "Clear search",
+        "Child",
+        "Undo",
+        "Duplicate",
+        "Delete"
+      ],
+      "filter": "#317",
+      "unchanged": true
+    }
+  ],
+  "samples": [
+    {
+      "run": 9,
+      "mode": "indirect, parallel",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 213,
+      "motion_hz": 51.58,
+      "input_us": [
+        8,
+        16,
+        17,
+        34
+      ],
+      "first_to_render_cleanup_us": [
+        17700,
+        19213,
+        19823,
+        20912
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 10,
+      "mode": "indirect, sequential",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 205,
+      "motion_hz": 49.95,
+      "input_us": [
+        8,
+        16,
+        21,
+        31
+      ],
+      "first_to_render_cleanup_us": [
+        18100,
+        20140,
+        22811,
+        23526
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 11,
+      "mode": "direct, parallel",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 102.66,
+      "input_us": [
+        9,
+        10,
+        11,
+        22
+      ],
+      "first_to_render_cleanup_us": [
+        5352,
+        5648,
+        5800,
+        6012
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 12,
+      "mode": "direct, parallel",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 94.14,
+      "input_us": [
+        9,
+        10,
+        11,
+        22
+      ],
+      "first_to_render_cleanup_us": [
+        5447,
+        5779,
+        6109,
+        6191
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 13,
+      "mode": "indirect, parallel",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 196,
+      "motion_hz": 49.57,
+      "input_us": [
+        9,
+        16,
+        23,
+        66
+      ],
+      "first_to_render_cleanup_us": [
+        17868,
+        20834,
+        23871,
+        33154
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 14,
+      "mode": "direct, parallel",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 99.01,
+      "input_us": [
+        10,
+        11,
+        12,
+        36
+      ],
+      "first_to_render_cleanup_us": [
+        5402,
+        5721,
+        5997,
+        6088
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 15,
+      "mode": "direct, sequential",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 155.88,
+      "input_us": [
+        9,
+        11,
+        12,
+        26
+      ],
+      "first_to_render_cleanup_us": [
+        4941,
+        5206,
+        5398,
+        5541
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 16,
+      "mode": "direct, parallel",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 114.28,
+      "input_us": [
+        9,
+        11,
+        12,
+        26
+      ],
+      "first_to_render_cleanup_us": [
+        5297,
+        5573,
+        5758,
+        5893
+      ],
+      "switches": 100,
+      "unchanged": true
+    },
+    {
+      "run": 17,
+      "mode": "direct, sequential",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 139.84,
+      "input_us": [
+        9,
+        11,
+        14,
+        57
+      ],
+      "first_to_render_cleanup_us": [
+        4993,
+        5540,
+        6081,
+        7076
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 18,
+      "mode": "direct, sequential",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 146.65,
+      "input_us": [
+        10,
+        11,
+        12,
+        28
+      ],
+      "first_to_render_cleanup_us": [
+        5030,
+        5368,
+        5859,
+        6488
+      ],
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 21,
+      "mode": "direct, sequential",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 102.68,
+      "input_us": [
+        11,
+        13,
+        15,
+        40
+      ],
+      "first_to_render_cleanup_us": [
+        5301,
+        5829,
+        6059,
+        6143
+      ],
+      "observed_presentation": {
+        "distinct": 221,
+        "empty": 0,
+        "errors": {},
+        "longer": 12,
+        "observation_us": 2315483,
+        "observed_changes_hz": 95.01,
+        "one_refresh": 70,
+        "polls": 239,
+        "refresh_intervals": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "repeated": 18,
+        "segments": 1,
+        "submitted_minus_displayed": [
+          1,
+          2,
+          2,
+          2
+        ],
+        "two_refreshes": 138,
+        "unobserved_ids": 19
+      },
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 22,
+      "mode": "indirect, parallel",
+      "panel": [
+        902,
+        592,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 224,
+      "motion_hz": 47.2,
+      "input_us": [
+        10,
+        16,
+        30,
+        33
+      ],
+      "first_to_render_cleanup_us": [
+        19384,
+        23535,
+        24839,
+        29733
+      ],
+      "observed_presentation": {
+        "distinct": 223,
+        "empty": 0,
+        "errors": {},
+        "longer": 219,
+        "observation_us": 4706369,
+        "observed_changes_hz": 47.17,
+        "one_refresh": 0,
+        "polls": 223,
+        "refresh_intervals": [
+          3,
+          5,
+          6,
+          9
+        ],
+        "repeated": 0,
+        "segments": 1,
+        "submitted_minus_displayed": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "two_refreshes": 3,
+        "unobserved_ids": 0
+      },
+      "switches": 12,
+      "unchanged": true
+    },
+    {
+      "run": 30,
+      "mode": "direct, sequential",
+      "panel": [
+        1402,
+        737,
+        1
+      ],
+      "commands": 720,
+      "changed_frames": 240,
+      "motion_hz": 92.79,
+      "input_us": [
+        10,
+        13,
+        15,
+        33
+      ],
+      "first_to_render_cleanup_us": [
+        5352,
+        5798,
+        6077,
+        6417
+      ],
+      "observed_presentation": {
+        "distinct": 228,
+        "empty": 0,
+        "errors": {},
+        "longer": 16,
+        "observation_us": 2563976,
+        "observed_changes_hz": 88.53,
+        "one_refresh": 47,
+        "polls": 239,
+        "refresh_intervals": [
+          2,
+          3,
+          3,
+          4
+        ],
+        "repeated": 11,
+        "segments": 1,
+        "submitted_minus_displayed": [
+          1,
+          2,
+          2,
+          2
+        ],
+        "two_refreshes": 164,
+        "unobserved_ids": 11
+      },
+      "drag": "switched_to_2d steps=27",
+      "switches": 12,
+      "unchanged": true
+    }
+  ],
+  "allocation_run_16": [
+    [
+      12,
+      0,
+      965677056,
+      552513536,
+      1389
+    ],
+    [
+      25,
+      0,
+      967331840,
+      553345024,
+      1389
+    ],
+    [
+      50,
+      0,
+      965500928,
+      553250816,
+      1391
+    ],
+    [
+      75,
+      0,
+      964976640,
+      553803776,
+      1391
+    ],
+    [
+      100,
+      0,
+      965033984,
+      553893888,
+      1390
+    ]
+  ],
+  "failed_drag_probes": [
+    {
+      "runs": [
+        23,
+        28,
+        29
+      ],
+      "status": "timed out before clicking 2D",
+      "resolution": "Inject the test input before Stage::Input and request frames at compositor cadence. See run 30."
+    }
+  ],
+  "unresolved": "Earlier user-reported 2D exit, ucrtbase.dll 0xc0000409 detail 7, no stack."
+}

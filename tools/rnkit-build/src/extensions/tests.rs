@@ -592,6 +592,7 @@ pictures={path="../pictures"}
     let root = dir.join("demo");
     let data = cargo(&root, &["metadata", "--format-version", "1"])?;
     let graph = Graph::parse(&data, &root.join("Cargo.toml"))?;
+    assert!(graph.links("cards") && !graph.links("pictures") && !graph.links("other"));
     let images = graph.images(&crate::images::Images::default())?;
     let out = dir.join("out");
     images.stage(&out)?;

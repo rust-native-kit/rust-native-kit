@@ -1,0 +1,384 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "profile": "play",
+  "description": "Locally packaged starter projects with two bodies and a floor contact. Each project recorded once. Intervals in microseconds. The starter has independent animation.",
+  "runs": [
+    {
+      "issues": [],
+      "motion": {
+        "changed": 85,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "profile": {
+        "adapter": "Apple M1 Pro",
+        "arch": "aarch64",
+        "backend": "Metal",
+        "canvas_samples": 4,
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "first_render": 681423,
+        "first_update": 659909,
+        "gameplay_start": 770240,
+        "loading_submitted": 763656,
+        "name": "body-2d",
+        "os": "macos",
+        "pipelines_ready": 769163,
+        "pixels": [
+          2304,
+          1440
+        ],
+        "power_at_end": {
+          "low_power_mode": false,
+          "thermal": "nominal"
+        },
+        "power_at_start": {
+          "low_power_mode": false,
+          "thermal": "nominal"
+        },
+        "present_mode": "Fifo",
+        "requested_display_hz": null,
+        "safe_area": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scene_pixels": null,
+        "simulation_hz": 120,
+        "startup_timeout": false,
+        "target_hz": 120,
+        "warmup": 90,
+        "workload": "full"
+      },
+      "round": 1,
+      "summary": {
+        "between_updates": {
+          "max": 27453,
+          "mean": 6643.345544554455,
+          "p50": 7335,
+          "p95": 11318,
+          "p99": 16707,
+          "samples": 1010
+        },
+        "counters": {
+          "Bodies": 2,
+          "Contact events": 1,
+          "Dropped contacts": 0,
+          "Invalid bodies": 0,
+          "Omitted components": 0,
+          "Scene nodes": 3,
+          "Sleeping": 1
+        },
+        "display": {
+          "cadence": {
+            "late": 23,
+            "longest_late_run": 2,
+            "stalls": 1,
+            "target_hz": 120
+          },
+          "hz": 117.32683651964649,
+          "interval": {
+            "max": 16667,
+            "mean": 8522.982160555004,
+            "p50": 8333,
+            "p95": 8333,
+            "p99": 16666,
+            "samples": 1009
+          },
+          "invalid": 0,
+          "longest_gap": [
+            697,
+            698
+          ],
+          "pending": 0,
+          "presented": 1010,
+          "skipped": 0,
+          "skipped_boundary": false,
+          "source": "metal_drawable",
+          "unavailable": 0,
+          "unresolved_tail": 0
+        },
+        "dropped_us": 0,
+        "gpu": {},
+        "hz": 117.33509916848914,
+        "input_to_tick": {
+          "max": 0,
+          "mean": 0.0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "samples": 0
+        },
+        "interval": {
+          "max": 28144,
+          "mean": 8522.59900990099,
+          "p50": 8339,
+          "p95": 12787,
+          "p99": 18736,
+          "samples": 1010
+        },
+        "late": 55,
+        "main": {
+          "max": 12757,
+          "mean": 1879.2940594059405,
+          "p50": 874,
+          "p95": 7348,
+          "p99": 9328,
+          "samples": 1010
+        },
+        "over_budget": 509,
+        "presentation": {
+          "max": 963,
+          "mean": 41.37623762376238,
+          "p50": 33,
+          "p95": 91,
+          "p99": 192,
+          "samples": 1010
+        },
+        "render_cpu": {
+          "acquire": {
+            "max": 15342,
+            "mean": 5414.451485148515,
+            "p50": 5742,
+            "p95": 6890,
+            "p99": 12025,
+            "samples": 1010
+          },
+          "graph": {
+            "max": 1894,
+            "mean": 160.2,
+            "p50": 130,
+            "p95": 326,
+            "p99": 680,
+            "samples": 1010
+          },
+          "present_tail": {
+            "max": 2030,
+            "mean": 156.82574257425742,
+            "p50": 114,
+            "p95": 391,
+            "p99": 670,
+            "samples": 1010
+          },
+          "submit": {
+            "max": 9315,
+            "mean": 521.6069306930693,
+            "p50": 449,
+            "p95": 993,
+            "p99": 1901,
+            "samples": 1010
+          },
+          "total": {
+            "max": 25918,
+            "mean": 7999.976237623762,
+            "p50": 7931,
+            "p95": 11823,
+            "p99": 17304,
+            "samples": 1010
+          }
+        },
+        "simulation": {
+          "max": 661,
+          "mean": 90.98524404086265,
+          "p50": 76,
+          "p95": 169,
+          "p99": 337,
+          "samples": 881
+        },
+        "stalls": 18,
+        "tick_hz": 120.00708657529631
+      }
+    },
+    {
+      "issues": [],
+      "motion": {
+        "changed": 369,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "profile": {
+        "adapter": "Apple M1 Pro",
+        "arch": "aarch64",
+        "backend": "Metal",
+        "canvas_samples": null,
+        "device_type": "IntegratedGpu",
+        "driver": "",
+        "first_render": 4279511,
+        "first_update": 2711996,
+        "gameplay_start": 9642924,
+        "loading_submitted": 9624143,
+        "name": "body-3d",
+        "os": "macos",
+        "pipelines_ready": 9636313,
+        "pixels": [
+          2304,
+          1440
+        ],
+        "power_at_end": {
+          "low_power_mode": false,
+          "thermal": "nominal"
+        },
+        "power_at_start": {
+          "low_power_mode": false,
+          "thermal": "nominal"
+        },
+        "present_mode": "Fifo",
+        "requested_display_hz": null,
+        "safe_area": [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "scene_pixels": null,
+        "simulation_hz": 60,
+        "startup_timeout": false,
+        "target_hz": 60,
+        "warmup": 90,
+        "workload": "full"
+      },
+      "round": 1,
+      "summary": {
+        "between_updates": {
+          "max": 19645,
+          "mean": 7497.233663366336,
+          "p50": 7436,
+          "p95": 14863,
+          "p99": 16173,
+          "samples": 1010
+        },
+        "counters": {
+          "Bodies": 2,
+          "Contact events": 1,
+          "Dropped contacts": 0,
+          "Invalid bodies": 0,
+          "Omitted components": 0,
+          "Scene nodes": 3,
+          "Sleeping": 1
+        },
+        "display": {
+          "cadence": {
+            "late": 0,
+            "longest_late_run": 0,
+            "stalls": 0,
+            "target_hz": 60
+          },
+          "hz": 112.11227116169466,
+          "interval": {
+            "max": 16667,
+            "mean": 8919.41328047572,
+            "p50": 8333,
+            "p95": 16666,
+            "p99": 16667,
+            "samples": 1009
+          },
+          "invalid": 0,
+          "longest_gap": [
+            956,
+            957
+          ],
+          "pending": 0,
+          "presented": 1010,
+          "skipped": 0,
+          "skipped_boundary": false,
+          "source": "metal_drawable",
+          "unavailable": 0,
+          "unresolved_tail": 0
+        },
+        "dropped_us": 0,
+        "gpu": {},
+        "hz": 112.24195186309416,
+        "input_to_tick": {
+          "max": 0,
+          "mean": 0.0,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0,
+          "samples": 0
+        },
+        "interval": {
+          "max": 23050,
+          "mean": 8909.324752475248,
+          "p50": 8359,
+          "p95": 16051,
+          "p99": 17005,
+          "samples": 1010
+        },
+        "late": 0,
+        "main": {
+          "max": 18337,
+          "mean": 1411.6960396039603,
+          "p50": 898,
+          "p95": 5770,
+          "p99": 6626,
+          "samples": 1010
+        },
+        "over_budget": 23,
+        "presentation": {
+          "max": 1042,
+          "mean": 39.947524752475246,
+          "p50": 32,
+          "p95": 78,
+          "p99": 135,
+          "samples": 1010
+        },
+        "render_cpu": {
+          "acquire": {
+            "max": 16851,
+            "mean": 5088.9,
+            "p50": 4880,
+            "p95": 12135,
+            "p99": 13884,
+            "samples": 1010
+          },
+          "graph": {
+            "max": 2627,
+            "mean": 260.8217821782178,
+            "p50": 239,
+            "p95": 400,
+            "p99": 673,
+            "samples": 1010
+          },
+          "present_tail": {
+            "max": 1898,
+            "mean": 117.15544554455445,
+            "p50": 96,
+            "p95": 221,
+            "p99": 493,
+            "samples": 1010
+          },
+          "submit": {
+            "max": 6136,
+            "mean": 1160.3623762376237,
+            "p50": 1045,
+            "p95": 1896,
+            "p99": 2760,
+            "samples": 1010
+          },
+          "total": {
+            "max": 22518,
+            "mean": 8444.439603960396,
+            "p50": 7929,
+            "p95": 15627,
+            "p99": 16567,
+            "samples": 1010
+          }
+        },
+        "simulation": {
+          "max": 238,
+          "mean": 76.78664192949907,
+          "p50": 70,
+          "p95": 118,
+          "p99": 190,
+          "samples": 539
+        },
+        "stalls": 0,
+        "tick_hz": 60.01054852086222
+      }
+    }
+  ]
+}

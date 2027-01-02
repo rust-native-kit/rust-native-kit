@@ -1,0 +1,102 @@
+{
+  "date": "2026-12-31 KST",
+  "source": "Android 36 emulator on M1 Pro, QA NativeActivity, SurfaceFlinger --latency. One rolling sample read at the end of each run, separate from main loop timings. No per-frame correlation. Screen size and density changed together for the 2D comparison.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "pixels": [
+        1616,
+        720
+      ],
+      "sha256": "c64421e6b6eff475fef1d92910d2dc0de81b191614c593af77a40d2e50782d4c",
+      "updates_hz": 59.995,
+      "ticks_hz": 59.995,
+      "refresh_ns": 16666666,
+      "presentations": 127,
+      "unresolved_tail": 0,
+      "layer_hz": 60.0,
+      "layer_p95_ns": 17730709,
+      "layer_intervals_over_1_5_periods": 0
+    },
+    {
+      "dimension": "2d",
+      "pixels": [
+        1616,
+        720
+      ],
+      "sha256": "925a9eee6fc14c97901bd7f17d29286ae3a93920838728dace77cf25896d578d",
+      "updates_hz": 56.268,
+      "ticks_hz": 58.847,
+      "refresh_ns": 16666666,
+      "presentations": 127,
+      "unresolved_tail": 0,
+      "layer_hz": 59.974,
+      "layer_p95_ns": 17552875,
+      "layer_intervals_over_1_5_periods": 0
+    },
+    {
+      "dimension": "2d",
+      "pixels": [
+        2424,
+        1080
+      ],
+      "sha256": "2fed8c0a690f3b7f7e3e2d0a5e88c79bdd217fd32ccd0c2671174389af28ebc4",
+      "updates_hz": 59.996,
+      "ticks_hz": 59.996,
+      "refresh_ns": 16666666,
+      "presentations": 127,
+      "unresolved_tail": 0,
+      "layer_hz": 59.962,
+      "layer_p95_ns": 17712166,
+      "layer_intervals_over_1_5_periods": 0
+    },
+    {
+      "dimension": "2d",
+      "pixels": [
+        2424,
+        1080
+      ],
+      "sha256": "39dbcdbd172cdac6efb85b6aefbb842ed4aaef414079e4016139aad348699bec",
+      "updates_hz": 60.021,
+      "ticks_hz": 60.021,
+      "refresh_ns": 16666666,
+      "presentations": 127,
+      "unresolved_tail": 0,
+      "layer_hz": 60.001,
+      "layer_p95_ns": 17437250,
+      "layer_intervals_over_1_5_periods": 0
+    },
+    {
+      "dimension": "3d",
+      "pixels": [
+        2424,
+        1080
+      ],
+      "sha256": "9bd2194238239bea267d4570835a0e258613e89bb6ab16a726e5633fc4a649a4",
+      "updates_hz": 49.752,
+      "ticks_hz": 120.026,
+      "refresh_ns": 16666666,
+      "presentations": 127,
+      "unresolved_tail": 0,
+      "layer_hz": 49.536,
+      "layer_p95_ns": 33613959,
+      "layer_intervals_over_1_5_periods": 26
+    },
+    {
+      "dimension": "3d",
+      "pixels": [
+        2424,
+        1080
+      ],
+      "sha256": "fd3a73fb08b91256387f4998544d54c9fd053391367b46bb27d1ca8a65d31784",
+      "updates_hz": 47.106,
+      "ticks_hz": 119.923,
+      "refresh_ns": 16666666,
+      "presentations": 127,
+      "unresolved_tail": 0,
+      "layer_hz": 46.614,
+      "layer_p95_ns": 34969833,
+      "layer_intervals_over_1_5_periods": 33
+    }
+  ]
+}

@@ -453,6 +453,7 @@ impl Attributes {
             caller: self.caller,
             layers: self.layers.take(),
             layout: std::mem::take(&mut self.layout),
+            allocated: std::mem::take(&mut self.allocated),
             radius: outer,
             native: moving,
             ..Default::default()

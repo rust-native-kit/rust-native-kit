@@ -1,0 +1,6 @@
+[
+  {"key":"clips", "label":"Clips", "kind":"text", "max_bytes":65536, "multiline":true},
+  {"key":"auto", "label":"Follow the character", "kind":"boolean"},
+  {"key":"mirror", "label":"Turn to the left", "kind":"boolean"},
+  {"key":"fade", "label":"Fade (s)", "kind":"number", "min":0, "max":10}
+]

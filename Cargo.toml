@@ -1,5 +1,5 @@
 [workspace]
-exclude = ["vm"]
+exclude = ["vm", "vendor/game"]
 resolver = "3"
 members = [
     "crates/*",
@@ -9,17 +9,24 @@ members = [
     "platforms/web/rnkit-web-sdk",
     "platforms/web/rnkit-web-sdk/tests/browser",
     "platforms/android/rnkit-android",
+    "platforms/android/rnkit-game-android",
     "platforms/android/rnkit-android-image",
     "platforms/android/rnkit-jni",
     "platforms/android/rnkit-android-sdk",
     "platforms/android/rnkit-android-libraries",
     "platforms/windows/rnkit-windows-sdk",
     "platforms/windows/rnkit-windows",
+    "platforms/windows/rnkit-game-windows",
     "examples/counter",
     "examples/counter/hosts/native",
     "examples/counter/hosts/web",
     "examples/rating",
+    "examples/farm",
+    "examples/skyreach",
+    "examples/bloomfall",
     "tools/*",
+    "tools/rnkit-studio/hosts/windows",
+    "tools/rnkit-heap-count",
 ]
 
 # The version of the kit. A package is published with this number only in a
@@ -27,8 +34,9 @@ members = [
 # `rust-native-kit`, `rnkit` and what an app names next to them are published
 # in every release.
 [workspace.package]
-version = "0.4.3"
+version = "0.4.4"
 edition = "2024"
+rust-version = "1.97.1"
 homepage = "https://rnkit.dev/"
 repository = "https://github.com/rust-native-kit/rust-native-kit"
 publish = true
@@ -40,12 +48,42 @@ unsafe_code = "forbid"
 unused_must_use = "deny"
 
 [workspace.dependencies]
+rnkit-game-net = { version = "0.4.4", path = "crates/rnkit-game-net" }
+rnkit-game-audio = { version = "0.4.4", path = "crates/rnkit-game-audio" }
+rnkit-shader = { version = "0.4.4", path = "crates/rnkit-shader" }
+rnkit-game-online = { version = "0.4.4", path = "crates/rnkit-game-online" }
+rnkit-game-save = { version = "0.4.4", path = "crates/rnkit-game-save" }
+rnkit-game-story = { version = "0.4.4", path = "crates/rnkit-game-story" }
+rnkit-game-generate = { version = "0.4.4", path = "crates/rnkit-game-generate" }
+rnkit-game-navigation = { version = "0.4.4", path = "crates/rnkit-game-navigation" }
+rnkit-game-inspect = { version = "0.4.4", path = "crates/rnkit-game-inspect" }
+rnkit-game-ai = { version = "0.4.4", path = "crates/rnkit-game-ai" }
+rnkit-particles = { version = "0.4.4", path = "crates/rnkit-particles" }
+rnkit-game-ui = { version = "0.4.4", path = "crates/rnkit-game-ui", default-features = false }
+rnkit-game-animation = { version = "0.4.4", path = "crates/rnkit-game-animation" }
+rnkit-physics3d = { version = "0.4.4", path = "crates/rnkit-physics3d" }
+rnkit-render = { version = "0.4.4", path = "crates/rnkit-render" }
+rnkit-physics2d = { version = "0.4.4", path = "crates/rnkit-physics2d" }
+rnkit-game-assets = { version = "0.4.4", path = "crates/rnkit-game-assets" }
+rnkit-game = { version = "0.4.4", path = "crates/rnkit-game", default-features = false }
+rnkit-game-android = { version = "0.4.4", path = "platforms/android/rnkit-game-android", default-features = false }
+rnkit-game-windows = { version = "0.4.4", path = "platforms/windows/rnkit-game-windows", default-features = false }
+rnkit-game-apple = { version = "0.4.4", path = "platforms/apple/rnkit-game-apple", default-features = false }
+rnkit-game-core = { version = "0.4.4", path = "crates/rnkit-game-core" }
+rnkit-game-host = { version = "0.4.4", path = "crates/rnkit-game-host" }
+rnkit-game-input = { version = "0.4.4", path = "crates/rnkit-game-input" }
+rnkit-game-scene = { version = "0.4.4", path = "crates/rnkit-game-scene" }
+rnkit-gpu = { version = "0.4.4", path = "crates/rnkit-gpu" }
+rnkit-render2d = { version = "0.4.4", path = "crates/rnkit-render2d" }
+rnkit-render3d = { version = "0.4.4", path = "crates/rnkit-render3d" }
+bevy = { version = "=0.20.1", default-features = false, features = ["std", "async_executor"] }
 rnkit-network = { version = "0.4.0", path = "crates/rnkit-network" }
 rnkit-query = { version = "0.4.0", path = "crates/rnkit-query" }
 rnkit-http = { version = "0.4.0", path = "crates/rnkit-http" }
 rnkit-websocket = { version = "0.4.0", path = "crates/rnkit-websocket" }
 rnkit-push = { version = "0.4.0", path = "crates/rnkit-push" }
-rnkit-store = { version = "0.4.0", path = "crates/rnkit-store" }
+rnkit-store = { version = "0.4.4", path = "crates/rnkit-store" }
+rnkit-scores = { version = "0.4.4", path = "crates/rnkit-scores" }
 rnkit-grpc = { version = "0.4.0", path = "crates/rnkit-grpc" }
 rnkit-crash = { version = "0.4.0", path = "crates/rnkit-crash" }
 rnkit-ota = { version = "0.4.0", path = "crates/rnkit-ota" }
@@ -63,9 +101,10 @@ rnkit-vm-embedded = { version = "0.4.0", path = "vm/embedded" }
 # lowest one that fits. Any later one with the same first numbers fits too, so
 # a fix in one package is released without the others. `scripts/kit.py` finds
 # the packages that changed and keeps these numbers.
-rnkit-api = { version = "0.4.3", path = "tools/rnkit-api" }
-rnkit-build = { version = "0.4.3", path = "tools/rnkit-build" }
-rnkit-dev = { version = "0.4.3", path = "tools/rnkit-dev" }
+rnkit-asset-compiler = { version = "0.4.4", path = "tools/rnkit-asset-compiler" }
+rnkit-api = { version = "0.4.4", path = "tools/rnkit-api" }
+rnkit-build = { version = "0.4.4", path = "tools/rnkit-build" }
+rnkit-dev = { version = "0.4.4", path = "tools/rnkit-dev" }
 rnkit-inspect = { version = "0.4.0", path = "crates/rnkit-inspect" }
 rnkit-inspect-protocol = { version = "0.4.0", path = "crates/rnkit-inspect-protocol" }
 rnkit-task = { version = "0.4.0", path = "crates/rnkit-task" }
@@ -81,40 +120,40 @@ rnkit-image = { version = "0.4.0", path = "crates/rnkit-image" }
 rnkit-android-image = { version = "0.4.0", path = "platforms/android/rnkit-android-image" }
 rnkit-list-bridge = { version = "0.4.0", path = "crates/rnkit-list-bridge" }
 rnkit-list = { version = "0.4.3", path = "crates/rnkit-list" }
-rnkit-thread-bound = { version = "0.4.0", path = "crates/rnkit-thread-bound" }
-rust-native-kit = { version = "0.4.3", path = "crates/rust-native-kit" }
+rnkit-thread-bound = { version = "0.4.4", path = "crates/rnkit-thread-bound" }
+rust-native-kit = { version = "0.4.4", path = "crates/rust-native-kit" }
 jni = { version = "0.21.1", default-features = false }
 jni-sys = "0.3.1"
 rnkit-jni = { version = "0.4.0", path = "platforms/android/rnkit-jni" }
 rnkit-android-libraries = { version = "0.4.0", path = "platforms/android/rnkit-android-libraries" }
 rnkit-android-sdk = { version = "0.4.0", path = "platforms/android/rnkit-android-sdk" }
-rnkit-android = { version = "0.4.0", path = "platforms/android/rnkit-android" }
+rnkit-android = { version = "0.4.4", path = "platforms/android/rnkit-android" }
 rnkit-windows-sdk = { version = "0.4.0", path = "platforms/windows/rnkit-windows-sdk" }
-rnkit-windows = { version = "0.4.0", path = "platforms/windows/rnkit-windows" }
+rnkit-windows = { version = "0.4.4", path = "platforms/windows/rnkit-windows" }
 rnkit-swift-bindgen = { version = "0.4.0", path = "tools/rnkit-swift-bindgen" }
 rnkit-swift-sdk = { version = "0.4.0", path = "platforms/apple/rnkit-swift-sdk" }
 rnkit-swift = { version = "0.4.0", path = "platforms/apple/rnkit-swift" }
 rnkit-apple = { version = "0.4.0", path = "platforms/apple/rnkit-apple" }
 rnkit-apple-sdk = { version = "0.4.0", path = "platforms/apple/rnkit-apple-sdk" }
 rnkit-ios = { version = "0.4.0", path = "platforms/apple/rnkit-ios" }
-rnkit-macos = { version = "0.4.0", path = "platforms/apple/rnkit-macos" }
+rnkit-macos = { version = "0.4.4", path = "platforms/apple/rnkit-macos" }
 rnkit-web = { version = "0.4.0", path = "platforms/web/rnkit-web" }
 rnkit-web-sdk = { version = "0.4.0", path = "platforms/web/rnkit-web-sdk" }
-rnkit-platform = { version = "0.4.3", path = "crates/rnkit-platform" }
+rnkit-platform = { version = "0.4.4", path = "crates/rnkit-platform" }
 rnkit-core = { version = "0.4.0", path = "crates/rnkit-core" }
 rnkit-lifecycle = { version = "0.4.0", path = "crates/rnkit-lifecycle" }
 rnkit-reactive = { version = "0.4.0", path = "crates/rnkit-reactive" }
 rnkit-scheduler = { version = "0.4.0", path = "crates/rnkit-scheduler" }
 rnkit-style = { version = "0.4.0", path = "crates/rnkit-style" }
-rnkit-layout = { version = "0.4.0", path = "crates/rnkit-layout" }
+rnkit-layout = { version = "0.4.4", path = "crates/rnkit-layout" }
 rnkit-renderer = { version = "0.4.0", path = "crates/rnkit-renderer" }
-rnkit-view = { version = "0.4.0", path = "crates/rnkit-view" }
+rnkit-view = { version = "0.4.4", path = "crates/rnkit-view" }
 rnkit-input = { version = "0.4.0", path = "crates/rnkit-input" }
 rnkit-components = { version = "0.4.0", path = "crates/rnkit-components" }
 rnkit-navigation = { version = "0.4.0", path = "crates/rnkit-navigation" }
 rnkit-macros = { version = "0.4.0", path = "crates/rnkit-macros" }
-rnkit-runtime = { version = "0.4.1", path = "crates/rnkit-runtime", default-features = false }
-rnkit-test = { version = "0.4.3", path = "crates/rnkit-test" }
+rnkit-runtime = { version = "0.4.4", path = "crates/rnkit-runtime", default-features = false }
+rnkit-test = { version = "0.4.4", path = "crates/rnkit-test" }
 rnkit-ui-test = { version = "0.4.0", path = "tools/rnkit-ui-test" }
 proc-macro2 = "1"
 quote = "1"
@@ -133,6 +172,19 @@ windows-metadata = { version = "=0.102.0", default-features = false }
 slotmap = "1.1"
 smallvec = "1"
 wasm-bindgen = "0.2.130"
+
+# GPU resource lifetime fixes. See vendor/game/README.md.
+[patch.crates-io]
+bevy_render = { path = "vendor/game/bevy_render" }
+bevy_shader = { path = "vendor/game/bevy_shader" }
+bevy_sprite_render = { path = "vendor/game/bevy_sprite_render" }
+wgpu-hal = { path = "vendor/game/wgpu-hal" }
+
+[profile.play]
+inherits = "release"
+lto = false
+strip = "debuginfo"
+codegen-units = 16
 
 [profile.release]
 lto = "thin"

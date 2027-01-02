@@ -1,0 +1,419 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "RNKit Sunward"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Pip",
+      "children": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "name": "Shell",
+      "mesh": 3,
+      "translation": [
+        0,
+        0.32,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.48,
+        0.42
+      ]
+    },
+    {
+      "name": "Helmet",
+      "mesh": 0,
+      "translation": [
+        0,
+        0.78,
+        0
+      ],
+      "scale": [
+        0.68,
+        0.55,
+        0.59
+      ]
+    },
+    {
+      "name": "Glass",
+      "mesh": 1,
+      "translation": [
+        0,
+        0.74,
+        0.29
+      ],
+      "scale": [
+        0.55,
+        0.26,
+        0.09
+      ]
+    },
+    {
+      "name": "EyeL",
+      "mesh": 2,
+      "translation": [
+        -0.14,
+        0.75,
+        0.34
+      ],
+      "scale": [
+        0.08,
+        0.11,
+        0.04
+      ]
+    },
+    {
+      "name": "EarL",
+      "mesh": 0,
+      "translation": [
+        -0.21,
+        1.1,
+        0
+      ],
+      "scale": [
+        0.13,
+        0.2,
+        0.12
+      ]
+    },
+    {
+      "name": "FootL",
+      "mesh": 1,
+      "translation": [
+        -0.14,
+        0.07,
+        0.049
+      ],
+      "scale": [
+        0.16,
+        0.14,
+        0.29
+      ]
+    },
+    {
+      "name": "HandL",
+      "mesh": 0,
+      "translation": [
+        -0.34,
+        0.35,
+        0.02
+      ],
+      "scale": [
+        0.15,
+        0.32,
+        0.26
+      ]
+    },
+    {
+      "name": "EyeR",
+      "mesh": 2,
+      "translation": [
+        0.14,
+        0.75,
+        0.34
+      ],
+      "scale": [
+        0.08,
+        0.11,
+        0.04
+      ]
+    },
+    {
+      "name": "EarR",
+      "mesh": 0,
+      "translation": [
+        0.21,
+        1.1,
+        0
+      ],
+      "scale": [
+        0.13,
+        0.2,
+        0.12
+      ]
+    },
+    {
+      "name": "FootR",
+      "mesh": 1,
+      "translation": [
+        0.14,
+        0.07,
+        0.049
+      ],
+      "scale": [
+        0.16,
+        0.14,
+        0.29
+      ]
+    },
+    {
+      "name": "HandR",
+      "mesh": 0,
+      "translation": [
+        0.34,
+        0.35,
+        0.02
+      ],
+      "scale": [
+        0.15,
+        0.32,
+        0.26
+      ]
+    }
+  ],
+  "meshes": [
+    {
+      "name": "Ceramic",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 0
+        }
+      ]
+    },
+    {
+      "name": "Visor",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 1
+        }
+      ]
+    },
+    {
+      "name": "Lights",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 2
+        }
+      ]
+    },
+    {
+      "name": "Shell",
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "indices": 2,
+          "material": 3
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "name": "Ceramic",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          0.9,
+          0.72,
+          1
+        ],
+        "roughnessFactor": 0.82,
+        "metallicFactor": 0
+      }
+    },
+    {
+      "name": "Visor",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.008,
+          0.023,
+          0.046,
+          1
+        ],
+        "roughnessFactor": 0.82,
+        "metallicFactor": 0
+      }
+    },
+    {
+      "name": "Lights",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          0.085,
+          0.98,
+          0.78,
+          1
+        ],
+        "roughnessFactor": 0.82,
+        "metallicFactor": 0
+      }
+    },
+    {
+      "name": "Shell",
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1,
+          0.295,
+          0.04,
+          1
+        ],
+        "roughnessFactor": 0.82,
+        "metallicFactor": 0
+      }
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 288
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 288,
+      "byteLength": 288
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 576,
+      "byteLength": 72
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 648,
+      "byteLength": 20
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 668,
+      "byteLength": 80
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 748,
+      "byteLength": 80
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3",
+      "min": [
+        -0.5,
+        -0.5,
+        -0.5
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 24,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5123,
+      "count": 36,
+      "type": "SCALAR"
+    },
+    {
+      "bufferView": 3,
+      "componentType": 5126,
+      "count": 5,
+      "type": "SCALAR",
+      "min": [
+        0
+      ],
+      "max": [
+        1.4
+      ]
+    },
+    {
+      "bufferView": 4,
+      "componentType": 5126,
+      "count": 5,
+      "type": "VEC4"
+    },
+    {
+      "bufferView": 5,
+      "componentType": 5126,
+      "count": 5,
+      "type": "VEC4"
+    }
+  ],
+  "animations": [
+    {
+      "name": "Patrol",
+      "channels": [
+        {
+          "sampler": 0,
+          "target": {
+            "node": 7,
+            "path": "rotation"
+          }
+        },
+        {
+          "sampler": 1,
+          "target": {
+            "node": 11,
+            "path": "rotation"
+          }
+        }
+      ],
+      "samplers": [
+        {
+          "input": 3,
+          "output": 4,
+          "interpolation": "LINEAR"
+        },
+        {
+          "input": 3,
+          "output": 5,
+          "interpolation": "LINEAR"
+        }
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "byteLength": 828,
+      "uri": "data:application/octet-stream;base64,AAAAvwAAAD8AAAC/AAAAvwAAAL8AAAC/AAAAvwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAPwAAAL8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAA/AAAAPwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAA/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAD8AAAA/AACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAABAAIAAgADAAAABAAFAAYABgAHAAQACAAJAAoACgALAAgADAANAA4ADgAPAAwAEAARABIAEgATABAAFAAVABYAFgAXABQAAAAAADMzsz4zMzM/ZmaGPzMzsz8AAACAAAAAAAAAAAAAAIA/ZG5uvgAAAAAAAAAAs/Z4PwAAAIAAAAAAAAAAAAAAgD9kbm4+AAAAAAAAAACz9ng/AAAAgAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD9kbm4+AAAAAAAAAACz9ng/AAAAAAAAAAAAAAAAAACAP2Rubr4AAAAAAAAAALP2eD8AAAAAAAAAAAAAAAAAAIA/"
+    }
+  ]
+}

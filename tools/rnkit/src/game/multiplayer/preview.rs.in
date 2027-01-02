@@ -1,0 +1,21 @@
+//! Only used in a local, CLI-managed two-window session. Pipe EOF means the
+//! owner closed the session, even if the launching process exited abruptly.
+use std::{
+    io::{self, Read},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+pub fn owner_closed() -> io::Result<impl Fn() -> bool + Send + Sync + 'static> {
+    let closed = Arc::new(AtomicBool::new(false));
+    let signal = closed.clone();
+    std::thread::Builder::new()
+        .name("rnkit-preview".into())
+        .spawn(move || {
+            let _ = io::stdin().read_exact(&mut [0]);
+            signal.store(true, Ordering::Release);
+        })?;
+    Ok(move || closed.load(Ordering::Acquire))
+}

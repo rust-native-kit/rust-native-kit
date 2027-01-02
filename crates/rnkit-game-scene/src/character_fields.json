@@ -1,0 +1,21 @@
+[
+  {"key":"mode","label":"Mode","kind":"choice","choices":["platformer","top_down","walker"]},
+  {"key":"control","label":"Control","kind":"choice","choices":["local","script"]},
+  {"key":"follow","label":"Follow camera","kind":"boolean"},
+  {"key":"speed","label":"Speed","kind":"number","min":0,"max":1000},
+  {"key":"acceleration","label":"Acceleration","kind":"number","min":0.01,"max":10000},
+  {"key":"jump_height","label":"Jump height","kind":"number","min":0,"max":100},
+  {"key":"time_to_apex","label":"Time to apex","kind":"number","min":0.05,"max":10},
+  {"key":"coyote_time","label":"Coyote time","kind":"number","min":0,"max":2},
+  {"key":"jump_buffer","label":"Jump buffer","kind":"number","min":0,"max":2},
+  {"key":"air_jumps","label":"Air jumps","kind":"integer","min":0,"max":16},
+  {"key":"dash_speed","label":"Dash speed","kind":"number","min":0,"max":1000},
+  {"key":"step_height","label":"Step height","kind":"number","min":0,"max":10},
+  {"key":"max_slope","label":"Max slope °","kind":"number","min":0,"max":89},
+  {"key":"camera_lag","label":"Camera lag","kind":"number","min":0,"max":10},
+  {"key":"camera_yaw","label":"Yaw °","kind":"number","min":-360,"max":360},
+  {"key":"camera_pitch","label":"Pitch °","kind":"number","min":-80,"max":80},
+  {"key":"camera_distance","label":"Distance","kind":"number","min":0.1,"max":1000},
+  {"key":"view","label":"View","kind":"choice","choices":["orbit","first_person"]},
+  {"key":"look_speed","label":"Look speed","kind":"number","min":0,"max":10}
+]

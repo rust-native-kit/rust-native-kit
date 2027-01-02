@@ -18,6 +18,131 @@ fn tap(ui: &mut Ui, name: &str) {
 }
 
 #[screen]
+fn bounded_panes() -> impl View {
+    let open = state(|| true);
+    let width = state(|| 222u16);
+    row! {
+        when(move || open.get(), || col! {
+            scroll_view(text("rows")).vertical().fill_width().grow(1),
+            button("footer").height(32),
+        }).bind_width(move || if open.get() { width.get() } else { 0 }).fill_height(),
+        button("toggle").on_press(move || open.set(!open.get())),
+        button("resize").on_press(move || width.set(318)),
+    }
+}
+
+#[test]
+fn bounded_conditional_constrains_a_scrolling_branch_and_keeps_its_footer() {
+    use rnkit_renderer::Kind;
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(bounded_panes());
+    let pane = ui.renderer().controls()[1].id;
+    let check = |ui: &Ui, width: u16| {
+        let controls = ui.renderer().controls();
+        let region = controls.iter().find(|v| v.id == pane).unwrap();
+        assert_eq!(region.kind, Kind::Overlay);
+        assert!(region.layout.fill_height && !region.layout.fill_width);
+        if rust_native::LIVE_SIZING {
+            let size = region
+                .hooks
+                .iter()
+                .find_map(|h| h.get::<rnkit_layout::BoundSize>())
+                .unwrap();
+            assert_eq!((size.width, size.height), (width, None));
+        } else {
+            assert!(region.layout.fixed_width);
+            assert_eq!(region.layout.min_width, 222);
+        }
+        let mut children = controls.iter().filter(|v| v.parent == Some(pane));
+        if width == 0 {
+            assert!(children.next().is_none());
+            return;
+        }
+        let body = children.next().unwrap();
+        assert!(children.next().is_none());
+        assert!(body.layout.fill_width && body.layout.fill_height && body.layout.weighted);
+        assert_eq!(body.layout.placement, Some(rnkit_layout::Alignment::Center));
+        let list = controls
+            .iter()
+            .find(|v| v.parent == Some(body.id) && matches!(v.kind, Kind::Scroll(_)))
+            .unwrap();
+        assert_eq!(list.layout.grow, 1);
+        assert_eq!(list.layout.min_height, 1);
+        assert!(
+            controls
+                .iter()
+                .any(|v| v.parent == Some(body.id) && v.text == "footer")
+        );
+    };
+    check(&ui, 222);
+    let footer = id(&ui, "footer");
+    tap(&mut ui, "resize");
+    check(&ui, 318);
+    assert_eq!(id(&ui, "footer"), footer);
+    tap(&mut ui, "toggle");
+    check(&ui, 0);
+    tap(&mut ui, "toggle");
+    check(&ui, 318);
+    assert_ne!(id(&ui, "footer"), footer);
+}
+
+#[test]
+fn a_growing_scroll_only_releases_the_fallback_along_its_own_axis() {
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(row! {
+        scroll_view(text("horizontal")).horizontal().grow(1),
+        col! { scroll_view(text("vertical")).vertical().grow(1) },
+        col! { scroll_view(text("explicit")).min_height(60).grow(1) },
+    });
+    let minima = ui
+        .renderer()
+        .controls()
+        .iter()
+        .filter(|v| matches!(v.kind, rnkit_renderer::Kind::Scroll(_)))
+        .map(|v| (v.layout.min_width, v.layout.min_height))
+        .collect::<Vec<_>>();
+    assert_eq!(minima, [(1, 192), (300, 1), (300, 60)]);
+}
+
+#[test]
+fn region_viewports_require_two_bounded_axes_and_respect_the_branch_size() {
+    use rnkit_renderer::Kind;
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount(col! {
+        when(|| true, || col!{}).width(160).fill_height(),
+        switch_view(|| (), |_| row!{}).fill_width().height(90),
+        when(|| true, || col!{}.width(55)).dimensions(160, 90),
+        when(|| true, || col!{}.intrinsic()).bind_dimensions(|| (160, 90)),
+        when(|| true, || col!{}).width(160).grow(1),
+        when(|| true, || col!{}).min_width(160).fill_height(),
+        when(|| true, || col!{}).fill_width(),
+        when(|| true, || col!{}).grow(1),
+        row! { when(|| true, || col!{}).fill_height().grow(1) },
+    });
+    let views = ui.renderer().controls();
+    let panes: Vec<_> = views
+        .iter()
+        .filter(|v| v.parent == Some(views[0].id))
+        .collect();
+    let child = |id| views.iter().find(|v| v.parent == Some(id)).unwrap();
+    for pane in panes[..5].iter().copied().chain([child(panes[8].id)]) {
+        assert_eq!(pane.kind, Kind::Overlay);
+        assert_eq!(
+            child(pane.id).layout.placement,
+            Some(rnkit_layout::Alignment::Center)
+        );
+    }
+    for pane in &panes[5..8] {
+        assert!(matches!(pane.kind, Kind::Stack(_)));
+        assert!(child(pane.id).layout.placement.is_none());
+    }
+    assert!(child(panes[2].id).layout.fixed_width);
+    assert_eq!(child(panes[2].id).layout.min_width, 55);
+    assert!(child(panes[2].id).layout.fill_height);
+    assert_eq!(child(panes[3].id).layout.fill_bits(), 0);
+}
+
+#[screen]
 fn pane(log: Rc<RefCell<Vec<String>>>) -> impl View {
     let current = state(|| 0u32);
     let value = state(|| 0u32);

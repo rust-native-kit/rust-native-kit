@@ -1,0 +1,28 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "build_profile": "play",
+  "scope": "QA bundles for iOS hardware only. No developer signature, deployment or phone execution. Simulator runtime measurements are separate.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "arch": "arm64",
+      "target": "IOS",
+      "min_os": "16.0",
+      "sdk": "27.2",
+      "executable_bytes": 49778044,
+      "sha256": "1ee26fd53031bc27131a6913e96682c82db406fddf7f03757d98a7b5f11ec9ad",
+      "plist_valid": true
+    },
+    {
+      "dimension": "3d",
+      "arch": "arm64",
+      "target": "IOS",
+      "min_os": "16.0",
+      "sdk": "27.2",
+      "executable_bytes": 77085512,
+      "sha256": "68d6d60d2a1702451e1cc7180d23c3771f2c58fc0746674538af4fb78184ebc2",
+      "plist_valid": true
+    }
+  ]
+}

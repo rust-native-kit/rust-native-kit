@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "build_profile": "play",
+  "environment": "Windows desktop",
+  "scope": "One standalone QA run per project. Authored HUD and bundled silent sound in a short starter scene. Motion is two samples of rendered output after timing. Parallel compilation on host where applicable. No physical phone, sustained throughput, audible playback or end-to-end latency claim.",
+  "units": "Durations in microseconds. Rates describe loop updates or fixed ticks per second. Only display refers to measured OS presentations. Null means unavailable.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "sha256": "2fb8f5d33f5f23c1e153070f0aa16d3a27502ff5f51c543e30bfaed47b54220d",
+      "frames": 330,
+      "warmup": 90,
+      "os": "windows",
+      "arch": "x86_64",
+      "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+      "backend": "Vulkan",
+      "pixels": [
+        1152,
+        720
+      ],
+      "scene_pixels": null,
+      "canvas_samples": 4,
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "first_update": 1129789,
+      "first_render": 1479618,
+      "loading_submitted": 1478875,
+      "pipelines_ready": 1649532,
+      "gameplay_start": 1650582,
+      "startup_timeout": false,
+      "updates_per_second": 165.004,
+      "ticks_per_second": 59.814,
+      "interval_us": {
+        "max": 6780,
+        "mean": 6060.4625,
+        "p50": 6081,
+        "p95": 6515,
+        "p99": 6740,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 1086,
+        "mean": 774.1125,
+        "p50": 761,
+        "p95": 887,
+        "p99": 949,
+        "samples": 240
+      },
+      "render_cpu_count": 328,
+      "display": null,
+      "motion": {
+        "changed": 66,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    },
+    {
+      "dimension": "3d",
+      "sha256": "d0a8f6bd2844e70e746700682ef8ecf003ee59a35a05e8468d1066740dd71b02",
+      "frames": 330,
+      "warmup": 90,
+      "os": "windows",
+      "arch": "x86_64",
+      "adapter": "NVIDIA GeForce GTX 1660 SUPER",
+      "backend": "Vulkan",
+      "pixels": [
+        1152,
+        720
+      ],
+      "scene_pixels": [
+        1152,
+        720
+      ],
+      "canvas_samples": 1,
+      "target_hz": 120,
+      "simulation_hz": 120,
+      "first_update": 860717,
+      "first_render": 1275384,
+      "loading_submitted": 1274795,
+      "pipelines_ready": 1937468,
+      "gameplay_start": 1938626,
+      "startup_timeout": false,
+      "updates_per_second": 164.995,
+      "ticks_per_second": 120.309,
+      "interval_us": {
+        "max": 6741,
+        "mean": 6060.8,
+        "p50": 6115,
+        "p95": 6463,
+        "p99": 6714,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 4113,
+        "mean": 700.8833333333333,
+        "p50": 681,
+        "p95": 779,
+        "p99": 838,
+        "samples": 240
+      },
+      "render_cpu_count": 328,
+      "display": null,
+      "motion": {
+        "changed": 176,
+        "frames": 2,
+        "samples": 92160,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    }
+  ]
+}

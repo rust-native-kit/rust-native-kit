@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "build_profile": "play",
+  "environment": "iOS 26.2 simulator on Apple M1 Pro",
+  "scope": "One standalone QA run per project. Authored HUD and bundled silent sound in a short starter scene. Motion is two samples of rendered output after timing. Parallel compilation on host where applicable. No physical phone, sustained throughput, audible playback or end-to-end latency claim.",
+  "units": "Durations in microseconds. Rates describe loop updates or fixed ticks per second. Only display refers to measured OS presentations. Null means unavailable.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "sha256": "0f7bef3ff446351ec1302dffa6c3a81f4fb92e877cd9e9267e379576f6a430ff",
+      "frames": 330,
+      "warmup": 90,
+      "os": "ios",
+      "arch": "aarch64",
+      "adapter": "Apple iOS simulator GPU",
+      "backend": "Metal",
+      "pixels": [
+        2622,
+        1206
+      ],
+      "scene_pixels": null,
+      "canvas_samples": 4,
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "first_update": 247515,
+      "first_render": 1270954,
+      "loading_submitted": 1270818,
+      "pipelines_ready": 2016518,
+      "gameplay_start": 2031508,
+      "startup_timeout": false,
+      "updates_per_second": 60.001,
+      "ticks_per_second": 60.001,
+      "interval_us": {
+        "max": 27798,
+        "mean": 16666.395833333332,
+        "p50": 16671,
+        "p95": 17381,
+        "p99": 22795,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 8062,
+        "mean": 1096.9625,
+        "p50": 613,
+        "p95": 4051,
+        "p99": 6277,
+        "samples": 240
+      },
+      "render_cpu_count": 330,
+      "display": null,
+      "motion": {
+        "changed": 130,
+        "frames": 2,
+        "samples": 87837,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    },
+    {
+      "dimension": "3d",
+      "sha256": "2339fc4991e2ca80d91ab90dc14f916408ae75c7d02370855d519dc015f728b5",
+      "frames": 330,
+      "warmup": 90,
+      "os": "ios",
+      "arch": "aarch64",
+      "adapter": "Apple iOS simulator GPU",
+      "backend": "Metal",
+      "pixels": [
+        2622,
+        1206
+      ],
+      "scene_pixels": [
+        2622,
+        1206
+      ],
+      "canvas_samples": 1,
+      "target_hz": 60,
+      "simulation_hz": 120,
+      "first_update": 709255,
+      "first_render": 839673,
+      "loading_submitted": 838951,
+      "pipelines_ready": 1080787,
+      "gameplay_start": 1094803,
+      "startup_timeout": false,
+      "updates_per_second": 57.143,
+      "ticks_per_second": 120.239,
+      "interval_us": {
+        "max": 73451,
+        "mean": 17499.825,
+        "p50": 16680,
+        "p95": 17724,
+        "p99": 37576,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 30127,
+        "mean": 2116.675,
+        "p50": 1402,
+        "p95": 4921,
+        "p99": 16501,
+        "samples": 240
+      },
+      "render_cpu_count": 330,
+      "display": null,
+      "motion": {
+        "changed": 129,
+        "frames": 2,
+        "samples": 87837,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    }
+  ]
+}

@@ -1,2 +1,6 @@
-# The oldest Rust that the kit is checked with. Lints do not suggest newer functions.
+# The oldest Rust that the kit is checked with. Only the game engine needs 1.97.1. Lints do not suggest newer functions.
 msrv = "1.94"
+# A system of the game engine takes each thing it works on as an argument.
+too-many-arguments-threshold = 16
+type-complexity-threshold = 500
+enum-variant-size-threshold = 1024

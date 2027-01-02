@@ -173,7 +173,12 @@ pub fn run_with_window<V: View>(
     });
     let target = desktop.clone();
     app.on_open_url(move |url| target.open_url(url));
-    desktop.open(title, options, home());
+    // The first mount runs before NSApplication starts draining its per-event
+    // autorelease pools. Retain the window in the desktop, then drain temporary
+    // references to the initial controls before entering the run loop.
+    objc2::rc::autoreleasepool(|_| {
+        desktop.open(title, options, home());
+    });
     app.run();
     // NSApplication.stop can return without the usual termination notification.
     for entry in desktop.windows.take() {

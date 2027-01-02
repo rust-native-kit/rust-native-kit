@@ -5,6 +5,8 @@ mod application;
 mod desktop;
 pub use desktop::{run, run_with_window};
 mod input;
+mod window_events;
+pub use window_events::{WindowEvent, WindowEvents, watch_window_events};
 mod target;
 #[cfg(all(debug_assertions, not(doctest)))]
 mod tools;

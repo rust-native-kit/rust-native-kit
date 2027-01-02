@@ -1,0 +1,28 @@
+[package]
+name = "rnkit-game-net"
+description = "Bounded multiplayer input, prediction and snapshots on the RNKit game clock"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+lightyear = ["dep:lightyear_messages", "dep:lightyear_transport", "dep:lightyear_connection"]
+
+[dependencies]
+rnkit-game-core.workspace = true
+bevy.workspace = true
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1.2", default-features = false }
+lightyear_messages = { version = "=0.31.0", features = ["client","server"], optional = true }
+lightyear_transport = { version = "=0.31.0", features = ["client","server"], optional = true }
+lightyear_connection = { version = "=0.31.0", features = ["client","server"], optional = true }

@@ -99,6 +99,11 @@ def release_env(working):
     return env
 
 
+# Only this checkout uses these: its tests, and its own build of the Studio.
+PRIVATE = ("platforms/web/rnkit-web-sdk/tests/browser", "tools/rnkit-heap-count",
+           "tools/rnkit-studio/hosts/windows")
+
+
 def members():
     metadata = cargo_metadata(ROOT, "--no-deps", "--locked")
     version = read(ROOT / "Cargo.toml")["workspace"]["package"]["version"]
@@ -108,7 +113,7 @@ def members():
         name = p["name"]
         path = Path(p["manifest_path"]).parent
         relative = path.relative_to(ROOT).as_posix()
-        if relative.startswith("examples/") or relative == "platforms/web/rnkit-web-sdk/tests/browser":
+        if relative.startswith("examples/") or relative in PRIVATE:
             private.append(name)
             continue
         check(name in (LIB, CLI) or name.startswith("rnkit-"), f"Unexpected SDK package {name}")
@@ -122,6 +127,9 @@ def members():
             if not dep.get("path"):
                 continue
             target = dep["name"]
+            if target in private and dep["kind"] == "dev" and dep["req"] == "*":
+                # Cargo leaves a test dependency without a version out of the package.
+                continue
             check(target in packages, f"Undistributed dependency of {name}: {target}")
             # A package is published only in a release in which it changed.
             # Another one names the version of its last release as the lowest
@@ -251,10 +259,16 @@ def verify(archives, working, targets, optimized):
     # An app that uses one of these names it, and Cargo then locks it.
     extras = {
         "rnkit-av", "rnkit-crash", "rnkit-editor", "rnkit-gl", "rnkit-media", "rnkit-output", "rnkit-push",
-        "rnkit-raster", "rnkit-store", "rnkit-webview",
+        "rnkit-raster", "rnkit-scores", "rnkit-store", "rnkit-webview",
     }
+    # The game engine and its tools. An app without a game must not carry them.
+    engine = {name for name in paths if name.startswith("rnkit-game")} | {
+        "rnkit-asset-compiler", "rnkit-gpu", "rnkit-particles", "rnkit-physics2d", "rnkit-physics3d",
+        "rnkit-render", "rnkit-render2d", "rnkit-render3d", "rnkit-shader", "rnkit-shader-compiler", "rnkit-studio",
+    }
+    check(not selected.intersection(engine), "The starter brings in the game engine")
     check(not selected.intersection(clients), "The starter enables optional network clients")
-    unlocked = sorted(set(paths) - selected - apart - clients - extras)
+    unlocked = sorted(set(paths) - selected - apart - clients - extras - engine)
     check(not unlocked, f"The lock file of a new app lacks {', '.join(unlocked)}")
     print(f"The app resolved {len(selected)} SDK packages using only the unpacked sources.", flush=True)
     subprocess.run([exe, "test", "--locked"], cwd=app, check=True)

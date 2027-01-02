@@ -2,6 +2,7 @@
 /// Adapters that can update an existing control's size in place.
 pub const LIVE_SIZING: bool = cfg!(any(
     target_os = "macos",
+    all(windows, not(rnkit_vm_guest)),
     all(
         target_arch = "wasm32",
         target_os = "unknown",

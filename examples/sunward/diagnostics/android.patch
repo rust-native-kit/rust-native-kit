@@ -1,0 +1,228 @@
+diff --git a/game/android/demo/Cargo.toml b/game/android/demo/Cargo.toml
+--- a/game/android/demo/Cargo.toml
++++ b/game/android/demo/Cargo.toml
+@@ -11,4 +11,4 @@
+ [package.metadata.rnkit.app]
+-display_name = "RNKit Game Host"
+-id = "dev.rnkit.gamehost"
++display_name = "RNKit Lifetime"
++id = "dev.rnkit.gameqa"
+ build = 1
+diff --git a/game/android/src/lib.rs b/game/android/src/lib.rs
+--- a/game/android/src/lib.rs
++++ b/game/android/src/lib.rs
+@@ -6,3 +6,7 @@
+ mod worker;
+ #[cfg(target_os = "android")]
+ pub use surface::{GameViewHandle, game_view, game_view_with_handle};
++
++#[cfg(target_os = "android")]
++#[path = "../../diagnostics/android_probe.rs"]
++mod qa;
+diff --git a/game/android/src/worker.rs b/game/android/src/worker.rs
+--- a/game/android/src/worker.rs
++++ b/game/android/src/worker.rs
+@@ -17,7 +17,8 @@
+ const MAX_IDLE: usize = 2;
+ const KEEP_WARM: Duration = Duration::from_secs(5);
+
+-fn run<T>(initial: Task<T>, rx: mpsc::Receiver<Task<T>>, keep: Duration) {
++fn run(initial: Task, rx: mpsc::Receiver<Task>, keep: Duration) {
++    let _live = crate::qa::Mark::new(&crate::qa::THREADS);
+     let mut device = None;
+     initial(&mut device);
+     loop {
+@@ -25,7 +26,17 @@
+             match rx.recv_timeout(keep) {
+                 Ok(task) => task,
+                 Err(RecvTimeoutError::Timeout) => {
++                    let instance = device.as_ref().unwrap().4.clone();
+                     device = None;
++                    crate::qa::event("expired", Some(&instance));
++                    drop(instance);
++                    crate::qa::inspect_java();
++                    std::thread::sleep(std::time::Duration::from_millis(350));
++                    crate::qa::event("gc_requested", None);
++                    rnkit_android_sdk::attach(|env| rnkit_android_sdk::java::lang::System::gc(env));
++                    std::thread::sleep(std::time::Duration::from_millis(350));
++                    crate::qa::inspect_java();
++                    crate::qa::event("gc_settled", None);
+                     continue;
+                 }
+                 Err(RecvTimeoutError::Disconnected) => return,
+diff --git a/game/android/src/surface.rs b/game/android/src/surface.rs
+--- a/game/android/src/surface.rs
++++ b/game/android/src/surface.rs
+@@ -1,3 +1,4 @@
++use crate::qa;
+ use crate::worker::Worker;
+ use ndk::native_window::NativeWindow;
+ use raw_window_handle::{
+@@ -43,6 +44,11 @@
+ // The wgpu window wrapper owns the NDK reference, independently of the JNI
+ // local reference used to construct it.
+ struct Owner(NativeWindow);
++impl Drop for Owner {
++    fn drop(&mut self) {
++        qa::WINDOWS.fetch_sub(1, Ordering::SeqCst);
++    }
++}
+ impl HasWindowHandle for Owner {
+     fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+         self.0.window_handle()
+@@ -60,6 +66,8 @@
+ impl Drop for Retired {
+     fn drop(&mut self) {
+         rnkit_android_sdk::attach(|env| self.0.get(env).release());
++        qa::TEXTURES.fetch_sub(1, Ordering::SeqCst);
++        qa::event("texture_released", None);
+     }
+ }
+ enum Event {
+@@ -76,6 +84,12 @@
+     scheduled: AtomicBool,
+     queued: Arc<AtomicBool>,
+     callback: OnceLock<Global<Tick>>,
++}
++impl Drop for Screen {
++    fn drop(&mut self) {
++        qa::SCREENS.fetch_sub(1, Ordering::SeqCst);
++        qa::event("screen_dropped", None);
++    }
+ }
+ impl Screen {
+     fn start(self: &Arc<Self>, env: Env<'_>) {
+@@ -120,6 +134,7 @@
+         let Some(screen) = self.screen.upgrade() else {
+             return;
+         };
++        qa::see_texture(texture);
+         let surface = Surface::new(this.env(), texture);
+         // SAFETY: This listener and the Java Surface are local to this JNI
+         // invocation. NativeWindow takes a reference before Surface.release.
+@@ -127,6 +142,7 @@
+             NativeWindow::from_surface(this.env().as_raw().cast(), surface.as_any().as_raw().cast())
+         };
+         surface.release();
++        qa::TEXTURES.fetch_add(1, Ordering::SeqCst);
+         if let Some(window) = window {
+             screen.active.store(true, Ordering::Release);
+             if screen
+@@ -141,6 +157,7 @@
+         }
+     }
+     fn on_surface_texture_destroyed(&self, _: &Listener, texture: &SurfaceTexture) -> bool {
++        qa::event("native_destroyed", None);
+         if let Some(screen) = self.screen.upgrade() {
+             screen.active.store(false, Ordering::Release);
+         }
+@@ -206,6 +223,7 @@
+         cached: Option<RenderResources>,
+         active: Arc<AtomicBool>,
+     ) -> Self {
++        qa::APPS.fetch_add(1, Ordering::SeqCst);
+         let mut app = App::new();
+         let mut renderer = rnkit_gpu::android_renderer();
+         if let Some(resources) = cached {
+@@ -224,6 +242,9 @@
+                 .disable::<bevy::render::pipelined_rendering::PipelinedRenderingPlugin>(),
+         );
+         guard_presentation(&mut app, active);
++        app.insert_resource(qa::Mark::new(&qa::MAIN));
++        app.sub_app_mut(RenderApp)
++            .insert_resource(qa::Mark::new(&qa::RENDER));
+         let mut view = Window::default();
+         view.resolution.set_scale_factor(density);
+         let window = app.world_mut().spawn((view, PrimaryWindow)).id();
+@@ -244,6 +265,7 @@
+     }
+     fn attach(&mut self, window: NativeWindow, w: u32, h: u32) {
+         self.detach();
++        qa::WINDOWS.fetch_add(1, Ordering::SeqCst);
+         let owner = WindowWrapper::new(Owner(window));
+         let handle = RawHandleWrapper::new(&owner).expect("valid NDK window");
+         self.app.world_mut().entity_mut(self.window).insert(handle);
+@@ -290,8 +312,11 @@
+             world.get_resource().cloned()?,
+             world.get_resource().cloned()?,
+         );
++        qa::event("pre_drop", Some(&resources.4));
+         drop(self);
+         resources.0.poll(PollType::Poll).ok()?;
++        qa::ENDED.fetch_add(1, Ordering::SeqCst);
++        qa::event("post_drop", Some(&resources.4));
+         Some(resources)
+     }
+     fn update(&mut self, dt: Duration) {
+@@ -367,6 +392,7 @@
+     let handle = handle.clone();
+     native_with_cleanup(move |env, context| {
+         let view = TextureView::new_context(env, context);
++        qa::see_view(view);
+         let raw: &View = view.upcast();
+         let density = raw
+             .get_resources()
+@@ -377,6 +403,8 @@
+             .and_then(|d| d.get_absolute_path())
+             .map(|s| PathBuf::from(s.to_string()))
+             .expect("private application folder");
++        qa::init(&folder);
++        qa::SCREENS.fetch_add(1, Ordering::SeqCst);
+         let (tx, rx) = mpsc::channel();
+         let queued = Arc::new(AtomicBool::new(false));
+         let active = Arc::new(AtomicBool::new(false));
+@@ -391,6 +419,8 @@
+         slot.replace(Arc::downgrade(&screen));
+         let init = install.clone();
+         let worker = Worker::start(move |cached| {
++            qa::inspect_java();
++            let _job = qa::Mark::new(&qa::JOBS);
+             let mut game: Option<Game> = None;
+             let mut closed = None;
+             while let Ok(event) = rx.recv() {
+@@ -438,6 +468,8 @@
+                 *cached = g.finish();
+             }
+             drop(rx);
++            drop(_job);
++            qa::event("callback", None);
+             if let Some(callback) = closed {
+                 callback.call(());
+             }
+diff --git a/game/android/demo/src/lib.rs b/game/android/demo/src/lib.rs
+--- a/game/android/demo/src/lib.rs
++++ b/game/android/demo/src/lib.rs
+@@ -15,9 +15,6 @@
+             dual.set(false);
+             closing.set(false);
+         });
+-        let surface = rnkit_game_android::game_view(|app, folder| {
+-            rnkit_gallery::install_with_levels(app, Mode::Harbor, folder.join("levels"));
+-        });
+         col! {
+             row! {
+                 text("RNKit    /    Sunward").foreground(Color::rgb(22, 44, 71)),
+@@ -26,7 +23,7 @@
+                     .background(Color::rgb(20, 79, 80))
+                     .foreground(Color::WHITE)
+                     .on_press(move || compact.set(!compact.get())),
+-                button(move || if dual.get() { "One view" } else { "Two views" })
++                button(move || if dual.get() { "Hide game" } else { "Show game" })
+                     .min_width(96).min_height(36).radius(9)
+                     .background(Color::rgb(25, 53, 86))
+                     .foreground(Color::WHITE)
+@@ -40,12 +37,12 @@
+                     }),
+             }.gap(12),
+             row! {
+-                surface.fill_height().grow(1),
++
+                 // Changing the second view never replaces the primary session.
+                 when(move || dual.get(), move || {
+                     rnkit_game_android::game_view_with_handle(&second, |app,folder| {
+                         rnkit_gallery::install_with_levels(app,Mode::Grove,folder.join("second-levels"));
+-                    }).width(244).fill_height()
++                    }).fill_width().fill_height()
+                 })
+                 .fill_height(),
+             }.fill_width().grow(1),

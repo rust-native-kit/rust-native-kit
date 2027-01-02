@@ -1,0 +1,21 @@
+[package]
+name = "rnkit-game-input"
+description = "Logical game inputs for RNKit fixed-step simulations"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+native = ["bevy/touch", "dep:rnkit-gesture"]
+
+[dependencies]
+rnkit-gesture = { workspace = true, optional = true }
+bevy.workspace = true

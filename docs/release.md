@@ -13,8 +13,10 @@ published with that number only in a release in which it changed. The others
 stay on the registry at the version of their last release, and
 `[workspace.dependencies]` names that version as the lowest one that fits.
 `rust-native-kit`, `rnkit`, `rnkit-test`, `rnkit-platform`, `rnkit-build`,
-`rnkit-dev` and `rnkit-api` are published in every release: an app or the CLI
-names them with the version of the kit.
+`rnkit-dev`, `rnkit-api`, `rnkit-game` and the tools for games (`rnkit-studio`,
+`rnkit-game-build`, `rnkit-game-profiler`, `rnkit-asset-compiler` and
+`rnkit-shader-compiler`) are published in every release: an app, a game or the
+CLI names them with the version of the kit.
 
 ```sh
 python3 scripts/kit.py status      # what this release would publish

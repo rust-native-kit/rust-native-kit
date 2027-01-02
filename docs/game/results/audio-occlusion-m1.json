@@ -1,0 +1,594 @@
+{
+  "date": "2026-12-30",
+  "host": "Apple M1 Pro, macOS",
+  "rust": "1.97.1",
+  "profile": "play",
+  "unit": "ns",
+  "scope": "Stereo 48 kHz, 256 frames. Six paired executions in alternating order. Before = SDK with moving listener selection, no occlusion API. After = filters and cached selection ranks. Offline CPU, excludes transforms, GPU, file decoding and output device.",
+  "mixer": "128 continuous voices from a single PCM buffer. Two playback rate configurations. 100 warmup + 3000 measured blocks per run.",
+  "scene": "2048 moving-listener candidates, 64 different PCM buffers, 32 live voices. 100 warmup + 2000 measured iterations per run. 0 probes uses sync. Other runs use sync_with_occlusion and a single box translated with the listener. Box tests, not a physics world benchmark.",
+  "measurements": [
+    {
+      "pair": 1,
+      "build": "before",
+      "ns": {
+        "pcm_native": {
+          "p50": 8042,
+          "p95": 8667,
+          "p99": 8834,
+          "max": 75833
+        },
+        "pcm_varied": {
+          "p50": 52084,
+          "p95": 56458,
+          "p99": 69750,
+          "max": 125834
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 62750,
+          "p95": 68500,
+          "p99": 82709,
+          "max": 176791
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 31542,
+          "p95": 37000,
+          "p99": 42875,
+          "max": 58334
+        }
+      }
+    },
+    {
+      "pair": 1,
+      "build": "after",
+      "ns": {
+        "pcm_native": {
+          "p50": 8000,
+          "p95": 8416,
+          "p99": 10833,
+          "max": 62958
+        },
+        "pcm_varied": {
+          "p50": 48917,
+          "p95": 55084,
+          "p99": 66958,
+          "max": 148916
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 57125,
+          "p95": 64875,
+          "p99": 80083,
+          "max": 160917
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 32167,
+          "p95": 38416,
+          "p99": 50750,
+          "max": 127000
+        },
+        "scene_sync_probes_32": {
+          "starts": 1200,
+          "p50": 57250,
+          "p95": 64417,
+          "p99": 80375,
+          "max": 155500
+        },
+        "scene_mix_probes_32": {
+          "starts": 1200,
+          "p50": 32334,
+          "p95": 38333,
+          "p99": 50333,
+          "max": 125834
+        },
+        "scene_sync_probes_2048": {
+          "starts": 1349,
+          "p50": 82792,
+          "p95": 92792,
+          "p99": 108458,
+          "max": 184333
+        },
+        "scene_mix_probes_2048": {
+          "starts": 1349,
+          "p50": 32334,
+          "p95": 39166,
+          "p99": 50958,
+          "max": 128625
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "build": "after",
+      "ns": {
+        "pcm_native": {
+          "p50": 8000,
+          "p95": 8375,
+          "p99": 8792,
+          "max": 25000
+        },
+        "pcm_varied": {
+          "p50": 49166,
+          "p95": 52291,
+          "p99": 62209,
+          "max": 150541
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 57125,
+          "p95": 61000,
+          "p99": 82916,
+          "max": 332208
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 32209,
+          "p95": 37000,
+          "p99": 47792,
+          "max": 136209
+        },
+        "scene_sync_probes_32": {
+          "starts": 1200,
+          "p50": 57500,
+          "p95": 61084,
+          "p99": 81750,
+          "max": 173541
+        },
+        "scene_mix_probes_32": {
+          "starts": 1200,
+          "p50": 32375,
+          "p95": 37000,
+          "p99": 48958,
+          "max": 112667
+        },
+        "scene_sync_probes_2048": {
+          "starts": 1349,
+          "p50": 83666,
+          "p95": 93292,
+          "p99": 116209,
+          "max": 189500
+        },
+        "scene_mix_probes_2048": {
+          "starts": 1349,
+          "p50": 32625,
+          "p95": 38375,
+          "p99": 48916,
+          "max": 120583
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "build": "before",
+      "ns": {
+        "pcm_native": {
+          "p50": 7958,
+          "p95": 8292,
+          "p99": 8667,
+          "max": 29208
+        },
+        "pcm_varied": {
+          "p50": 49917,
+          "p95": 52875,
+          "p99": 67875,
+          "max": 164125
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 62916,
+          "p95": 70875,
+          "p99": 85791,
+          "max": 162875
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 31583,
+          "p95": 37083,
+          "p99": 48125,
+          "max": 132083
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "build": "before",
+      "ns": {
+        "pcm_native": {
+          "p50": 7959,
+          "p95": 8334,
+          "p99": 10667,
+          "max": 48542
+        },
+        "pcm_varied": {
+          "p50": 49750,
+          "p95": 52583,
+          "p99": 69000,
+          "max": 148041
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 63750,
+          "p95": 69500,
+          "p99": 87333,
+          "max": 174750
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 32125,
+          "p95": 37250,
+          "p99": 47208,
+          "max": 116208
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "build": "after",
+      "ns": {
+        "pcm_native": {
+          "p50": 8334,
+          "p95": 8875,
+          "p99": 10584,
+          "max": 43584
+        },
+        "pcm_varied": {
+          "p50": 49791,
+          "p95": 53875,
+          "p99": 84166,
+          "max": 1766417
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 57125,
+          "p95": 64917,
+          "p99": 85750,
+          "max": 381583
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 32250,
+          "p95": 40541,
+          "p99": 53084,
+          "max": 438750
+        },
+        "scene_sync_probes_32": {
+          "starts": 1200,
+          "p50": 59167,
+          "p95": 69000,
+          "p99": 95875,
+          "max": 172917
+        },
+        "scene_mix_probes_32": {
+          "starts": 1200,
+          "p50": 33459,
+          "p95": 39583,
+          "p99": 59667,
+          "max": 144792
+        },
+        "scene_sync_probes_2048": {
+          "starts": 1349,
+          "p50": 83500,
+          "p95": 94666,
+          "p99": 116208,
+          "max": 175834
+        },
+        "scene_mix_probes_2048": {
+          "starts": 1349,
+          "p50": 32625,
+          "p95": 38916,
+          "p99": 50667,
+          "max": 99125
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "build": "after",
+      "ns": {
+        "pcm_native": {
+          "p50": 8083,
+          "p95": 8625,
+          "p99": 13000,
+          "max": 70541
+        },
+        "pcm_varied": {
+          "p50": 49042,
+          "p95": 55416,
+          "p99": 72458,
+          "max": 384167
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 57042,
+          "p95": 62292,
+          "p99": 76125,
+          "max": 179750
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 32166,
+          "p95": 37417,
+          "p99": 47667,
+          "max": 96709
+        },
+        "scene_sync_probes_32": {
+          "starts": 1200,
+          "p50": 57375,
+          "p95": 61459,
+          "p99": 79000,
+          "max": 196541
+        },
+        "scene_mix_probes_32": {
+          "starts": 1200,
+          "p50": 32250,
+          "p95": 37417,
+          "p99": 47750,
+          "max": 81500
+        },
+        "scene_sync_probes_2048": {
+          "starts": 1349,
+          "p50": 82834,
+          "p95": 91083,
+          "p99": 111208,
+          "max": 190709
+        },
+        "scene_mix_probes_2048": {
+          "starts": 1349,
+          "p50": 32375,
+          "p95": 38291,
+          "p99": 47000,
+          "max": 129333
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "build": "before",
+      "ns": {
+        "pcm_native": {
+          "p50": 7959,
+          "p95": 8334,
+          "p99": 8750,
+          "max": 27458
+        },
+        "pcm_varied": {
+          "p50": 49958,
+          "p95": 52084,
+          "p99": 63458,
+          "max": 150750
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 62834,
+          "p95": 66833,
+          "p99": 86833,
+          "max": 207000
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 31583,
+          "p95": 36084,
+          "p99": 43500,
+          "max": 131375
+        }
+      }
+    },
+    {
+      "pair": 5,
+      "build": "before",
+      "ns": {
+        "pcm_native": {
+          "p50": 8042,
+          "p95": 8625,
+          "p99": 8958,
+          "max": 70125
+        },
+        "pcm_varied": {
+          "p50": 49791,
+          "p95": 54125,
+          "p99": 70792,
+          "max": 234500
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 62667,
+          "p95": 68167,
+          "p99": 88708,
+          "max": 186958
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 31541,
+          "p95": 37167,
+          "p99": 49666,
+          "max": 130291
+        }
+      }
+    },
+    {
+      "pair": 5,
+      "build": "after",
+      "ns": {
+        "pcm_native": {
+          "p50": 8000,
+          "p95": 8417,
+          "p99": 10709,
+          "max": 62167
+        },
+        "pcm_varied": {
+          "p50": 49166,
+          "p95": 52125,
+          "p99": 67792,
+          "max": 192750
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 57500,
+          "p95": 63292,
+          "p99": 85917,
+          "max": 286959
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 32459,
+          "p95": 39167,
+          "p99": 54000,
+          "max": 152375
+        },
+        "scene_sync_probes_32": {
+          "starts": 1200,
+          "p50": 57291,
+          "p95": 62500,
+          "p99": 77875,
+          "max": 154375
+        },
+        "scene_mix_probes_32": {
+          "starts": 1200,
+          "p50": 32208,
+          "p95": 38667,
+          "p99": 50458,
+          "max": 126042
+        },
+        "scene_sync_probes_2048": {
+          "starts": 1349,
+          "p50": 82666,
+          "p95": 86792,
+          "p99": 108875,
+          "max": 190875
+        },
+        "scene_mix_probes_2048": {
+          "starts": 1349,
+          "p50": 32208,
+          "p95": 37750,
+          "p99": 44542,
+          "max": 124959
+        }
+      }
+    },
+    {
+      "pair": 6,
+      "build": "after",
+      "ns": {
+        "pcm_native": {
+          "p50": 8000,
+          "p95": 8333,
+          "p99": 8708,
+          "max": 34375
+        },
+        "pcm_varied": {
+          "p50": 48917,
+          "p95": 50708,
+          "p99": 64208,
+          "max": 156750
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 57125,
+          "p95": 63334,
+          "p99": 75417,
+          "max": 393959
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 32250,
+          "p95": 38541,
+          "p99": 48500,
+          "max": 303917
+        },
+        "scene_sync_probes_32": {
+          "starts": 1200,
+          "p50": 59250,
+          "p95": 66250,
+          "p99": 96459,
+          "max": 295708
+        },
+        "scene_mix_probes_32": {
+          "starts": 1200,
+          "p50": 33375,
+          "p95": 38208,
+          "p99": 54500,
+          "max": 929084
+        },
+        "scene_sync_probes_2048": {
+          "starts": 1349,
+          "p50": 82791,
+          "p95": 89458,
+          "p99": 101125,
+          "max": 152083
+        },
+        "scene_mix_probes_2048": {
+          "starts": 1349,
+          "p50": 32083,
+          "p95": 35625,
+          "p99": 44042,
+          "max": 67209
+        }
+      }
+    },
+    {
+      "pair": 6,
+      "build": "before",
+      "ns": {
+        "pcm_native": {
+          "p50": 7959,
+          "p95": 8333,
+          "p99": 8834,
+          "max": 30667
+        },
+        "pcm_varied": {
+          "p50": 49791,
+          "p95": 52708,
+          "p99": 68125,
+          "max": 150125
+        },
+        "scene_sync_probes_0": {
+          "starts": 1156,
+          "p50": 63250,
+          "p95": 68583,
+          "p99": 86541,
+          "max": 175500
+        },
+        "scene_mix_probes_0": {
+          "starts": 1156,
+          "p50": 31750,
+          "p95": 37000,
+          "p99": 45833,
+          "max": 89750
+        }
+      }
+    }
+  ],
+  "median_p95_ns": {
+    "pcm_native": {
+      "before": 8334.0,
+      "after": 8416.5
+    },
+    "pcm_varied": {
+      "before": 52791.5,
+      "after": 53083.0
+    },
+    "scene_mix_probes_0": {
+      "before": 37041.5,
+      "after": 38478.5
+    },
+    "scene_mix_probes_2048": {
+      "after": 38333.0
+    },
+    "scene_mix_probes_32": {
+      "after": 38270.5
+    },
+    "scene_sync_probes_0": {
+      "before": 68541.5,
+      "after": 63313.0
+    },
+    "scene_sync_probes_2048": {
+      "after": 91937.5
+    },
+    "scene_sync_probes_32": {
+      "after": 63458.5
+    }
+  }
+}

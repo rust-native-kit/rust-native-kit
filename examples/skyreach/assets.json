@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "aether",
+      "source": "assets/aether.png",
+      "kind": "texture"
+    },
+    {
+      "id": "flagstone",
+      "source": "assets/flagstone.png",
+      "kind": "texture"
+    },
+    {
+      "id": "sakura",
+      "source": "assets/sakura.png",
+      "kind": "texture"
+    },
+    {
+      "id": "theme",
+      "kind": "audio",
+      "source": "assets/sanctuary.ogg",
+      "compress": false
+    }
+  ]
+}

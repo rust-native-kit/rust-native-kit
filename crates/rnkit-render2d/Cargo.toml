@@ -1,0 +1,19 @@
+[package]
+name = "rnkit-render2d"
+description = "Static sprite batches and frame animation for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-game-assets = { workspace = true, features = ["images"] }
+bevy = { workspace = true, features = ["bevy_sprite_render", "bevy_text", "png", "default_font", "system_font_discovery"] }
+rnkit-gpu = { workspace = true, features = ["render"] }

@@ -1,0 +1,14 @@
+[
+  {"key":"control", "label":"Control", "kind":"choice", "choices":["local","script"]},
+  {"key":"drive", "label":"Drive", "kind":"choice", "choices":["front","rear","all"]},
+  {"key":"top_speed", "label":"Top speed (m/s)", "kind":"number", "min":0.1, "max":500},
+  {"key":"acceleration", "label":"Acceleration", "kind":"number", "min":0.1, "max":200},
+  {"key":"braking", "label":"Braking", "kind":"number", "min":0.1, "max":200},
+  {"key":"steer", "label":"Steering °", "kind":"number", "min":0, "max":80},
+  {"key":"grip", "label":"Grip", "kind":"number", "min":0.05, "max":20},
+  {"key":"wheel_radius", "label":"Wheel radius", "kind":"number", "min":0.02, "max":10},
+  {"key":"travel", "label":"Spring travel", "kind":"number", "min":0.01, "max":5},
+  {"key":"follow", "label":"Follow camera", "kind":"boolean"},
+  {"key":"camera_distance", "label":"Camera distance", "kind":"number", "min":0.5, "max":200},
+  {"key":"camera_height", "label":"Camera height", "kind":"number", "min":0, "max":100}
+]

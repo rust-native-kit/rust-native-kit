@@ -1,0 +1,33 @@
+[package]
+name = "rnkit-game-online"
+description = "Encrypted Internet connections, sign-in and per-account saves for RNKit games"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[dependencies]
+rnkit-game-core.workspace = true
+rnkit-game-net.workspace = true
+rnkit-game-save.workspace = true
+serde = { version = "1", features = ["derive"] }
+postcard = { version = "1.2", default-features = false, features = ["alloc"] }
+thiserror = "2"
+quinn = { version = "0.11.12", default-features = false, features = ["runtime-tokio", "rustls-ring"] }
+rustls = { version = "0.23.47", default-features = false, features = ["ring", "std"] }
+ring = "0.17.14"
+rcgen = { version = "0.14.12", default-features = false, features = ["ring", "pem"] }
+tokio = { version = "1.54", features = ["rt", "net", "time", "sync", "macros"] }
+webpki-roots = "1.0"
+bytes = "1"
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1.54", features = ["rt-multi-thread"] }

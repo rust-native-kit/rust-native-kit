@@ -1,0 +1,9 @@
+[
+  {"key":"to", "label":"Leads to", "kind":"node"},
+  {"key":"kind", "label":"Motion", "kind":"choice", "choices":["climb","jump"]},
+  {"key":"both_ways", "label":"Both ways", "kind":"boolean"},
+  {"key":"open", "label":"Open", "kind":"boolean"},
+  {"key":"speed", "label":"Speed (m/s)", "kind":"number", "min":0, "max":1000},
+  {"key":"height", "label":"Jump height", "kind":"number", "min":0, "max":1000},
+  {"key":"extra", "label":"Avoid (m)", "kind":"number", "min":0, "max":100000}
+]

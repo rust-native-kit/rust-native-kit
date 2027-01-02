@@ -1,0 +1,269 @@
+{
+  "date": "2026-12-30",
+  "host": "Apple M1 Pro, macOS 27.2.1",
+  "rust": "1.97.1",
+  "profile": "play",
+  "mixer_heap": {
+    "scope": "Temporary standalone Rust System allocator wrapper on the calling thread only. Enabled immediately before game commands and disabled after Mixer::mix, including the first block. The positive control uses an explicitly resized zeroed Vec and a Box. Bank and queue setup and destruction, stream decoder worker, Bevy, Firewheel, driver and OS output are outside this observation.",
+    "workload": "Each case starts with the voice limit in looping PCM, adds an 8192-frame ring for a priority 255 silent Ogg Vorbis file in blocks 128..141 (zero based), then exercises restarts, stops, queue cancellation, panning, occlusion changes, bus mute/pause, lifecycle suspension, priority arbitration, speed 1 and 1.3, and 44100/48000/96000 Hz. Same synthetic stereo frame repeated 1031 times in each clip. Each run ends by checking bank_released().",
+    "blocks_per_case": 2048,
+    "frames_per_block": 256,
+    "order": [
+      "alloc",
+      "alloc_zeroed",
+      "realloc",
+      "dealloc"
+    ],
+    "positive_control": [
+      1,
+      1,
+      1,
+      2
+    ],
+    "cases": [
+      {
+        "voice_limit": 1,
+        "allocator_calls": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statistics": {
+          "output_rate": 48000,
+          "frames": 524288,
+          "suspended_frames": 16640,
+          "active": 1,
+          "peak": 1,
+          "started": 924,
+          "stolen": 861,
+          "rejected": 885,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        }
+      },
+      {
+        "voice_limit": 32,
+        "allocator_calls": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statistics": {
+          "output_rate": 48000,
+          "frames": 524288,
+          "suspended_frames": 16640,
+          "active": 32,
+          "peak": 32,
+          "started": 1275,
+          "stolen": 837,
+          "rejected": 565,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        }
+      },
+      {
+        "voice_limit": 128,
+        "allocator_calls": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statistics": {
+          "output_rate": 48000,
+          "frames": 524288,
+          "suspended_frames": 16640,
+          "active": 100,
+          "peak": 128,
+          "started": 1898,
+          "stolen": 354,
+          "rejected": 38,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        }
+      },
+      {
+        "voice_limit": 256,
+        "allocator_calls": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statistics": {
+          "output_rate": 48000,
+          "frames": 524288,
+          "suspended_frames": 16640,
+          "active": 100,
+          "peak": 256,
+          "started": 2043,
+          "stolen": 19,
+          "rejected": 21,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        }
+      }
+    ]
+  },
+  "embedded": {
+    "source": "crates/rnkit-game/examples/view_audio.rs --cycles 500",
+    "method": "Public API build after occlusion and the voice-slot guard change. Silent default device. First three cycles include separate pauses, idle display and minimize/restore. Each cycle requires a dead scene weak reference, offline output, bank_released, and AudioError::Offline on replay. Retain first three stale handles and verify all after final idle.",
+    "scope": "ps samples of RSS just after each release report. Other builds ran concurrently. No allocator instrumentation in this run. This does not isolate driver, GPU or OS heap ownership. Earlier Rust heap measurements used a different binary, see scene-audio-m1.json.",
+    "released": 500,
+    "first_three": [
+      {
+        "output_rate": 48000,
+        "frames": 98304,
+        "suspended_frames": 36864,
+        "active": 1,
+        "peak": 1,
+        "started": 1,
+        "stolen": 0,
+        "rejected": 0,
+        "queue_full": 0,
+        "underruns": 0,
+        "limited": 0,
+        "stream_errors": 0
+      },
+      {
+        "output_rate": 48000,
+        "frames": 98304,
+        "suspended_frames": 37888,
+        "active": 1,
+        "peak": 1,
+        "started": 1,
+        "stolen": 0,
+        "rejected": 0,
+        "queue_full": 0,
+        "underruns": 0,
+        "limited": 0,
+        "stream_errors": 0
+      },
+      {
+        "output_rate": 48000,
+        "frames": 98304,
+        "suspended_frames": 38912,
+        "active": 1,
+        "peak": 1,
+        "started": 1,
+        "stolen": 0,
+        "rejected": 0,
+        "queue_full": 0,
+        "underruns": 0,
+        "limited": 0,
+        "stream_errors": 0
+      }
+    ],
+    "rss_count": 500,
+    "rss_range_kib": [
+      213856,
+      234336
+    ],
+    "rss_median_per_50_kib": [
+      230976,
+      233168,
+      233344,
+      233456,
+      234256,
+      234272,
+      231680,
+      231696,
+      231952,
+      231984
+    ],
+    "rss_kib_at_release": {
+      "1": 213856,
+      "10": 225632,
+      "50": 231984,
+      "100": 233152,
+      "250": 234176,
+      "500": 231200
+    }
+  },
+  "device_restart": [
+    {
+      "sample_rate": 48000,
+      "max_block_frames": 1024,
+      "starts": 2,
+      "failures": 0,
+      "xruns": 0,
+      "output_rate": 48000,
+      "frames": 8192,
+      "suspended_frames": 0,
+      "active": 1,
+      "peak": 1,
+      "started": 1,
+      "stolen": 0,
+      "rejected": 0,
+      "queue_full": 0,
+      "underruns": 0,
+      "limited": 0,
+      "stream_errors": 0
+    },
+    {
+      "sample_rate": 48000,
+      "max_block_frames": 1024,
+      "starts": 2,
+      "failures": 0,
+      "xruns": 0,
+      "output_rate": 48000,
+      "frames": 8192,
+      "suspended_frames": 0,
+      "active": 1,
+      "peak": 1,
+      "started": 1,
+      "stolen": 0,
+      "rejected": 0,
+      "queue_full": 0,
+      "underruns": 0,
+      "limited": 0,
+      "stream_errors": 0
+    },
+    {
+      "sample_rate": 48000,
+      "max_block_frames": 1024,
+      "starts": 2,
+      "failures": 0,
+      "xruns": 0,
+      "output_rate": 48000,
+      "frames": 8192,
+      "suspended_frames": 0,
+      "active": 1,
+      "peak": 1,
+      "started": 1,
+      "stolen": 0,
+      "rejected": 0,
+      "queue_full": 0,
+      "underruns": 0,
+      "limited": 0,
+      "stream_errors": 0
+    }
+  ],
+  "studio": {
+    "source": "tools/rnkit-studio/src/viewport/sound.rs",
+    "silent_preview_cycles": 5,
+    "checks": [
+      "play",
+      "pause",
+      "hide",
+      "resume",
+      "stop",
+      "bank release while old handles are retained"
+    ],
+    "native_windows": [
+      "standard",
+      "compact"
+    ],
+    "native_scope": "Before the final mixer slot guard refactor. In-app AppKit test drives picker cancellation, fixture copy and reload, inspector assignment, bus, loop, spatial, listener, save and preview, keyboard and panel actions. Uses silent PCM. The separate five-cycle output probe used the final mixer guard."
+  }
+}

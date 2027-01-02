@@ -1,0 +1,29 @@
+fn main() {
+    const PACK: &str = "__PACK_KEY__";
+    println!("cargo:rustc-check-cfg=cfg(rnkit_assets)");
+    println!("cargo:rustc-check-cfg=cfg(rnkit_120hz)");
+    println!("cargo:rerun-if-changed=game.json");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        // Purchases and leaderboards are written in Swift.
+        println!("cargo:rustc-link-arg-bins=-Wl,-rpath,/usr/lib/swift");
+    }
+    println!("cargo:rerun-if-env-changed={PACK}");
+    let config: serde_json::Value = serde_json::from_slice(
+        &std::fs::read("game.json").expect("read game.json"),
+    ).expect("parse game.json");
+    assert_eq!(config["dimension"], "__DIMENSION__", "match the renderer in Cargo.toml and src/lib.rs");
+    let manifest = config["assets"].as_str().unwrap_or("assets.json");
+    assert!(!manifest.chars().any(char::is_control), "invalid asset manifest path");
+    println!("cargo:rustc-env=RNKIT_DEV_ASSETS={manifest}");
+    match config["simulation_hz"].as_u64() {
+        Some(60) => {}
+        Some(120) => println!("cargo:rustc-cfg=rnkit_120hz"),
+        _ => panic!("set simulation_hz to 60 or 120 in game.json"),
+    }
+    if std::env::var_os("CARGO_FEATURE_PACKAGED").is_some()
+        && let Some(path) = std::env::var_os(PACK)
+    {
+        println!("cargo:rerun-if-changed={}", std::path::Path::new(&path).display());
+        println!("cargo:rustc-cfg=rnkit_assets");
+    }
+}

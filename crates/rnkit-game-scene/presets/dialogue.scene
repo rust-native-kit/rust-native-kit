@@ -1,0 +1,346 @@
+{
+ "version": 1,
+ "name": "Dialogue",
+ "next_id": 7,
+ "nodes": {
+  "1": {
+   "name": "Dialogue",
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 50,
+     "anchor": [
+      0.5,
+      1
+     ],
+     "pivot": [
+      0.5,
+      1
+     ],
+     "offset": [
+      0,
+      -20
+     ],
+     "stretch": [
+      0.9,
+      0
+     ],
+     "size": [
+      0,
+      236
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      38,
+      50,
+      70
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 17,
+     "opacity": 0.94,
+     "radius": 16,
+     "value": 1
+    }
+   }
+  },
+  "2": {
+   "name": "Speaker",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0.5,
+      0
+     ],
+     "pivot": [
+      0.5,
+      0
+     ],
+     "offset": [
+      0,
+      14
+     ],
+     "stretch": [
+      1,
+      0
+     ],
+     "size": [
+      -40,
+      24
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      121,
+      220,
+      206
+     ],
+     "font_size": 15,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "start",
+     "wrap": true
+    }
+   }
+  },
+  "3": {
+   "name": "Line",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "label",
+     "label": "",
+     "action": 3,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0.5,
+      0
+     ],
+     "pivot": [
+      0.5,
+      0
+     ],
+     "offset": [
+      0,
+      40
+     ],
+     "stretch": [
+      1,
+      0
+     ],
+     "size": [
+      -40,
+      66
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      24,
+      32,
+      46
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 18,
+     "opacity": 1,
+     "radius": 10,
+     "value": 1,
+     "align": "start",
+     "wrap": true
+    }
+   }
+  },
+  "4": {
+   "name": "Choice 1",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0.5,
+      0
+     ],
+     "pivot": [
+      0.5,
+      0
+     ],
+     "offset": [
+      0,
+      112
+     ],
+     "stretch": [
+      1,
+      0
+     ],
+     "size": [
+      -40,
+      34
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 16,
+     "opacity": 1,
+     "radius": 8,
+     "value": 1
+    }
+   }
+  },
+  "5": {
+   "name": "Choice 2",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0.5,
+      0
+     ],
+     "pivot": [
+      0.5,
+      0
+     ],
+     "offset": [
+      0,
+      152
+     ],
+     "stretch": [
+      1,
+      0
+     ],
+     "size": [
+      -40,
+      34
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 16,
+     "opacity": 1,
+     "radius": 8,
+     "value": 1
+    }
+   }
+  },
+  "6": {
+   "name": "Choice 3",
+   "parent": 1,
+   "components": {
+    "rnkit.widget": {
+     "kind": "button",
+     "label": "",
+     "action": 63,
+     "enabled": true,
+     "layer": 0,
+     "anchor": [
+      0.5,
+      0
+     ],
+     "pivot": [
+      0.5,
+      0
+     ],
+     "offset": [
+      0,
+      192
+     ],
+     "stretch": [
+      1,
+      0
+     ],
+     "size": [
+      -40,
+      34
+     ],
+     "children": "overlay",
+     "padding": 0,
+     "gap": 8,
+     "clip": true,
+     "fill": [
+      44,
+      58,
+      82
+     ],
+     "accent": [
+      66,
+      199,
+      180
+     ],
+     "text_color": [
+      243,
+      249,
+      255
+     ],
+     "font_size": 16,
+     "opacity": 1,
+     "radius": 8,
+     "value": 1
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,22 @@
+[package]
+name = "rnkit-shader"
+description = "WGSL validation, interface reflection and offline export for RNKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+export = ["naga/msl-out","naga/hlsl-out","naga/spv-out","naga/wgsl-out"]
+
+[dependencies]
+naga = { version = "30.0.2", features = ["wgsl-in"] }
+serde = { version = "1", features = ["derive"] }

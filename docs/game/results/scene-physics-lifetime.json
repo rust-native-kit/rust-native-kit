@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-31",
+  "host": "macOS Apple M1 Pro",
+  "rust": "1.97.1",
+  "run": "Optimized CPU-only scene player. Two physics backends. No renderer, native window or audio.",
+  "fixture": "crates/rnkit-game/tests/scene_bodies.rs",
+  "test": "release_scene_physics_500_times",
+  "warmup": 20,
+  "bodies_per_world": 128,
+  "contacts_per_first_step": 64,
+  "check": "Drop the owner resource and check a fresh scene has no stale events every cycle.",
+  "rss_unit": "KiB",
+  "short_run": {
+    "0": 12352,
+    "100": 12464,
+    "200": 12528,
+    "300": 12576,
+    "400": 12656,
+    "500": 12720
+  },
+  "long_run": {
+    "0": 12240,
+    "1000": 13008,
+    "2000": 13056,
+    "3000": 13056,
+    "4000": 13056,
+    "5000": 13056,
+    "6000": 13072,
+    "7000": 13072,
+    "8000": 13072,
+    "9000": 13072,
+    "10000": 13072
+  },
+  "allocator_probe": {
+    "kind": "Separate temporary system allocator counter, live requested Rust block sizes including harness allocations, sampled after dropping the player. Excludes native allocations. Pointers are not recorded.",
+    "rss": {
+      "0": 11728,
+      "1000": 12128,
+      "2000": 12144,
+      "3000": 12144,
+      "4000": 12144,
+      "5000": 12144,
+      "6000": 12144,
+      "7000": 12144,
+      "8000": 12144,
+      "9000": 12144,
+      "10000": 12144
+    },
+    "live_blocks": {
+      "0": 3878,
+      "1000": 3879,
+      "2000": 3879,
+      "3000": 3879,
+      "4000": 3879,
+      "5000": 3879,
+      "6000": 3879,
+      "7000": 3879,
+      "8000": 3879,
+      "9000": 3879,
+      "10000": 3879
+    },
+    "live_bytes": {
+      "0": 432690,
+      "1000": 432754,
+      "2000": 432754,
+      "3000": 432754,
+      "4000": 432754,
+      "5000": 432754,
+      "6000": 432754,
+      "7000": 432754,
+      "8000": 432754,
+      "9000": 432754,
+      "10000": 432754
+    },
+    "matching_samples_without_rss_command": true
+  }
+}

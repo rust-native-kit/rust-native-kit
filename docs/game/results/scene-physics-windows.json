@@ -1,0 +1,471 @@
+{
+  "date": "2026-12-31",
+  "host": "Windows x64 · Intel Core i5-10400F",
+  "profile": "play",
+  "rust": "1.97.1",
+  "rate": 120,
+  "fixture": "crates/rnkit-game/tests/scene_bodies.rs",
+  "notes": "Both solvers, optimized scene player. Five independent invocations, CPU only. No graphics or audio. Windows working set in KiB sampled separately. Times in ns unless specified.",
+  "release": [
+    {
+      "cycles": 0,
+      "rss_kib": 9312
+    },
+    {
+      "cycles": 1000,
+      "rss_kib": 11284
+    },
+    {
+      "cycles": 2000,
+      "rss_kib": 11448
+    },
+    {
+      "cycles": 3000,
+      "rss_kib": 11112
+    },
+    {
+      "cycles": 4000,
+      "rss_kib": 11012
+    },
+    {
+      "cycles": 5000,
+      "rss_kib": 10820
+    },
+    {
+      "cycles": 6000,
+      "rss_kib": 11268
+    },
+    {
+      "cycles": 7000,
+      "rss_kib": 11360
+    },
+    {
+      "cycles": 8000,
+      "rss_kib": 10676
+    },
+    {
+      "cycles": 9000,
+      "rss_kib": 9304
+    },
+    {
+      "cycles": 10000,
+      "rss_kib": 10744
+    }
+  ],
+  "samples": {
+    "runs": [
+      [
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23843,
+          "ns_p50": 3800,
+          "ns_p95": 4000,
+          "ns_p99": 4275
+        },
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 256,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23906,
+          "ns_p50": 61400,
+          "ns_p95": 98175,
+          "ns_p99": 108400
+        },
+        {
+          "total": 4096,
+          "moving": 256,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23915,
+          "ns_p50": 152600,
+          "ns_p95": 185750,
+          "ns_p99": 245500
+        },
+        {
+          "total": 4096,
+          "moving": 1024,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 27270,
+          "ns_p50": 550850,
+          "ns_p95": 713875,
+          "ns_p99": 836925
+        }
+      ],
+      [
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23918,
+          "ns_p50": 3875,
+          "ns_p95": 3925,
+          "ns_p99": 4650
+        },
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 256,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 25654,
+          "ns_p50": 61075,
+          "ns_p95": 72950,
+          "ns_p99": 102625
+        },
+        {
+          "total": 4096,
+          "moving": 256,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 24568,
+          "ns_p50": 151850,
+          "ns_p95": 168350,
+          "ns_p99": 191600
+        },
+        {
+          "total": 4096,
+          "moving": 1024,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 26155,
+          "ns_p50": 550875,
+          "ns_p95": 595850,
+          "ns_p99": 796300
+        }
+      ],
+      [
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23863,
+          "ns_p50": 3875,
+          "ns_p95": 3900,
+          "ns_p99": 3925
+        },
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 256,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23773,
+          "ns_p50": 60975,
+          "ns_p95": 64700,
+          "ns_p99": 78750
+        },
+        {
+          "total": 4096,
+          "moving": 256,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 24115,
+          "ns_p50": 152875,
+          "ns_p95": 170275,
+          "ns_p99": 175375
+        },
+        {
+          "total": 4096,
+          "moving": 1024,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 25379,
+          "ns_p50": 542125,
+          "ns_p95": 576550,
+          "ns_p99": 595200
+        }
+      ],
+      [
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 24065,
+          "ns_p50": 3850,
+          "ns_p95": 3875,
+          "ns_p99": 3900
+        },
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 256,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 24818,
+          "ns_p50": 60775,
+          "ns_p95": 64300,
+          "ns_p99": 80025
+        },
+        {
+          "total": 4096,
+          "moving": 256,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 24092,
+          "ns_p50": 157400,
+          "ns_p95": 173175,
+          "ns_p99": 207475
+        },
+        {
+          "total": 4096,
+          "moving": 1024,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 26582,
+          "ns_p50": 550025,
+          "ns_p95": 594975,
+          "ns_p99": 621850
+        }
+      ],
+      [
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23669,
+          "ns_p50": 3825,
+          "ns_p95": 3875,
+          "ns_p99": 3900
+        },
+        {
+          "total": 4096,
+          "moving": 0,
+          "sleeping": 256,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23350,
+          "ns_p50": 60975,
+          "ns_p95": 63950,
+          "ns_p99": 79400
+        },
+        {
+          "total": 4096,
+          "moving": 256,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 23884,
+          "ns_p50": 155700,
+          "ns_p95": 180900,
+          "ns_p99": 262950
+        },
+        {
+          "total": 4096,
+          "moving": 1024,
+          "sleeping": 0,
+          "batch": 4,
+          "samples": 128,
+          "load_us": 25880,
+          "ns_p50": 546600,
+          "ns_p95": 590700,
+          "ns_p99": 700650
+        }
+      ]
+    ],
+    "median": [
+      {
+        "total": 4096,
+        "moving": 0,
+        "sleeping": 0,
+        "batch": 4,
+        "samples": 128,
+        "load_us": 23863,
+        "ns_p50": 3850,
+        "ns_p95": 3900,
+        "ns_p99": 3925
+      },
+      {
+        "total": 4096,
+        "moving": 0,
+        "sleeping": 256,
+        "batch": 4,
+        "samples": 128,
+        "load_us": 23906,
+        "ns_p50": 60975,
+        "ns_p95": 64700,
+        "ns_p99": 80025
+      },
+      {
+        "total": 4096,
+        "moving": 256,
+        "sleeping": 0,
+        "batch": 4,
+        "samples": 128,
+        "load_us": 24092,
+        "ns_p50": 152875,
+        "ns_p95": 173175,
+        "ns_p99": 207475
+      },
+      {
+        "total": 4096,
+        "moving": 1024,
+        "sleeping": 0,
+        "batch": 4,
+        "samples": 128,
+        "load_us": 26155,
+        "ns_p50": 550025,
+        "ns_p95": 594975,
+        "ns_p99": 700650
+      }
+    ]
+  },
+  "contacts": {
+    "runs": [
+      [
+        {
+          "sensors": 0,
+          "events": 256,
+          "ticks": 720,
+          "ns_p50": 288800,
+          "ns_p95": 441200,
+          "ns_p99": 534000,
+          "wave_ticks": 0,
+          "wave_ns_p95": 0
+        },
+        {
+          "sensors": 1,
+          "events": 7680,
+          "ticks": 720,
+          "ns_p50": 352400,
+          "ns_p95": 414900,
+          "ns_p99": 515100,
+          "wave_ticks": 30,
+          "wave_ns_p95": 555600
+        }
+      ],
+      [
+        {
+          "sensors": 0,
+          "events": 256,
+          "ticks": 720,
+          "ns_p50": 287500,
+          "ns_p95": 436000,
+          "ns_p99": 507900,
+          "wave_ticks": 0,
+          "wave_ns_p95": 0
+        },
+        {
+          "sensors": 1,
+          "events": 7680,
+          "ticks": 720,
+          "ns_p50": 351200,
+          "ns_p95": 403600,
+          "ns_p99": 522600,
+          "wave_ticks": 30,
+          "wave_ns_p95": 547000
+        }
+      ],
+      [
+        {
+          "sensors": 0,
+          "events": 256,
+          "ticks": 720,
+          "ns_p50": 288600,
+          "ns_p95": 436000,
+          "ns_p99": 535800,
+          "wave_ticks": 0,
+          "wave_ns_p95": 0
+        },
+        {
+          "sensors": 1,
+          "events": 7680,
+          "ticks": 720,
+          "ns_p50": 352300,
+          "ns_p95": 439600,
+          "ns_p99": 562000,
+          "wave_ticks": 30,
+          "wave_ns_p95": 562000
+        }
+      ],
+      [
+        {
+          "sensors": 0,
+          "events": 256,
+          "ticks": 720,
+          "ns_p50": 289700,
+          "ns_p95": 434300,
+          "ns_p99": 524800,
+          "wave_ticks": 0,
+          "wave_ns_p95": 0
+        },
+        {
+          "sensors": 1,
+          "events": 7680,
+          "ticks": 720,
+          "ns_p50": 351100,
+          "ns_p95": 391200,
+          "ns_p99": 510900,
+          "wave_ticks": 30,
+          "wave_ns_p95": 554800
+        }
+      ],
+      [
+        {
+          "sensors": 0,
+          "events": 256,
+          "ticks": 720,
+          "ns_p50": 286600,
+          "ns_p95": 430300,
+          "ns_p99": 511000,
+          "wave_ticks": 0,
+          "wave_ns_p95": 0
+        },
+        {
+          "sensors": 1,
+          "events": 7680,
+          "ticks": 720,
+          "ns_p50": 352800,
+          "ns_p95": 452700,
+          "ns_p99": 553900,
+          "wave_ticks": 30,
+          "wave_ns_p95": 595600
+        }
+      ]
+    ],
+    "median": [
+      {
+        "sensors": 0,
+        "events": 256,
+        "ticks": 720,
+        "ns_p50": 288600,
+        "ns_p95": 436000,
+        "ns_p99": 524800,
+        "wave_ticks": 0,
+        "wave_ns_p95": 0
+      },
+      {
+        "sensors": 1,
+        "events": 7680,
+        "ticks": 720,
+        "ns_p50": 352300,
+        "ns_p95": 414900,
+        "ns_p99": 522600,
+        "wave_ticks": 30,
+        "wave_ns_p95": 555600
+      }
+    ]
+  }
+}

@@ -7,6 +7,7 @@ mod agent;
 mod api;
 mod compare;
 mod doctor;
+mod game;
 mod inspect;
 mod install;
 mod operations;
@@ -32,6 +33,8 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Create a game or run the local RNKit game SDK.
+    Game(game::Options),
     /// Build, sign and verify application updates locally.
     Ota(ota::Options),
     /// Find public Rust signatures, examples or native SDK bindings.
@@ -94,63 +97,9 @@ enum Command {
     /// Compare layout measurements from successful UI tests across hosts.
     CompareLayout(compare::Options),
     /// Run Cargo tests, or select a named UI scenario from tests/ui.rs.
-    Test {
-        /// An exact UI scenario name. With no scenario, --target adds a host build only.
-        scenario: Option<String>,
-        /// Android serial, or booted simulator name or UDID for a named scenario.
-        #[arg(long, requires = "scenario")]
-        device: Option<String>,
-        /// Browser for a web scenario (chromium, webkit, firefox).
-        #[arg(long, requires = "scenario")]
-        browser: Option<String>,
-        /// Compare explicitly named app-window snapshots with this baseline profile.
-        #[arg(long, value_name = "PROFILE", requires = "scenario")]
-        snapshots: Option<String>,
-        /// Sign a temporary copy of the release APK with the local Android debug key.
-        #[arg(long, requires_all = ["scenario", "release"])]
-        android_test_key: bool,
-        #[arg(long)]
-        target: Option<Target>,
-        #[arg(long)]
-        release: bool,
-        #[arg(long)]
-        locked: bool,
-        /// Enable features of the application package.
-        #[arg(long, value_delimiter = ',')]
-        features: Vec<String>,
-        /// Only run Rust tests whose names include this string.
-        #[arg(long, conflicts_with = "scenario")]
-        filter: Option<String>,
-        /// Print libtest counts and host build status as one JSON object.
-        #[arg(long)]
-        json: bool,
-    },
+    Test(TestArgs),
     /// Create a standalone application and just the selected native hosts.
-    Init {
-        directory: PathBuf,
-        #[arg(long)]
-        name: Option<String>,
-        /// Identifier for the stores, such as com.example.notes.
-        #[arg(long)]
-        id: Option<String>,
-        #[arg(long, value_delimiter = ',')]
-        targets: Vec<Target>,
-        /// One of the apps that the kit's own checks use.
-        #[arg(long, hide = true)]
-        example: Option<rnkit_build::Starter>,
-        /// Leave out AGENTS.md and the connection for coding assistants.
-        #[arg(long)]
-        no_ai: bool,
-        /// The default. Kept for scripts that name it.
-        #[arg(long, hide = true, conflicts_with = "no_ai")]
-        ai: bool,
-        /// SDK checkout to reference from the new Cargo workspace.
-        #[arg(long)]
-        kit_path: Option<PathBuf>,
-        /// Use the CLI's exact crate versions from Cargo instead of a checkout.
-        #[arg(long, conflicts_with = "kit_path")]
-        registry: bool,
-    },
+    Init(InitArgs),
     /// Add platform hosts to a generated application.
     Target {
         #[command(subcommand)]
@@ -173,46 +122,7 @@ enum Command {
         json: bool,
     },
     /// Build a release artifact for a platform, without installing it.
-    Build {
-        /// ios, android, macos, windows or web. iOS defaults to a device build.
-        #[arg(value_name = "PLATFORM", conflicts_with = "target")]
-        platform: Option<Target>,
-        /// Legacy selector (defaults to debug and the iOS simulator).
-        #[arg(long)]
-        target: Option<Target>,
-        /// Request the debug profile instead of release.
-        #[arg(long, conflicts_with = "release")]
-        debug: bool,
-        /// Build for the iOS simulator.
-        #[arg(long, conflicts_with = "ios_device")]
-        simulator: bool,
-        #[arg(long)]
-        release: bool,
-        /// Require an up-to-date Cargo.lock.
-        #[arg(long)]
-        locked: bool,
-        /// Enable features of the application package.
-        #[arg(long, value_delimiter = ',')]
-        features: Vec<String>,
-        /// Produce an Android App Bundle (.aab) with --release.
-        #[arg(long)]
-        android_bundle: bool,
-        /// Produce an unsigned, self-contained Windows MSIX with --release.
-        #[arg(long)]
-        windows_msix: bool,
-        /// Publish a Windows ZIP containing WinUI and the .NET runtime.
-        #[arg(long)]
-        windows_portable: bool,
-        /// Sign the release: an .ipa, a signed .apk or .aab, a Mac app or an MSIX.
-        #[arg(long)]
-        signed: bool,
-        /// Emit structured diagnostics or an app-relative artifact path.
-        #[arg(long)]
-        json: bool,
-        /// Build an unsigned iOS device app instead of the simulator app.
-        #[arg(long)]
-        ios_device: bool,
-    },
+    Build(BuildArgs),
     /// Print the validated app configuration as JSON, or emit host build inputs.
     Config {
         #[arg(long)]
@@ -261,6 +171,112 @@ enum Command {
         ios_device: bool,
     },
 }
+
+// Keep the large option groups in separate clap::Args functions. In an
+// unoptimized Windows CLI all nested command builders otherwise share
+// nearly the entire main thread stack, even when parsing --version.
+#[derive(clap::Args)]
+struct TestArgs {
+    /// An exact UI scenario name. With no scenario, --target adds a host build only.
+    scenario: Option<String>,
+    /// Android serial, or booted simulator name or UDID for a named scenario.
+    #[arg(long, requires = "scenario")]
+    device: Option<String>,
+    /// Browser for a web scenario (chromium, webkit, firefox).
+    #[arg(long, requires = "scenario")]
+    browser: Option<String>,
+    /// Compare explicitly named app-window snapshots with this baseline profile.
+    #[arg(long, value_name = "PROFILE", requires = "scenario")]
+    snapshots: Option<String>,
+    /// Sign a temporary copy of the release APK with the local Android debug key.
+    #[arg(long, requires_all = ["scenario", "release"])]
+    android_test_key: bool,
+    #[arg(long)]
+    target: Option<Target>,
+    #[arg(long)]
+    release: bool,
+    #[arg(long)]
+    locked: bool,
+    /// Enable features of the application package.
+    #[arg(long, value_delimiter = ',')]
+    features: Vec<String>,
+    /// Only run Rust tests whose names include this string.
+    #[arg(long, conflicts_with = "scenario")]
+    filter: Option<String>,
+    /// Print libtest counts and host build status as one JSON object.
+    #[arg(long)]
+    json: bool,
+}
+
+#[derive(clap::Args)]
+struct InitArgs {
+    directory: PathBuf,
+    #[arg(long)]
+    name: Option<String>,
+    /// Identifier for the stores, such as com.example.notes.
+    #[arg(long)]
+    id: Option<String>,
+    #[arg(long, value_delimiter = ',')]
+    targets: Vec<Target>,
+    /// One of the apps that the kit's own checks use.
+    #[arg(long, hide = true)]
+    example: Option<rnkit_build::Starter>,
+    /// Leave out AGENTS.md and the connection for coding assistants.
+    #[arg(long)]
+    no_ai: bool,
+    /// The default. Kept for scripts that name it.
+    #[arg(long, hide = true, conflicts_with = "no_ai")]
+    ai: bool,
+    /// SDK checkout to reference from the new Cargo workspace.
+    #[arg(long)]
+    kit_path: Option<PathBuf>,
+    /// Use the CLI's exact crate versions from Cargo instead of a checkout.
+    #[arg(long, conflicts_with = "kit_path")]
+    registry: bool,
+}
+
+#[derive(clap::Args)]
+struct BuildArgs {
+    /// ios, android, macos, windows or web. iOS defaults to a device build.
+    #[arg(value_name = "PLATFORM", conflicts_with = "target")]
+    platform: Option<Target>,
+    /// Legacy selector (defaults to debug and the iOS simulator).
+    #[arg(long)]
+    target: Option<Target>,
+    /// Request the debug profile instead of release.
+    #[arg(long, conflicts_with = "release")]
+    debug: bool,
+    /// Build for the iOS simulator.
+    #[arg(long, conflicts_with = "ios_device")]
+    simulator: bool,
+    #[arg(long)]
+    release: bool,
+    /// Require an up-to-date Cargo.lock.
+    #[arg(long)]
+    locked: bool,
+    /// Enable features of the application package.
+    #[arg(long, value_delimiter = ',')]
+    features: Vec<String>,
+    /// Produce an Android App Bundle (.aab) with --release.
+    #[arg(long)]
+    android_bundle: bool,
+    /// Produce an unsigned, self-contained Windows MSIX with --release.
+    #[arg(long)]
+    windows_msix: bool,
+    /// Publish a Windows ZIP containing WinUI and the .NET runtime.
+    #[arg(long)]
+    windows_portable: bool,
+    /// Sign the release: an .ipa, a signed .apk or .aab, a Mac app or an MSIX.
+    #[arg(long)]
+    signed: bool,
+    /// Emit structured diagnostics or an app-relative artifact path.
+    #[arg(long)]
+    json: bool,
+    /// Build an unsigned iOS device app instead of the simulator app.
+    #[arg(long)]
+    ios_device: bool,
+}
+
 #[derive(Subcommand)]
 enum TargetOperation {
     /// Add missing hosts and preserve all existing source files.
@@ -305,7 +321,7 @@ fn main() -> Result<std::process::ExitCode> {
             "PROJECT_CONTEXT",
             "Check the package name, selected targets and Cargo.lock",
         )),
-        Command::Test { json: true, .. } => Some((
+        Command::Test(TestArgs { json: true, .. }) => Some((
             "TEST_BUILD",
             "Check Cargo.lock and retry rnkit test for build details",
         )),
@@ -315,7 +331,7 @@ fn main() -> Result<std::process::ExitCode> {
             "ADD_TARGET",
             "Check the app workspace, SDK path and host file conflicts",
         )),
-        Command::Build { json: true, .. } => Some((
+        Command::Build(BuildArgs { json: true, .. }) => Some((
             "PROJECT_SETTINGS",
             "Check Cargo.toml, choose a target and retry rnkit doctor --tools",
         )),
@@ -382,6 +398,7 @@ fn find_app(manifest: PathBuf) -> PathBuf {
 fn run(cli: Cli) -> Result<()> {
     let read_project = || Project::read(&cli.manifest_path);
     match cli.command {
+        Command::Game(options) => options.execute()?,
         Command::Ota(options) => options.execute(&cli.manifest_path)?,
         Command::Api(options) => options.execute(&cli.manifest_path)?,
         Command::CompareLayout(options) => options.execute()?,
@@ -432,7 +449,7 @@ fn run(cli: Cli) -> Result<()> {
             target,
             json,
         } => operations::devices(platform.or(target), json)?,
-        Command::Test {
+        Command::Test(TestArgs {
             scenario: Some(name),
             target,
             device,
@@ -444,7 +461,7 @@ fn run(cli: Cli) -> Result<()> {
             features,
             json,
             ..
-        } => {
+        }) => {
             let app = read_project()?;
             let target = operations::select(&app, target)?;
             let report = rnkit_ui_test::Request {
@@ -515,7 +532,7 @@ fn run(cli: Cli) -> Result<()> {
                 return Err(Reported.into());
             }
         }
-        Command::Test {
+        Command::Test(TestArgs {
             target,
             release,
             locked,
@@ -523,7 +540,7 @@ fn run(cli: Cli) -> Result<()> {
             features,
             json,
             ..
-        } => operations::test(
+        }) => operations::test(
             &cli.manifest_path,
             target,
             release,
@@ -532,7 +549,7 @@ fn run(cli: Cli) -> Result<()> {
             features,
             json,
         )?,
-        Command::Init {
+        Command::Init(InitArgs {
             directory,
             name,
             id,
@@ -542,7 +559,7 @@ fn run(cli: Cli) -> Result<()> {
             example,
             kit_path,
             registry,
-        } => {
+        }) => {
             use Target::*;
             let example = example.unwrap_or_default();
             let targets = if targets.is_empty() {
@@ -642,7 +659,7 @@ fn run(cli: Cli) -> Result<()> {
                 }
             }
         }
-        Command::Build {
+        Command::Build(BuildArgs {
             platform,
             debug,
             simulator,
@@ -656,7 +673,7 @@ fn run(cli: Cli) -> Result<()> {
             locked,
             ios_device,
             json,
-        } => {
+        }) => {
             let app = read_project()?;
             let legacy = target.is_some();
             let target = operations::select(&app, platform.or(target))?;

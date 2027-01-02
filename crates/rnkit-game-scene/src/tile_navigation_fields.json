@@ -1,0 +1,6 @@
+[
+  {"key": "layer", "label": "Walls", "kind": "node"},
+  {"key": "clearance", "label": "Clearance", "kind": "number", "min": 0, "max": 8},
+  {"key": "margin", "label": "Detour", "kind": "number", "min": 0, "max": 64},
+  {"key": "diagonal", "label": "Diagonals", "kind": "boolean"}
+]

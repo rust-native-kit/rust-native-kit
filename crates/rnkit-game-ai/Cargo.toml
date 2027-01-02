@@ -1,0 +1,17 @@
+[package]
+name = "rnkit-game-ai"
+description = "Perception, pursuit, attack and interruption for RNKit game agents"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy.workspace = true

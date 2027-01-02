@@ -1,0 +1,14 @@
+[
+  {"key":"model", "label":"Model", "kind":"asset"},
+  {"key":"density", "label":"Per m²", "kind":"number", "min":0.0001, "max":100},
+  {"key":"size", "label":"Size", "kind":"number", "min":0.001, "max":1000},
+  {"key":"variation", "label":"Variation", "kind":"number", "min":0, "max":1},
+  {"key":"ground", "label":"On ground", "kind":"integer", "min":0, "max":4},
+  {"key":"slope", "label":"Max slope (°)", "kind":"number", "min":0, "max":90},
+  {"key":"lean", "label":"Lean", "kind":"number", "min":0, "max":1},
+  {"key":"distance", "label":"Distance (m)", "kind":"number", "min":1, "max":5000},
+  {"key":"seed", "label":"Seed", "kind":"integer", "min":0, "max":4294967295},
+  {"key":"root", "label":"Root color", "kind":"rgb"},
+  {"key":"tip", "label":"Tip color", "kind":"rgb"},
+  {"key":"wind", "label":"Wind", "kind":"number", "min":0, "max":1}
+]

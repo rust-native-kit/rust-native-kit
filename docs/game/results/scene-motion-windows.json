@@ -1,0 +1,438 @@
+{
+  "date": "2026-12-31 KST",
+  "machine": "Windows 11 Pro, x86_64-pc-windows-msvc",
+  "rust": "1.97.1",
+  "scope": "4,096 nodes at 120 Hz. Fixed simulation tick and fractional interpolation, plus direct leaf and group edits. The moving cases have 0, 64 leaves, or all 4,096 nodes in motion. CPU wall time excluding scene construction, renderer, display and GPU. 16 warm-up batches.",
+  "source": "crates/rnkit-game/tests/playback/cost.rs",
+  "command": "cargo test --locked --profile play -p rnkit-game -p rnkit-studio --features rnkit-studio/project-runtime --test playback -- cost::scene_pose_cost --ignored --nocapture --test-threads=1",
+  "measurement": {
+    "unit": "ns per operation, percentiles over batches",
+    "order": [
+      "AB",
+      "BA",
+      "AB",
+      "BA"
+    ],
+    "summary": "Median of four per-run percentiles. A before, B after.",
+    "columns": [
+      "ns_p50",
+      "ns_p95",
+      "ns_p99"
+    ]
+  },
+  "metrics": {
+    "present_static": {
+      "nodes": 4096,
+      "operations_per_batch": 16,
+      "batches": 128,
+      "before": [
+        [
+          121425,
+          138912,
+          143000
+        ],
+        [
+          119431,
+          135181,
+          137643
+        ],
+        [
+          123656,
+          142712,
+          148025
+        ],
+        [
+          130275,
+          150543,
+          154631
+        ]
+      ],
+      "after": [
+        [
+          120493,
+          139556,
+          143187
+        ],
+        [
+          121350,
+          139287,
+          141606
+        ],
+        [
+          123493,
+          142300,
+          147643
+        ],
+        [
+          124206,
+          143012,
+          149368
+        ]
+      ],
+      "before_median": [
+        122540.5,
+        140812.0,
+        145512.5
+      ],
+      "after_median": [
+        122421.5,
+        140928.0,
+        145415.0
+      ]
+    },
+    "present_drag": {
+      "nodes": 4096,
+      "operations_per_batch": 16,
+      "batches": 128,
+      "before": [
+        [
+          123943,
+          138087,
+          143925
+        ],
+        [
+          120000,
+          138212,
+          143456
+        ],
+        [
+          126043,
+          142962,
+          147593
+        ],
+        [
+          121906,
+          136843,
+          141156
+        ]
+      ],
+      "after": [
+        [
+          122668,
+          140543,
+          144162
+        ],
+        [
+          121987,
+          140968,
+          143587
+        ],
+        [
+          123487,
+          138993,
+          144750
+        ],
+        [
+          124443,
+          144418,
+          149818
+        ]
+      ],
+      "before_median": [
+        122924.5,
+        138149.5,
+        143690.5
+      ],
+      "after_median": [
+        123077.5,
+        140755.5,
+        144456.0
+      ]
+    },
+    "edit_leaf": {
+      "nodes": 4096,
+      "operations_per_batch": 16,
+      "batches": 128,
+      "before": [
+        [
+          125,
+          125,
+          125
+        ],
+        [
+          118,
+          125,
+          125
+        ],
+        [
+          118,
+          125,
+          125
+        ],
+        [
+          125,
+          131,
+          131
+        ]
+      ],
+      "after": [
+        [
+          118,
+          125,
+          125
+        ],
+        [
+          125,
+          125,
+          125
+        ],
+        [
+          118,
+          125,
+          125
+        ],
+        [
+          125,
+          225,
+          225
+        ]
+      ],
+      "before_median": [
+        121.5,
+        125.0,
+        125.0
+      ],
+      "after_median": [
+        121.5,
+        125.0,
+        125.0
+      ]
+    },
+    "edit_group": {
+      "nodes": 4096,
+      "operations_per_batch": 16,
+      "batches": 128,
+      "before": [
+        [
+          2012,
+          2018,
+          2287
+        ],
+        [
+          2218,
+          2250,
+          2818
+        ],
+        [
+          2012,
+          2037,
+          2362
+        ],
+        [
+          2031,
+          2068,
+          2500
+        ]
+      ],
+      "after": [
+        [
+          2012,
+          2031,
+          2350
+        ],
+        [
+          2037,
+          2050,
+          2325
+        ],
+        [
+          2018,
+          2025,
+          2250
+        ],
+        [
+          2012,
+          2025,
+          2281
+        ]
+      ],
+      "before_median": [
+        2021.5,
+        2052.5,
+        2431.0
+      ],
+      "after_median": [
+        2015.0,
+        2028.0,
+        2303.0
+      ]
+    },
+    "tick_sample_0": {
+      "nodes": 4096,
+      "operations_per_batch": 16,
+      "batches": 128,
+      "before": [
+        [
+          100775,
+          120812,
+          136712
+        ],
+        [
+          99725,
+          121550,
+          139487
+        ],
+        [
+          99543,
+          107256,
+          118800
+        ],
+        [
+          98862,
+          105068,
+          109581
+        ]
+      ],
+      "after": [
+        [
+          512,
+          518,
+          518
+        ],
+        [
+          506,
+          506,
+          512
+        ],
+        [
+          506,
+          512,
+          512
+        ],
+        [
+          500,
+          843,
+          906
+        ]
+      ],
+      "before_median": [
+        99634.0,
+        114034.0,
+        127756.0
+      ],
+      "after_median": [
+        506.0,
+        515.0,
+        515.0
+      ]
+    },
+    "tick_sample_64": {
+      "nodes": 4096,
+      "operations_per_batch": 16,
+      "batches": 128,
+      "before": [
+        [
+          107956,
+          137731,
+          159481
+        ],
+        [
+          116000,
+          121468,
+          123081
+        ],
+        [
+          106950,
+          112812,
+          135331
+        ],
+        [
+          107406,
+          113181,
+          138550
+        ]
+      ],
+      "after": [
+        [
+          9000,
+          12856,
+          13643
+        ],
+        [
+          9050,
+          9400,
+          9650
+        ],
+        [
+          8912,
+          13912,
+          15406
+        ],
+        [
+          9043,
+          11587,
+          11618
+        ]
+      ],
+      "before_median": [
+        107681.0,
+        117324.5,
+        136940.5
+      ],
+      "after_median": [
+        9021.5,
+        12221.5,
+        12630.5
+      ]
+    },
+    "tick_sample_4096": {
+      "nodes": 4096,
+      "operations_per_batch": 16,
+      "batches": 128,
+      "before": [
+        [
+          479893,
+          508856,
+          541006
+        ],
+        [
+          478893,
+          499181,
+          511775
+        ],
+        [
+          477587,
+          490437,
+          510318
+        ],
+        [
+          478743,
+          505281,
+          512581
+        ]
+      ],
+      "after": [
+        [
+          476418,
+          496600,
+          512581
+        ],
+        [
+          478162,
+          499443,
+          507837
+        ],
+        [
+          476725,
+          491300,
+          783443
+        ],
+        [
+          476506,
+          496468,
+          515231
+        ]
+      ],
+      "before_median": [
+        478818.0,
+        502231.0,
+        512178.0
+      ],
+      "after_median": [
+        476615.5,
+        496534.0,
+        513906.0
+      ]
+    }
+  }
+}

@@ -1,0 +1,18 @@
+[package]
+name = "rnkit-game-core"
+description = "Fixed-step game sessions and frame timing for Rust Native Kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[dependencies]
+bevy.workspace = true
+rnkit-game-input.workspace = true

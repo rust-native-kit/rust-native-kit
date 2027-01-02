@@ -1,0 +1,866 @@
+{
+  "date": "2026-12-31 KST",
+  "host": "Windows 11 Pro x86_64, OpenSSH session 0",
+  "rust": "1.97.1-x86_64-pc-windows-msvc",
+  "profile": "test, debug info off",
+  "display_setting_hz": 165,
+  "presented_fps": null,
+  "winui_interaction": null,
+  "features": "audio,physics2d,physics3d,net-lightyear,shader + rnkit-game defaults",
+  "tests": [
+    {
+      "suite": "rnkit-game lib",
+      "passed": 34,
+      "failed": 0,
+      "ignored": 2
+    },
+    {
+      "suite": "tests/audio.rs",
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "tests/composite_gpu.rs",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "suite": "tests/dependencies.rs",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "tests/physics.rs",
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "tests/playback.rs",
+      "passed": 10,
+      "failed": 0,
+      "ignored": 2
+    },
+    {
+      "suite": "tests/shader_gpu.rs",
+      "passed": 0,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "suite": "tests/simulation.rs",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "suite": "rnkit-game-windows lib",
+      "passed": 3,
+      "failed": 0,
+      "ignored": 1
+    },
+    {
+      "suite": "rnkit-gpu lib",
+      "passed": 14,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "separate_gpu_runs": {
+    "composite_gpu": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "shader_gpu": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "composition": {
+      "session": 0,
+      "outcome": "failed",
+      "device_and_command_queue_created": true,
+      "failed_call": "IDXGIFactory2::CreateSwapChainForComposition",
+      "HRESULT": "0x887A0022",
+      "matrix_readback": null
+    }
+  },
+  "audio": {
+    "scope": "Silent output on default device. No physical cable change, latency, audible quality or desktop-session behavior measured. Some cases repeat between suites.",
+    "offline_mixer": {
+      "passed": 24,
+      "failed": 0,
+      "ignored": 1
+    },
+    "output": {
+      "passed": 27,
+      "failed": 0,
+      "ignored": 3
+    },
+    "direct_device_tests": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0,
+      "records": [
+        {
+          "test": "open",
+          "iteration": 0,
+          "output_rate": 48000,
+          "frames": 8160,
+          "suspended_frames": 0,
+          "active": 0,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "open",
+          "iteration": 1,
+          "output_rate": 48000,
+          "frames": 8160,
+          "suspended_frames": 0,
+          "active": 0,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "open",
+          "iteration": 2,
+          "output_rate": 48000,
+          "frames": 8160,
+          "suspended_frames": 0,
+          "active": 0,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "reconnect",
+          "iteration": 0,
+          "sample_rate": 48000,
+          "max_block_frames": 480,
+          "starts": 2,
+          "failures": 0,
+          "xruns": 0,
+          "output_rate": 48000,
+          "frames": 8736,
+          "suspended_frames": 0,
+          "active": 1,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "reconnect",
+          "iteration": 1,
+          "sample_rate": 48000,
+          "max_block_frames": 480,
+          "starts": 2,
+          "failures": 0,
+          "xruns": 0,
+          "output_rate": 48000,
+          "frames": 8736,
+          "suspended_frames": 0,
+          "active": 1,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "reconnect",
+          "iteration": 2,
+          "sample_rate": 48000,
+          "max_block_frames": 480,
+          "starts": 2,
+          "failures": 0,
+          "xruns": 0,
+          "output_rate": 48000,
+          "frames": 8736,
+          "suspended_frames": 0,
+          "active": 1,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        }
+      ]
+    },
+    "all_ignored_including_cpu_benchmark": {
+      "passed": 3,
+      "failed": 0,
+      "ignored": 0,
+      "records": [
+        {
+          "test": "open",
+          "iteration": 0,
+          "output_rate": 48000,
+          "frames": 8160,
+          "suspended_frames": 0,
+          "active": 0,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "open",
+          "iteration": 1,
+          "output_rate": 48000,
+          "frames": 8640,
+          "suspended_frames": 0,
+          "active": 0,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "open",
+          "iteration": 2,
+          "output_rate": 48000,
+          "frames": 8160,
+          "suspended_frames": 0,
+          "active": 0,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "reconnect",
+          "iteration": 0,
+          "sample_rate": 48000,
+          "max_block_frames": 480,
+          "starts": 2,
+          "failures": 0,
+          "xruns": 0,
+          "output_rate": 48000,
+          "frames": 8736,
+          "suspended_frames": 0,
+          "active": 1,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "reconnect",
+          "iteration": 1,
+          "sample_rate": 48000,
+          "max_block_frames": 480,
+          "starts": 2,
+          "failures": 0,
+          "xruns": 0,
+          "output_rate": 48000,
+          "frames": 8736,
+          "suspended_frames": 0,
+          "active": 1,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        },
+        {
+          "test": "reconnect",
+          "iteration": 2,
+          "sample_rate": 48000,
+          "max_block_frames": 480,
+          "starts": 2,
+          "failures": 0,
+          "xruns": 0,
+          "output_rate": 48000,
+          "frames": 8736,
+          "suspended_frames": 0,
+          "active": 1,
+          "peak": 1,
+          "started": 1,
+          "stolen": 0,
+          "rejected": 0,
+          "queue_full": 0,
+          "underruns": 0,
+          "limited": 0,
+          "stream_errors": 0
+        }
+      ]
+    }
+  },
+  "android_host_tools": {
+    "scope": "CPU tests run on Windows. No Android ABI, APK installation or Java VM exercised here.",
+    "worker": {
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0
+    },
+    "game_packager": {
+      "passed": 16,
+      "failed": 0,
+      "ignored": 1
+    }
+  },
+  "studio": {
+    "headless": {
+      "passed": 22,
+      "failed": 0,
+      "ignored": 0
+    },
+    "desktop": {
+      "passed": 30,
+      "failed": 0,
+      "ignored": 2
+    },
+    "desktop_audio": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "offscreen_viewport": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    },
+    "sdk": "8.0.428",
+    "host": "WinUI 3 self-contained",
+    "interactive_test": {
+      "session": 0,
+      "user_interactive": false,
+      "result": "XAML startup failed before the Studio application constructor",
+      "exit": "0xc000027b",
+      "verified_on_logged_in_desktop": false,
+      "after_fix": "Noninteractive session stopped by StudioDesktop before XAML or project loading. Launcher returned a signed-in desktop diagnostic."
+    },
+    "host_builds": [
+      "Self-contained WinUI 3 Debug",
+      "Self-contained WinUI 3 play + .NET Release"
+    ],
+    "offscreen_comparison": [
+      {
+        "adapter": "Metal IntegratedGpu Apple M1 Pro",
+        "pixels": [
+          400,
+          300
+        ],
+        "density": 1.5,
+        "frames": [
+          {
+            "mode": "Planar",
+            "rgba": [
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ]
+            ]
+          },
+          {
+            "mode": "Spatial",
+            "rgba": [
+              [
+                232,
+                87,
+                68,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ]
+            ]
+          },
+          {
+            "mode": "Planar",
+            "rgba": [
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ]
+            ]
+          }
+        ],
+        "edit": "saved=1 retained=2 stale_command_rejected=true"
+      },
+      {
+        "adapter": "Dx12 DiscreteGpu NVIDIA GeForce GTX 1660 SUPER",
+        "pixels": [
+          400,
+          300
+        ],
+        "density": 1.5,
+        "frames": [
+          {
+            "mode": "Planar",
+            "rgba": [
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ]
+            ]
+          },
+          {
+            "mode": "Spatial",
+            "rgba": [
+              [
+                232,
+                87,
+                68,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ]
+            ]
+          },
+          {
+            "mode": "Planar",
+            "rgba": [
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                226,
+                45,
+                21,
+                255
+              ],
+              [
+                29,
+                34,
+                45,
+                255
+              ]
+            ]
+          }
+        ],
+        "edit": "saved=1 retained=2 stale_command_rejected=true"
+      }
+    ],
+    "play": {
+      "passed": 30,
+      "failed": 0,
+      "ignored": 2
+    },
+    "play_offscreen_viewport": {
+      "passed": 1,
+      "failed": 0,
+      "ignored": 0
+    }
+  },
+  "optimized_profile": {
+    "profile": "play, single run per test, 1 test thread. CPU only. ns are percentiles of sample batch means for playback and of individual operations for audio. Not a full frame.",
+    "pose_tests": {
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0
+    },
+    "pose_cpu_ns": [
+      {
+        "label": "present_static",
+        "n": 4096,
+        "batch": 16,
+        "samples": 128,
+        "p50": 113750,
+        "p95": 120287,
+        "p99": 126068
+      },
+      {
+        "label": "present_drag",
+        "n": 4096,
+        "batch": 16,
+        "samples": 128,
+        "p50": 116956,
+        "p95": 124043,
+        "p99": 127231
+      },
+      {
+        "label": "edit_leaf",
+        "n": 4096,
+        "batch": 16,
+        "samples": 128,
+        "p50": 112,
+        "p95": 112,
+        "p99": 443
+      },
+      {
+        "label": "edit_group",
+        "n": 4096,
+        "batch": 16,
+        "samples": 128,
+        "p50": 2068,
+        "p95": 2093,
+        "p99": 2293
+      },
+      {
+        "label": "tick_sample_0",
+        "n": 4096,
+        "batch": 16,
+        "samples": 128,
+        "p50": 94912,
+        "p95": 100556,
+        "p99": 105981
+      },
+      {
+        "label": "tick_sample_64",
+        "n": 4096,
+        "batch": 16,
+        "samples": 128,
+        "p50": 104768,
+        "p95": 109462,
+        "p99": 112581
+      },
+      {
+        "label": "tick_sample_4096",
+        "n": 4096,
+        "batch": 16,
+        "samples": 128,
+        "p50": 460212,
+        "p95": 470237,
+        "p99": 474687
+      }
+    ],
+    "audio_tests": {
+      "passed": 2,
+      "failed": 0,
+      "ignored": 0
+    },
+    "audio_cpu_ns": [
+      {
+        "sources": 64,
+        "moving": false,
+        "stage": "sync",
+        "starts": 32,
+        "probes": 0,
+        "p50": 500,
+        "p95": 600,
+        "p99": 600,
+        "max": 6100
+      },
+      {
+        "sources": 64,
+        "moving": false,
+        "stage": "mix",
+        "starts": 32,
+        "probes": 0,
+        "p50": 3800,
+        "p95": 4000,
+        "p99": 4300,
+        "max": 94400
+      },
+      {
+        "sources": 64,
+        "moving": true,
+        "stage": "sync",
+        "starts": 146,
+        "probes": 0,
+        "p50": 4100,
+        "p95": 4300,
+        "p99": 5600,
+        "max": 17900
+      },
+      {
+        "sources": 64,
+        "moving": true,
+        "stage": "mix",
+        "starts": 146,
+        "probes": 0,
+        "p50": 51900,
+        "p95": 55000,
+        "p99": 82500,
+        "max": 130400
+      },
+      {
+        "sources": 512,
+        "moving": false,
+        "stage": "sync",
+        "starts": 32,
+        "probes": 0,
+        "p50": 3900,
+        "p95": 4000,
+        "p99": 4000,
+        "max": 11000
+      },
+      {
+        "sources": 512,
+        "moving": false,
+        "stage": "mix",
+        "starts": 32,
+        "probes": 0,
+        "p50": 3900,
+        "p95": 4200,
+        "p99": 4500,
+        "max": 16800
+      },
+      {
+        "sources": 512,
+        "moving": true,
+        "stage": "sync",
+        "starts": 602,
+        "probes": 0,
+        "p50": 29000,
+        "p95": 29600,
+        "p99": 42700,
+        "max": 78900
+      },
+      {
+        "sources": 512,
+        "moving": true,
+        "stage": "mix",
+        "starts": 602,
+        "probes": 0,
+        "p50": 52400,
+        "p95": 56200,
+        "p99": 87100,
+        "max": 138100
+      },
+      {
+        "sources": 2048,
+        "moving": false,
+        "stage": "sync",
+        "starts": 32,
+        "probes": 0,
+        "p50": 17900,
+        "p95": 18100,
+        "p99": 24200,
+        "max": 50100
+      },
+      {
+        "sources": 2048,
+        "moving": false,
+        "stage": "mix",
+        "starts": 32,
+        "probes": 0,
+        "p50": 4300,
+        "p95": 5000,
+        "p99": 6000,
+        "max": 11800
+      },
+      {
+        "sources": 2048,
+        "moving": true,
+        "stage": "sync",
+        "starts": 1156,
+        "probes": 0,
+        "p50": 115400,
+        "p95": 122000,
+        "p99": 151500,
+        "max": 214200
+      },
+      {
+        "sources": 2048,
+        "moving": true,
+        "stage": "mix",
+        "starts": 1156,
+        "probes": 0,
+        "p50": 51700,
+        "p95": 55600,
+        "p99": 89700,
+        "max": 129400
+      },
+      {
+        "sources": 2048,
+        "moving": true,
+        "stage": "sync",
+        "starts": 1200,
+        "probes": 32,
+        "p50": 111700,
+        "p95": 122300,
+        "p99": 175400,
+        "max": 236700
+      },
+      {
+        "sources": 2048,
+        "moving": true,
+        "stage": "mix",
+        "starts": 1200,
+        "probes": 32,
+        "p50": 49500,
+        "p95": 54700,
+        "p99": 89100,
+        "max": 162100
+      },
+      {
+        "sources": 2048,
+        "moving": true,
+        "stage": "sync",
+        "starts": 1349,
+        "probes": 2048,
+        "p50": 183800,
+        "p95": 204900,
+        "p99": 247000,
+        "max": 318600
+      },
+      {
+        "sources": 2048,
+        "moving": true,
+        "stage": "mix",
+        "starts": 1349,
+        "probes": 2048,
+        "p50": 50300,
+        "p95": 54400,
+        "p99": 85200,
+        "max": 127900
+      }
+    ]
+  },
+  "cli": {
+    "unit_passed": 43,
+    "subprocess_passed": 4,
+    "profiler_passed": 2,
+    "inspect_passed": 10,
+    "debug_stack": {
+      "target": "x86_64-pc-windows-msvc",
+      "codegen_units": 1,
+      "debuginfo": 0,
+      "PE_reserve": 1048576,
+      "PE_commit": 4096,
+      "before_nested_frames_bytes": [
+        634568,
+        276216,
+        125224
+      ],
+      "after_nested_frames_bytes": [
+        368968,
+        276216,
+        125224
+      ],
+      "scope": "Stack probes in emitted assembly, Command, game Action, lifetime Check. Not total stack high-water mark."
+    },
+    "windows_packages": [
+      {
+        "dimension": "2d",
+        "simulation_hz": 120,
+        "profile": "play",
+        "verification": false,
+        "pe_machine": "x86_64",
+        "initial_build_seconds": 354,
+        "initial_bytes": 51978752,
+        "updated_bytes": 52030464,
+        "window_presented": null
+      },
+      {
+        "dimension": "3d",
+        "simulation_hz": 120,
+        "profile": "play",
+        "verification": false,
+        "pe_machine": "x86_64",
+        "initial_build_seconds": 537,
+        "initial_bytes": 67858432,
+        "updated_bytes": 67932672,
+        "window_presented": null
+      }
+    ]
+  }
+}

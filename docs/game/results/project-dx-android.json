@@ -1,0 +1,115 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "build_profile": "play",
+  "environment": "Android emulator on Apple M1 Pro",
+  "scope": "One standalone QA run per project. Authored HUD and bundled silent sound in a short starter scene. Motion is two samples of rendered output after timing. Parallel compilation on host where applicable. No physical phone, sustained throughput, audible playback or end-to-end latency claim.",
+  "units": "Durations in microseconds. Rates describe loop updates or fixed ticks per second. Only display refers to measured OS presentations. Null means unavailable.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "sha256": "6f4b1c0ac163f9a6c8d8bf6a79167504d84426a9449f975f4ff8f123b43924f4",
+      "frames": 330,
+      "warmup": 90,
+      "os": "android",
+      "arch": "aarch64",
+      "adapter": "Apple M1 Pro",
+      "backend": "Vulkan",
+      "pixels": [
+        2424,
+        1080
+      ],
+      "scene_pixels": null,
+      "canvas_samples": 4,
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "first_update": 329042,
+      "first_render": 432642,
+      "loading_submitted": 664615,
+      "pipelines_ready": 857704,
+      "gameplay_start": 859955,
+      "startup_timeout": false,
+      "updates_per_second": 59.478,
+      "ticks_per_second": 59.974,
+      "interval_us": {
+        "max": 34378,
+        "mean": 16812.970833333333,
+        "p50": 16603,
+        "p95": 20459,
+        "p99": 33696,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 3315,
+        "mean": 438.78333333333336,
+        "p50": 358,
+        "p95": 802,
+        "p99": 1181,
+        "samples": 240
+      },
+      "render_cpu_count": 330,
+      "display": null,
+      "motion": {
+        "changed": 161,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    },
+    {
+      "dimension": "3d",
+      "sha256": "e40a71137e82280aa7f3625883d3091904a76d9b5979b9f42085f5273621f44c",
+      "frames": 330,
+      "warmup": 90,
+      "os": "android",
+      "arch": "aarch64",
+      "adapter": "Apple M1 Pro",
+      "backend": "Vulkan",
+      "pixels": [
+        2424,
+        1080
+      ],
+      "scene_pixels": [
+        2424,
+        1080
+      ],
+      "canvas_samples": 1,
+      "target_hz": 60,
+      "simulation_hz": 120,
+      "first_update": 482571,
+      "first_render": 725989,
+      "loading_submitted": 1197894,
+      "pipelines_ready": 1434821,
+      "gameplay_start": 1439729,
+      "startup_timeout": false,
+      "updates_per_second": 44.095,
+      "ticks_per_second": 120.159,
+      "interval_us": {
+        "max": 68261,
+        "mean": 22678.283333333333,
+        "p50": 20527,
+        "p95": 34423,
+        "p99": 63544,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 6170,
+        "mean": 992.6541666666667,
+        "p50": 820,
+        "p95": 1722,
+        "p99": 4269,
+        "samples": 240
+      },
+      "render_cpu_count": 330,
+      "display": null,
+      "motion": {
+        "changed": 225,
+        "frames": 2,
+        "samples": 104760,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    }
+  ]
+}

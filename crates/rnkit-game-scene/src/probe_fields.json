@@ -1,0 +1,6 @@
+[
+  {"key":"brightness", "label":"Brightness", "kind":"number", "min":0, "max":100},
+  {"key":"fade", "label":"Soft sides", "kind":"number", "min":0, "max":1},
+  {"key":"detail", "label":"Detail", "kind":"choice", "choices":["low","medium","high"]},
+  {"key":"walls", "label":"Fits the walls", "kind":"boolean"}
+]

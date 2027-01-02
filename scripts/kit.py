@@ -37,9 +37,12 @@ from release import ROOT, check, line, number
 # Published in every release with the version of the kit. An app names the
 # first three with an exact version, and every `rnkit upgrade`, also the one
 # of an older CLI, writes the number of the newest `rnkit` there. The CLI and
-# its parts write and compare that same number.
-ALWAYS = ("rust-native-kit", "rnkit-test", "rnkit-platform",
-          "rnkit", "rnkit-build", "rnkit-dev", "rnkit-api")
+# its parts write and compare that same number. A game names the engine with an
+# exact version, and the CLI installs the tools for games with its own.
+TOOLS = ("rnkit-studio", "rnkit-game-build", "rnkit-game-profiler",
+         "rnkit-asset-compiler", "rnkit-shader-compiler")
+ALWAYS = ("rust-native-kit", "rnkit-test", "rnkit-platform", "rnkit-game",
+          "rnkit", "rnkit-build", "rnkit-dev", "rnkit-api") + TOOLS
 INDEX = os.environ.get("KIT_INDEX", "https://index.crates.io/").rstrip("/") + "/"
 DOWNLOAD = os.environ.get("KIT_DOWNLOAD", "https://static.crates.io/crates/{name}/{name}-{version}.crate")
 # A rehearsal publishes into a folder that a local copy of the registry serves.
@@ -239,9 +242,9 @@ def write_floors(rows):
 
     updated = FLOOR.sub(swap, text)
     named = {m["name"] for m in FLOOR.finditer(updated)}
-    # Nothing depends on the CLI itself, so it has no entry.
-    check(set(rows) - {"rnkit"} <= named,
-          f"No entry in [workspace.dependencies] for {sorted(set(rows) - named)}")
+    # Nothing depends on the CLI and its tools, so they have no entry.
+    missing = set(rows) - {"rnkit", *TOOLS} - named
+    check(not missing, f"No entry in [workspace.dependencies] for {sorted(missing)}")
     if updated != text:
         path.write_text(updated)
     for folder in (ROOT, ROOT / "vm"):

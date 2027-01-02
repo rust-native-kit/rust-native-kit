@@ -1,0 +1,275 @@
+{
+  "date": "2026-12-31",
+  "rust": "1.97.1",
+  "profile": "play",
+  "hosts": {
+    "mac": "Apple M1 Pro",
+    "windows": "Windows development PC"
+  },
+  "units": {
+    "time": "microseconds (*_us) or milliseconds (*_ms)",
+    "ticks": "120 Hz simulated time for scene steps",
+    "total_ms": "mean of six sums of measured step durations until last initial movement, not frame time"
+  },
+  "cases": {
+    "mesh": "Each run benchmarks bake and query separately with prebuilt geometry for queries. Before and after merging unchanged floor intervals.",
+    "same_start": "After mesh merge, before and after corridor reuse. Each run excludes one warm-up. 20 initial steps and 2400 steps on the active path.",
+    "distinct_starts": "After mesh merge, before and after corridor reuse. 1024 different starts on a 32x32 grid, one shared target, one wall or 128 staggered walls. Six repeats per run excluding warm-up. One scene step per sample. No rendering or actor rigid bodies."
+  },
+  "sources": [
+    "crates/rnkit-game-navigation/tests/floor.rs",
+    "crates/rnkit-game/tests/floor_navigation.rs"
+  ],
+  "mac": {
+    "before": {
+      "mesh": [
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":2.167,"p95_us":3.292,"p99_us":5.041,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.333,"p95_us":0.334,"p99_us":0.375,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":121.417,"p95_us":152.833,"p99_us":321.583,"visited":461,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":14.709,"p95_us":15.292,"p99_us":19.875,"visited":461,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":2183.792,"p95_us":2319.375,"p99_us":2395.167,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":228.25,"p95_us":283.125,"p99_us":318.416,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":9511.667,"p95_us":10544.291,"p99_us":11181.208,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":917.875,"p95_us":1144.125,"p99_us":1249.209,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":132.792,"p95_us":155.333,"p99_us":182.417,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":24.25,"p95_us":25.917,"p99_us":50.625,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":2.125,"p95_us":3.083,"p99_us":4.875,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.333,"p95_us":0.334,"p99_us":0.334,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":119.167,"p95_us":128.584,"p99_us":139.166,"visited":461,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":14.209,"p95_us":15.375,"p99_us":21.417,"visited":461,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":2231.417,"p95_us":2369.667,"p99_us":2445.584,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":237.667,"p95_us":299.125,"p99_us":337.083,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":9547.875,"p95_us":9786.917,"p99_us":10055.958,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":971.125,"p95_us":1098.125,"p99_us":1186.166,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":140.667,"p95_us":188.416,"p99_us":230.667,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":24.416,"p95_us":25.666,"p99_us":26.958,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":2.083,"p95_us":3.542,"p99_us":7.875,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.333,"p95_us":0.334,"p99_us":0.375,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":124.5,"p95_us":156.708,"p99_us":203.917,"visited":461,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":14.375,"p95_us":15.875,"p99_us":31.708,"visited":461,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":2270.208,"p95_us":2466.875,"p99_us":3060.041,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":230.875,"p95_us":293.917,"p99_us":343.959,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":9609.333,"p95_us":10406.25,"p99_us":11199.542,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":925.542,"p95_us":1075.541,"p99_us":1105,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":136,"p95_us":168.542,"p99_us":185.375,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":24.417,"p95_us":25.5,"p99_us":39.416,"visited":772,"turns":4,"length":411.421}
+        ]
+      ],
+      "same_start": [
+        {"kind":"first","agents":1,"n":20,"p50_us":553.125,"p95_us":762.334,"p99_us":762.334,"max_us":762.334},
+        {"kind":"warm","agents":1,"n":2400,"p50_us":1.625,"p95_us":1.792,"p99_us":3.916,"max_us":17.875},
+        {"kind":"first","agents":256,"n":20,"p50_us":684.458,"p95_us":1126.791,"p99_us":1126.791,"max_us":1126.791},
+        {"kind":"warm","agents":256,"n":2400,"p50_us":49.792,"p95_us":56.209,"p99_us":75.125,"max_us":166.209},
+        {"kind":"first","agents":1024,"n":20,"p50_us":761.375,"p95_us":870.125,"p99_us":870.125,"max_us":870.125},
+        {"kind":"warm","agents":1024,"n":2400,"p50_us":133.291,"p95_us":150.625,"p99_us":177.5,"max_us":278.167}
+      ],
+      "distinct_starts": [
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":10738,"n":1536,"p50_us":182.959,"p95_us":236.167,"p99_us":266.709,"max_us":356.625,"total_ms":46.637},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":1216512,"n":1536,"p50_us":393.458,"p95_us":489.125,"p99_us":643.75,"max_us":1001.083,"total_ms":102.105}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":10738,"n":1536,"p50_us":181.875,"p95_us":240.541,"p99_us":286.917,"max_us":2048.209,"total_ms":47.452},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":1216512,"n":1536,"p50_us":391.125,"p95_us":478.167,"p99_us":557.333,"max_us":1184.042,"total_ms":101.983}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":10738,"n":1536,"p50_us":188.209,"p95_us":251.708,"p99_us":360.291,"max_us":1013.75,"total_ms":49.197},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":1216512,"n":1536,"p50_us":386.125,"p95_us":449.75,"p99_us":502.666,"max_us":931.458,"total_ms":99.089}
+        ]
+      ]
+    },
+    "after": {
+      "mesh": [
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":2.792,"p95_us":3.417,"p99_us":5.958,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.417,"p95_us":0.417,"p99_us":0.541,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":39.083,"p95_us":49.625,"p99_us":56.5,"visited":133,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":5.584,"p95_us":5.75,"p99_us":7.416,"visited":133,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":162.042,"p95_us":187.209,"p99_us":214.458,"visited":577,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":22.25,"p95_us":24.834,"p99_us":33.584,"visited":577,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":381.625,"p95_us":440.5,"p99_us":501.083,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":45.75,"p95_us":55,"p99_us":79.083,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":135,"p95_us":155.709,"p99_us":222.667,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":24.375,"p95_us":29.167,"p99_us":35.5,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":2.25,"p95_us":3.375,"p99_us":6.375,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.333,"p95_us":0.334,"p99_us":0.417,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":30.208,"p95_us":32.416,"p99_us":38.25,"visited":133,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":4.792,"p95_us":5.125,"p99_us":18.041,"visited":133,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":150.375,"p95_us":172.917,"p99_us":203.666,"visited":577,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":22.083,"p95_us":27.083,"p99_us":39.75,"visited":577,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":383.792,"p95_us":423.666,"p99_us":491.667,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":45.333,"p95_us":58.583,"p99_us":79.125,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":133.791,"p95_us":160.292,"p99_us":183.875,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":24.167,"p95_us":24.542,"p99_us":37.792,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":2.25,"p95_us":2.792,"p99_us":7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.333,"p95_us":0.334,"p99_us":0.334,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":30.083,"p95_us":31.708,"p99_us":45.875,"visited":133,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":4.709,"p95_us":4.834,"p99_us":4.875,"visited":133,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":150.125,"p95_us":181.792,"p99_us":216.125,"visited":577,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":22.041,"p95_us":24.958,"p99_us":37.334,"visited":577,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":385.583,"p95_us":455.292,"p99_us":482.041,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":45.666,"p95_us":55.333,"p99_us":69.834,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":135.125,"p95_us":157.625,"p99_us":188.125,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":24.125,"p95_us":24.292,"p99_us":30.792,"visited":772,"turns":4,"length":411.421}
+        ]
+      ],
+      "same_start": [
+        {"kind":"first","agents":1,"n":20,"p50_us":561.125,"p95_us":649.541,"p99_us":649.541,"max_us":649.541},
+        {"kind":"warm","agents":1,"n":2400,"p50_us":1.666,"p95_us":1.791,"p99_us":3.875,"max_us":75.75},
+        {"kind":"first","agents":256,"n":20,"p50_us":665.75,"p95_us":740.042,"p99_us":740.042,"max_us":740.042},
+        {"kind":"warm","agents":256,"n":2400,"p50_us":49.542,"p95_us":54.333,"p99_us":78.375,"max_us":160},
+        {"kind":"first","agents":1024,"n":20,"p50_us":761.791,"p95_us":874.5,"p99_us":874.5,"max_us":874.5},
+        {"kind":"warm","agents":1024,"n":2400,"p50_us":133.583,"p95_us":151.875,"p99_us":180,"max_us":276.625}
+      ],
+      "distinct_starts": [
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":4,"queued":767,"searches":2,"visits":21,"n":24,"p50_us":280.917,"p95_us":384.75,"p99_us":398.791,"max_us":398.791,"total_ms":1.137},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":8,"queued":878,"searches":2,"visits":2376,"n":48,"p50_us":945.5,"p95_us":1694.667,"p99_us":1747.625,"max_us":1747.625,"total_ms":7.625}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":4,"queued":767,"searches":2,"visits":21,"n":24,"p50_us":281.083,"p95_us":405.75,"p99_us":430.542,"max_us":430.542,"total_ms":1.154},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":8,"queued":878,"searches":2,"visits":2376,"n":48,"p50_us":992.75,"p95_us":1838.917,"p99_us":1917.917,"max_us":1917.917,"total_ms":7.921}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":4,"queued":767,"searches":2,"visits":21,"n":24,"p50_us":281,"p95_us":403.875,"p99_us":413.333,"max_us":413.333,"total_ms":1.137},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":8,"queued":878,"searches":2,"visits":2376,"n":48,"p50_us":1006.375,"p95_us":1804.875,"p99_us":1902.042,"max_us":1902.042,"total_ms":7.987}
+        ]
+      ]
+    }
+  },
+  "windows": {
+    "before": {
+      "mesh": [
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":4.2,"p95_us":4.6,"p99_us":7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.7,"p95_us":0.7,"p99_us":0.7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":231.8,"p95_us":274.8,"p99_us":318.8,"visited":461,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":27.3,"p95_us":28.1,"p99_us":32.2,"visited":461,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":3684.3,"p95_us":4112.6,"p99_us":4553.6,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":454.7,"p95_us":484.7,"p99_us":604.7,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":15813.3,"p95_us":17062.8,"p99_us":17791,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":1945.5,"p95_us":2299.4,"p99_us":2710.3,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":252.4,"p95_us":378.4,"p99_us":441.7,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":48,"p95_us":57.7,"p99_us":70,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":4.2,"p95_us":4.6,"p99_us":5,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.7,"p95_us":0.7,"p99_us":0.7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":233.8,"p95_us":391.8,"p99_us":500.6,"visited":461,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":28.2,"p95_us":30,"p99_us":34.7,"visited":461,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":3725.9,"p95_us":4364.1,"p99_us":4605.1,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":441.7,"p95_us":577.2,"p99_us":689.4,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":16130.7,"p95_us":18323.6,"p99_us":19597.4,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":2026.8,"p95_us":2344.9,"p99_us":2608.2,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":254.6,"p95_us":278.4,"p99_us":374.5,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":48.1,"p95_us":55.2,"p99_us":72.2,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":4.3,"p95_us":6.6,"p99_us":17.2,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.7,"p95_us":0.7,"p99_us":0.7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":250.9,"p95_us":330.3,"p99_us":418.4,"visited":461,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":642,"samples":205,"p50_us":27.3,"p95_us":28.6,"p99_us":33.7,"visited":461,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":3694.7,"p95_us":4181.4,"p99_us":4525.5,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":8706,"samples":205,"p50_us":435.7,"p95_us":467,"p99_us":518.6,"visited":7578,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":15973.7,"p95_us":18949.7,"p99_us":24877.8,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":33794,"samples":105,"p50_us":2020.6,"p95_us":2297.7,"p99_us":2597.2,"visited":31089,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":240,"p95_us":273.8,"p99_us":323.1,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":47.7,"p95_us":53.5,"p99_us":69.4,"visited":772,"turns":4,"length":411.421}
+        ]
+      ],
+      "same_start": [
+        {"kind":"first","agents":1,"n":20,"p50_us":993,"p95_us":1062.2,"p99_us":1062.2,"max_us":1062.2},
+        {"kind":"warm","agents":1,"n":2400,"p50_us":2.5,"p95_us":2.7,"p99_us":6.7,"max_us":12.3},
+        {"kind":"first","agents":256,"n":20,"p50_us":1072.7,"p95_us":1679.4,"p99_us":1679.4,"max_us":1679.4},
+        {"kind":"warm","agents":256,"n":2400,"p50_us":78.8,"p95_us":112.6,"p99_us":142.9,"max_us":661.8},
+        {"kind":"first","agents":1024,"n":20,"p50_us":1169.2,"p95_us":1524.5,"p99_us":1524.5,"max_us":1524.5},
+        {"kind":"warm","agents":1024,"n":2400,"p50_us":216.6,"p95_us":261.4,"p99_us":353.7,"max_us":588.6}
+      ],
+      "distinct_starts": [
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":10738,"n":1536,"p50_us":268.6,"p95_us":336.2,"p99_us":464.1,"max_us":554.5,"total_ms":69.539},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":1216512,"n":1536,"p50_us":681.4,"p95_us":803.8,"p99_us":1048.3,"max_us":1814,"total_ms":177.582}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":10738,"n":1536,"p50_us":268.8,"p95_us":335.9,"p99_us":432.7,"max_us":580.8,"total_ms":69.608},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":1216512,"n":1536,"p50_us":705,"p95_us":938.3,"p99_us":1148,"max_us":1497.9,"total_ms":186.622}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":10738,"n":1536,"p50_us":265.2,"p95_us":328.3,"p99_us":403.5,"max_us":522.6,"total_ms":68.332},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":256,"queued":1020,"searches":1024,"visits":1216512,"n":1536,"p50_us":666,"p95_us":746.9,"p99_us":959,"max_us":1438.6,"total_ms":172.079}
+        ]
+      ]
+    },
+    "after": {
+      "mesh": [
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":4.6,"p95_us":5.4,"p99_us":8.5,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.7,"p95_us":0.7,"p99_us":0.7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":42.2,"p95_us":77.3,"p99_us":89.7,"visited":133,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":9,"p95_us":9.2,"p99_us":9.4,"visited":133,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":291.7,"p95_us":348.6,"p99_us":408.5,"visited":577,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":42,"p95_us":44.9,"p99_us":64.4,"visited":577,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":711.8,"p95_us":791.9,"p99_us":952.6,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":91.1,"p95_us":96.5,"p99_us":97.4,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":272.9,"p95_us":357.5,"p99_us":396.4,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":47.8,"p95_us":48.8,"p99_us":53.2,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":4.5,"p95_us":5.3,"p99_us":6.8,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.7,"p95_us":0.7,"p99_us":0.7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":42,"p95_us":47.6,"p99_us":68.6,"visited":133,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":9.1,"p95_us":9.1,"p99_us":9.2,"visited":133,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":288.7,"p95_us":320.4,"p99_us":385.9,"visited":577,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":43.5,"p95_us":46,"p99_us":63.2,"visited":577,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":713.4,"p95_us":803.4,"p99_us":886.6,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":91.7,"p95_us":109.8,"p99_us":206.1,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":255.4,"p95_us":343.1,"p99_us":392.6,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":47.7,"p95_us":49.2,"p99_us":54.1,"visited":772,"turns":4,"length":411.421}
+        ],
+        [
+          {"kind":"bake","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":4.6,"p95_us":5.5,"p99_us":7.9,"visited":6,"turns":4,"length":30.421},
+          {"kind":"search","walls":1,"staggered":false,"faces":12,"samples":205,"p50_us":0.7,"p95_us":0.7,"p99_us":0.7,"visited":6,"turns":4,"length":30.421},
+          {"kind":"bake","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":42.2,"p95_us":52.1,"p99_us":116.8,"visited":133,"turns":9,"length":101.772},
+          {"kind":"search","walls":16,"staggered":true,"faces":162,"samples":205,"p50_us":9,"p95_us":13.8,"p99_us":14.5,"visited":133,"turns":9,"length":101.772},
+          {"kind":"bake","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":290,"p95_us":321.7,"p99_us":335.9,"visited":577,"turns":11,"length":242.835},
+          {"kind":"search","walls":64,"staggered":true,"faces":642,"samples":205,"p50_us":43.2,"p95_us":49.4,"p99_us":66.7,"visited":577,"turns":11,"length":242.835},
+          {"kind":"bake","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":701.6,"p95_us":794.1,"p99_us":850.3,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"search","walls":128,"staggered":true,"faces":1282,"samples":105,"p50_us":91.1,"p95_us":97.8,"p99_us":163.6,"visited":1188,"turns":10,"length":430.965},
+          {"kind":"bake","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":260.8,"p95_us":292.4,"p99_us":338.1,"visited":772,"turns":4,"length":411.421},
+          {"kind":"search","walls":128,"staggered":false,"faces":774,"samples":205,"p50_us":47.6,"p95_us":51.3,"p99_us":119.9,"visited":772,"turns":4,"length":411.421}
+        ]
+      ],
+      "same_start": [
+        {"kind":"first","agents":1,"n":20,"p50_us":1015.9,"p95_us":1236.5,"p99_us":1236.5,"max_us":1236.5},
+        {"kind":"warm","agents":1,"n":2400,"p50_us":2.6,"p95_us":3.9,"p99_us":4.6,"max_us":30.9},
+        {"kind":"first","agents":256,"n":20,"p50_us":1039.1,"p95_us":1137.7,"p99_us":1137.7,"max_us":1137.7},
+        {"kind":"warm","agents":256,"n":2400,"p50_us":79.3,"p95_us":85.7,"p99_us":121.9,"max_us":339.1},
+        {"kind":"first","agents":1024,"n":20,"p50_us":1158.8,"p95_us":1329.1,"p99_us":1329.1,"max_us":1329.1},
+        {"kind":"warm","agents":1024,"n":2400,"p50_us":217.4,"p95_us":232.2,"p99_us":317.8,"max_us":521.9}
+      ],
+      "distinct_starts": [
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":4,"queued":767,"searches":2,"visits":21,"n":24,"p50_us":411.3,"p95_us":550.1,"p99_us":573.2,"max_us":573.2,"total_ms":1.718},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":8,"queued":878,"searches":2,"visits":2376,"n":48,"p50_us":1467.9,"p95_us":2501.5,"p99_us":2602.1,"max_us":2602.1,"total_ms":11.666}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":4,"queued":767,"searches":2,"visits":21,"n":24,"p50_us":415.3,"p95_us":567.8,"p99_us":590.5,"max_us":590.5,"total_ms":1.747},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":8,"queued":878,"searches":2,"visits":2376,"n":48,"p50_us":1477.5,"p95_us":2553.7,"p99_us":2963.9,"max_us":2963.9,"total_ms":11.877}
+        ],
+        [
+          {"kind":"distinct","large":false,"agents":1024,"ticks":4,"queued":767,"searches":2,"visits":21,"n":24,"p50_us":416.2,"p95_us":561.3,"p99_us":562,"max_us":562,"total_ms":1.742},
+          {"kind":"distinct","large":true,"agents":1024,"ticks":8,"queued":878,"searches":2,"visits":2376,"n":48,"p50_us":1467.2,"p95_us":2506,"p99_us":2916.2,"max_us":2916.2,"total_ms":11.7}
+        ]
+      ]
+    }
+  }
+}

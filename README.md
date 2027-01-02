@@ -93,6 +93,7 @@ RNKit 0.2 uses screen format 7. Keep the original lockfile for older installatio
 
 ## Documentation
 
+- [Embed 2D and 3D games with rnkit-game](crates/rnkit-game/README.md) · [Studio project guide (한국어)](docs/game/studio.ko.md) · [Sunward example](examples/sunward/README.md)
 - [Upgrade from 0.1 to 0.2](https://rnkit.dev/start/upgrade)
 - [Test screen transitions and keyboard behavior](https://rnkit.dev/transition-testing)
 - [Build your first app](https://rnkit.dev/start/first-app)

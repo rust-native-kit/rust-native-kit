@@ -1,0 +1,41 @@
+[package]
+name = "rnkit-game-audio"
+description = "Bounded game sound mixing, streaming and a Firewheel output node for RNKit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+# An app links them itself. Cargo cannot pass them on in a static library.
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.game-audio"
+optional = true
+
+[package.metadata.rnkit.extension.ios]
+frameworks = ["AudioToolbox", "AVFAudio"]
+
+[package.metadata.rnkit.extension.macos]
+frameworks = ["AudioToolbox", "AudioUnit", "CoreAudio"]
+
+[lints]
+workspace = true
+
+[features]
+default = []
+output = ["dep:bevy", "bevy/bevy_asset", "dep:bevy_seedling"]
+
+[dependencies]
+symphonia = {version="0.6.1",default-features=false,features=["wav","pcm","ogg","vorbis","opt-simd"]}
+crossbeam-queue = "0.3"
+bevy = { workspace = true, optional = true }
+# Keep the graph, reflection and RandomPitch. Seedling 0.9's Symphonium sample
+# loader leaks its configuration per world. RNKit decodes with Symphonia.
+bevy_seedling = { version = "0.9", optional = true, default-features = false, features = ["cpal", "rand", "reflect"] }
+
+[dev-dependencies]
+tempfile = "3"

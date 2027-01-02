@@ -1,0 +1,25 @@
+# Standalone example projects consume the public crates from the kit.
+[workspace]
+members = ["gallery", "apple", "android/demo", "android/demo/hosts/android", "rules"]
+resolver = "3"
+default-members = ["gallery", "rules"]
+
+[patch.crates-io]
+bevy_render = { path = "../../vendor/game/bevy_render" }
+bevy_shader = { path = "../../vendor/game/bevy_shader" }
+bevy_sprite_render = { path = "../../vendor/game/bevy_sprite_render" }
+wgpu-hal = { path = "../../vendor/game/wgpu-hal" }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+# Faster iteration with an optimized renderer, without link-time optimization.
+[profile.play]
+inherits = "release"
+lto = false
+strip = "debuginfo"
+codegen-units = 16

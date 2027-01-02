@@ -1,0 +1,83 @@
+{
+  "recorded": "2026-12-31",
+  "sdk": "0.4.3 / Rust 1.97.1",
+  "scope": "Generated --player projects. Synthetic input, fixed simulation ticks. Each same-platform pair uses game test --headless --check walk (test) and game test --check walk (play with window features). No device, GPU, display, audio or latency claim.",
+  "builds": "macOS arm64 and Windows x86_64. Mac play checks from the scene-window template with embedded scene, headless checks and Windows pairs from the scene-source development template. CLI tools excluded from counts.",
+  "normal_dependencies": "macOS unique cargo tree --offline --locked -e normal --prefix none --format {p} entries after stripping repeated (*) markers. Includes game package. No wgpu, bevy_render or winit in the four headless game graphs.",
+  "projects": [
+    {
+      "init": "--player --tiles --touch --hz 120",
+      "identical_for_four_runs": "Walk · 240 ticks at 120 Hz · right 3.20 · back 3.20 · jumps [31, 151] · landings [105, 225] · grounded true",
+      "normal_packages": {
+        "headless": 145,
+        "window": 363
+      }
+    },
+    {
+      "init": "--player --tiles --hz 60",
+      "identical_for_four_runs": "Walk · 120 ticks at 60 Hz · right 3.78 · back 3.78 · jumps [15, 75] · landings [51, 111] · grounded true",
+      "normal_packages": {
+        "headless": 145,
+        "window": 363
+      }
+    },
+    {
+      "init": "--player --dimension 3d --touch --hz 120",
+      "identical_for_four_runs": "Walk · 240 ticks at 120 Hz · right 3.32 · back 3.32 · jumps [31, 151] · landings [110, 230] · grounded true",
+      "normal_packages": {
+        "headless": 147,
+        "window": 393
+      }
+    },
+    {
+      "init": "--player --dimension 3d --hz 60",
+      "identical_for_four_runs": "Walk · 120 ticks at 60 Hz · right 3.88 · back 3.88 · jumps [15, 75] · landings [54, 114] · grounded true",
+      "normal_packages": {
+        "headless": 147,
+        "window": 389
+      }
+    }
+  ],
+  "scene_source_mac": {
+    "observations": [
+      {
+        "case": "intact",
+        "exit": 0,
+        "elapsed_seconds": 5.9994,
+        "reading": "Walk · 240 ticks at 120 Hz · right 3.20 · back 3.20 · jumps [31, 151] · landings [105, 225] · grounded true",
+        "expected": ""
+      },
+      {
+        "case": "no_floor",
+        "exit": 1,
+        "elapsed_seconds": 1.6392,
+        "reading": "Walk · 240 ticks at 120 Hz · right 3.24 · back 3.23 · jumps [] · landings [] · grounded false",
+        "expected": "Expected two jumps"
+      },
+      {
+        "case": "fixed_floor",
+        "exit": 0,
+        "elapsed_seconds": 1.339,
+        "reading": "Walk · 240 ticks at 120 Hz · right 3.20 · back 3.20 · jumps [31, 151] · landings [105, 225] · grounded true",
+        "expected": ""
+      },
+      {
+        "case": "bad_rate",
+        "exit": 1,
+        "elapsed_seconds": 1.6227,
+        "reading": "",
+        "expected": "120"
+      },
+      {
+        "case": "fixed_input",
+        "exit": 0,
+        "elapsed_seconds": 1.3487,
+        "reading": "Walk · 240 ticks at 120 Hz · right 3.20 · back 3.20 · jumps [31, 151] · landings [105, 225] · grounded true",
+        "expected": ""
+      }
+    ],
+    "executable_sha256": "b9424ed71b7c26ffd7ca7a88144eb96f9009f0f792c6656d14d587db01fe6ffc",
+    "same_mtime": true,
+    "note": "5 invocations in the same 120 Hz touch tile project. Hash and mtime checked throughout. Wall times include concurrent builds and CLI startup, unsuitable as comparative performance results. Initial diagnostic text recorded before dedicated ground error and input pathname were added. Both operating systems passed the later regression in tools/rnkit/tests/game_check.rs."
+  }
+}

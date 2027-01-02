@@ -44,7 +44,7 @@ The first call to `environment().width()` can return zero before the host
 reports its size. A fixed `.width(...)` computed at that point keeps the
 initial value. The same applies to `.bind_width(...)` and `.bind_dimensions(...)`
 when `rust_native::LIVE_SIZING` is false. This includes screen code running
-in the development or update VM. Direct macOS and browser builds support
+in the development or update VM. Direct macOS, WinUI and browser builds support
 live size bindings. Use native fill, padding and maximum sizes for a
 resizable page across all hosts.
 
@@ -138,6 +138,36 @@ fn compose() -> impl View {
 ```
 
 Use `when(condition, build)` to show or hide a view. Without `otherwise`, the empty region keeps the surrounding sibling gap.
+
+Give the region a size on **both axes** when its contents include a
+scrolling pane. A fixed length, a bound length, fill or a weighted share
+of the parent supplies that axis. A minimum alone still lets the content
+grow. RNKit passes the resulting viewport to the active branch of
+`when` or `switch_view`, preserving explicit child lengths and `.intrinsic()`.
+Only the scroll area takes the remaining height in this example.
+
+```rust
+use rust_native::prelude::*;
+
+#[screen]
+fn workspace() -> impl View {
+    let open = state(|| true);
+    row! {
+        when(move || open.get(), || col! {
+            scroll_view(col!{}.children((0..300).map(|i| text(format!("Item {i}")))))
+                .vertical().fill_width().grow(1),
+            text("Footer").height(32),
+        })
+        .bind_width(move || if open.get() { 240 } else { 0 })
+        .fill_height(),
+        button("Toggle panel").on_press(move || open.set(!open.get())),
+    }
+}
+```
+
+The bound width above collapses the reserved space on live-sizing hosts.
+On hosts that only read the initial width, place the changing structure
+inside a keyed region. For a large data set, use `list` to reuse visible rows.
 
 Use `switch_view` to show the view for a value, such as the selected page or a record ID.
 

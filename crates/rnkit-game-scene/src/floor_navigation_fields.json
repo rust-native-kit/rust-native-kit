@@ -1,0 +1,8 @@
+[
+  {"key":"floor","label":"Floor","kind":"node"},
+  {"key":"radius","label":"Radius","kind":"number","min":0,"max":1000},
+  {"key":"height","label":"Height","kind":"number","min":0.001,"max":1000},
+  {"key":"climb","label":"Slopes and stairs","kind":"boolean"},
+  {"key":"step","label":"Step (m)","kind":"number","min":0,"max":100},
+  {"key":"slope","label":"Slope (°)","kind":"number","min":0,"max":80}
+]

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "package": "skyreach",
+  "title": "Skyreach",
+  "bundle_id": "dev.rnkit.skyreach",
+  "assets": "assets.json"
+}

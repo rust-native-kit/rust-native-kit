@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "package": "bloomfall",
+  "title": "Bloomfall",
+  "bundle_id": "dev.rnkit.bloomfall",
+  "assets": "assets.json"
+}

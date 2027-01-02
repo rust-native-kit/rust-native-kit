@@ -1,0 +1,4 @@
+[
+  {"key":"size", "label":"Size (m)", "kind":"number", "min":1, "max":10000},
+  {"key":"height", "label":"Height (m)", "kind":"number", "min":0.1, "max":5000}
+]

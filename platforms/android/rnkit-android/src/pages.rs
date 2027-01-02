@@ -202,7 +202,7 @@ pub(super) fn enter(view: &View, outgoing: Option<&View>, switch: PageSwitch) {
     }
 }
 
-fn system<'env>(view: &'env View, attribute: i32) -> Option<&'env Animation> {
+fn system(view: &View, attribute: i32) -> Option<&Animation> {
     let env = view.env();
     let context = view.get_context()?;
     let style = context

@@ -1,0 +1,22 @@
+[package]
+name = "rnkit-gpu"
+description = "RNKit GPU viewport mapping, frame scheduling and renderer integration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+native-window = ["bevy/bevy_window"]
+render = ["bevy/bevy_render", "dep:wgpu"]
+
+[dependencies]
+bevy.workspace = true
+wgpu = { version = "30.0.2", default-features = false, optional = true }

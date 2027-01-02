@@ -18,9 +18,10 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "target/docs-code"
 PRELUDE = "use rust_native::prelude::*;\n"
+GAME_PRELUDE = "use rnkit_game::prelude::*;\n"
 FEATURES = ["canvas", "http", "query", "grpc", "websocket", "network", "crash", "translations"]
 PACKAGES = ["rnkit-av", "rnkit-editor", "rnkit-gl", "rnkit-media", "rnkit-output", "rnkit-platform",
-            "rnkit-push", "rnkit-raster", "rnkit-store", "rnkit-webview", "rnkit-test"]
+            "rnkit-push", "rnkit-raster", "rnkit-scores", "rnkit-store", "rnkit-webview", "rnkit-test"]
 
 VIEW = "#[screen]\nfn {}() -> impl View {{ text(\"\") }}\n"
 SCREENS = "".join(VIEW.format(name) for name in ("entry", "chat"))
@@ -103,7 +104,8 @@ SKIP = {
 
 def blocks():
     for page in sorted((ROOT / "docs").rglob("*.md")):
-        if {"node_modules", ".vitepress"} & set(page.parts):
+        # The notes about how the engine is made are not part of the site.
+        if {"node_modules", ".vitepress"} & set(page.parts) or page.name.endswith(".ko.md"):
             continue
         text = page.read_text(encoding="utf-8")
         found = re.finditer(r"^```rust[^\n]*\n(.*?)^```", text, re.S | re.M)
@@ -118,7 +120,7 @@ ITEM = re.compile(r"^(pub(\(crate\))? |async )?(fn|struct|enum|impl|mod|static|c
 def module(key, code):
     """The block as a module of its own."""
     has = CONTEXT.get(key, {"items": "", "lets": "", "each": False, "fails": False})
-    start = "" if "prelude::*" in code else PRELUDE
+    start = "" if "prelude::*" in code else GAME_PRELUDE if key.startswith("game/") else PRELUDE
     # The modules of the app stand beside the block here.
     code = code.replace("crate::", "self::")
     lines = [line for line in code.split("\n") if line.strip() and not line.startswith(("//", "#[", "use "))]
@@ -175,6 +177,8 @@ def main():
     (WORK / "src").mkdir(parents=True, exist_ok=True)
     crates = {"rust-native-kit": f'{{ path = {json.dumps(str(ROOT / "crates/rust-native-kit"))}, features = {json.dumps(FEATURES)} }}'}
     crates |= {name: f'{{ path = {json.dumps(str(ROOT / "crates" / name))} }}' for name in PACKAGES}
+    crates["rnkit-game"] = f'{{ path = {json.dumps(str(ROOT / "crates/rnkit-game"))}, features = ["physics2d", "physics3d"] }}'
+    crates["rnkit-game-online"] = f'{{ path = {json.dumps(str(ROOT / "crates/rnkit-game-online"))} }}'
     crates["rnkit-example-rating"] = f'{{ path = {json.dumps(str(ROOT / "examples/rating"))} }}'
     crates |= {"serde": '{ version = "1", features = ["derive"] }', "serde_json": '"1"'}
     (WORK / "Cargo.toml").write_text(

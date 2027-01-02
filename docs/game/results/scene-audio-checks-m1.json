@@ -1,0 +1,67 @@
+{
+  "date": "2026-12-30",
+  "host": "macOS Apple M1 Pro",
+  "toolchain": "Rust 1.97.1",
+  "probe": "Generated isolated RNKit starters with one node that is both emitter and listener. Mono, 48 kHz, signed 16-bit silent WAV.",
+  "scope": "Offline scene validation and package failure handling. No audio device or graphics output. No game frame timings.",
+  "studio": [
+    {
+      "verified": {
+        "assets": 2,
+        "dimension": "2d",
+        "nodes": 1,
+        "omitted_components": [],
+        "prefabs": 0,
+        "preview_ticks": 60,
+        "sound_clips": 1,
+        "sound_listener": 1,
+        "sound_pcm_bytes": 2048,
+        "sound_sources": 1,
+        "unsaved": false
+      },
+      "over_limit_frames": 480001,
+      "rejected": [
+        "check",
+        "check-and-import"
+      ],
+      "previous_package_preserved": true,
+      "repaired": true
+    },
+    {
+      "verified": {
+        "assets": 2,
+        "dimension": "3d",
+        "nodes": 1,
+        "omitted_components": [],
+        "prefabs": 0,
+        "preview_ticks": 60,
+        "sound_clips": 1,
+        "sound_listener": 1,
+        "sound_pcm_bytes": 2048,
+        "sound_sources": 1,
+        "unsaved": false
+      },
+      "over_limit_frames": 480001,
+      "rejected": [
+        "check",
+        "check-and-import"
+      ],
+      "previous_package_preserved": true,
+      "repaired": true
+    }
+  ],
+  "macos_build": [
+    {
+      "dimension": "2d",
+      "error": "Scene audio click (decoded frame budget exceeded). Each short clip allows 480000 frames and 16777216 file bytes. Remaining bank capacity is 256 clips and 33554432 PCM bytes. Use a streamed track for longer files.",
+      "preserved": true,
+      "before_cargo_build": true
+    },
+    {
+      "dimension": "3d",
+      "error": "Scene audio click (decoded frame budget exceeded). Each short clip allows 480000 frames and 16777216 file bytes. Remaining bank capacity is 256 clips and 33554432 PCM bytes. Use a streamed track for longer files.",
+      "preserved": true,
+      "before_cargo_build": true
+    }
+  ]
+}

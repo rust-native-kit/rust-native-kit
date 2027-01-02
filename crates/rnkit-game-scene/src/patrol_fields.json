@@ -1,0 +1,16 @@
+[
+  {"key": "enabled", "label": "Run on play", "kind": "boolean"},
+  {"key": "route", "label": "Route", "kind": "node"},
+  {"key": "speed", "label": "Speed (u/s)", "kind": "number", "min": 0, "max": 1000000},
+  {"key": "mode", "label": "At the end", "kind": "choice", "choices": ["once", "loop", "ping_pong"]},
+  {"key": "plane", "label": "Axes", "kind": "choice", "choices": ["xy", "xz", "xyz"]},
+  {"key": "drive", "label": "Movement", "kind": "choice", "choices": ["direct", "intent"]},
+  {"key": "target", "label": "Target", "kind": "node"},
+  {"key": "notice", "label": "Detection", "kind": "number", "min": 0, "max": 1000000},
+  {"key": "reach", "label": "Reach", "kind": "number", "min": 0, "max": 1000000},
+  {"key": "leash", "label": "Chase limit", "kind": "number", "min": 0, "max": 1000000},
+  {"key": "memory_seconds", "label": "Memory (s)", "kind": "number", "min": 0, "max": 60},
+  {"key": "windup_seconds", "label": "Windup (s)", "kind": "number", "min": 0, "max": 60},
+  {"key": "strike_seconds", "label": "Strike (s)", "kind": "number", "min": 0, "max": 60},
+  {"key": "recover_seconds", "label": "Recovery (s)", "kind": "number", "min": 0, "max": 60}
+]

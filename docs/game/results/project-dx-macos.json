@@ -1,0 +1,171 @@
+{
+  "date": "2026-12-31 KST",
+  "rust": "1.97.1",
+  "build_profile": "play",
+  "environment": "Apple M1 Pro",
+  "scope": "One standalone QA run per project. Authored HUD and bundled silent sound in a short starter scene. Motion is two samples of rendered output after timing. Parallel compilation on host where applicable. No physical phone, sustained throughput, audible playback or end-to-end latency claim.",
+  "units": "Durations in microseconds. Rates describe loop updates or fixed ticks per second. Only display refers to measured OS presentations. Null means unavailable.",
+  "runs": [
+    {
+      "dimension": "2d",
+      "sha256": "fba0643d9bbf228559b177e842a3e97f60a7ca0169432f7ba4ce20476dd06a1f",
+      "frames": 330,
+      "warmup": 90,
+      "os": "macos",
+      "arch": "aarch64",
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "pixels": [
+        2304,
+        1440
+      ],
+      "scene_pixels": null,
+      "canvas_samples": 4,
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "first_update": 993390,
+      "first_render": 1929434,
+      "loading_submitted": 3155881,
+      "pipelines_ready": 3159858,
+      "gameplay_start": 3162622,
+      "startup_timeout": false,
+      "updates_per_second": 116.116,
+      "ticks_per_second": 59.993,
+      "interval_us": {
+        "max": 16923,
+        "mean": 8612.045833333334,
+        "p50": 8343,
+        "p95": 9086,
+        "p99": 16765,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 14512,
+        "mean": 1824.2916666666667,
+        "p50": 698,
+        "p95": 7491,
+        "p99": 7987,
+        "samples": 240
+      },
+      "render_cpu_count": 330,
+      "display": {
+        "cadence": {
+          "late": 0,
+          "longest_late_run": 0,
+          "stalls": 0,
+          "target_hz": 60
+        },
+        "hz": 116.11456377847479,
+        "interval": {
+          "max": 16667,
+          "mean": 8611.953974895398,
+          "p50": 8333,
+          "p95": 8334,
+          "p99": 16667,
+          "samples": 239
+        },
+        "invalid": 0,
+        "longest_gap": [
+          207,
+          208
+        ],
+        "pending": 0,
+        "presented": 240,
+        "skipped": 0,
+        "skipped_boundary": false,
+        "source": "metal_drawable",
+        "unavailable": 0,
+        "unresolved_tail": 0
+      },
+      "motion": {
+        "changed": 108,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    },
+    {
+      "dimension": "3d",
+      "sha256": "64c237337844dbc2aa4debdcb6bc13ddf96c6831febad152643bbb7ba2f35558",
+      "frames": 330,
+      "warmup": 90,
+      "os": "macos",
+      "arch": "aarch64",
+      "adapter": "Apple M1 Pro",
+      "backend": "Metal",
+      "pixels": [
+        2304,
+        1440
+      ],
+      "scene_pixels": [
+        2304,
+        1440
+      ],
+      "canvas_samples": 1,
+      "target_hz": 60,
+      "simulation_hz": 120,
+      "first_update": 766902,
+      "first_render": 2374216,
+      "loading_submitted": 7975868,
+      "pipelines_ready": 7981080,
+      "gameplay_start": 7985761,
+      "startup_timeout": false,
+      "updates_per_second": 112.069,
+      "ticks_per_second": 120.008,
+      "interval_us": {
+        "max": 34219,
+        "mean": 8923.045833333334,
+        "p50": 8356,
+        "p95": 16136,
+        "p99": 17534,
+        "samples": 240
+      },
+      "main_update_us": {
+        "max": 14781,
+        "mean": 1756.4166666666667,
+        "p50": 967,
+        "p95": 6251,
+        "p99": 6686,
+        "samples": 240
+      },
+      "render_cpu_count": 330,
+      "display": {
+        "cadence": {
+          "late": 0,
+          "longest_late_run": 0,
+          "stalls": 0,
+          "target_hz": 60
+        },
+        "hz": 112.03241627495849,
+        "interval": {
+          "max": 25000,
+          "mean": 8925.78661087866,
+          "p50": 8333,
+          "p95": 16666,
+          "p99": 16667,
+          "samples": 239
+        },
+        "invalid": 0,
+        "longest_gap": [
+          283,
+          284
+        ],
+        "pending": 0,
+        "presented": 240,
+        "skipped": 0,
+        "skipped_boundary": false,
+        "source": "metal_drawable",
+        "unavailable": 0,
+        "unresolved_tail": 0
+      },
+      "motion": {
+        "changed": 173,
+        "frames": 2,
+        "samples": 132768,
+        "status": "compared"
+      },
+      "dropped_us": 0
+    }
+  ]
+}

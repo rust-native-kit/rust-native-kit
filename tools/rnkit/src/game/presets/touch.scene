@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "name": "Touch controls",
+  "next_id": 6,
+  "nodes": {
+    "3": {
+      "name": "Move",
+      "components": {
+        "rnkit.widget": {
+          "kind": "stick",
+          "label": "",
+          "action": 3,
+          "enabled": true,
+          "layer": 0,
+          "anchor": [0, 1],
+          "pivot": [0, 1],
+          "offset": [16, -16],
+          "stretch": [0, 0],
+          "size": [116, 116],
+          "children": "overlay",
+          "padding": 0,
+          "gap": 8,
+          "clip": true,
+          "fill": [30, 45, 65],
+          "accent": [121, 220, 206],
+          "text_color": [243, 249, 255],
+          "font_size": 16,
+          "opacity": 0.8,
+          "radius": 58,
+          "value": 1
+        }
+      }
+    },
+    "4": {
+      "name": "Jump",
+      "components": {
+        "rnkit.widget": {
+          "kind": "button",
+          "label": "Jump",
+          "action": 0,
+          "enabled": true,
+          "layer": 0,
+          "anchor": [1, 1],
+          "pivot": [1, 1],
+          "offset": [-16, -16],
+          "stretch": [0, 0],
+          "size": [68, 68],
+          "children": "overlay",
+          "padding": 0,
+          "gap": 8,
+          "clip": true,
+          "fill": [24, 103, 111],
+          "accent": [35, 172, 157],
+          "text_color": [243, 249, 255],
+          "font_size": 16,
+          "opacity": 0.94,
+          "radius": 34,
+          "value": 1
+        }
+      }
+    },
+    "5": {
+      "name": "Dash",
+      "components": {
+        "rnkit.widget": {
+          "kind": "button",
+          "label": "Dash",
+          "action": 2,
+          "enabled": true,
+          "layer": 0,
+          "anchor": [1, 1],
+          "pivot": [1, 1],
+          "offset": [-22, -96],
+          "stretch": [0, 0],
+          "size": [60, 60],
+          "children": "overlay",
+          "padding": 0,
+          "gap": 8,
+          "clip": true,
+          "fill": [30, 45, 65],
+          "accent": [121, 220, 206],
+          "text_color": [243, 249, 255],
+          "font_size": 16,
+          "opacity": 0.94,
+          "radius": 30,
+          "value": 1
+        }
+      }
+    }
+  }
+}

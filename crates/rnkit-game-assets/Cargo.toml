@@ -1,0 +1,33 @@
+[package]
+name = "rnkit-game-assets"
+description = "Stable asset keys, checked sprite sheets and budgeted game resources"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+homepage.workspace = true
+categories = ["game-development"]
+
+[lints]
+workspace = true
+
+[features]
+glb = ["dep:gltf", "dep:image", "dep:glam"]
+texture-import = ["dep:image"]
+audio = ["dep:rnkit-game-audio"]
+images = ["dep:wgpu-types", "dep:bevy", "bevy/bevy_asset", "bevy/bevy_image", "bevy/png"]
+
+[dependencies]
+glam = { version = "0.33", optional = true }
+gltf = { version = "1.4.1", optional = true, default-features = false, features = ["names", "utils"] }
+image = { version = "0.25.10", optional = true, default-features = false, features = ["png","jpeg","webp"] }
+rnkit-game-audio = { workspace = true, optional = true }
+flate2 = "1"
+crc32fast = "1"
+rnkit-game-save.workspace = true
+serde_json = "1"
+wgpu-types = { version = "30.0.2", optional = true, default-features = false }
+bevy = { workspace = true, optional = true }
+serde = { version = "1", features = ["derive"] }

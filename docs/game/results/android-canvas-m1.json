@@ -1,0 +1,232 @@
+{
+  "date": "2026-12-30",
+  "environment": "Android API 36 ARM64 emulator, macOS M1 Pro, host Vulkan translation, no concurrent Cargo build, sequential cold starts in a single boot",
+  "method": "Same APK. Per-app QA sampling override 4,1,1,4. 90 updates excluded, 1010 counted per run. Times in microseconds. Between updates includes host, render and presentation work outside main schedule. No GPU or panel timestamps.",
+  "runs": [
+    {
+      "name": "Bloomfall",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 4,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 39.824,
+      "tick_hz": 60.013,
+      "over_budget": 955,
+      "dropped_us": 0,
+      "stalls": 155,
+      "interval": {
+        "mean": 25110.218,
+        "p50": 21293,
+        "p95": 48489,
+        "p99": 59931,
+        "max": 80867
+      },
+      "main": {
+        "mean": 7632.62,
+        "p50": 5885,
+        "p95": 18089,
+        "p99": 30005,
+        "max": 52479
+      },
+      "simulation": {
+        "mean": 307.557,
+        "p50": 202,
+        "p95": 876,
+        "p99": 1807,
+        "max": 6873
+      },
+      "presentation": {
+        "mean": 368.39,
+        "p50": 233,
+        "p95": 937,
+        "p99": 2862,
+        "max": 17886
+      },
+      "between_updates": {
+        "mean": 17483.958,
+        "p50": 14556,
+        "p95": 38947,
+        "p99": 53901,
+        "max": 66538
+      }
+    },
+    {
+      "name": "Bloomfall",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 1,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 42.227,
+      "tick_hz": 59.996,
+      "over_budget": 963,
+      "dropped_us": 0,
+      "stalls": 57,
+      "interval": {
+        "mean": 23681.517,
+        "p50": 22576,
+        "p95": 33734,
+        "p99": 52360,
+        "max": 116990
+      },
+      "main": {
+        "mean": 8349.017,
+        "p50": 7315,
+        "p95": 16188,
+        "p99": 27098,
+        "max": 62845
+      },
+      "simulation": {
+        "mean": 398.479,
+        "p50": 310,
+        "p95": 1036,
+        "p99": 2179,
+        "max": 5271
+      },
+      "presentation": {
+        "mean": 397.709,
+        "p50": 304,
+        "p95": 983,
+        "p99": 1769,
+        "max": 6714
+      },
+      "between_updates": {
+        "mean": 15323.756,
+        "p50": 14592,
+        "p95": 22625,
+        "p99": 35236,
+        "max": 54145
+      }
+    },
+    {
+      "name": "Bloomfall",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 1,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 45.047,
+      "tick_hz": 59.988,
+      "over_budget": 980,
+      "dropped_us": 0,
+      "stalls": 16,
+      "interval": {
+        "mean": 22199.029,
+        "p50": 21528,
+        "p95": 28841,
+        "p99": 35931,
+        "max": 48937
+      },
+      "main": {
+        "mean": 7966.63,
+        "p50": 7126,
+        "p95": 14561,
+        "p99": 18220,
+        "max": 29011
+      },
+      "simulation": {
+        "mean": 395.862,
+        "p50": 312,
+        "p95": 953,
+        "p99": 1724,
+        "max": 2993
+      },
+      "presentation": {
+        "mean": 381.282,
+        "p50": 301,
+        "p95": 851,
+        "p99": 1450,
+        "max": 6174
+      },
+      "between_updates": {
+        "mean": 14226.462,
+        "p50": 14119,
+        "p95": 18978,
+        "p99": 23821,
+        "max": 33090
+      }
+    },
+    {
+      "name": "Bloomfall",
+      "target_hz": 60,
+      "simulation_hz": 60,
+      "requested_display_hz": 120,
+      "canvas_samples": 4,
+      "pixels": [
+        2424,
+        1080
+      ],
+      "warmup": 90,
+      "backend": "Vulkan",
+      "os": "android",
+      "arch": "aarch64",
+      "startup_timeout": false,
+      "hz": 44.158,
+      "tick_hz": 59.985,
+      "over_budget": 989,
+      "dropped_us": 17223,
+      "stalls": 22,
+      "interval": {
+        "mean": 22645.997,
+        "p50": 21869,
+        "p95": 29951,
+        "p99": 35834,
+        "max": 115476
+      },
+      "main": {
+        "mean": 8609.03,
+        "p50": 8127,
+        "p95": 16058,
+        "p99": 18803,
+        "max": 34163
+      },
+      "simulation": {
+        "mean": 390.325,
+        "p50": 320,
+        "p95": 852,
+        "p99": 1593,
+        "max": 3895
+      },
+      "presentation": {
+        "mean": 397.531,
+        "p50": 313,
+        "p95": 918,
+        "p99": 1685,
+        "max": 4966
+      },
+      "between_updates": {
+        "mean": 14044.352,
+        "p50": 13625,
+        "p95": 18542,
+        "p99": 25752,
+        "max": 104156
+      }
+    }
+  ],
+  "apk_sha256": "e47468053a8097a496fabffdcacc3e35cdb5c3e2bd1f3d2d7570d2f542f6087c"
+}

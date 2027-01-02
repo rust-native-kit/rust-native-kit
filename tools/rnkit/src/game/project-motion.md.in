@@ -1,0 +1,14 @@
+## Move an object
+
+Select **__NODE__** in the Hierarchy. **Copy Rust** gives you the lookup for that object. In `src/lib.rs` add the field `node: NodeId,` to `ProjectScene`. After creating `player` in `from_document`, add `let node = doc.find("__NODE__")?;` and include `node,` in `Self`.
+
+In `update` insert this block immediately before `self.player.step_context(ctx);`. Keep the existing step. Movement is in parent coordinates and runs at a fixed rate.
+
+```rust
+let distance = ctx.input.direction.x * 3.0 * ctx.delta();
+if let Err(error) = self.player.move_by(self.node, Vec3::X * distance) {
+    eprintln!("{error}");
+}
+```
+
+Run `rnkit game run`. Use A and D or the arrow keys to move the object. Holding right for one simulated second adds three units at either tick rate. The object keeps its existing rotation. If you renamed the node, copy the new binding before testing again.

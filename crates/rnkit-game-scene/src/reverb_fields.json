@@ -1,0 +1,7 @@
+[
+  {"key":"radius", "label":"Radius (0 all)", "kind":"number", "min":0, "max":100000},
+  {"key":"fade", "label":"Fade (m)", "kind":"number", "min":0, "max":100000},
+  {"key":"amount", "label":"Echo level", "kind":"number", "min":0, "max":1},
+  {"key":"decay", "label":"Decay (s)", "kind":"number", "min":0.05, "max":30},
+  {"key":"damping", "label":"Soft walls", "kind":"number", "min":0, "max":1}
+]

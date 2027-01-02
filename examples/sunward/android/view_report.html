@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>게임뷰 반복 실행 비교 · RNKit Game</title>
+<style>
+:root{color-scheme:dark;--bg:#0a141f;--card:#111f2e;--line:#284054;--text:#ecf5fa;--sub:#afc6d8;--a:#73edc5;--b:#ffca71}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1090px;margin:auto;padding:0 26px 50px}
+header,.toolbar,.legend,.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+header{border-bottom:1px solid var(--line);padding:18px 0;letter-spacing:.09em;font:700 13px/1.7 ui-monospace,monospace}
+header b{color:var(--a)}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.045em;line-height:1.28;margin:32px 0 12px}
+h2{font-size:19px;margin:0}
+p{color:var(--sub);margin:8px 0 15px}
+section,article{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:22px;min-width:0}
+section{margin-top:16px}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:22px}
+small,.legend,label,#note,#timing,footer{font-size:14px;color:var(--sub)}
+strong{display:block;font-size:clamp(22px,3.1vw,35px);letter-spacing:-.035em;line-height:1.4;margin:6px 0;font-variant-numeric:tabular-nums}
+.a,#trial{color:var(--a)}
+.b,#control{color:var(--b)}
+.toolbar{justify-content:flex-start}
+select,button{color:var(--text);background:#192d40;border:1px solid #3e5b71;border-radius:8px;font:inherit;padding:8px 12px;font-size:14px;cursor:pointer}
+select{max-width:100%}
+input{accent-color:var(--a)}
+input[type=checkbox]{margin:0 7px 0 0}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.legend{justify-content:flex-start;gap:18px;margin:18px 0 0}
+.legend span:before{content:"";display:inline-block;width:23px;border-top:3px solid;margin-right:8px;vertical-align:middle}
+.legend .b:before{border-top-style:dashed}
+svg{display:block;width:100%;height:268px;touch-action:pan-y;cursor:crosshair}
+input[type=range]{width:100%;margin:0;cursor:pointer}
+.row{margin-top:10px;font-variant-numeric:tabular-nums}
+#moment{color:var(--text);font-weight:700}
+#gap,#note{margin-bottom:0}
+#note{padding-left:12px;border-left:3px solid var(--a)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums;margin-top:15px}
+th,td{text-align:right;padding:10px 5px;border-top:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--sub);font-weight:500}
+tr.current{color:var(--a);background:#163435}
+footer{padding:15px 0}
+@media(max-width:625px){
+ main{padding:0 12px 24px}
+ header{font-size:11px}
+ header,.legend,.toolbar{gap:8px}
+ section,article{padding:14px}
+ .cards{grid-template-columns:1fr 1fr;gap:8px}
+ .cards article:last-child{grid-column:1/-1}
+ small,#timing,.legend,label,footer,table{font-size:12px}
+ h2{font-size:17px}
+ strong{font-size:21px}
+ th,td{padding:9px 3px}
+ .toolbar select{width:100%}
+ .toolbar button{padding:7px 9px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><b>RNKIT GAME</b><span>ANDROID / GAME VIEW</span></header>
+<h1>3D 게임을 닫은 뒤 남은 메모리</h1>
+<p id="description"></p>
+<div class="cards" aria-live="polite">
+  <article><small>반복 실행</small><strong id="trial"></strong><small id="trialValue"></small></article>
+  <article><small>한 번만 실행</small><strong id="control"></strong><small id="controlValue"></small></article>
+  <article><small>두 변화량의 차이</small><strong id="difference"></strong><small id="basis"></small></article>
+</div>
+<section>
+  <div class="toolbar">
+    <select id="metric" aria-label="측정 항목"></select>
+    <label><input type="checkbox" id="absolute">실제 값</label>
+    <button type="button" id="peak">최대 차이</button>
+    <button type="button" id="last">마지막</button>
+  </div>
+  <div class="legend"><span class="a">반복 실행</span><span class="b">한 번만 실행</span></div>
+  <svg id="plot" role="img" aria-label="첫 종료 후 경과 시간에 따른 두 실험의 측정값"></svg>
+  <input type="range" min="0" id="index" aria-label="비교할 시점">
+  <div class="row"><span id="moment"></span><span id="timing"></span></div>
+  <p id="note"></p>
+</section>
+<section>
+  <h2>첫 종료 시점 대비 변화</h2>
+  <table>
+    <thead><tr><th>항목</th><th>반복 실행</th><th>한 번만 실행</th><th>차이</th></tr></thead>
+    <tbody id="details"></tbody>
+  </table>
+  <p id="gap"></p>
+</section>
+<footer>측정값에는 계속 실행 중인 2D 게임과 운영체제의 캐시, 그래픽 드라이버도 포함됩니다. 두 실행의 차이만으로 메모리 누수를 판정할 수 없습니다. 앱에서 소유한 게임 월드, 뷰, 텍스처와 GPU 핸들은 별도 수명 검사에서 확인합니다.</footer>
+</main>
+<script id="dataset" type="application/json">@SAMPLES@</script>
+<script>
+(()=>{
+  const el=id=>document.getElementById(id);
+  const {cycles,times,actual,series}=JSON.parse(el("dataset").textContent);
+  const end=cycles.length-1,metric=el("metric"),plot=el("plot"),slider=el("index");
+  const num=v=>v.toLocaleString("ko-KR");
+  const delta=(v,i)=>v[i]-v[0];
+  const gap=(s,i)=>delta(s.trial,i)-delta(s.control,i);
+  const signed=v=>(v>0?"+":"")+num(v);
+  const elapsed=ms=>Math.floor(ms/60000)+"분 "+Math.floor(ms%60000/1000)+"초";
+  const write=(id,value)=>{el(id).textContent=value;};
+  const explanation={
+    native_alloc_kib:"네이티브 힙에서 사용 중이라고 집계한 용량입니다. 게임 엔진과 시스템 라이브러리의 할당이 함께 포함됩니다.",
+    pss_kib:"공유 메모리를 사용하는 프로세스 수에 따라 나눠 더한 용량입니다. 다른 프로세스의 동작에도 영향을 받습니다.",
+    rss_kib:"프로세스에 연결된 물리 메모리입니다. 다른 프로세스와 공유하는 페이지도 포함됩니다.",
+    dalvik_alloc_kib:"Android 런타임의 힙 사용량입니다. 측정 전에 강제 수거를 요청하지 않았습니다.",
+    threads:"게임과 시스템이 사용 중이거나 다음 작업을 기다리는 프로세스의 스레드 수입니다.",
+    android_views:"Android에서 집계한 앱 전체 뷰 수입니다. 두 번째 게임을 닫고 첫 화면이 복원된 시점에 측정했습니다.",
+    view_roots:"앱 전체의 루트 뷰 수입니다. 각 표본에서는 게임 표면이 하나인지 별도로 확인했습니다.",
+    activities:"프로세스 안의 Android Activity 수입니다."
+  };
+  write("description","2D 게임을 계속 켜고 한쪽은 3D 게임을 "+num(cycles[end])+"번, 다른 쪽은 한 번만 열고 닫았습니다. 양쪽 모두 첫 종료 후 6초를 기다린 시점을 기준으로 삼고 "+elapsed(times[end])+" 동안 "+num(cycles.length)+"개 시점을 비교했습니다.");
+  const jitter=Math.max(...times.map((t,i)=>Math.abs(actual[i]-t)));
+  write("gap","대조군의 실제 측정 시각은 계획과 최대 "+num(jitter)+"ms 차이 났습니다. 메모리 단위는 KiB, 나머지는 개수입니다.");
+  const rows=series.map(s=>{
+    metric.add(new Option(s.label,s.key));
+    const tr=el("details").insertRow();
+    tr.insertCell().textContent=s.label;
+    return [tr,tr.insertCell(),tr.insertCell(),tr.insertCell()];
+  });
+  let index=end,move,pick;
+  slider.max=end;
+  function select(i){
+    index=i;slider.value=i;
+    const s=series[metric.selectedIndex],unit=" "+s.unit;
+    for(const key of ["trial","control"]){
+      write(key,signed(delta(s[key],i))+unit);
+      write(key+"Value","현재 "+num(s[key][i])+unit);
+    }
+    write("difference",signed(gap(s,i))+unit);
+    write("basis","반복 실행 증감 − 대조군 증감");
+    write("moment",num(cycles[i])+"번째 종료 · "+elapsed(times[i]));
+    write("timing","실제 측정 시차 "+signed(actual[i]-times[i])+" ms");
+    slider.setAttribute("aria-valuetext",el("moment").textContent);
+    rows.forEach(([tr,a,b,c],j)=>{
+      a.textContent=signed(delta(series[j].trial,i));
+      b.textContent=signed(delta(series[j].control,i));
+      c.textContent=signed(gap(series[j],i));
+      tr.classList.toggle("current",metric.selectedIndex===j);
+    });
+    move(i);
+  }
+  function node(name,props,label){
+    const n=document.createElementNS("http://www.w3.org/2000/svg",name);
+    for(const [k,v] of Object.entries(props))n.setAttribute(k,v);
+    if(label!==undefined)n.textContent=label;
+    plot.appendChild(n);
+    return n;
+  }
+  function draw(){
+    const s=series[metric.selectedIndex],absolute=el("absolute").checked;
+    const pair=[s.trial,s.control].map(list=>list.map((v,i)=>absolute?v:delta(list,i)));
+    const values=pair.flat(),lo=Math.min(...values),hi=Math.max(...values);
+    const step=Math.max(1,Math.ceil((hi-lo)/4));
+    const bottom=Math.max(absolute?0:-Infinity,lo-Math.floor((4*step-hi+lo)/2));
+    const w=plot.clientWidth,left=65,right=w-12;
+    const x=ms=>left+(right-left)*ms/times[end];
+    const y=v=>216-(v-bottom)*45/step;
+    plot.setAttribute("viewBox","0 0 "+w+" 268");
+    plot.replaceChildren();
+    const text=(x,y,anchor,value)=>node("text",{x,y,"text-anchor":anchor,"font-size":11,fill:"#afc6d8"},value);
+    text(3,16,"start",s.label+" · "+(absolute?"실제 값":"첫 종료 대비")+" ("+s.unit+")");
+    for(let j=0;j<=4;j++){
+      const v=bottom+j*step;
+      node("line",{x1:left,y1:y(v),x2:right,y2:y(v),stroke:v===0?"#608092":"#284054"});
+      text(left-7,y(v)+4,"end",num(v));
+    }
+    const ticks=w>480?4:2;
+    for(let j=0;j<=ticks;j++){
+      const ms=times[end]*j/ticks;
+      text(x(ms),245,j===0?"start":j===ticks?"end":"middle",Math.floor(ms/60000)+"분 "+Math.floor(ms%60000/1000)+"초");
+    }
+    const bar=node("line",{y1:28,y2:219,stroke:"#eaf5f8",opacity:0.65});
+    const dots=pair.map((list,j)=>{
+      const color=j?"#ffca71":"#73edc5";
+      node("polyline",{points:list.map((v,i)=>x(times[i])+","+y(v)).join(" "),stroke:color,"stroke-width":2.5,fill:"none","stroke-dasharray":j?"6 4":"none"});
+      return node("circle",{fill:color,r:j?3:5});
+    });
+    move=i=>{
+      bar.setAttribute("x1",x(times[i]));bar.setAttribute("x2",x(times[i]));
+      dots.forEach((dot,j)=>{dot.setAttribute("cx",x(times[i]));dot.setAttribute("cy",y(pair[j][i]));});
+    };
+    pick=e=>{
+      const ms=(e.clientX-plot.getBoundingClientRect().left-left)*times[end]/(right-left);
+      let nearest=0;
+      times.forEach((t,i)=>{if(Math.abs(ms-t)<Math.abs(ms-times[nearest]))nearest=i;});
+      select(nearest);
+    };
+    write("note",explanation[s.key]);
+    select(index);
+  }
+  el("peak").onclick=()=>{
+    const s=series[metric.selectedIndex];
+    let best=0;
+    times.forEach((_,i)=>{if(Math.abs(gap(s,i))>Math.abs(gap(s,best)))best=i;});
+    select(best);
+  };
+  el("last").onclick=()=>select(end);
+  metric.onchange=draw;el("absolute").onchange=draw;
+  slider.oninput=()=>select(Number(slider.value));
+  plot.onpointerdown=e=>pick(e);
+  plot.onpointermove=e=>{if(e.pointerType==="mouse"||e.buttons===1)pick(e);};
+  window.addEventListener("resize",draw);
+  draw();
+})();
+</script>
+</body>
+</html>

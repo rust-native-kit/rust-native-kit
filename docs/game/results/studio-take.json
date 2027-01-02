@@ -1,0 +1,247 @@
+{
+  "version": 1,
+  "date": "2026-12-31",
+  "rust": "1.97.1",
+  "fixture": "tools/rnkit/tests/fixtures/studio-take.input.json",
+  "fixture_bytes": 293,
+  "desktop_recording": {
+    "macos": {
+      "pressed": 13,
+      "released": 34,
+      "ticks": 83,
+      "retired_worlds": 8
+    },
+    "windows": {
+      "pressed": 27,
+      "released": 41,
+      "ticks": 109,
+      "retired_worlds": 8
+    }
+  },
+  "headless_targets": [
+    "macos-arm64",
+    "windows-x86_64"
+  ],
+  "interrupted_take": {
+    "macos": {
+      "first_saved_ticks": 84,
+      "simulation_ticks_at_close": 94,
+      "pressed": 14,
+      "released": 35
+    }
+  },
+  "input": {
+    "hz": 60,
+    "ticks": 83,
+    "movement_ticks": 21,
+    "actions": 1,
+    "secondary": 0,
+    "resets": 0,
+    "pointers": 0
+  },
+  "desktop_measurement": {
+    "os": "macos",
+    "adapter": "Apple M1 Pro",
+    "backend": "Metal",
+    "target_hz": 120,
+    "fixed_hz": 60,
+    "frames": 480,
+    "warmup": 90,
+    "source": "metal_drawable"
+  },
+  "projects": [
+    {
+      "init": "--player --touch --hz 60 --tiles",
+      "dimension": "2d",
+      "final_counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Painted tiles": 28,
+        "Player grounded": 1,
+        "Player jump tick": 13,
+        "Player landing tick": 49,
+        "Scene nodes": 5,
+        "Sleeping": 0,
+        "Terrain boxes": 1,
+        "Tile chunks": 2
+      },
+      "measurements": [
+        {
+          "reuse": false,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 113.817,
+          "ticks_per_second": 60.118,
+          "presented_hz": 113.578,
+          "presented_p95_us": 16666,
+          "presented_p99_us": 16667,
+          "late": 22,
+          "stalls": 2,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        },
+        {
+          "reuse": true,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 117.537,
+          "ticks_per_second": 59.974,
+          "presented_hz": 117.583,
+          "presented_p95_us": 8333,
+          "presented_p99_us": 16666,
+          "late": 8,
+          "stalls": 0,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        },
+        {
+          "reuse": true,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 119.401,
+          "ticks_per_second": 60.007,
+          "presented_hz": 119.387,
+          "presented_p95_us": 8333,
+          "presented_p99_us": 8334,
+          "late": 2,
+          "stalls": 0,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        },
+        {
+          "reuse": true,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 117.888,
+          "ticks_per_second": 60.153,
+          "presented_hz": 117.88,
+          "presented_p95_us": 8333,
+          "presented_p99_us": 16666,
+          "late": 7,
+          "stalls": 0,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        }
+      ]
+    },
+    {
+      "init": "--player --touch --hz 60 --dimension 3d",
+      "dimension": "3d",
+      "final_counters": {
+        "Bodies": 2,
+        "Characters": 1,
+        "Contact events": 0,
+        "Dropped contacts": 0,
+        "Invalid bodies": 0,
+        "Omitted components": 0,
+        "Player grounded": 1,
+        "Player jump tick": 13,
+        "Player landing tick": 52,
+        "Scene nodes": 4,
+        "Sleeping": 0
+      },
+      "measurements": [
+        {
+          "reuse": false,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 119.406,
+          "ticks_per_second": 60.009,
+          "presented_hz": 119.387,
+          "presented_p95_us": 8333,
+          "presented_p99_us": 8334,
+          "late": 2,
+          "stalls": 0,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        },
+        {
+          "reuse": true,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 119.691,
+          "ticks_per_second": 59.846,
+          "presented_hz": 120.001,
+          "presented_p95_us": 8333,
+          "presented_p99_us": 8335,
+          "late": 0,
+          "stalls": 0,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        },
+        {
+          "reuse": true,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 120.011,
+          "ticks_per_second": 60.005,
+          "presented_hz": 120.001,
+          "presented_p95_us": 8333,
+          "presented_p99_us": 8334,
+          "late": 0,
+          "stalls": 0,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        },
+        {
+          "reuse": true,
+          "pixels": [
+            2304,
+            1440
+          ],
+          "updates_hz": 120.002,
+          "ticks_per_second": 60.001,
+          "presented_hz": 120.001,
+          "presented_p95_us": 8333,
+          "presented_p99_us": 8335,
+          "late": 0,
+          "stalls": 0,
+          "shown": 390,
+          "skipped": 0,
+          "unavailable": 0,
+          "time_dropped_us": 0,
+          "thermal_end": "nominal"
+        }
+      ]
+    }
+  ]
+}

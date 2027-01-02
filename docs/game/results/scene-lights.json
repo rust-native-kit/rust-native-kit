@@ -1,0 +1,67 @@
+{
+ "date": "2026-12-31",
+ "machine": "Apple M1 Pro, macOS, Metal window",
+ "profile": "play",
+ "scene": "400 primitives, floor, point light range 4 m",
+ "frames": 610,
+ "note": "Runs marked cap60 were unfocused and limited to 60 Hz by macOS. No GPU pass timestamps on this device.",
+ "runs": [
+  {
+   "lights": 0,
+   "shadows": false,
+   "updates": 118.6
+  },
+  {
+   "lights": 16,
+   "shadows": false,
+   "updates": 119.7
+  },
+  {
+   "lights": 64,
+   "shadows": false,
+   "updates": 77.3
+  },
+  {
+   "lights": 256,
+   "shadows": false,
+   "updates": 23.4
+  },
+  {
+   "lights": 1,
+   "shadows": true,
+   "updates": 60.0,
+   "cap60": true
+  },
+  {
+   "lights": 2,
+   "shadows": true,
+   "updates": 60.0,
+   "cap60": true
+  },
+  {
+   "lights": 4,
+   "shadows": true,
+   "updates": 60.0,
+   "cap60": true
+  },
+  {
+   "lights": 8,
+   "shadows": true,
+   "updates": 48.4,
+   "cap60": true
+  },
+  {
+   "lights": 16,
+   "shadows": true,
+   "updates": 25.6,
+   "cap60": true
+  },
+  {
+   "lights": 16,
+   "shadows": true,
+   "shadow_views": 24,
+   "updates": 60.0,
+   "cap60": true
+  }
+ ]
+}

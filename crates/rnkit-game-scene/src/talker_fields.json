@@ -1,0 +1,5 @@
+[
+  {"key":"talk", "label":"Talk", "kind":"text", "max_bytes":64},
+  {"key":"start", "label":"Begins", "kind":"choice", "choices":["interact","near"]},
+  {"key":"reach", "label":"Reach (m)", "kind":"number", "min":0.01, "max":1000}
+]

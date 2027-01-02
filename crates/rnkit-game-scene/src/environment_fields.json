@@ -1,0 +1,12 @@
+[
+  {"key":"background", "label":"Background", "kind":"rgb"},
+  {"key":"sky", "label":"Sky from the sun", "kind":"boolean"},
+  {"key":"ambient_color", "label":"Ambient color", "kind":"rgb"},
+  {"key":"ambient", "label":"Ambient light", "kind":"number", "min":0, "max":100},
+  {"key":"default_sun", "label":"Built-in sun", "kind":"boolean"},
+  {"key":"fog", "label":"Fog", "kind":"boolean"},
+  {"key":"fog_color", "label":"Fog color", "kind":"rgb"},
+  {"key":"fog_start", "label":"Fog start (m)", "kind":"number", "min":0, "max":100000},
+  {"key":"fog_end", "label":"Fog end (m)", "kind":"number", "min":0, "max":100000},
+  {"key":"haze", "label":"Light beams", "kind":"number", "min":0, "max":1}
+]

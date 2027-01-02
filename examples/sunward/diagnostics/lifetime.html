@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>게임뷰 수명 검사 · RNKit</title>
+<style>
+:root{color-scheme:dark;--ink:#ecf5fa;--bg:#0a141f;--card:#111f2e;--line:#284054;--sub:#afc6d8;--green:#73edc5;--yellow:#ffca71;--alert:#ff967c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+main{width:min(1100px,92%);margin:0 auto 60px}
+header,.controls,.head,.info{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:20px 0;border-bottom:1px solid var(--line);font:700 13px ui-monospace,monospace;letter-spacing:.08em}
+.logo{display:inline-flex;align-items:center;gap:12px}
+.logo:before{content:"";width:22px;height:18px;background:linear-gradient(var(--green) 0 0) left bottom/5px 10px no-repeat,linear-gradient(var(--green) 0 0) center bottom/5px 18px no-repeat,linear-gradient(var(--green) 0 0) right bottom/5px 14px no-repeat}
+h1,h2,p{margin:0}h1{font-size:clamp(32px,5vw,46px);letter-spacing:-.055em;line-height:1.25}
+h2{font-size:20px;letter-spacing:-.025em}.head{margin:32px 0 8px}
+small,.label,p,label,#units{color:var(--sub);font-size:14px}
+#status{background:#173d39;color:var(--green);border-radius:8px;font-weight:750;padding:6px 14px}
+#status.bad{background:#492a2d;color:var(--alert)}
+#error{color:var(--alert);background:#281e25;border:1px solid #603542;padding:14px 18px;border-radius:10px;margin-top:15px;line-height:1.6}
+#error summary{font-size:13px;cursor:pointer;margin-top:5px}
+#rawError{font:13px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:22px 0 16px}
+article,section{border:1px solid var(--line);border-radius:15px;background:var(--card);min-width:0;padding:22px}
+article strong{display:block;margin:6px 0;color:var(--green);font-size:clamp(24px,3vw,34px);letter-spacing:-.04em;line-height:1.25}
+article small{display:block}
+article strong.increase{color:var(--yellow)}
+.controls{justify-content:flex-start;margin:17px 0}
+select,button{font:inherit;font-size:14px;font-weight:650;color:var(--ink);border:1px solid #385164;background:#172b3d;border-radius:8px;padding:9px 13px;cursor:pointer;max-width:100%}
+select{min-width:148px}
+:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+label{display:inline-flex;gap:8px;align-items:center}
+input{accent-color:var(--green)}
+#chart{display:block;height:230px;width:100%;cursor:crosshair;touch-action:pan-y}
+#scrub{display:block;margin:3px 10px 15px 53px;width:calc(100% - 63px)}
+.table{overflow:auto;margin-top:18px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:15px;white-space:nowrap}
+th,td{padding:10px 6px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--sub);font-size:14px}
+th:first-child,td:first-child{text-align:left;padding-left:0}
+tr.selected td{background:#143337;color:var(--green)}
+tr.selected td:first-child{padding-left:7px}
+.note{margin-top:16px}
+#now{color:var(--green);font-weight:700}
+#inspection{margin:11px 0 0;font-size:16px;color:var(--ink)}
+#legend{font-size:13px}
+#history{font-size:14px;border-left:3px solid var(--green);padding:4px 12px;margin:8px 0 16px;line-height:1.65}
+@media(max-width:660px){
+ main{width:94%}header{padding:15px 2px;font-size:12px}.head{margin-top:23px}
+ .cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ article,section{padding:15px 13px;border-radius:11px}
+ article:last-child{grid-column:span 2;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+ .controls,.info{gap:9px}button,select{padding:8px 10px}
+ small,p,article .label,label{font-size:13px}th,td{font-size:13px;padding:9px 4px}
+ .head h1{font-size:29px}#status{font-size:13px;padding:6px 10px}
+}
+@media(max-width:575px){
+ table{table-layout:fixed;white-space:normal}
+ td,th{font-size:12px;overflow-wrap:anywhere}
+ td:first-child,th:first-child{width:39%}
+ td:nth-child(2),th:nth-child(2){display:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header><span class="logo">RNKIT GAME</span><span id="platform"></span></header>
+<div class="head"><h1>게임뷰 수명 검사</h1><span id="status"></span></div>
+<p id="method"></p>
+<div id="error" role="alert" hidden><div id="explanation"></div><details><summary>검사 메시지 원문</summary><div id="rawError"></div></details></div>
+<div class="cards">
+<article><div class="label">Rust 할당량 변화</div><strong id="bytes"></strong><small id="byteBudget"></small></article>
+<article><div class="label">Rust 할당 수 변화</div><strong id="objects"></strong><small id="countBudget"></small></article>
+<article><div class="label" id="extraLabel"></div><strong id="extra"></strong><small id="extraNote"></small></article>
+</div>
+<section>
+<div class="info"><h2>닫은 뒤 남은 자원</h2><span id="now"></span></div>
+<div class="controls">
+<select id="metric" aria-label="측정 항목"></select>
+<label><input id="warmup" type="checkbox">1~9회 포함</label>
+<button type="button" id="peak">최댓값</button>
+<button type="button" id="last">마지막</button>
+<button type="button" id="change" hidden>마지막 변화</button>
+<button type="button" id="issue" hidden>실패 회차</button>
+</div>
+<p id="history" hidden></p>
+<p id="legend"></p>
+<svg id="chart" role="img" aria-label="닫은 회차에 따른 측정값"></svg>
+<input id="scrub" type="range" min="0" value="0" aria-label="관측 시점 선택">
+<p id="inspection" aria-live="polite"></p>
+<div class="table"><table>
+<thead><tr><th>측정 항목</th><th>10회</th><th id="when">선택</th><th>10회 대비</th></tr></thead>
+<tbody id="detail"></tbody></table></div>
+</section>
+<p class="note" id="scope"></p>
+<p class="note">Rust 할당량은 그 시점에 살아 있는 Rust 객체에 요청한 크기의 합입니다. 프로세스 전체나 그래픽 드라이버가 사용하는 메모리는 따로 봐야 합니다. 초기화 전후의 차이와 같은 작업을 반복할 때의 증가 추세를 구분해 주세요.</p>
+<noscript>이 보고서를 보려면 브라우저에서 JavaScript를 켜 주세요.</noscript>
+</main>
+<script id="dataset" type="application/json">@LIFETIME_DATA@</script>
+<script>
+(() => {
+  "use strict";
+  const el = id => document.getElementById(id);
+  const data = JSON.parse(el("dataset").textContent);
+  const {series,cycles} = data;
+  const fields = new Map(series.map(s => [s.key,s]));
+  const base = cycles.indexOf(10), end = cycles.length - 1;
+  const text = (id,v) => {el(id).textContent=v;};
+  const fmt = n => n.toLocaleString("ko-KR",{maximumFractionDigits:2});
+  const signed = n => (n>0 ? "+" : "")+fmt(n);
+  const ms = us => (us/1000).toLocaleString("ko-KR",{maximumFractionDigits:3});
+  const display = (s,v,delta=false) => {
+    if(s.key==="dimension")return delta?"—":v+"D";
+    if(s.unit==="µs")return (delta && v>0?"+":"")+ms(v)+" ms";
+    return (delta?signed(v):fmt(v))+" "+s.unit;
+  };
+  text("platform",data.platform+"  /  "+fmt(cycles[end])+"회");
+  text("status",data.error?"검사 실패":"검사 통과");
+  const issueIndex=cycles.indexOf(data.issue);
+  const clock=fields.get("at_return");
+  let problem;
+  if (data.error) {
+    el("error").hidden=false;
+    text("rawError",data.error);
+    el("status").classList.add("bad");
+    let reason="검사 조건을 충족하지 못했습니다. 아래 원문에서 세부 항목을 확인하세요.";
+    if(data.error.includes("increase exceeds")){
+      const bytes=data.error.includes("rust_bytes");
+      problem=fields.get(bytes?"rust_bytes":"rust_allocations");
+      const increase=problem.values[end]-problem.values[base];
+      const limit=bytes?data.bytesLimit:data.countLimit;
+      reason="10회차와 비교해 "+problem.label+" 변화가 "+display(problem,increase,true)+"로, 허용치 "+display(problem,limit)+"를 넘었습니다.";
+    }else if(issueIndex!==-1){
+      const prefix=fmt(data.issue)+"회차에 ";
+      if(data.error.includes("callback 10")){
+        problem=fields.get("wgpu_after_10");
+        reason=prefix+"게임을 닫고 화면을 10번 갱신한 뒤에도 GPU 핸들이 남았습니다.";
+      }else{
+        problem=series.find(s=>s.key!=="dimension" && data.error.includes(s.key+"="));
+        if(problem) reason=prefix+problem.label+" 측정값이 0을 넘었습니다.";
+      }
+    }
+    text("explanation",reason);
+  }
+  function summary(key,id,title,limit){
+    const s=fields.get(key),change=s.values[end]-s.values[base];
+    text(id,display(s,change,true));
+    if(change>0)el(id).classList.add("increase");
+    text(title,limit===null?"증가 한도 미지정":"허용 증가량 "+display(s,limit));
+  }
+  summary("rust_bytes","bytes","byteBudget",data.bytesLimit);
+  summary("rust_allocations","objects","countBudget",data.countLimit);
+  const extra=(name,value,desc)=>{
+    text("extraLabel",name);text("extra",value);text("extraNote",desc);
+  };
+  let method="10번째와 "+fmt(cycles[end])+"번째 종료 시점을 비교합니다.";
+  if (data.platform==="Android") {
+    method+=data.afterGc?" 수거 요청 후의 값입니다.":"GPU 장치 재사용 대기가 끝난 시점의 값입니다.";
+    extra("유휴 상태 관측",cycles.length+"회",data.collected?"Java 객체 수거 필수":"약한 참조 확인");
+    text("scope","Android는 유휴 상태에서만 메모리를 표본으로 남깁니다. 관측하지 않은 회차는 그래프에 포함되지 않습니다. Java 객체의 수거와 네이티브 텍스처의 반환은 서로 다른 시점에 일어날 수 있습니다.");
+  } else if(data.platform==="iOS") {
+    const delay=fields.get("gpu_release_us");
+    if(clock){
+      const held=clock.values.filter(n=>n>0).length;
+      if(held)el("extra").classList.add("increase");
+      extra("종료 직후 콜백이 남은 횟수",fmt(held)+"회","자동 재생 "+fmt(cycles[end])+"회 중");
+    }else if(delay){
+      if(data.issue)el("extra").classList.add("increase");
+      extra("가장 늦은 GPU 해제",ms(Math.max(...delay.values))+" ms",data.immediate?"닫는 순간 0개 요구":"화면 갱신 10회 이내");
+    }
+    else extra("측정 회차",fmt(cycles[end])+"회","마지막 유휴 표본 포함");
+    method+=clock?" 자동 재생 콜백의 해제와 종료 후 게임 틱을 확인합니다.":" 마지막 종료는 화면 갱신 360회 후에도 확인합니다.";
+    text("scope","시간은 뷰를 닫은 뒤 GPU 핸들 수가 처음으로 0개로 관측될 때까지의 값입니다. 10번의 화면 갱신 뒤에도 남았다면, 이후에 모두 사라져도 시간 기준을 넘겼다고 판정합니다.");
+  } else {
+    extra("2D · 3D 교대",fmt(cycles[end])+"회","한 창 안에서 반복");
+    text("scope","창은 계속 열어 두고 월드, GPU 핸들, 뷰와 레이어의 수를 기록했습니다. 마지막에는 타이머 콜백 120회를 기다립니다.");
+  }
+  text("method",method);
+
+  const menu=el("metric"),chart=el("chart"),slider=el("scrub"),warm=el("warmup");
+  const details=series.map(s=>{
+    if(s.key!=="dimension") menu.add(new Option(s.label,s.key));
+    const tr=document.createElement("tr"),cells=[];
+    for(let i=0;i<4;i++){
+      const td=document.createElement("td");
+      tr.appendChild(td);
+      cells.push(td);
+    }
+    cells[0].textContent=s.label;
+    cells[1].textContent=display(s,s.values[base]);
+    el("detail").appendChild(tr);
+    return {s,tr,cells};
+  });
+  if(clock)menu.value="at_return";
+  if (data.error) {
+    if(problem)menu.value=problem.key;
+    else if(data.immediate&&fields.has("wgpu_at_close"))menu.value="wgpu_at_close";
+    if(issueIndex!==-1){
+      el("issue").hidden=false;
+      warm.checked=issueIndex<base;
+    }
+  }
+  let selected=issueIndex===-1?end:issueIndex,place,low,width;
+  const current=()=>fields.get(menu.value);
+  function select(i){
+    selected=Math.max(low,Math.min(end,i));
+    slider.value=selected;
+    const s=current(),v=s.values[selected];
+    const when=fmt(cycles[selected])+"회";
+    text("when",when);
+    text("now",when+" · "+display(s,v));
+    const info=s.label+"   "+display(s,v)+"   /   10회 대비 "+display(s,v-s.values[base],true);
+    text("inspection",info);
+    slider.setAttribute("aria-valuetext",when+" · "+info);
+    for(const {s,tr,cells} of details){
+      const value=s.values[selected];
+      cells[2].textContent=display(s,value);
+      cells[3].textContent=display(s,value-s.values[base],true);
+      tr.classList.toggle("selected",s.key===menu.value);
+    }
+    place(selected);
+  }
+  function shape(type,attributes,content){
+    const node=document.createElementNS("http://www.w3.org/2000/svg",type);
+    for(const [k,v] of Object.entries(attributes))node.setAttribute(k,v);
+    if(content!==undefined)node.textContent=content;
+    chart.appendChild(node);
+    return node;
+  }
+  function draw(){
+    const s=current();
+    low=warm.checked?0:base;
+    const j=s.lastChange;
+    el("history").hidden=s.changes===undefined;
+    el("change").hidden=!Number.isInteger(j);
+    if(s.changes===0){
+      text("history","10회부터 "+fmt(cycles[end])+"회까지 관측한 "+fmt(end-base+1)+"개 표본에서 "+s.label+" 변화가 없었습니다.");
+    } else if(Number.isInteger(j)){
+      const delta=display(s,s.values[j]-s.values[j-1],true);
+      const interval=fmt(cycles[j-1])+"회와 "+fmt(cycles[j])+"회 사이";
+      const tail=end===j?"이후 표본은 없습니다.":"그 뒤 "+fmt(end-j)+"개 표본에서 값이 그대로였습니다.";
+      text("history","10회 이후 값이 "+fmt(s.changes)+"번 바뀌었습니다. 마지막 변화 구간은 "+interval+"이고, 차이는 "+delta+"입니다. "+tail);
+    }
+    slider.min=low;slider.max=end;
+    chart.replaceChildren();
+    width=Math.max(200,chart.clientWidth);
+    chart.setAttribute("viewBox","0 0 "+width+" 230");
+    const x=i=>53+(i-low)*(width-63)/(end-low);
+    const diff=s.key.startsWith("rust_");
+    const values=s.values.map(v=>v-(diff?s.values[base]:0));
+    const dataPoints=values.slice(low);
+    let min=Math.min(0,...dataPoints),max=Math.max(0,...dataPoints);
+    if(min===max){max=1;min=-1;}
+    const span=max-min;
+    const y=v=>185-(v-min)*160/span;
+    const unit=s.unit==="µs"?"ms":s.unit;
+    const scale=s.unit==="µs"?1000:1;
+    text("legend",(diff?"10회 기준 증감":"측정값")+" ("+unit+")  ·  가로축은 관측 순서입니다. 점을 누르거나 슬라이더를 움직여 회차를 선택하세요.");
+    const label=(x,y,v,anchor="end")=>shape("text",{x,y,fill:"#abc1d4","font-size":11,"text-anchor":anchor,"font-family":"ui-monospace,monospace"},v);
+    for(const v of new Set([min,(min+max)/2,max,0])){
+      const baseline=v===0;
+      if(!baseline && Math.abs(y(v)-y(0))<15)continue;
+      const str=fmt(v/scale);
+      const short=str.length<=7?str:(v/scale).toExponential(1);
+      shape("line",{x1:53,x2:width-10,y1:y(v),y2:y(v),stroke:baseline?"#54748b":"#2c465a"});
+      label(48,y(v)+4,short);
+    }
+    const points=dataPoints.map((v,k)=>x(k+low)+","+y(v)).join(" ");
+    shape("polyline",{points,fill:"none",stroke:"#73edc5","stroke-width":2,"stroke-linejoin":"round"});
+    if(dataPoints.length<40) dataPoints.forEach((v,k)=>shape("circle",{cx:x(low+k),cy:y(v),r:3.2,fill:"#73edc5"}));
+    if(issueIndex>=low)shape("circle",{cx:x(issueIndex),cy:y(values[issueIndex]),r:8,fill:"none",stroke:"#ff967c","stroke-width":2});
+    const ticks=Math.min(end-low,width<460?3:6);
+    for(let i=0;i<=ticks;i++){
+      const j=low+Math.round(i*(end-low)/ticks);
+      label(x(j),216,cycles[j]+"회",i===0?"start":i===ticks?"end":"middle");
+    }
+    const bar=shape("line",{y1:10,y2:196,stroke:"#ffca71","stroke-width":1.3});
+    const marker=shape("circle",{r:5,fill:"#ffca71"});
+    place=i=>{
+      bar.setAttribute("x1",x(i));bar.setAttribute("x2",x(i));
+      marker.setAttribute("cx",x(i));marker.setAttribute("cy",y(values[i]));
+    };
+    select(selected);
+  }
+  function pick(ev){
+    const rect=chart.getBoundingClientRect();
+    const i=low+Math.round(((ev.clientX-rect.left)*width/rect.width-53)*(end-low)/(width-63));
+    if(i!==selected)select(i);
+  }
+  el("peak").addEventListener("click",()=>{
+    const values=current().values;
+    let best=low;
+    for(let i=low+1;i<=end;i++)if(values[i]>values[best])best=i;
+    select(best);
+  });
+  el("last").addEventListener("click",()=>select(end));
+  el("change").addEventListener("click",()=>{
+    const i=current().lastChange;
+    if(Number.isInteger(i))select(i);
+  });
+  el("issue").addEventListener("click",()=>{
+    if(issueIndex<low){warm.checked=true;draw();}
+    select(issueIndex);
+  });
+  chart.addEventListener("pointerdown",pick);
+  chart.addEventListener("pointermove",ev=>{if(ev.pointerType==="mouse"||ev.buttons===1)pick(ev);});
+  slider.addEventListener("input",()=>select(Number(slider.value)));
+  menu.addEventListener("change",draw);
+  warm.addEventListener("change",draw);
+  window.addEventListener("resize",draw);
+  draw();
+})();
+</script>
+</body>
+</html>

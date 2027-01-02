@@ -1,0 +1,27 @@
+## Control the player
+
+Press **Play**. __CONTROLS__ Jump with **Space** or **Enter**. Select **Player** and pause to inspect contact with the ground, velocity and the tick of the most recent jump. **Stop** restores the starting position and the editor camera.
+
+Select **Player** → **Character** to tune speed, jump height and camera lag. Select **Rigid body** to change its collision shape dimensions. Keep the controller upright. Attach a child if the artwork needs to rotate. Duplicate the player to create a character driven by your code. To control it, call `self.player.queue_character(id, input)?` once per tick from a function returning `SceneResult<()>`, before the existing `step_context` call.
+
+__TILES____TOUCH__
+
+### Check movement without a window
+
+Run `rnkit game test --headless --check walk` in this folder. This runs `tests/walk.rs` against the saved scene using `checks/walk.input.json`. It prints the distance in each direction and the ticks when the player jumped and landed. It reports an error if the character cannot move both ways, misses a jump or fails to land.
+
+Use `rnkit game test --check walk` to include the dependencies of the window build. Both commands load the saved scene each time. A change to the scene or input alone can reuse the binary when its Cargo features stay the same.
+
+Keep this check for the starter layout. To test another route, record a take in Studio and use `rnkit game test --input-script checks/take-001.input.json --expect "Player grounded=1"`. For custom assertions, copy the walk test, change the input path and pass the new test name without `.rs` to `--check`. Ordinary `rnkit game test` skips the starter walk. A named check also runs ignored tests in its selected file.
+
+Use `game.play_input_with(&script, |tick, scene| { ... })` in a test to inspect each completed simulation tick. For just the delivery counts and final state, use `game.play_input(&script)?`. The game's installed controller handles input, physics and the follow camera.
+
+### Repeat the same input on each platform
+
+For a visual check, run `rnkit game studio --with-game`. Click **Run game → Input → Replay input** with `walk.input.json` selected. Use **Pause game** and **Step game** to inspect a single tick. **Restart game** uses the same input snapshot. To read a file you have edited, choose it from **Input** again. **Live input** restarts the scene with your controls.
+
+Run `rnkit game profile --input-script checks/walk.input.json --rounds 3 --render-stats` from this directory. Add `--target android --device SERIAL` or `--target ios-sim --device UDID` for a test device. Use `--verify-motion` for a moving scene. The report includes delivered input and the player's latest jump and landing ticks. The motion probe compares additional images after timing.
+
+Use `--reuse-build` on a repeat measurement to skip game compilation and packaging. Omit it after editing the game or its assets. If you saved a trace in Studio's profiler, you can also pass its adjacent `input-script.json` to `--input-script`.
+
+The starter input walks right, jumps, then returns. Each step holds its direction for `ticks`. Other buttons and pointer events happen on the first tick of the step. Negative coordinates count from the right and bottom edges of the safe area. Update the coordinates if you move the controls. Match `hz` to `game.json` when you change the simulation rate.

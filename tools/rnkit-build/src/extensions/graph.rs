@@ -232,10 +232,8 @@ impl Graph {
             .and_then(|p| p.manifest_path.parent())
             .context("missing adapter package directory")
     }
-    /// Images of library packages reachable through normal dependencies,
-    /// declared under `[package.metadata.rnkit] images`.
-    pub(crate) fn images(&self, app: &crate::images::Images) -> Result<crate::images::Images> {
-        let mut images = app.clone();
+    /// The host and its normal dependencies, however far away.
+    fn reachable(&self) -> BTreeSet<&str> {
         let nodes: BTreeMap<_, _> = self
             .resolve
             .nodes
@@ -257,6 +255,20 @@ impl Graph {
                 );
             }
         }
+        visited
+    }
+    /// Whether the host links a package of this name.
+    pub(crate) fn links(&self, name: &str) -> bool {
+        let linked = self.reachable();
+        self.packages
+            .iter()
+            .any(|p| p.name == name && linked.contains(p.id.as_str()))
+    }
+    /// Images of library packages reachable through normal dependencies,
+    /// declared under `[package.metadata.rnkit] images`.
+    pub(crate) fn images(&self, app: &crate::images::Images) -> Result<crate::images::Images> {
+        let mut images = app.clone();
+        let visited = self.reachable();
         for package in self
             .packages
             .iter()

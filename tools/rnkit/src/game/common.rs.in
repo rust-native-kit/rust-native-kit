@@ -1,0 +1,269 @@
+//! The document and game clock are shared by Studio, the desktop window
+//! and mobile. Add project-specific ECS systems in `from_document`.
+#[cfg(feature = "scene-window")]
+use rnkit_game::bevy::app::AppExit;
+use rnkit_game::{
+    prelude::*,
+    scene::{SceneCamera, SceneDocument, ScenePlayer, SceneResult},
+    story::{BagView, Book, Progress, TalkBox},
+};
+
+__ROOM_MODULE__pub struct ProjectScene {
+__ROOM_FIELD__
+    /// The scenes of `assets.json` and the one being played.
+    pub levels: Levels,
+    pub player: ScenePlayer,
+    /// Dialogue, items, quests and languages from the `story` assets.
+    pub book: Book,
+    /// What the player owns and has done. Belongs into a save file.
+    pub progress: Progress,
+    /// The panel `Dialogue` of the scene, if it has one.
+    pub talk: Option<TalkBox>,
+    /// The panel `Bag` of the scene. Opens with the key for the inventory, or with
+    /// a button named `Open bag`.
+    pub bag: Option<BagView>,
+    /// Covers the picture between two levels. Use `curtain.close(name, change)`
+    /// instead of `open_level` to go with an effect.
+    pub curtain: Curtain,
+    pub camera: SceneCamera,
+    #[cfg(feature = "scene-audio")]
+    pub sounds: SceneSounds,
+    #[cfg(feature = "scene-audio")]
+    clips: std::collections::BTreeMap<rnkit_game::scene::AssetId, rnkit_game::audio::Sound>,
+}
+
+impl ProjectScene {
+    /// Studio plays the scene in the editor, with the other levels behind it.
+    pub fn from_document(doc: &SceneDocument) -> SceneResult<Self> {
+        Self::start(Self::project_levels()?.starting_with(doc))
+    }
+
+    pub fn load() -> SceneResult<Self> {
+        Self::start(Self::project_levels()?)
+    }
+
+    fn start(levels: Levels) -> SceneResult<Self> {
+        let book = Self::project_book()?;
+        let doc = levels.current();
+        let mut player = ScenePlayer::new(doc, Self::TICK_RATE)?;
+        let talk = TalkBox::find(&mut player, &book)?;
+        let bag = BagView::find(&mut player, &book)?;
+        #[cfg(all(feature = "scene-window", not(feature = "scene-audio")))]
+        if player.sound_sources().next().is_some() {
+            eprintln!("This scene has audio. Enable it with --features scene-audio.");
+        }
+        Ok(Self {
+__ROOM_INIT__            levels,
+            player,
+            book,
+            progress: Progress::default(),
+            talk,
+            bag,
+            curtain: Curtain::default(),
+            camera: camera(),
+            #[cfg(feature = "scene-audio")]
+            sounds: SceneSounds::default(),
+            #[cfg(feature = "scene-audio")]
+            clips: Default::default(),
+        })
+    }
+
+    /// Play another scene of `assets.json` from its start. An empty name starts
+    /// this level again. Fields of `ProjectScene` other than the player keep
+    /// their values, so this is the place for a score or an inventory.
+    /// If the level cannot start, the current one goes on.
+    pub fn open_level(&mut self, name: &str) -> SceneResult<()> {
+        let mut player = ScenePlayer::new(self.levels.get(name)?, Self::TICK_RATE)?;
+        let talk = TalkBox::find(&mut player, &self.book)?;
+        let bag = BagView::find(&mut player, &self.book)?;
+        #[cfg(feature = "scene-audio")]
+        {
+            // Tests and servers never prepare sounds, so there is nothing to play.
+            self.sounds = if self.clips.is_empty() {
+                SceneSounds::default()
+            } else {
+                SceneSounds::bind(&player, &self.clips)?
+            };
+        }
+        self.levels.enter(name)?;
+        self.player = player;
+        self.talk = talk;
+        self.bag = bag;
+        Ok(())
+    }
+
+    /// Words of `tell` in a story or a cutscene arrive here.
+    fn told(&mut self, _words: &str) {}
+
+    fn project_book() -> SceneResult<Book> {
+        #[cfg(rnkit_assets)]
+        return Book::from_bundle(&mut rnkit_game::assets::Bundle::from_bytes(include_bytes!(
+            env!("__PACK_KEY__")
+        ))?);
+        #[cfg(all(not(rnkit_assets), feature = "scene-source"))]
+        return Book::from_project(env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"));
+        #[cfg(all(not(rnkit_assets), not(feature = "scene-source")))]
+        Ok(Book::default())
+    }
+
+    fn project_levels() -> SceneResult<Levels> {
+        #[cfg(rnkit_assets)]
+        return Levels::from_bundle(&mut rnkit_game::assets::Bundle::from_bytes(include_bytes!(
+            env!("__PACK_KEY__")
+        ))?);
+        // CLI development builds read the last save at startup, so painting
+        // a tile does not invalidate the Rust binary. Packaged assets win.
+        #[cfg(all(not(rnkit_assets), feature = "scene-source"))]
+        return Levels::from_project(env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"));
+        // Direct Cargo builds embed the first scene only.
+        #[cfg(all(not(rnkit_assets), not(feature = "scene-source")))]
+        Ok(Levels::single(SceneDocument::parse(include_bytes!("../scenes/main.scene"))?))
+    }
+}
+
+impl GameScene for ProjectScene {
+    type Command = ();
+    type Event = ();
+    const TICK_RATE: TickRate = if cfg!(rnkit_120hz) { TickRate::HZ_120 } else { TickRate::HZ_60 };
+
+    #[cfg(feature = "scene-audio")]
+    fn prepare_audio(&mut self, bank: &mut rnkit_game::audio::SoundBank) -> std::io::Result<()> {
+        // The sounds of every level, so that none of them waits for a file.
+        let ids = self.levels.sound_clips().map_err(std::io::Error::other)?;
+        if ids.is_empty() {
+            return Ok(());
+        }
+        #[cfg(rnkit_assets)]
+        let clips = {
+            let mut pack = rnkit_game::assets::Bundle::from_bytes(include_bytes!(env!("__PACK_KEY__")))?;
+            SceneSounds::clips_from_bundle(ids, bank, &mut pack, Default::default())?
+        };
+        #[cfg(not(rnkit_assets))]
+        let clips = SceneSounds::clips_from_project(
+            ids, bank, env!("CARGO_MANIFEST_DIR"), env!("RNKIT_DEV_ASSETS"), Default::default(),
+        )?;
+        self.sounds = SceneSounds::bind(&self.player, &clips).map_err(std::io::Error::other)?;
+        self.clips = clips;
+        Ok(())
+    }
+
+    fn counters(&self, values: &mut rnkit_game::inspect::Counters) {
+        self.player.write_counters(self.camera, values);
+__ROOM_COUNTERS__    }
+
+    fn update(&mut self, ctx: &mut GameContext<Self>) {
+__ROOM_STEP__        self.player.step_context(ctx);
+        if let Some(talk) = &mut self.talk {
+            let interact = ctx.actions.pressed(Action::INTERACT)
+                || self.player.ui().actions().pressed(Action::INTERACT);
+            let (book, progress) = (&self.book, &mut self.progress);
+            match talk.follow(&mut self.player, book, progress, interact, Self::TICK_RATE) {
+                Ok(words) => words.iter().for_each(|words| self.told(words)),
+                Err(error) => eprintln!("{error}"),
+            }
+        }
+        for words in self.player.take_cutscene_told() {
+            self.told(&words);
+        }
+        if self.player.cutscene().is_some() && ctx.actions.pressed(Action::MENU) {
+            self.player.skip_cutscene();
+        }
+        if let Some(bag) = &mut self.bag {
+            let button = self.player.ui().id("Open bag");
+            if ctx.actions.pressed(Action::INVENTORY)
+                || button.is_ok_and(|button| self.player.ui().clicked(button))
+            {
+                let open = !bag.is_open();
+                bag.set_open(&mut self.player, open);
+            }
+            // `BagEvent::Pressed` is the place to use an item.
+            if let Err(error) = bag.step(&mut self.player, &self.book, &mut self.progress) {
+                eprintln!("{error}");
+            }
+        }
+__LEVEL_STEP__        #[cfg(feature = "scene-audio")]
+        if let Some(audio) = ctx.audio() {
+            // The next tick resumes any updates deferred by a full queue.
+            let _ = self.sounds.sync(&self.player, audio);
+        }
+    }
+
+    fn captures_cursor(&self) -> bool {
+        let bag = self.bag.as_ref().is_some_and(|bag| bag.is_open());
+        self.player.captures_cursor() && !bag
+    }
+
+    fn prepare_frame(&mut self, frame: FrameTime) {
+        self.player.interpolate(frame.alpha);
+    }
+
+__PRESENTER__
+
+#[cfg(feature = "scene-window")]
+pub fn run() -> AppExit {
+    #[cfg(any(target_os = "ios", target_os = "android"))]
+    let profile = cfg!(feature = "qa-replay")
+        .then(|| rnkit_game::Capture::mobile(env!("CARGO_PKG_NAME")))
+        .flatten();
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    let profile = rnkit_game::Capture::from_args(env!("CARGO_PKG_NAME"));
+    let scene = match ProjectScene::load() {
+        Ok(scene) => scene,
+        Err(error) => {
+            eprintln!("Failed to open scenes/main.scene ({error})");
+            return AppExit::error();
+        }
+    };
+    let desktop = !cfg!(any(target_os = "ios", target_os = "android"));
+    // Shows the input about one frame sooner. Choose Overlapped if the rules and
+    // the drawing commands together take most of a frame in `rnkit game profile`.
+    let pacing = rnkit_game::host::Pacing::Responsive;
+    let mut app = rnkit_game::host::window_paced(env!("CARGO_PKG_NAME"), pacing, |window| {
+        if desktop { window.visible = false; }
+__ROOM_WINDOW__
+    });
+__ROOM_PREVIEW__    SceneRunner::new(scene).mount(&mut app);
+    // Keep the authored initial pose until the first pipelines have settled.
+    // Only the standalone window is hidden. RNKit screens own their loading UI.
+    rnkit_game::host::warm_up(&mut app, std::time::Duration::from_secs(15), desktop);
+    rnkit_game::host::loading_screen(&mut app, rnkit_game::host::LoadingTheme::Azure);
+    if let Some(mut capture) = profile {
+        capture.target_hz = ProjectScene::TICK_RATE.hz();
+        capture.attach::<SceneRunner<ProjectScene>>(&mut app);
+    }
+    app.run()
+}
+
+#[cfg(all(target_os = "android", feature = "scene-window"))]
+#[unsafe(no_mangle)]
+fn android_main(app: rnkit_game::bevy::android::android_activity::AndroidApp) {
+    rnkit_game::bevy::android::ANDROID_APP
+        .set(app)
+        .unwrap_or_else(|_| panic!("Android host already started"));
+    run();
+}
+
+#[test]
+fn scene_advances_one_second_without_a_window() {
+    let mut game = SceneTest::new(ProjectScene::load().unwrap());
+    let hz = ProjectScene::TICK_RATE.hz();
+    game.advance_ticks(hz, Input::default());
+    assert_eq!(game.ticks(), u64::from(hz));
+    assert_eq!(game.scene().player.ticks(), u64::from(hz));
+}
+
+#[cfg(all(test, feature = "scene-audio"))]
+#[test]
+fn scene_audio_resolves_without_opening_a_device() {
+    use rnkit_game::audio::SoundBank;
+    let mut scene = ProjectScene::load().unwrap();
+    let mut bank = SoundBank::default();
+    scene.prepare_audio(&mut bank).unwrap();
+    assert_eq!(bank.len(), scene.levels.sound_clips().unwrap().len());
+    let (control, mut mixer) = bank.mixer(32);
+    scene.sounds.sync(&scene.player, &control).unwrap();
+    let (mut left, mut right) = ([0.; 256], [0.; 256]);
+    mixer.mix(48_000, &mut left, &mut right);
+    assert_eq!(control.stats().frames, 256);
+    assert!(left.iter().chain(&right).all(|s| s.is_finite()));
+}

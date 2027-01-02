@@ -1,0 +1,10 @@
+[
+  {"key":"model", "label":"Model", "kind":"node"},
+  {"key":"bone", "label":"Bone", "kind":"text", "max_bytes":128},
+  {"key":"kind", "label":"Motion", "kind":"choice", "choices":["reach","look","foot"]},
+  {"key":"weight", "label":"Strength", "kind":"number", "min":0, "max":1},
+  {"key":"turn", "label":"Match rotation", "kind":"boolean"},
+  {"key":"bend", "label":"Elbow towards", "kind":"vec3"},
+  {"key":"limit", "label":"Look limit (°)", "kind":"number", "min":0, "max":180},
+  {"key":"step", "label":"Foot step (m)", "kind":"number", "min":0, "max":100}
+]

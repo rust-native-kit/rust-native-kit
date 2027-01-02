@@ -41,7 +41,7 @@ Use `rnkit target add ios,android` to extend a generated project later. Check ne
 
 ## Build and package an app
 
-Use an installed Rust 2024 toolchain (tested with Rust 1.94). Run these
+Use the repository’s Rust 1.97.1 toolchain. Run these
 commands inside an app that includes the selected host. Run
 `rnkit doctor --target <target> --tools` there before the first build.
 

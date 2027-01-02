@@ -1,0 +1,46 @@
+[package]
+name = "rnkit-scores"
+description = "Leaderboards and achievements for Rust Native Kit applications"
+version.workspace = true
+edition.workspace = true
+repository.workspace = true
+publish.workspace = true
+license.workspace = true
+documentation = "https://rnkit.dev/guide/scores"
+homepage.workspace = true
+keywords = ["rnkit", "game", "leaderboard", "achievements"]
+
+[package.metadata.docs.rs]
+targets = ["aarch64-apple-ios", "aarch64-linux-android", "x86_64-pc-windows-msvc"]
+
+# Cargo builds the Swift part itself.
+[package.metadata.rnkit.extension]
+schema = 1
+id = "dev.rnkit.scores"
+optional = true
+
+[package.metadata.rnkit.extension.android]
+sources = ["android/RnkitScores.kt"]
+entry = "dev.rnkit.scores.RnkitScores"
+artifacts = ["com.google.android.gms:play-services-games-v2:22.1.0"]
+keep_classes = ["dev.rnkit.scores.RnkitScores"]
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(rnkit_vm_guest)'] }
+unsafe_op_in_unsafe_fn = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[dependencies]
+rust-native-kit.workspace = true
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(any(target_os = "ios", target_os = "macos", target_os = "android"))'.dependencies]
+serde_json = "1"
+tokio = { version = "1", features = ["sync"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+rnkit-jni.workspace = true
+rnkit-android-sdk = { workspace = true, features = ["java-util-function"] }

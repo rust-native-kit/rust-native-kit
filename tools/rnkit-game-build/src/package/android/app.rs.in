@@ -1,0 +1,22 @@
+//! Written by `rnkit game build`. Change the game and its game.json instead.
+use rnkit_game::prelude::try_game_view;
+use rust_native::prelude::*;
+
+#[screen]
+pub fn app() -> impl View {
+    let problem = state(String::new);
+    on_appear(|| StatusBar::new().hidden().apply());
+    switch_view(
+        move || problem.get().is_empty(),
+        move |fine| {
+            if fine {
+                try_game_view(game::ProjectScene::load, move |error| problem.set(error))
+                    .fill()
+                    .into_node()
+            } else {
+                text(move || problem.get()).into_node()
+            }
+        },
+    )
+    .fill()
+}

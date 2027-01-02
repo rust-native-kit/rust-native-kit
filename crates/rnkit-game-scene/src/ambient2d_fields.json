@@ -1,0 +1,4 @@
+[
+  {"key":"color", "label":"Color", "kind":"rgb"},
+  {"key":"brightness", "label":"Brightness", "kind":"number", "min":0, "max":2}
+]
