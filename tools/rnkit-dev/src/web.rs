@@ -561,6 +561,10 @@ mod tests {
     fn both_names_of_this_computer_open_the_app_and_others_do_not() {
         let root = tempfile::tempdir().unwrap();
         fs::write(root.path().join("index.html"), "<head></head>Reader").unwrap();
+        fs::create_dir(root.path().join("pkg")).unwrap();
+        for file in ["pkg/app.js", "pkg/app_bg.wasm"] {
+            fs::write(root.path().join(file), "").unwrap();
+        }
         let site = Preview::start(root.path(), 0, false).unwrap();
         for (name, code) in [("127.0.0.1", 200), ("localhost", 200), ("example.com", 403)] {
             let host = site.url.trim_start_matches("http://").trim_end_matches('/');
