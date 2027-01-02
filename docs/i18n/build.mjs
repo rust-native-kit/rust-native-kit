@@ -67,7 +67,9 @@ function problems(language, page) {
   same('code marks', marks(from.words), marks(to.words))
   same('headings', headings(from.words).map((h) => '#'.repeat(h.level)), headings(to.words).map((h) => '#'.repeat(h.level)))
   same('links', all(from.words, /\]\(([^)\s]+)\)/g), all(to.words, /\]\(([^)\s]+)\)/g))
-  same('inline code', all(from.words, /`([^`\n]+)`/g), all(to.words, /`([^`\n]+)`/g))
+  // A line may break inside a piece of code, but a paragraph may not.
+  const pieces = (words) => all(words, /(?<!`)`((?:[^`\n]|\n(?!\n))+)`(?!`)/g).map((code) => code.replace(/\s+/g, ' ')).sort()
+  same('inline code', pieces(from.words), pieces(to.words))
   const rows = (words) => [...words.matchAll(/^\|.*\|$/gm)].map((m) => String(m[0].replace(/\\\||`[^`]*`/g, '').split('|').length))
   same('table rows', rows(from.words), rows(to.words))
   return found
