@@ -1,5 +1,6 @@
 //! Project templates use the same rnkit-game dependency as other RNKit apps.
 mod add;
+mod app;
 mod develop;
 #[cfg(test)]
 mod guide_check;

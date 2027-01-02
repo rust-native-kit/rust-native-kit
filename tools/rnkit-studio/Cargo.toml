@@ -38,14 +38,22 @@ tempfile = "3"
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2 = "0.6"
 rnkit-platform.workspace = true
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSApplication", "NSAccessibility", "NSAccessibilityProtocols", "NSBitmapImageRep", "NSButton", "NSControl", "NSGraphics", "NSImageRep", "NSRunningApplication", "NSView", "NSWindow"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSArray", "NSData", "NSDate", "NSDictionary", "NSRunLoop"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString", "NSURL", "NSUserDefaults"], optional = true }
-objc2-app-kit = { version = "0.3.2", optional = true, default-features = false, features = ["NSApplication","NSEvent","NSOpenPanel","NSPanel","NSResponder","NSSavePanel","NSWindow","NSGraphicsContext","NSView","NSButton","NSTextField","NSTextView","NSTextInputClient","NSControl"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSGeometry", "NSString", "NSURL", "NSUserDefaults"], optional = true }
+objc2-app-kit = { version = "0.3.2", optional = true, default-features = false, features = ["NSApplication","NSEvent","NSOpenPanel","NSPanel","NSResponder","NSScreen","NSSavePanel","NSWindow","NSGraphicsContext","NSView","NSButton","NSTextField","NSTextView","NSTextInputClient","NSControl"] }
 
 [target.'cfg(windows)'.dependencies]
 rnkit-build.workspace = true
 rnkit-windows.workspace = true
+windows-future.workspace = true
+rnkit-windows-sdk = { workspace = true, features = ["Graphics", "UI_Windowing", "UI_Xaml", "Windows_Storage_Pickers"] }
+
+[[example]]
+name = "start"
+required-features = ["desktop"]
 
 [[example]]
 name = "rnkit-studio-check"

@@ -337,9 +337,7 @@ impl Ui {
                     Profile::Unity => {
                         "Q Pan    W Move    E Rotate    R Scale    F Frame    ⇧Space Maximize"
                     }
-                    Profile::Blender => {
-                        "G Move    R Rotate    S Scale    ⇧A Add    F3 Search"
-                    }
+                    Profile::Blender => "G Move    R Rotate    S Scale    ⇧A Add    F3 Search",
                 };
                 self.report(summary.into());
             }

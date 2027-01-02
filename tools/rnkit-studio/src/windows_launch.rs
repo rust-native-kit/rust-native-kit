@@ -117,6 +117,8 @@ fn stage_host(library: &Path, probe: bool, directory: &str) -> Result<PathBuf> {
     platform(&kit)?;
     let app_options = include_str!("windows_launch/RnkitApp.g.cs");
     stage(&generated.join("RnkitApp.g.cs"), app_options.as_bytes())?;
+    let icon = include_bytes!("../icons/studio.ico");
+    stage(&generated.join("rnkit.ico"), icon)?;
     if probe {
         // Only in a checkout, for the check of the window.
         let check = Path::new(env!("CARGO_MANIFEST_DIR")).join("hosts/windows/WindowCheck.cs");

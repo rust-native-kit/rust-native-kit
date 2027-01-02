@@ -189,13 +189,33 @@ impl Studio {
 /// Studio with the list of projects, or with the one that is named.
 pub(super) fn start(project: Option<PathBuf>, path: Option<PathBuf>) -> Result<()> {
     let kit = Kit::find(path)?;
+    let args = match project {
+        Some(dir) => vec![
+            "--project".into(),
+            std::path::absolute(dir)?.into_os_string(),
+        ],
+        None => vec!["--start".into()],
+    };
+    let cli = std::env::current_exe()?;
+    if kit == Kit::Published {
+        let home = super::kit::home()?;
+        match super::app::find(&home) {
+            Ok(program) => {
+                // An icon that is missing is no reason to keep Studio closed.
+                if let Err(error) = super::app::register(&home, &program) {
+                    eprintln!("Studio has no icon among the applications: {error:#}");
+                }
+                fs::write(home.join("studio/cli"), cli.as_os_str().as_encoded_bytes())?;
+                return super::app::open(&program, &args);
+            }
+            // Its Windows window is a library that only a checkout can build.
+            Err(error) if cfg!(windows) => return Err(error.context("Cannot download Studio")),
+            Err(error) => eprintln!("No finished Studio to download: {error:#}\nBuilding it here."),
+        }
+    }
     let mut studio = kit.tool("rnkit-studio", &["--profile", "play"])?;
     // Studio makes projects with this same program.
-    studio.env("RNKIT_CLI", std::env::current_exe()?);
-    match project {
-        Some(dir) => studio.arg("--project").arg(std::path::absolute(dir)?),
-        None => studio.arg("--start"),
-    };
+    studio.env("RNKIT_CLI", cli).args(args);
     ensure!(
         studio.status().context("launch RNKit Studio")?.success(),
         "Studio exited with an error"

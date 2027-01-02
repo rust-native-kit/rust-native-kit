@@ -23,6 +23,12 @@ fn packaged(exe: &Path) -> bool {
     })
 }
 
+/// Whether this is the program of an app, and not the one that Cargo built.
+#[allow(dead_code)]
+pub(super) fn in_app() -> bool {
+    env::current_exe().is_ok_and(|exe| packaged(&exe))
+}
+
 fn bundle(exe: &Path, check: bool) -> Result<PathBuf> {
     let output = exe
         .parent()
@@ -55,6 +61,7 @@ fn bundle(exe: &Path, check: bool) -> Result<PathBuf> {
   <key>CFBundleName</key><string>{name}</string>
   <key>CFBundleVersion</key><string>{}</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>studio</string>
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 "#,
@@ -83,6 +90,10 @@ fn bundle(exe: &Path, check: bool) -> Result<PathBuf> {
     fs::create_dir_all(&sub)?;
     fs::copy(exe, sub.join(name))?;
     fs::write(built.join("Contents/Info.plist"), info)?;
+    let resources = built.join("Contents/Resources");
+    fs::create_dir(&resources)?;
+    let icon = include_bytes!("../icons/studio.icns");
+    fs::write(resources.join("studio.icns"), icon)?;
     let status = Command::new("/usr/bin/codesign")
         .args(["--force", "--sign", "-"])
         .arg(&built)

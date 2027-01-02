@@ -39,6 +39,7 @@ impl Start {
                 if let Err(error) = noted {
                     eprintln!("Cannot remember the project ({error:#})");
                 }
+                platform::grow_window(EDITOR);
                 ready.replace(Some(made));
                 self.opened.update(|n| *n += 1);
             }
@@ -97,85 +98,118 @@ pub(super) fn window(load: Open) -> impl View {
     .fill()
 }
 
+/// The size that this page is made for. The editor asks for more.
+pub(super) const SIZE: (u16, u16) = (960, 620);
+const EDITOR: (u16, u16) = (1420, 864);
+/// The right half has a fixed width, so names and paths get what is left.
+const MAKE: u16 = 462;
+const PAD: u16 = 22;
+
 fn home(s: Start, ready: Ready, load: Open) -> impl View {
-    row! { projects(s, ready.clone(), load).grow(11), create(s, ready, load).grow(10) }
-        .fill()
-        .background(PANEL)
+    row! {
+        projects(s, ready.clone(), load).grow(1),
+        create(s, ready, load),
+    }
+    .fill()
+    .background(PANEL)
 }
 
 fn projects(s: Start, ready: Ready, load: Open) -> impl View {
     let pick = ready.clone();
-    let rows = move || {
+    let found = move || {
         let wanted = s.filter.get().trim().to_lowercase();
-        let found = |r: &Recent| {
+        let mut all = s.recent.get();
+        all.retain(|r| {
             r.name.to_lowercase().contains(&wanted)
                 || r.path.to_string_lossy().to_lowercase().contains(&wanted)
-        };
-        let mut all = s.recent.get();
-        all.retain(found);
+        });
         all
     };
+    let some = move || s.recent.with(|all| !all.is_empty());
     col! {
         row! {
             glyph(Glyph::Logo, 26, AMBER),
-            text("RNKit Studio").font_size(16).font_weight(FontWeight::Semibold).foreground(INK),
+            text("RNKit Studio")
+                .font_size(16)
+                .font_weight(FontWeight::Semibold)
+                .foreground(INK),
+            spacer(),
         }
-        .gap(10),
-        when(
-            move || s.recent.with(|all| !all.is_empty()),
-            move || {
-                let ready = ready.clone();
-                col! {
-                    entry(s.filter)
-                        .placeholder("Find a project")
-                        .accessibility_label("Find a project")
-                        .height(30)
-                        .background(PANEL)
-                        .fill_width(),
-                    scroll_view(
-                        switch_view(rows, move |all| {
-                            let now = start::now();
-                            let lines: Vec<_> = all
-                                .into_iter()
-                                .map(|r| project(s, r, now, ready.clone(), load).into_node())
-                                .collect();
-                            let none = lines.is_empty();
-                            col! {
-                                when(move || none, || small("No project has this name")),
-                                col! {}.children(lines).gap(2).fill_width(),
-                            }
-                            .align(Align::Start)
-                            .fill_width()
-                        })
-                        .fill_width(),
-                    )
-                    .fill_width()
-                    .grow(1),
+        .gap(10)
+        .fill_width(),
+        when(some, move || {
+            let ready = ready.clone();
+            col! {
+                row! {
+                    glyph(Glyph::Search, 15, QUIET),
+                    field(s.filter, "Find a project").background(PANEL).grow(1),
                 }
-                .gap(12)
+                .gap(4)
+                .padding_x(9)
+                .height(32)
+                .radius(6)
+                .background(PANEL)
+                .fill_width(),
+                scroll_view(
+                    switch_view(found, move |all| {
+                        let now = start::now();
+                        let mut rows: Vec<_> = all
+                            .into_iter()
+                            .map(|r| project(s, r, now, ready.clone(), load).into_node())
+                            .collect();
+                        if rows.is_empty() {
+                            rows.push(small("No project has this name").into_node());
+                        }
+                        col! {}.children(rows).gap(2).align(Align::Start).fill_width()
+                    })
+                    .fill_width(),
+                )
+                .min_width(0)
                 .fill_width()
-                .fill_height()
-            },
-        )
+                .grow(1),
+            }
+            .gap(12)
+            .min_width(0)
+            .fill()
+        })
         .otherwise(welcome)
-        .fill_width()
+        .fill()
         .grow(1),
         row! {
-            caption("Open folder…").padding_x(14).height(32).on_press(move || {
-                if let Some(dir) = platform::pick_folder() {
-                    s.open(&pick, load, &dir);
-                }
+            platform::folder_button(caption("Open folder…").width(116).height(32), move |dir| {
+                s.open(&pick, load, &dir);
             }),
             spacer(),
         }
         .fill_width(),
     }
-    .gap(12)
-    .align(Align::Start)
-    .padding(18)
-    .fill_width()
-    .fill_height()
+    .gap(16)
+    .padding(PAD)
+    .min_width(0)
+    .fill()
     .background(WELL)
+}
+
+/// The hint of the system is nearly as bright as what somebody writes.
+const HINT: f32 = 0.6;
+
+/// An entry that is as high as the buttons beside it.
+fn field(value: State<String>, label: &'static str) -> TextField {
+    entry(value)
+        .placeholder(label)
+        .accessibility_label(label)
+        .padding(8)
+        .font_size(13)
+        .height(32)
+        .radius(6)
+        .opacity(move || {
+            if value.with(String::is_empty) {
+                HINT
+            } else {
+                1.
+            }
+        })
+        .fill_width()
 }
 
 fn welcome() -> impl View {
@@ -189,43 +223,49 @@ fn welcome() -> impl View {
     }
     .gap(10)
     .align(Align::Start)
-    .padding_x(12)
     .fill()
 }
 
 fn project(s: Start, r: Recent, now: u64, ready: Ready, load: Open) -> impl View {
-    let kind = if r.dimension == "2d" {
-        Kind::Platformer
-    } else {
-        Kind::Character
-    };
-    let words = |value: String, size, color| {
+    let kind = start::kind_of(&r.path, &r.dimension);
+    let line = |value: String, size, color| {
         text(value)
             .font_size(size)
             .foreground(color)
             .text_align(TextAlign::Start)
             .lines(1)
+            .ellipsis()
+            .min_width(0)
+            .fill_width()
     };
     let title = format!("Open {}", r.name);
     let path = r.path.clone();
     button(
         row! {
-            picture(kind, 58, 38),
-            col! {
-                words(r.name, 13, INK).font_weight(FontWeight::Semibold).fill_width(),
-                words(tidy(&r.path), 11, QUIET).fill_width(),
-            }
-            .gap(2)
-            .align(Align::Start)
-            .grow(1),
-            words(start::when(r.opened, now), 11, MUTED),
-        }
+                    picture(kind, 58, 38),
+                    col! {
+                        line(r.name, 13, INK).font_weight(FontWeight::Semibold),
+                        line(tidy(&r.path), 11, QUIET),
+                    }
+                    .gap(2)
+                    .align(Align::Start)
+                    .min_width(0)
+                    .fill_width()
+                    .grow(1),
+                    text(start::when(r.opened, now))
+                        .font_size(11)
+                        .foreground(MUTED)
+                        .text_align(TextAlign::End)
+                        .lines(1)
+        .ellipsis()
+                        .width(84),
+                }
         .gap(12)
         .fill_width(),
     )
     .label(title)
     .padding(8)
-    .height(54)
+    .height(56)
     .radius(7)
     .background(WELL)
     .hovered(|b| b.background(BAR))
@@ -247,29 +287,32 @@ fn tidy(path: &Path) -> String {
 }
 
 fn create(s: Start, ready: Ready, load: Open) -> impl View {
+    const GAP: u16 = 8;
+    const CHOICE: u16 = (MAKE - 2 * PAD - GAP) / 2;
     let choice = move |kind: Kind| {
         let chosen = move || s.kind.get() == kind;
         platform::tip(
             button(
                 row! {
-                    picture(kind, 56, 40),
-                    headline(kind.title()).font_size(13).grow(1),
+                    picture(kind, 58, 40),
+                    headline(kind.title()).font_size(13),
+                    spacer(),
                 }
-                .gap(10)
+                .gap(11)
                 .fill_width(),
             )
             .label(kind.title()),
             kind.detail(),
         )
         .padding(7)
-        .height(58)
+        .width(CHOICE)
+        .height(56)
         .radius(7)
         .background(move || if chosen() { ACTIVE } else { BAR })
         .hovered(|b| b.background(TILE))
         .on_press(move || s.kind.set(kind))
     };
     let [a, b, c, d, e, f] = Kind::ALL.map(choice);
-    let pair = |x: Button, y: Button| row! { x.grow(1), y.grow(1) }.gap(8).fill_width();
     let make = {
         let ready = ready.clone();
         move || s.create(ready.clone(), load)
@@ -279,46 +322,86 @@ fn create(s: Start, ready: Ready, load: Open) -> impl View {
         let games = start::games().unwrap_or_else(|_| PathBuf::from("."));
         format!("In {}", tidy(&start::folder(&games, &s.name.get())))
     };
+    let ready = move || !s.busy.get() && !s.name.with(|n| n.trim().is_empty());
     col! {
-        headline("New project").font_size(15),
-        col! { pair(a, b), pair(c, d), pair(e, f) }.gap(8).fill_width(),
-        small("Name"),
-        entry(s.name).accessibility_label("Name").height(32).font_size(13).fill_width().on_submit(move |_| enter()),
-        when(
-            move || s.kind.get().touch(),
-            move || checkbox("Stick and buttons for phones").value(s.touch),
-        ),
-        text(move || s.error.get())
-            .font_size(12).foreground(DANGER).text_align(TextAlign::Start).lines(6).fill_width(),
-        spacer(),
-        row! {
-            text(place).font_size(11).foreground(QUIET).text_align(TextAlign::End).lines(1).grow(1),
-            named(
-                control(button(
-                    text(move || if s.busy.get() { "Creating…" } else { "Create" })
-                        .font_size(13).font_weight(FontWeight::Medium).foreground(INK),
-                )),
-                "Create",
-            )
-            .padding_x(18)
-            .height(32)
-            .background(Color::rgb(63, 110, 166))
-            .enabled(move || !s.busy.get() && !s.name.with(|n| n.trim().is_empty()))
-            .on_press(make),
+            row! { headline("New project").font_size(15), spacer() }.height(26).fill_width(),
+            col! {
+                row! { a, b }.gap(GAP),
+                row! { c, d }.gap(GAP),
+                row! { e, f }.gap(GAP),
+            }
+            .gap(GAP),
+            // What is chosen, in words.
+            text(move || s.kind.get().detail())
+                .font_size(12)
+                .foreground(QUIET)
+                .text_align(TextAlign::Start)
+                .fill_width(),
+            col! {
+                small("Name").fill_width(),
+                field(s.name, "Name").on_submit(move |_| enter()),
+            }
+            .gap(6)
+            .fill_width(),
+            row! {
+                switch("")
+                    .value(s.touch)
+                    .accessibility_label("Stick and buttons for phones")
+                    .enabled(move || s.kind.get().touch()),
+                label("Stick and buttons for phones")
+                    .foreground(move || if s.kind.get().touch() { TEXT } else { MUTED }),
+                spacer(),
+            }
+            .gap(10)
+            .fill_width(),
+            text(move || s.error.get())
+                .font_size(12)
+                .foreground(DANGER)
+                .text_align(TextAlign::Start)
+                .lines(4)
+                .min_width(0)
+                .fill_width(),
+            spacer(),
+            row! {
+                text(place)
+                    .font_size(12)
+                    .foreground(QUIET)
+                    .text_align(TextAlign::Start)
+                    .lines(1)
+    .ellipsis()
+                    .min_width(0)
+                    .fill_width()
+                    .grow(1),
+                named(
+                    control(button(
+                        text(move || if s.busy.get() { "Creating…" } else { "Create" })
+                            .font_size(13)
+                            .font_weight(FontWeight::Semibold)
+                            .foreground(INK),
+                    )),
+                    "Create",
+                )
+                .width(104)
+                .height(32)
+                .radius(6)
+                .background(Color::rgb(63, 110, 166))
+                .hovered(|b| b.background(Color::rgb(75, 127, 189)))
+                .enabled(ready)
+                .on_press(make),
+            }
+            .gap(14)
+            .fill_width(),
         }
-        .gap(12)
-        .fill_width(),
-    }
-    .gap(12)
+    .gap(14)
     .align(Align::Start)
-    .padding(22)
-    .fill_width()
+    .padding(PAD)
+    .width(MAKE)
     .fill_height()
 }
 
 /// A small drawing of what a project starts with, 120 by 80 units.
-fn picture(kind: Kind, width: u16, height: u16) -> Canvas {
-    canvas().dimensions(width, height).draw(move |d| {
+fn picture(kind: Kind, width: u16, height: u16) -> impl View {
+    let drawing = canvas().dimensions(width, height).draw(move |d| {
         let u = (d.width() / 120.).max(d.height() / 80.);
         let (ox, oy) = ((d.width() - 120. * u) / 2., (d.height() - 80. * u) / 2.);
         let color = Color::rgb;
@@ -450,5 +533,7 @@ fn picture(kind: Kind, width: u16, height: u16) -> Canvas {
                 line(d, MUTED, (52., 45.), (68., 45.));
             }
         }
-    })
+    });
+    // A canvas has no corners of its own.
+    col! { drawing }.dimensions(width, height).radius(4).clip()
 }

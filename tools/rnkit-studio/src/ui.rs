@@ -124,6 +124,10 @@ fn app_with(factory: Option<game::Factory>) -> impl View {
             !play || factory.is_some(),
             "Use --with-game to launch this project"
         );
+        // An icon opens it without any arguments.
+        if options.start || std::env::args_os().len() == 1 {
+            return Ok(start::window(crate::launch::editor).into_node());
+        }
         let editor = prepare(options)?.context("Missing Studio project")?;
         let initial = Snapshot::initial(&editor)?;
         Ok(workspace(editor, initial, None, factory, play).into_node())
@@ -179,6 +183,13 @@ fn run_with(
     Ok(())
 }
 
+/// The views of Studio without a project.
+#[cfg(target_os = "macos")]
+#[allow(dead_code)]
+pub fn start_page(load: start::Open) -> impl View {
+    start::window(load)
+}
+
 /// Studio without a project.
 #[cfg(target_os = "macos")]
 #[cfg_attr(feature = "project-runtime", allow(dead_code))]
@@ -186,7 +197,7 @@ pub fn run_start(load: start::Open) -> Result<()> {
     rust_native::macos::run_with_window(
         "RNKit Studio",
         rust_native::WindowOptions {
-            size: Some((1420, 864)),
+            size: Some(start::SIZE),
             min_size: Some((880, 620)),
             ..Default::default()
         },

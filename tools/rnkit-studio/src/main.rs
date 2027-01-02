@@ -28,13 +28,23 @@ mod viewport;
 mod windows_launch;
 
 fn main() -> Result<()> {
-    let options = launch::Options::parse();
+    #[allow(unused_mut)]
+    let mut options = launch::Options::parse();
     #[cfg(all(
         feature = "project-runtime",
         feature = "desktop",
         any(target_os = "macos", windows)
     ))]
     anyhow::ensure!(!options.play, "Use rnkit game studio --with-game --play");
+    #[cfg(all(
+        feature = "desktop",
+        target_os = "macos",
+        not(feature = "project-runtime")
+    ))]
+    {
+        // The Finder opens the app without any arguments.
+        options.start |= std::env::args_os().len() == 1 && macos_launch::in_app();
+    }
     #[cfg(all(
         feature = "desktop",
         target_os = "macos",

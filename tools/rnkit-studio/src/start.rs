@@ -1,6 +1,6 @@
 //! What the first window of Studio offers: the projects that were open before
 //! and new ones. It has no interface, so that it can be checked without one.
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 use std::{
     env, fs,
@@ -52,9 +52,11 @@ impl Recents {
         self.all.iter().filter(here).cloned().collect()
     }
     pub fn opened(&mut self, project: &Path) -> Result<()> {
-        let path = project
-            .canonicalize()
-            .with_context(|| format!("No project at {}", project.display()))?;
+        let path = plain(
+            project
+                .canonicalize()
+                .with_context(|| format!("No project at {}", project.display()))?,
+        );
         let text = fs::read(path.join("game.json"))
             .with_context(|| format!("No game.json in {}", path.display()))?;
         let game: serde_json::Value = serde_json::from_slice(&text)?;
@@ -81,6 +83,18 @@ impl Recents {
         rnkit_game::save::atomic_write(&self.file, &serde_json::to_vec_pretty(&self.all)?)?;
         Ok(())
     }
+}
+
+/// A path as people write it. Windows answers with `\\?\C:\Games`, which
+/// other tools do not take.
+fn plain(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(rest) = path.to_str().and_then(|p| p.strip_prefix(r"\\?\"))
+        && rest.as_bytes().get(1) == Some(&b':')
+    {
+        return rest.into();
+    }
+    path
 }
 
 /// `Today`, `Yesterday`, `5 days ago`, `3 weeks ago`.
@@ -149,6 +163,30 @@ impl Kind {
     }
 }
 
+/// What a project looks like, for its picture in the list. It is a guess from
+/// the files, and a project that says nothing counts as an ordinary character.
+pub fn kind_of(project: &Path, dimension: &str) -> Kind {
+    const ENOUGH: u64 = 8 << 20;
+    if project.join("server/Cargo.toml").is_file() {
+        return Kind::TwoPlayers;
+    }
+    let scene = project.join("scenes/main.scene");
+    let small = fs::metadata(&scene).is_ok_and(|file| file.len() <= ENOUGH);
+    let text = if small {
+        fs::read_to_string(&scene).unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let has = |component: &str| text.contains(&format!("\"rnkit.{component}\""));
+    match dimension {
+        "2d" if has("tilemap") || has("tile_map") => Kind::Tiles,
+        "2d" => Kind::Platformer,
+        _ if has("terrain") => Kind::Landscape,
+        _ if text.is_empty() || has("character") => Kind::Character,
+        _ => Kind::Empty,
+    }
+}
+
 /// The folder for a name. Cargo takes Latin letters and digits only, so a name
 /// in another script gets a plain one. The game shows the name as written.
 pub fn folder(parent: &Path, name: &str) -> PathBuf {
@@ -210,12 +248,18 @@ pub fn create(cli: &Path, parent: &Path, name: &str, kind: Kind, touch: bool) ->
     if touch && kind.touch() {
         command.arg("--touch");
     }
-    let output = command.stdin(Stdio::null()).output().with_context(|| {
-        format!(
-            "Cannot run {}. Install it with: cargo install rnkit",
-            cli.display()
-        )
-    })?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        // CREATE_NO_WINDOW: no console flashes over Studio.
+        command.creation_flags(0x0800_0000);
+    }
+    let output = match command.stdin(Stdio::null()).output() {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            bail!("The rnkit command is missing. Run `cargo install rnkit --locked` and try again")
+        }
+        other => other.with_context(|| format!("Cannot run {}", cli.display()))?,
+    };
     ensure!(
         output.status.success(),
         "{}",
@@ -256,7 +300,7 @@ mod tests {
         fs::create_dir_all(&dir).unwrap();
         let game = serde_json::json!({"title": title, "dimension": "2d"});
         fs::write(dir.join("game.json"), game.to_string()).unwrap();
-        dir.canonicalize().unwrap()
+        plain(dir.canonicalize().unwrap())
     }
     #[test]
     fn the_last_project_comes_first_and_only_once() -> Result<()> {
@@ -309,5 +353,28 @@ mod tests {
             assert_eq!(when(100 * day, (100 + ago) * day + 9), word);
         }
         assert_eq!(when(10, 5), "Today", "a clock that was turned back");
+    }
+    /// Needs the command line tool: RNKIT_CLI=target/debug/rnkit
+    #[test]
+    #[ignore]
+    fn every_kind_is_made_and_gets_its_own_picture() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let cli = PathBuf::from(env::var_os("RNKIT_CLI").context("RNKIT_CLI")?);
+        for kind in Kind::ALL {
+            let made = create(
+                &cli,
+                dir.path(),
+                &format!("달 {}", kind.title()),
+                kind,
+                true,
+            )?;
+            let game: serde_json::Value =
+                serde_json::from_slice(&fs::read(made.join("game.json"))?)?;
+            assert_eq!(game["title"], format!("달 {}", kind.title()));
+            let dimension = game["dimension"].as_str().unwrap();
+            assert_eq!(kind_of(&made, dimension), kind, "{}", made.display());
+            crate::Project::open(&made)?;
+        }
+        Ok(())
     }
 }

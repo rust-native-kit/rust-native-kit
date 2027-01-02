@@ -136,7 +136,7 @@ impl Kit {
         }
     }
 }
-fn home() -> Result<PathBuf> {
+pub(super) fn home() -> Result<PathBuf> {
     if let Some(dir) = std::env::var_os("RNKIT_HOME").filter(|v| !v.is_empty()) {
         return Ok(dir.into());
     }
