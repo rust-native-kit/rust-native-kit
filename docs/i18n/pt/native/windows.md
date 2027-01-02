@@ -1,0 +1,21 @@
+<!-- english: c8a63d64376b -->
+# Bindings do Windows
+
+O WinUI 3 e o Windows App SDK, chamados a partir do Rust.
+
+`platforms/windows/rnkit-windows-sdk` é gerado por `tools/rnkit-codegen` a partir dos metadados do Windows App SDK 1.8, incluindo WinUI 3 e WebView2. Ele tem bindings para todas as 20.506 declarações que o código pode usar: 1.346 classes, 2.719 interfaces, 59 delegates, 441 enums e 29 structs, com construtores, métodos e campos. As outras 57 das 20.563 são anotações e marcadores de versão. [`api.tsv`](../../platforms/windows/rnkit-windows-sdk/api.tsv) lista cada declaração com o nome em Rust e as features de que precisa.
+
+As chaves de método incluem a interface que o declara, os tipos dos parâmetros e o tipo de retorno. Use como índice a combinação de `type`, `kind` e `key`. A projeção resolve a interface de implementação antes de numerar as sobrecargas. Um método com alvo ambíguo é informado como não resolvido.
+
+
+- O código vem do `windows-bindgen`, o gerador da Microsoft, então os tipos e as chamadas são os do crate `windows`. O `rnkit-codegen` encontra os metadados, acrescenta o que aquele gerador deixa de fora para uma biblioteca externa a `Windows.*` (as features do Cargo e uma condição que ele omite) e confere o resultado com os metadados.
+- O próprio sistema, com todos os namespaces sob `Windows`, é o crate `windows`. `rnkit_windows_sdk::Windows` é esse crate, então um `Uri` ou um `Color` em uma assinatura daqui é o tipo que o app já tem. Só `Windows.UI.Xaml.Interop`, que o crate deixa de fora, é gerado.
+- Cada namespace é uma feature do Cargo: `UI_Xaml_Controls` para `Microsoft.UI.Xaml.Controls`. Uma feature ativa os namespaces acima dela e os namespaces dos quais os tipos dela derivam, então todo tipo de um namespace ativado existe. Um método precisa também dos namespaces dos tipos da sua assinatura.
+- O host Windows padrão constrói os controles de que precisa. Para chamar outros métodos por `rust_native::windows::sdk`, ative a feature `windows-controls` de `rust-native-kit`. Para escolher mais namespaces diretamente, dependa da mesma versão de `rnkit-windows-sdk` com as features públicas deles. O Cargo junta os pedidos e mantém os mesmos tipos Rust e layouts de interface. Features que começam com `_rnkit_` são privadas do adaptador. Veja as [medições de builds de release](../benchmarks.md#windows-control-bindings).
+- Um evento é um método que recebe uma closure e retorna um `EventRevoker`, que retira o handler quando é descartado. Isso cobre os 486 métodos `remove_` dos metadados.
+- O Rust pode implementar todas as 124 interfaces abertas e 42 que aceitam sobrescrita, por um trait `_Impl` e pela macro `implement` de `windows-core`, e criar todos os 59 delegates a partir de uma closure. Um tipo Rust deriva de uma classe com `compose`, que existe para todos os 365 construtores que o SDK oferece a classes derivadas.
+- O Windows pede handlers, e tipos que implementam as suas interfaces, que qualquer thread possa chamar: o `windows-core` exige que sejam `Send` e `Sync`. O estado de uma tela e uma referência a um controle não são nenhum dos dois. `windows::on_event` acrescenta um handler que os guarda, e `windows::Local` os guarda em qualquer outro lugar. `Local::try_get()` retorna um guard `Rc` na thread de interface e `None` nas outras. `get()` dá panic na thread errada. Se outra thread liberar o valor, a liberação só se completa no próximo acesso pela thread dona ou quando ela terminar. Os callbacks locais do Android usam o mesmo armazenamento.
+
+%%code 1%%
+
+O restore põe os pacotes de uma versão do SDK em uma pasta própria, e é ela que o gerador lê. O segundo comando gera o crate. O terceiro gera tudo de novo em outro lugar e compara cada byte com o repositório. A verificação compila todas as 116 features em cerca de um minuto, em qualquer sistema. Ela indica o alvo Windows porque o crate fica vazio nos outros, e confere os tipos sem linkar. O último comando precisa do Windows. Ele roda um delegate e uma interface implementados em Rust, sem o runtime do Windows App SDK. Os dois testes passaram no Windows x64. O host WinUI também passou nas três verificações no desktop interativo. Classes derivadas personalizadas ainda precisam de testes de execução próprios.
