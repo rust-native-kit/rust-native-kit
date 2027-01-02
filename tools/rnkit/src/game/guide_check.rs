@@ -13,8 +13,9 @@ fn section<'a>(text: &'a str, start: &str, end: &str) -> Result<&'a str> {
 fn add_button(dir: &Path) -> Result<()> {
     let path = dir.join("scenes/main.scene");
     let mut scene: Value = serde_json::from_slice(&fs::read(&path)?)?;
-    assert_eq!(scene["next_id"], 2);
-    scene["nodes"]["2"] = json!({
+    // A 3D game also starts with a ground and a sky.
+    let id = scene["next_id"].as_u64().context("Missing next_id")?;
+    scene["nodes"][id.to_string()] = json!({
         "name":"Interact","components":{"rnkit.widget":{
             "kind":"button","label":"Start","action":2,
             "enabled":true,"layer":1,"anchor":[0.5,0],"pivot":[0.5,0],
@@ -23,7 +24,7 @@ fn add_button(dir: &Path) -> Result<()> {
             "text_color":[243,249,255],"font_size":15,"opacity":1,"radius":8,"value":1
         }}
     });
-    scene["next_id"] = json!(3);
+    scene["next_id"] = json!(id + 1);
     fs::write(path, serde_json::to_vec_pretty(&scene)?)?;
     Ok(())
 }
