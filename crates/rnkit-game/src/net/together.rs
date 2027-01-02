@@ -206,7 +206,7 @@ mod tests {
     use super::*;
 
     /// The result depends on the order and on everybody, unlike a sum.
-    fn rule(state: &mut Vec<i64>, inputs: &[i8]) {
+    fn rule(state: &mut [i64; 3], inputs: &[i8]) {
         for (i, input) in inputs.iter().enumerate() {
             let next = state[(i + 1) % state.len()];
             state[i] = (state[i] * 31 + i64::from(*input) * 7 + next) % 1_000_003;
@@ -235,18 +235,18 @@ mod tests {
     fn bad_connection(seed: u64, delays: [u64; 3]) -> (usize, usize) {
         const PLAYERS: usize = 3;
         const TICKS: u64 = 600;
-        let start = vec![1_i64, 2, 3];
+        let start = [1_i64, 2, 3];
         let mut games = (0..PLAYERS)
-            .map(|me| Together::new(me, PLAYERS, start.clone(), rule).delay(delays[me]))
+            .map(|me| Together::new(me, PLAYERS, start, rule).delay(delays[me]))
             .collect::<Vec<_>>();
         // (arrives in round, to, from, tick, input)
         let mut air: Vec<(u64, usize, usize, u64, i8)> = Vec::new();
-        let mut truth = vec![start.clone()];
+        let mut truth = vec![start];
         for tick in 0..TICKS {
             let inputs = (0..PLAYERS)
                 .map(|p| tick.checked_sub(delays[p]).map_or(0, |t| press(p, t)))
                 .collect::<Vec<_>>();
-            let mut next = truth.last().unwrap().clone();
+            let mut next = *truth.last().unwrap();
             rule(&mut next, &inputs);
             truth.push(next);
         }
@@ -255,13 +255,13 @@ mod tests {
             if games.iter().all(|game| game.settled().0 >= TICKS - 10) {
                 return (waited, corrected);
             }
-            for me in 0..PLAYERS {
-                let next = games[me].tick();
-                if next < TICKS && games[me].step(press(me, next)).is_none() {
+            for (me, game) in games.iter_mut().enumerate() {
+                let next = game.tick();
+                if next < TICKS && game.step(press(me, next)).is_none() {
                     waited += 1;
                 }
                 for to in (0..PLAYERS).filter(|to| *to != me) {
-                    for (tick, input) in games[me].mine() {
+                    for (tick, input) in game.mine() {
                         chance = chance
                             .wrapping_mul(6_364_136_223_846_793_005)
                             .wrapping_add(1);
@@ -275,7 +275,7 @@ mod tests {
             let (now, later) = air.into_iter().partition::<Vec<_>, _>(|m| m.0 <= round);
             air = later;
             for (_, to, from, tick, input) in now {
-                let before = games[to].state().clone();
+                let before = *games[to].state();
                 games[to].hear(from, tick, input);
                 corrected += usize::from(*games[to].state() != before);
                 let (ticks, state) = games[to].settled();
@@ -286,7 +286,7 @@ mod tests {
     }
     #[test]
     fn nobody_runs_away_from_a_silent_player() {
-        let mut game = Together::new(0, 2, vec![0, 0], rule).most_guessed(3);
+        let mut game = Together::new(0, 2, [0; 3], rule).most_guessed(3);
         assert_eq!(
             [game.step(1), game.step(1), game.step(1)],
             [Some(0), Some(1), Some(2)]
@@ -300,7 +300,7 @@ mod tests {
     }
     #[test]
     fn impossible_messages_change_nothing() {
-        let mut game = Together::new(0, 2, vec![0, 0], rule);
+        let mut game = Together::new(0, 2, [0; 3], rule);
         game.step(1);
         assert!(!game.hear(2, 0, 1) && !game.hear(0, 0, 1));
         assert!(!game.hear(1, u64::MAX, 1), "must not take all the memory");
