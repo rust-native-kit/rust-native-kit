@@ -21,7 +21,7 @@ use tokio_stream::StreamExt;
 const ROOM: usize = 1024;
 
 /// One thread for the whole game, which sleeps while nothing arrives.
-fn runtime() -> &'static Runtime {
+pub(super) fn runtime() -> &'static Runtime {
     static RUNTIME: OnceLock<Runtime> = OnceLock::new();
     RUNTIME.get_or_init(|| {
         Builder::new_multi_thread()
@@ -90,6 +90,11 @@ impl<Out, In> Wire<Out, In> {
     /// The next message from the game. None when the game let go of the link.
     pub async fn next(&mut self) -> Option<Out> {
         self.out.recv().await
+    }
+    /// Drop a message that is old by now. False when there is none.
+    #[cfg(feature = "quic")]
+    pub(super) fn skip(&mut self) -> bool {
+        self.out.try_recv().is_ok()
     }
     /// Hand something to the game. Waits while the game has too much to read,
     /// and returns false when the game let go of the link.
@@ -176,7 +181,7 @@ impl Link<Packet, Event> {
     }
     /// A host and port, such as `play.example.com:7000`. The fastest way, for
     /// what is old a moment later. Messages can get lost, come twice or in
-    /// another order, and nothing is encrypted. Stay below 1,200 bytes.
+    /// another order, and nothing is encrypted: `Link::quic` does that. Stay below 1,200 bytes.
     ///
     /// UDP has no connection. [`Event::Open`] only means that you can send, and
     /// [`Event::Lost`] that this device has no network at the moment.

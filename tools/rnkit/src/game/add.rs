@@ -26,6 +26,9 @@ pub(super) struct Add {
     /// Connections for playing together: WebSocket, UDP and everything on Tokio.
     #[arg(long)]
     net: bool,
+    /// The same with QUIC, which is as fast as UDP and encrypted.
+    #[arg(long)]
+    quic: bool,
     /// Show the dependency and patch edits without writing either manifest.
     #[arg(long)]
     dry_run: bool,
@@ -269,6 +272,9 @@ impl Add {
         }
         if self.net {
             all.push("net");
+        }
+        if self.quic {
+            all.push("quic");
         }
         Ok(all)
     }
@@ -520,6 +526,7 @@ mod tests {
             physics: false,
             audio: false,
             net: false,
+            quic: false,
             dry_run: false,
         }
     }

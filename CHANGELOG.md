@@ -7,6 +7,8 @@ release.
 
 ## 0.4.9 - unreleased
 
+- `Link::quic` connects a game as fast as UDP and with encryption, to a server in
+  any language with a QUIC library. `rnkit game add --quic` adds it.
 - `rnkit_game::net::Together` plays the whole game on every device and sends only
   the inputs, as for a fight or a race. It corrects itself when one comes late.
 - On Windows `pick_file`, `files()`, `take_photo`, `share`, `notify` and a

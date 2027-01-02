@@ -1,4 +1,4 @@
-<!-- english: 7094a8353da0 -->
+<!-- english: 4e8a1adcf347 -->
 # Multijoueur
 
 Écrivez le serveur dans le langage de votre choix. Le moteur s’occupe du côté du jeu : parler au serveur, afficher les autres et montrer vos propres mouvements sans attendre. Chaque partie s’utilise seule, et aucune n’impose la forme de vos messages.
@@ -13,7 +13,10 @@
 | --- | --- | --- |
 | `Link::websocket` | Tout, dans l’ordre | Oui |
 | `Link::udp` | Rapide. Certains se perdent ou arrivent dans le désordre. | Non |
+| `Link::quic` | Rapide et chiffré. Certains se perdent ou arrivent dans le désordre. | Oui |
 | `Link::open` | Comme vous l’écrivez, avec gRPC ou toute bibliothèque fondée sur Tokio | Comme vous l’écrivez |
+
+`Link::quic(Quic::new("play.example.com:7000"))` demande `rnkit game add --quic` et un serveur avec un certificat, comme un site web. Chaque message est un datagramme QUIC, et la plupart des langages ont une bibliothèque pour cela. Le serveur doit utiliser le même nom de protocole : `rnkit-game`, sauf si vous en choisissez un avec `.protocol(...)`. Pour un serveur sur votre propre ordinateur, passez son certificat à `.trust(...)`.
 
 Une connexion coupée se rétablit d’elle-même. `Open` arrive à chaque fois : profitez-en pour redire qui vous êtes. Ce qui est envoyé avant `Open` est perdu.
 

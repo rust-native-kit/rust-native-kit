@@ -41,7 +41,10 @@ impl Online {
 | --- | --- | --- |
 | `Link::websocket` | All, in order | Yes |
 | `Link::udp` | Fast. Some get lost or come in another order. | No |
+| `Link::quic` | Fast and encrypted. Some get lost or come in another order. | Yes |
 | `Link::open` | As you write it, with gRPC or any other library on Tokio | As you write it |
+
+`Link::quic(Quic::new("play.example.com:7000"))` needs `rnkit game add --quic` and a server with a certificate, like a website. Each message is a QUIC datagram, and libraries for it exist in most languages. The server has to name the same protocol, which is `rnkit-game` unless you choose one with `.protocol(...)`. For a server on your own computer pass its certificate to `.trust(...)`.
 
 A broken connection is made again. `Open` comes each time, so say there who you are. What you send before `Open` is gone.
 
