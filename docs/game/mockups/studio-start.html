@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio 첫 화면 시안</title>
+<style>
+:root{--frame:#121317;--well:#191b20;--panel:#22242a;--bar:#292c33;--tile:#353942;--hover:#424854;--active:#375377;--ink:#ebeef4;--text:#cad0db;--quiet:#9aa3b4;--muted:#7d879a;--blue:#8fc1ff;--amber:#ffb564;--mint:#6bdeb2}
+*{box-sizing:border-box}body{margin:0;background:#e9ebef;color:#20242c;font:15px/1.5 -apple-system,"Apple SD Gothic Neo","Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;text-align:left;padding:0}
+:focus-visible{outline:2px solid #2f6fd0;outline-offset:2px}.win :focus-visible{outline-color:var(--blue)}
+main{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+h1{font-size:24px;margin:0;letter-spacing:-.01em}.top{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.seg{display:flex;background:#d6dae1;border-radius:8px;padding:3px}.seg button{padding:6px 14px;border-radius:6px;font-weight:600;font-size:14px;color:#4b5362}.seg .on{background:#fff;color:#15181e}
+.picks{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin:22px 0 26px}
+.pick{position:relative;border-radius:12px;padding:12px;background:#f7f8fa;border:2px solid transparent}.pick:hover{background:#fff}.pick.on{border-color:#2f6fd0;background:#fff}
+.pick>button{display:block;width:100%}.pick>button::after{content:'';position:absolute;inset:0;border-radius:12px}.mini{position:relative;height:0;padding-bottom:62.5%;overflow:hidden;border-radius:6px;background:var(--frame)}
+.mini>.win{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;box-shadow:none}
+.pick b{display:block;margin-top:11px;font-size:16px}.pick span.d{display:block;color:#5a6373;font-size:14px;word-break:keep-all}
+.stage{display:flex;justify-content:center;overflow-x:auto;padding:6px 6px 30px}
+/* the window */
+.win{width:960px;height:600px;flex:none;background:var(--panel);color:var(--text);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;font:13px/1.45 -apple-system,"Segoe UI",sans-serif;box-shadow:0 0 0 1px #0004,0 24px 50px #1a203055}
+.title{height:30px;flex:none;background:var(--well);display:flex;align-items:center;padding:0 12px;color:var(--muted);font-size:12px;gap:7px}.title i{width:11px;height:11px;border-radius:50%;background:#50545e}.title em{font-style:normal;margin-left:8px}
+.body{flex:1;display:flex;min-height:0}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:650;font-size:16px}.brand svg{width:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border-radius:6px;background:var(--tile);color:var(--ink);font-weight:550;white-space:nowrap}.btn:hover{background:var(--hover)}.btn.go{background:#3f6ea6}.btn.go:hover{background:#4a7db9}.btn:disabled{opacity:.45;cursor:default}
+.search{height:30px;background:var(--well);border:0;border-radius:6px;padding:0 10px;width:100%;color:var(--ink)}.search::placeholder{color:var(--muted)}
+.rec[hidden]{display:none}.rec:not([hidden]){display:flex}.rec{align-items:center;gap:12px;width:100%;padding:8px 10px;border-radius:7px}.rec:hover{background:var(--bar)}.rec .pic{width:58px;height:38px;border-radius:4px;flex:none;overflow:hidden}.rec b{display:block;color:var(--ink);font-weight:600;font-size:13.5px}.rec small{color:var(--quiet);font-size:12px}.rec .when{margin-left:auto;color:var(--muted);font-size:12px;white-space:nowrap}
+.pic{display:block}.pic svg{display:block;width:100%;height:100%}
+.h{color:var(--ink);font-size:15px;font-weight:650;margin:0}
+label.f{display:block;color:var(--quiet);font-size:12px}label.f input{display:block;margin-top:5px;height:32px;width:100%;background:var(--well);border:1px solid #353942;border-radius:6px;padding:0 10px;color:var(--ink);font-size:13px}
+.hint{color:var(--quiet);font-size:12px}
+.foot{height:26px;flex:none;background:var(--well);display:flex;align-items:center;padding:0 12px;color:var(--muted);font-size:12px;justify-content:space-between}
+/* A */
+.A .side{width:226px;background:var(--well);padding:22px 16px;display:flex;flex-direction:column;gap:8px}.A .side .btn{justify-content:flex-start;height:36px}.A .side .brand{margin-bottom:18px}.A .side a,.link{color:var(--blue);text-decoration:none;font-size:12.5px;padding:4px 2px}.A .main{flex:1;padding:22px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.list{overflow:auto;min-height:0;display:flex;flex-direction:column;gap:2px}
+/* B */
+.B .main{flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:14px;min-width:0}.B .head{display:flex;justify-content:space-between;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.card{border-radius:8px;background:var(--bar);overflow:hidden;border:2px solid transparent}.card:hover{background:var(--tile)}.card.on{border-color:var(--blue)}.card .pic{height:var(--h,112px)}.card b{display:block;color:var(--ink);font-weight:600;padding:9px 11px 0;font-size:13.5px}.card small{display:block;color:var(--quiet);padding:1px 11px 11px;font-size:12px;line-height:1.35;min-height:46px}
+.strip{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}
+/* C */
+.C .left{width:52%;padding:20px 14px 14px 18px;display:flex;flex-direction:column;gap:12px;background:var(--well)}.C .left .search{background:var(--panel)}.C .left .rec:hover{background:var(--panel)}.C .right{flex:1;padding:20px 22px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.kinds{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.kind{display:flex;align-items:center;gap:10px;padding:7px;border-radius:7px;background:var(--bar);border:2px solid transparent}.kind:hover{background:var(--tile)}.kind.on{border-color:var(--blue)}.kind .pic{width:56px;height:40px;border-radius:4px;overflow:hidden;flex:none}.kind b{color:var(--ink);font-weight:600;font-size:13px;line-height:1.3}
+.check{display:flex;gap:8px;align-items:center;color:var(--text)}.check input{accent-color:#5b93d6;width:15px;height:15px}
+.end{margin-top:auto;display:flex;align-items:center;gap:10px;justify-content:flex-end}
+.welcome{flex:1;display:flex;flex-direction:column;justify-content:center;gap:10px;padding:0 24px}.welcome p{margin:0;color:var(--quiet);max-width:38ch;font-size:13.5px}.welcome .h{font-size:20px}
+/* new project in A and B */
+.sheet{flex:1;padding:24px 30px;display:flex;flex-direction:column;gap:16px;min-width:0}.sheet .row{display:grid;grid-template-columns:1fr 1.5fr;gap:12px}
+/* editor */
+.ed{flex:1;position:relative;background:#1f222b}.ed img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:top}.ed .back{position:absolute;right:12px;top:12px}
+.prog{display:flex;align-items:center;gap:9px;color:var(--text)}.prog i{width:130px;height:5px;border-radius:3px;background:var(--tile);overflow:hidden}.prog i:after{content:"";display:block;height:100%;background:var(--mint);width:var(--p,0%)}
+.notes{display:grid;grid-template-columns:1fr 1fr;gap:10px 40px;margin-top:8px;color:#3b4350;word-break:keep-all}.notes p{margin:0}.notes b{color:#15181e}
+@media(max-width:760px){.picks,.notes{grid-template-columns:1fr}.stage{justify-content:flex-start}}
+</style></head><body><main>
+<div class="top"><h1>Studio 첫 화면, 어느 쪽이 좋으세요?</h1><div class="seg" id="who"></div></div>
+<div class="picks" id="picks"></div><div class="stage" id="stage"></div>
+<div class="notes" id="notes"></div>
+</main><script>
+const logo='<svg viewBox="0 0 26 26" fill="none" stroke="#ffb564" stroke-width="3" stroke-linejoin="round"><path d="M13 2.5 22.5 8v10L13 23.5 3.5 18V8z"/><path d="M22 8.5 13 13v10M13 13 4 8.500"/></svg>'
+const P={
+walk:'<rect width="120" height="80" fill="#26303f"/><path d="M0 80 32 44h56l32 36z" fill="#3c4a5e"/><path d="M16 80 46 44M60 80V44M104 80 74 44M12 66h96M22 55h76" stroke="#55677f" stroke-width=".8"/><ellipse cx="63" cy="62" rx="13" ry="3.500" fill="#2a3443"/><rect x="52" y="27" width="16" height="35" rx="8" fill="#6bdeb2"/>',
+land:'<rect width="120" height="80" fill="#8fb9dd"/><circle cx="92" cy="17" r="7" fill="#fff0c9"/><path d="M0 48C18 28 34 30 52 44S92 30 120 42v38H0z" fill="#5f8f6a"/><path d="M0 62c24-10 46-8 66 0s36 6 54 0v18H0z" fill="#44704f"/><ellipse cx="86" cy="62" rx="24" ry="6" fill="#4f8fb8"/><rect x="36" y="42" width="8" height="18" rx="4" fill="#ffb564"/>',
+side:'<rect width="120" height="80" fill="#2b2947"/><circle cx="90" cy="20" r="9" fill="#f5e3b3"/><path d="M0 64h48v16H0zM62 50h34v7H62zM104 36h16v6h-16z" fill="#7a6bb5"/><rect x="24" y="48" width="10" height="16" rx="4" fill="#ff8b7a"/><path d="M36 50c9-16 20-18 34-8" stroke="#c9c0f0" stroke-dasharray="2 3" fill="none"/>',
+tile:'<rect width="120" height="80" fill="#243244"/><g fill="#6d8f5a" stroke="#243244"><path d="M0 60h12v12H0zM12 60h12v12H12zM24 60h12v12H24zM36 60h12v12H36zM48 48h12v12H48zM60 48h12v12H60zM84 36h12v12H84zM96 36h12v12H96zM108 36h12v12h-12z"/></g><g fill="#8a6a4c"><path d="M0 72h120v8H0zM48 60h24v12H48zM84 48h36v24H84z"/></g><rect x="16" y="46" width="9" height="14" rx="3" fill="#ffb564"/>',
+two:'<rect width="120" height="80" fill="#1f2b38"/><path d="M0 80 32 44h56l32 36z" fill="#34465a"/><rect x="36" y="32" width="14" height="30" rx="7" fill="#8fc1ff"/><rect x="72" y="32" width="14" height="30" rx="7" fill="#ffb564"/><path d="M50 22h22" stroke="#9aa3b4" stroke-width="2" stroke-dasharray="3 3"/>',
+empty:'<rect width="120" height="80" fill="#23262e"/><path d="M0 80 32 44h56l32 36zM16 80 46 44M60 80V44M104 80 74 44M12 66h96M22 55h76" stroke="#3c4350" fill="none"/><path d="M60 38v14M53 45h14" stroke="#7d879a" stroke-width="2"/>'}
+const pic=k=>`<span class="pic"><svg viewBox="0 0 120 80" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${P[k]}</svg></span>`
+const kinds=[['walk','3D character','Walks and jumps on a floor'],['land','3D landscape','Hills, grass and a lake'],['side','2D platformer','Runs, jumps and dashes'],['tile','2D tiles','A floor that you paint'],['two','Two players','Shared rules and a server'],['empty','Empty','One shape, nothing decided']]
+const recent=[['Moon Harbor','~/Games/moon-harbor','Today','side'],['Ridge Runner','~/Games/ridge-runner','Yesterday','land'],['Clockwork Cellar','~/Games/clockwork-cellar','Dec 29','tile'],['Duel at Dawn','~/Games/duel-at-dawn','Dec 21','two'],['Test walk','~/Desktop/walk','Dec 18','walk']]
+let opt='C',used=true,page='home',kind='walk',name='My Game',touch=true,prog=0,timer
+const slug=()=>name.trim().toLowerCase().replace(/[^a-z0-9가-힣]+/g,'-').replace(/^-|-$/g,'')||'my-game'
+const rows=(n=9)=>recent.slice(0,n).map(r=>`<button class="rec" data-open="${r[0]}">${pic(r[3])}<span><b>${r[0]}</b><small>${r[1]}</small></span><span class="when">${r[2]}</span></button>`).join('')
+const form=()=>`<label class="f">Name<input data-name value="${name.replace(/"/g,'&quot;')}"></label>`
+const touchBox=()=>kind=='empty'||kind=='two'?'':`<label class="check"><input type="checkbox" data-touch ${touch?'checked':''}>Stick and buttons for phones</label>`
+const where=()=>`<span class="hint">In ~/Games/<span data-slug>${slug()}</span></span>`
+const views={
+A:()=>page=='new'?`<div class="sheet"><p class="h">New project</p><div class="cards" style="grid-template-columns:repeat(3,1fr);--h:104px">${kinds.map(k=>`<button class="card ${kind==k[0]?'on':''}" data-kind="${k[0]}">${pic(k[0])}<b>${k[1]}</b><small>${k[2]}</small></button>`).join('')}</div><div class="row">${form()}<div style="align-self:end;padding-bottom:7px">${touchBox()}</div></div><div class="end">${where()}<button class="btn" data-go="home">Back</button><button class="btn go" data-make>Create</button></div></div>`
+:`<div class="side"><div class="brand">${logo}RNKit Studio</div><button class="btn go" data-go="new">New project</button><button class="btn" data-open="Opened folder">Open folder…</button><span style="flex:1"></span><a href="#" data-no>Guide</a><a href="#" data-no>Samples</a></div><div class="main">${used?`<p class="h">Recent projects</p><input class="search" placeholder="Find a project" aria-label="Find a project"><div class="list">${rows()}</div>`:`<div class="welcome"><p class="h">Make your first game</p><p>Start with a character that already walks and jumps, and change it from there.</p><span><button class="btn go" data-go="new">New project</button></span></div>`}</div>`,
+B:()=>page=='new'?`<div class="sheet" style="justify-content:center;max-width:620px;margin:0 auto"><div style="display:flex;gap:20px;align-items:center"><span class="pic" style="width:220px;height:146px;border-radius:8px;overflow:hidden;flex:none">${pic(kind)}</span><div style="flex:1;display:grid;gap:12px"><p class="h">${kinds.find(k=>k[0]==kind)[1]}</p>${form()}${touchBox()}</div></div><div class="end" style="margin-top:8px">${where()}<button class="btn" data-go="home">Back</button><button class="btn go" data-make>Create</button></div></div>`
+:`<div class="main"><div class="head"><div class="brand">${logo}RNKit Studio</div><button class="btn" data-open="Opened folder">Open folder…</button></div><p class="h">What do you want to make?</p><div class="cards" style="grid-template-columns:repeat(${used?6:3},1fr)">${kinds.map(k=>`<button class="card" data-pick="${k[0]}"><span class="pic" style="height:${used?84:112}px;display:block">${pic(k[0])}</span><b>${k[1]}</b><small>${k[2]}</small></button>`).join('')}</div>${used?`<p class="h" style="margin-top:6px">Go on with</p><div class="strip">${rows(6)}</div>`:''}</div>`,
+C:()=>`<div class="left"><div class="brand">${logo}RNKit Studio</div>${used?`<input class="search" placeholder="Find a project" aria-label="Find a project"><div class="list">${rows()}</div>`:`<div class="welcome"><p class="h">Make your first game</p><p>Choose what to start from and press Create. The character already walks and jumps.</p></div>`}<div style="margin-top:auto"><button class="btn" data-open="Opened folder">Open folder…</button></div></div><div class="right"><p class="h">New project</p><div class="kinds">${kinds.map(k=>`<button class="kind ${kind==k[0]?'on':''}" data-kind="${k[0]}" title="${k[2]}">${pic(k[0])}<b>${k[1]}</b></button>`).join('')}</div>${form()}${touchBox()}<div class="end">${where()}<button class="btn go" data-make>Create</button></div></div>`}
+const editor=()=>`<div class="ed"><img src="../../public/game/studio-${['side','tile'].includes(kind)?'2d':'3d'}.webp" alt="편집 화면"><button class="btn back" data-go="home">처음으로</button></div><div class="foot"><span>${openName}</span>${prog<100?`<span class="prog">Preparing your Rust code <i style="--p:${prog}%"></i></span>`:'<span style="color:var(--mint)">Run game is ready</span>'}</div>`
+let openName=''
+const win=(o,big)=>`<div class="win ${o}"><div class="title"><i></i><i></i><i></i><em>${big&&page=='edit'?openName+' · ':''}RNKit Studio</em></div>${big&&page=='edit'?editor():`<div class="body">${views[o]()}</div>`}</div>`
+const about={A:['가. 목록이 먼저','왼쪽에 단추, 오른쪽에 최근 프로젝트. 새 프로젝트는 누르면 나옵니다.'],B:['나. 고를 것이 먼저','무엇을 만들지 그림으로 크게 보여 주고, 최근 프로젝트는 아래에 둡니다.'],C:['다. 둘 다 한 화면에','왼쪽은 이어서 하기, 오른쪽은 새로 만들기. 넘어가는 화면이 없습니다.']}
+function draw(){
+ const q=s=>document.querySelector(s)
+ q('#who').innerHTML=[[true,'쓰던 사람'],[false,'처음 연 사람']].map(x=>`<button class="${used==x[0]?'on':''}" data-used="${x[0]}">${x[1]}</button>`).join('')
+ const p=page;page='home';q('#picks').innerHTML=Object.keys(about).map(o=>`<div class="pick ${opt==o?'on':''}"><div class="mini" inert>${win(o)}</div><button data-opt="${o}" aria-pressed="${opt==o}"><b>${about[o][0]}</b><span class="d">${about[o][1]}</span></button></div>`).join('');page=p
+ document.querySelectorAll('.mini').forEach(m=>m.firstChild.style.transform=`scale(${m.clientWidth/960})`)
+ q('#stage').innerHTML=win(opt,true)
+ q('#notes').innerHTML='<p><b>어느 것을 골라도 같습니다.</b> Create를 누르면 바로 편집 화면이 열립니다. 내 Rust 코드는 아래 막대처럼 뒤에서 준비되고, 끝나면 Run game을 쓸 수 있습니다.</p><p><b>추천은 다입니다.</b> 매일 여는 사람은 왼쪽에서 한 번만 누르면 되고, 처음 온 사람은 오른쪽에서 이름만 적으면 됩니다.</p>'
+}
+function open_(n){openName=n;page='edit';prog=0;clearInterval(timer);timer=setInterval(()=>{prog=Math.min(100,prog+4);const i=document.querySelector('#stage .prog i');if(i)i.style.setProperty('--p',prog+'%');if(prog>=100){clearInterval(timer);if(page=='edit')draw()}},220);draw()}
+document.addEventListener('click',e=>{const t=e.target.closest('button,a');if(!t)return;const d=t.dataset
+ if('no' in d)return e.preventDefault()
+ if(d.opt){opt=d.opt;page='home'}else if(d.used){used=d.used=='true';page='home'}else if(d.go)page=d.go;else if(d.kind)kind=d.kind;else if(d.pick){kind=d.pick;page='new'}else if(d.open)return open_(d.open);else if('make' in d)return open_(name||'My Game');else return
+ draw()})
+document.addEventListener('input',e=>{const t=e.target;if('name' in t.dataset){name=t.value;document.querySelectorAll('#stage [data-slug]').forEach(s=>s.textContent=slug());document.querySelectorAll('#stage [data-make]').forEach(b=>b.disabled=!name.trim())}
+ else if('touch' in t.dataset)touch=t.checked;else if(t.className=='search'){const v=t.value.toLowerCase();document.querySelectorAll('#stage .rec').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(v));}})
+addEventListener('resize',draw);draw()
+</script></body></html>
