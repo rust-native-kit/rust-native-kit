@@ -1,4 +1,4 @@
-<!-- english: 047db96bfa63 -->
+<!-- english: 7757ee49d301 -->
 # Votre premier jeu
 
 Il vous faut Rust 1.97.1 ou plus récent, avec Xcode sur un Mac ou les outils de compilation C++ de Visual Studio sous Windows.
@@ -15,7 +15,6 @@ Le premier lancement prend quelques minutes, le temps de compiler le moteur. Ens
 | `rnkit game init walk --dimension 3d --player --landscape` | La même chose avec des collines, de l’herbe et un lac |
 | `rnkit game init hop --player` | Une vue de côté avec un personnage qui court, saute et dashe |
 | `rnkit game init hop --player --tiles` | La même chose, sur un sol de tuiles à peindre |
-| `rnkit game init room --multiplayer` | Deux joueurs, des règles partagées et un serveur |
 | `rnkit game init empty` | Une seule forme : tout reste à décider |
 
 Ajoutez `--touch` à `--player` pour avoir un stick et des boutons à l’écran. Ajoutez `--hz 120` pour calculer les règles du jeu 120 fois par seconde au lieu de 60.

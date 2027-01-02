@@ -1,4 +1,4 @@
-<!-- english: ec291bbbf936 -->
+<!-- english: 1632ca011254 -->
 # Publicar un juego
 
 %%code 1%%
@@ -42,7 +42,7 @@ Si lo que vendes tiene valor, comprueba la compra en tu propio servidor.
 | Windows con Direct3D 12 | Juegos, Studio, paquetes |
 | iPhone 17 | Juegos solos y dentro de una app, 60 y 120 fotogramas por segundo |
 | Android | Solo en el emulador. Todavía no en un teléfono. |
-| Linux | Servidores y herramientas. Sin paquete para jugadores. |
+| Linux | Herramientas y pruebas. Sin paquete para jugadores. |
 | Web | No compatible |
 
 Esto está escrito y compila, pero no se ha probado de verdad: la vibración de un mando, y las compras y clasificaciones de un juego en una tienda. Todavía no hay un paquete para anuncios.

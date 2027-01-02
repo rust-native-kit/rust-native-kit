@@ -1,4 +1,4 @@
-<!-- english: ec291bbbf936 -->
+<!-- english: 1632ca011254 -->
 # Publicar um jogo
 
 %%code 1%%
@@ -42,7 +42,7 @@ Valide os itens caros em um servidor seu.
 | Windows com Direct3D 12 | Jogos, Studio, pacotes |
 | iPhone 17 | Jogos independentes e dentro de um app, a 60 e 120 quadros por segundo |
 | Android | Só no emulador. Ainda não em um celular. |
-| Linux | Servidores e ferramentas. Não há pacote para jogadores. |
+| Linux | Ferramentas e testes. Não há pacote para jogadores. |
 | Web | Não compatível |
 
 Alguns recursos estão escritos e compilam, mas ainda não foram testados na prática: a vibração de controles e as compras e placares de um jogo publicado em uma loja. Também não há ainda um pacote para anúncios.

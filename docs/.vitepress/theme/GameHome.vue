@@ -7,7 +7,7 @@ import { marble } from './marble'
 
 const { words, root } = useWords()
 const say = computed(() => words.value.home)
-const pages = ['characters', 'physics', 'graphics', 'animation', 'sound', 'story', 'ai', 'saves', 'multiplayer']
+const pages = ['characters', 'physics', 'graphics', 'animation', 'sound', 'story', 'ai', 'saves']
 // Milliseconds of both sides, which work at the same time.
 const speed = [[6.4, 12.2], [11.6, 8.4], [3.7, 9.1], [4.0, 9.4]]
 // A command stands between backticks.
@@ -130,7 +130,6 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
       </div>
       <dl>
         <template v-for="[name, target] in builds" :key="target"><dt>{{ name }}</dt><dd><code>rnkit game build --target {{ target }}</code></dd></template>
-        <dt>Server</dt><dd><code>rnkit game server --online</code></dd>
       </dl>
     </section>
 

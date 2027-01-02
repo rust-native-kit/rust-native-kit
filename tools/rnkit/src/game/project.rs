@@ -49,10 +49,6 @@ impl Action {
                 measurement,
                 ..
             }) => (project, !measurement.is_default()),
-            Self::Server(server) => {
-                let required = server.needs_project();
-                (&mut server.project, required)
-            }
             _ => return Ok(()),
         };
         if project.is_some() {
@@ -88,14 +84,6 @@ pub(super) struct Studio {
     /// Compile this trusted project's ProjectScene and enable Run game.
     #[arg(long, conflicts_with = "sample")]
     with_game: bool,
-    /// Join the project's loopback server when Run game starts (default port 7777).
-    #[arg(long,requires="with_game",conflicts_with_all=["check","build_host"],num_args=0..=1,default_missing_value="7777",value_parser=clap::value_parser!(u16).range(1..))]
-    connect: Option<u16>,
-    /// Run Studio with a local server and one companion game window. Implies --play.
-    #[arg(long, requires="with_game", conflicts_with_all=["connect", "build_host","check","sample"])]
-    pair: bool,
-    #[command(flatten)]
-    settings: super::pair::Settings,
     /// Enter the linked game as soon as Studio opens. Stop returns to editing.
     #[arg(long, requires = "with_game", conflicts_with_all = ["build_host","check"])]
     play: bool,
@@ -128,12 +116,6 @@ impl Studio {
     pub fn run(&self, path: Option<PathBuf>) -> Result<()> {
         let project = std::path::absolute(self.project.as_deref().unwrap_or(Path::new(".")))?;
         let kit = Kit::of(path.clone(), &project)?;
-        let session = if self.pair {
-            let root = game_root(&project).context("For --pair select the project directory containing game.json. Both players start with scenes/main.scene.")?;
-            Some(super::pair::Session::build(&root, path, &self.settings)?)
-        } else {
-            None
-        };
         // The host of Windows is a library of its own, which an installed Studio
         // cannot build. The one that is linked with a game can.
         let linked = cfg!(windows) && kit == Kit::Published && !self.check;
@@ -147,9 +129,6 @@ impl Studio {
             };
             kit.tool("rnkit-studio", options)?
         };
-        if let Some(port) = self.connect {
-            super::server::connect(&mut c, &project, port)?;
-        }
         c.arg("--project").arg(project);
         if let Some(d) = self.dimension {
             c.args([
@@ -165,7 +144,7 @@ impl Studio {
         }
         for (on, flag) in [
             (self.check, "--check"),
-            (self.play || self.pair, "--play"),
+            (self.play, "--play"),
             (self.build_host, "--build-host"),
             (self.create, "--create"),
             (self.recover, "--recover"),
@@ -174,9 +153,6 @@ impl Studio {
             if on {
                 c.arg(flag);
             }
-        }
-        if let Some(session) = session {
-            return session.run(Some(c), &[]);
         }
         ensure!(
             c.status().context("launch RNKit Studio")?.success(),
@@ -231,7 +207,6 @@ pub(super) struct Starter<'a> {
     pub manifest: &'a str,
     pub dimension: &'a str,
     pub template: super::Template,
-    pub net_sdk: Option<&'a str>,
     pub presenter: &'a str,
     pub hz: u32,
 }
@@ -245,7 +220,6 @@ impl Starter<'_> {
             manifest,
             dimension,
             presenter,
-            net_sdk,
             template,
             hz,
         } = self;
@@ -319,8 +293,6 @@ impl Starter<'_> {
                 }
                 doc["next_id"] = next.into();
             }
-        } else if net_sdk.is_some() {
-            doc = super::server::document(name, shape);
         }
         // A new 3D game starts with a sky, its light and a finished picture.
         let nodes = doc["nodes"].as_object().context("Missing nodes")?;
@@ -338,7 +310,7 @@ impl Starter<'_> {
             "bundle_id":bundle,"assets":"assets.json","dimension":dimension,"simulation_hz":hz,"android":{}});
         let assets = json!({"version":1,"assets":[{"id":"main","source":"scenes/main.scene","kind":"scene"}]});
         let pack = format!("{}_PACK", name.to_ascii_uppercase().replace('-', "_"));
-        let source = super::server::scene_source(include_str!("common.rs.in"), net_sdk.is_some())
+        let source = include_str!("common.rs.in")
             .replace("__PRESENTER__", presenter.trim_end())
             .replace("__PACK_KEY__", &pack);
         let build = include_str!("project-build.rs.in")
@@ -351,7 +323,7 @@ impl Starter<'_> {
         if player {
             defaults.push(format!("scene-physics{dimension}"));
         }
-        if touch && dimension == "3d" || net_sdk.is_some() {
+        if touch && dimension == "3d" {
             defaults.push("scene-ui".into());
         }
         let cargo = format!(
@@ -372,9 +344,7 @@ impl Starter<'_> {
             .replace("__HZ__", &hz.to_string())
             .replace(
                 "__ROOM__",
-                if net_sdk.is_some() {
-                    include_str!("multiplayer/readme.md.in")
-                } else if player {
+                if player {
                     include_str!("project-player.md.in")
                 } else {
                     include_str!("project-motion.md.in")
@@ -420,13 +390,10 @@ impl Starter<'_> {
                     ),
             ));
         }
-        if let Some(sdk) = net_sdk {
-            super::server::starter(name, dimension, sdk, &mut files);
-        }
         files.extend([
             ("Cargo.toml",cargo),("game.json",pretty(&config)?),("assets.json",pretty(&assets)?),
             ("scenes/main.scene",pretty(&doc)?),("src/lib.rs",source),("src/main.rs",main),("build.rs",build),
-            ("README.md",readme),(".gitignore","/target/\n/server/data/\n*.scene.recovery\n*.scene.editing\n*.prefab.recovery\n*.prefab.editing\n".into()),
+            ("README.md",readme),(".gitignore","/target/\n*.scene.recovery\n*.scene.editing\n*.prefab.recovery\n*.prefab.editing\n".into()),
             ("rust-toolchain.toml","[toolchain]\nchannel = \"1.97.1\"\nprofile = \"minimal\"\n".into()),
         ]);
         // Keep a new project's dependencies aligned with the installed SDK.
@@ -471,12 +438,6 @@ impl Starter<'_> {
             }
             println!(
                 "In the project folder run rnkit game test --headless --check walk. To measure the same input on screen run rnkit game profile --input-script checks/walk.input.json."
-            );
-        }
-        if net_sdk.is_some() {
-            println!(
-                "Run rnkit game server --project \"{}\" --check to verify both clients.",
-                dir.display()
             );
         }
         Ok(())
@@ -556,7 +517,6 @@ mod tests {
         let mut action = Options::from_arg_matches(&matches)?.action;
         action.select_project(dir)?;
         Ok(match action {
-            Action::Server(s) => s.project,
             Action::Build { project, .. }
             | Action::Test(crate::game::TestArgs { project, .. })
             | Action::Profile(crate::game::ProfileArgs { project, .. }) => project,
@@ -641,7 +601,7 @@ mod tests {
             Some(PathBuf::from("my-folder"))
         );
         fs::write(root.join("Cargo.toml"), "")?;
-        for args in ["test", "build --target android", "profile", "server"] {
+        for args in ["test", "build --target android", "profile"] {
             assert_eq!(
                 selection(&root, args)?.as_deref(),
                 Some(root.as_path()),
@@ -653,24 +613,18 @@ mod tests {
                 Some(PathBuf::from("my-folder"))
             );
         }
-        for args in [
-            "profile --verify-motion --frames 330",
-            "server --check",
-            "server --ticks 2 --port 7821",
-            "server --optimized",
-        ] {
-            assert_eq!(
-                selection(&root, args)?.as_deref(),
-                Some(root.as_path()),
-                "{args}"
-            );
-            assert!(
-                selection(&sub, args)
-                    .unwrap_err()
-                    .to_string()
-                    .contains("--project PATH")
-            );
-        }
+        let args = "profile --verify-motion --frames 330";
+        assert_eq!(
+            selection(&root, args)?.as_deref(),
+            Some(root.as_path()),
+            "{args}"
+        );
+        assert!(
+            selection(&sub, args)
+                .unwrap_err()
+                .to_string()
+                .contains("--project PATH")
+        );
         assert_eq!(selection(&root, "test --vendor")?, None);
         Ok(())
     }

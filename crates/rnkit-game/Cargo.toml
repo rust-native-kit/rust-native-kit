@@ -24,15 +24,9 @@ physics3d = ["rnkit-physics3d/rapier", "dep:rayon"]
 physics-2d = ["physics2d"]
 physics-3d = ["physics3d"]
 native = ["window", "dep:rust-native-kit", "rnkit-game-apple/view", "rnkit-game-android/view", "rnkit-game-windows/view"]
-net = ["dep:rnkit-game-net"]
-net-lightyear = ["net", "rnkit-game-net/lightyear"]
-# Encrypted Internet play with sign-in. Not for the web.
-net-online = ["net", "dep:rnkit-game-online"]
 audio = ["dep:rnkit-game-audio", "rnkit-game-host?/audio", "rnkit-game-assets/audio"]
 
 [dependencies]
-rnkit-game-net = { workspace = true, optional = true }
-rnkit-game-online = { workspace = true, optional = true }
 rnkit-shader = { workspace = true, optional = true }
 rnkit-game-save.workspace = true
 rnkit-game-story.workspace = true

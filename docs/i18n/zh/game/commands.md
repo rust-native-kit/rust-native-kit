@@ -1,13 +1,13 @@
-<!-- english: 54981f272333 -->
+<!-- english: a39b5c599d8e -->
 # 命令
 
 所有命令都以 `rnkit game` 开头。在项目文件夹内会使用当前项目，否则请传入 `--project PATH`。加上 `--help` 可以查看全部选项。
 
 | 命令 | 作用 |
 | --- | --- |
-| `init NAME` | 创建项目。`--dimension 3d`、`--player`、`--touch`、`--tiles`、`--landscape`、`--multiplayer`、`--hz 120` |
+| `init NAME` | 创建项目。`--dimension 3d`、`--player`、`--touch`、`--tiles`、`--landscape`、`--hz 120` |
 | `add` | 把引擎添加到应用 |
-| `run` | 运行已保存的场景。`--pair` 会打开两名玩家和一台服务器。 |
+| `run` | 运行已保存的场景 |
 | `studio` | 打开编辑器。`--with-game` 包含你的 Rust 代码，`--check` 不开窗口检查场景。 |
 | `level NAME` | 添加场景。`--from main` 复制一个场景，不写名称则列出全部。 |
 | `test` | 运行测试。`--input-script FILE` 播放录制的输入。 |
@@ -15,7 +15,6 @@
 | `build` | 生成应用。`--target macos`、`windows`、`ios`、`ios-sim`、`android` |
 | `profile` | 测量每一帧 |
 | `report` | 显示并比较测量结果 |
-| `server` | 启动多人联机项目的服务器 |
 | `sync` | 修改 `Cargo.toml` 后更新 `Cargo.lock` |
 | `import` | 读取 Tiled 或 LDtk 的地图 |
 | `tiles` | 把大型瓦片图层写成可以分块读取的文件 |

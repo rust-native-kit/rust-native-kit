@@ -17,7 +17,6 @@
 | 크기와 입력 | RNKit에서 `.fill()`, `.grow(1)`, `.dimensions(w, h)`로 바깥 크기를 정한다. | [GameViewport](src/viewport.rs)가 카메라와 터치 좌표를 맞추고 [샘플 레이아웃](gallery/src/layout.rs)이 그리기와 클릭에 같은 영역을 사용한다. 이 경로에는 Taffy와 bevy_ui가 필요 없다. 게임 안에 독립적인 Flexbox 또는 Grid 위젯 트리를 만들 때 다시 검토한다. |
 | 물리와 소리 | 선택 기능으로 bevy_rapier2d·3d 0.37.0, bevy_seedling 0.9.0 | 두 샘플의 점프, 대시와 타격은 [게임 규칙](rules/src/lib.rs)에서 계산한다. 실제 물리 플러그인의 별도 검사는 [통합 테스트](tests/physics.rs)에 있다. 데스크톱 효과음은 `--sfx`로 켠다. |
 | 제작 | PNG 0.18.1, Bevy 자산 로더 | [맵 문서](level/src/lib.rs), [편집](gallery/src/editor.rs), [스프라이트 교체](gallery/src/strip.rs), [프로젝트 생성](../tools/rnkit/src/game.rs)을 직접 관리한다. 맵과 플레이어 PNG를 빌드에 넣고 실행 중 저장본은 프로젝트별로 분리한다. |
-| 대전 | Rust 표준 라이브러리 UDP | 두 플레이어가 같은 PC에서 서버의 게임 상태를 받는 [로컬 대전](gallery/src/online.rs)까지 검증했다. 실서비스의 인증, 매칭, 네트워크 지연 보정은 범위에 들어 있지 않다. |
 
 현재 유지하는 외부 수정은 Bevy의 셰이더 수명 관련 두 곳과 [wgpu-hal의 Android Vulkan 경로](vendor/README.md) 두 곳이다. Android 에뮬레이터의 드라이버 동작을 별도 앱으로 재현한 뒤 wgpu-hal에서 명령 풀을 파괴하기 직전에 버퍼를 일괄 반환했다. 추가로, 장시간 그릴 때 디스크립터 풀이 커지던 ranchu 에뮬레이터에서는 누적 할당이 1,024회에 이른 풀을 완전히 비운 뒤 다음 사용 시 교체한다. 그 외에는 Bevy와 wgpu의 공개 API로 연결하고 RNKit과 운영체제가 만나는 부분을 직접 작성했다. 다른 그래픽 패스에서 문제가 생기면 프로파일과 최소 재현 장면을 먼저 확보하고 해당 부분만 별도로 교체할 수 있는지 확인한다.
 

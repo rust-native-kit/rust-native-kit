@@ -8,10 +8,6 @@ pub use rnkit_game_assets as assets;
 pub use rnkit_game_inspect as inspect;
 pub use rnkit_game_inspect::{InputReport, InputScript};
 pub use rnkit_game_navigation as navigation;
-#[cfg(feature = "net")]
-pub use rnkit_game_net as net;
-#[cfg(feature = "net-online")]
-pub use rnkit_game_online as online;
 pub use rnkit_game_save as save;
 /// Dialogue, items, quests and languages. [`Book`](story::Book) holds what
 /// was written, and [`TalkBox`](story::TalkBox) shows a conversation.

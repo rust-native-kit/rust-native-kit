@@ -15,7 +15,6 @@
     "Screens, dialogue and items": "Pantallas, diálogos y objetos",
     "Opponents and ways": "Enemigos y pathfinding",
     "Saves": "Partidas guardadas",
-    "Playing together": "Multijugador",
     "To the players": "Lanzamiento",
     "Release a game": "Publicar un juego",
     "Speed": "Rendimiento",
@@ -151,7 +150,7 @@
     "code": [
       "Programa las reglas en Rust",
       "Un juego es un struct con un método update, que se ejecuta 60 o 120 veces por segundo de juego, sin importar la frecuencia de la pantalla. Por eso un salto es idéntico en todos los dispositivos.",
-      "Esas mismas reglas funcionan sin ventana: así las pruebas recorren tus niveles y un servidor dirige una partida.",
+      "Esas mismas reglas funcionan sin ventana: así las pruebas recorren tus niveles.",
       "Conoce la estructura de un juego"
     ],
     "partsTitle": "Todo esto ya viene hecho",
@@ -187,10 +186,6 @@
       [
         "Partidas guardadas",
         "Archivos verificados, con copia de seguridad, migraciones y cálculo del tiempo que el juego estuvo cerrado."
-      ],
-      [
-        "Multijugador",
-        "Predicción en el cliente, recuperación tras los cortes de conexión y salas cifradas en un servidor."
       ]
     ],
     "endTitle": "Un personaje que camina y salta, en dos comandos",
@@ -234,7 +229,7 @@
     ],
     "out": [
       "Un proyecto para todas las compilaciones",
-      "Las mismas escenas y reglas se convierten en una app para cada sistema y en un servidor que funciona sin ventana.",
+      "Las mismas escenas y reglas se convierten en una app para cada sistema.",
       "Publicar un juego"
     ]
   }

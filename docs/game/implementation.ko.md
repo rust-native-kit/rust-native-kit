@@ -6,7 +6,7 @@
 
 ## 지금 위치
 
-**2026-12-31 기준 9단계의 최적화와 제작 도구를 개발 중이다.** 6단계에서 프로젝트 코드를 Studio에 연결했고 7단계의 HUD, 파티클, [순찰과 경유점](studio.ko.md#씬에서-순찰-경로-만들기)을 편집하고 재생할 수 있다. 8단계에서 [두 명의 로컬 플레이](networking.ko.md#새-프로젝트에서-두-명으로-확인하기)와 [게임 실행 기록 비교](quality.ko.md#studio에서-느린-구간-찾기)를 연결했다. 9단계에서 [2D 시트](studio.ko.md#그림과-시트-애니메이션), [GLB 모델](studio.ko.md#3d-모델과-애니메이션)과 [물리](physics.ko.md)를 씬 편집과 연결했고 [2D 타일 편집](tiles.ko.md)·[저장한 씬의 이동 검사](quality.ko.md#저장한-씬의-이동-검사)를 두 데스크톱에서 확인했다. [CPU 비용 절감과 프로젝트 진단](quality.ko.md#10-9단계-개발자-진단과-패키지)도 검증 중이다. 기기별 수명·품질과 제작 흐름 검증은 각 단계에 남아 있다. 고급 렌더링은 [후속 작업](quality.ko.md#3d-화질-후속-작업)으로 두었다.
+**2026-12-31 기준 9단계의 최적화와 제작 도구를 개발 중이다.** 6단계에서 프로젝트 코드를 Studio에 연결했고 7단계의 HUD, 파티클, [순찰과 경유점](studio.ko.md#씬에서-순찰-경로-만들기)을 편집하고 재생할 수 있다. 8단계에서 [게임 실행 기록 비교](quality.ko.md#studio에서-느린-구간-찾기)를 연결했다. 9단계에서 [2D 시트](studio.ko.md#그림과-시트-애니메이션), [GLB 모델](studio.ko.md#3d-모델과-애니메이션)과 [물리](physics.ko.md)를 씬 편집과 연결했고 [2D 타일 편집](tiles.ko.md)·[저장한 씬의 이동 검사](quality.ko.md#저장한-씬의-이동-검사)를 두 데스크톱에서 확인했다. [CPU 비용 절감과 프로젝트 진단](quality.ko.md#10-9단계-개발자-진단과-패키지)도 검증 중이다. 기기별 수명·품질과 제작 흐름 검증은 각 단계에 남아 있다. 고급 렌더링은 [후속 작업](quality.ko.md#3d-화질-후속-작업)으로 두었다.
 
 처음 목표인 범용 SDK·편집기·모바일과 데스크톱 출시까지의 진행도는 **약 50~55%**로 추정한다(2027-01-01 아침). 작업량을 재거나 출시일을 계산한 수치가 아니다. 서로 다른 기능의 성숙도를 비교하기 위해 9단계를 같은 비중으로 보았다. [품질 판정 기준](quality.ko.md)에 따라 초기 모듈, 재사용 가능한 API, 도구와 앱 통합, 대상 기기 검증, 반복 가능한 출시 순서로 평가한다. 규모와 지원할 장르가 바뀌면 다시 산정한다.
 
@@ -35,7 +35,7 @@
 | 실행과 입력 | [`game_view`와 게임 루프](../../crates/rnkit-game/src/scene.rs), 명령·이벤트, 고정 틱과 화면 주기 분리 | 장면을 재생·정지·단계 실행한다. 신뢰하는 프로젝트는 `--with-game`으로 Rust 코드를 연결한다. 코드 변경 후에는 다시 빌드한다. |
 | 화면과 콘텐츠 | [2D](../../crates/rnkit-render2d/src/lib.rs), [3D와 glTF](../../crates/rnkit-render3d/src/lib.rs), 재질과 그림자 | [2D 스프라이트와 시트](studio.ko.md#그림과-시트-애니메이션), [GLB와 내장 클립](studio.ko.md#3d-모델과-애니메이션)을 배치하고 [씬 렌더러](../../crates/rnkit-game/src/scene_render.rs)에서 재생한다. 메시 편집, 재질 그래프와 외부 리소스를 참조하는 glTF는 미지원이다. |
 | 동작과 사운드 | `physics2d`·`physics3d`로 물리, `audio`로 출력, 애니메이션·AI·경로 탐색 API | 변환·속도·[강체·센서](physics.ko.md)·[플레이어·추적 카메라·터치 조작](studio.ko.md#움직이는-플레이어와-터치-조작)·사운드·[사용자 컴포넌트](studio.ko.md)를 편집한다. 충돌체를 마우스로 그리는 도구와 범용 애니메이션 그래프는 남아 있다. |
-| 장면과 배포 | [장면·프리팹](../../crates/rnkit-game-scene/src/lib.rs), 자산 컴파일, 저장·복구·검증, 선택 기능 `net`·`net-lightyear`·`shader` | 프리팹 연결·동기화와 원본을 분리한 미리보기를 지원한다. 상용 프로젝트 배포·네트워크 부하·실기기 발열 및 장시간 메모리 검증은 별도 과제다. |
+| 장면과 배포 | [장면·프리팹](../../crates/rnkit-game-scene/src/lib.rs), 자산 컴파일, 저장·복구·검증, 선택 기능 `shader` | 프리팹 연결·동기화와 원본을 분리한 미리보기를 지원한다. 상용 프로젝트 배포·네트워크 부하·실기기 발열 및 장시간 메모리 검증은 별도 과제다. |
 
 ## Bevy 의존 범위
 
@@ -47,7 +47,6 @@
 | 렌더링 | Bevy 렌더 월드·스프라이트·텍스트·glTF·PBR, wgpu 30.0.2, Naga 30.0.2 | [프레임 요청과 휴면](../../crates/rnkit-gpu/src/frame.rs), Apple·Android·Windows 표면과 수명, 카메라·선택, 2D 드로잉, 3D 인스턴스 풀 |
 | 물리 | 선택 기능인 bevy_rapier 0.37.0과 Rapier 0.36.1 | [2D 캐릭터와 타일](../../crates/rnkit-physics2d/src), [3D 접지와 질의](../../crates/rnkit-physics3d/src), 물리 시간을 게임 틱에 연결 |
 | 오디오 | Symphonia 0.6.1, bevy_seedling 0.9.0, Firewheel 0.15.0, CPAL 0.18.2 | [디코딩·스트리밍·보이스·버스·기기 복구](../../crates/rnkit-game-audio/src), 게임뷰의 일시정지와 종료 |
-| 동기화 | Lightyear 0.31.0의 메시지·전송·연결 모듈을 선택적으로 사용 | [프로토콜·입력 정렬·서버·예측·보정](../../crates/rnkit-game-net/src) |
 | 제작과 데이터 | RNKit 네이티브 UI, 자체 문서·에셋·빌드 도구 | [씬·프리팹·이력](../../crates/rnkit-game-scene/src), [에셋](../../crates/rnkit-game-assets/src), [Studio](../../tools/rnkit-studio), [명령행](../../tools/rnkit/src/game) |
 
 Bevy에 대한 결합은 ECS보다 넓다. 렌더 월드를 교체하려면 렌더 준비와 파이프라인, 카메라, 재질, GPU 자원 회수와 플랫폼 어댑터를 다시 연결해야 한다. 저수준 확장 API와 일부 공개 수학 타입도 Bevy 계열이다. 렌더링·물리·오디오 선택과 공통 앱의 의존성 분리를 [계약 테스트](../../crates/rnkit-game/tests/dependencies.rs)에서 점검한다. 로컬 패치는 [vendor/game](../../vendor/game)에 있다.
@@ -81,7 +80,7 @@ Bevy에 대한 결합은 ECS보다 넓다. 렌더 월드를 교체하려면 렌�
 | 앱과 시뮬레이션 | [SDK](../../crates/rnkit-game/src) · [틱과 세션](../../crates/rnkit-game-core/src) · [호스트](../../crates/rnkit-game-host/src) · [씬 문서](../../crates/rnkit-game-scene/src) · [입력](../../crates/rnkit-game-input/src) | `game_view`, `GameScene`, `level`, `input` |
 | 그래픽 | [GPU](../../crates/rnkit-gpu/src) · [공통 렌더링](../../crates/rnkit-render/src) · [2D](../../crates/rnkit-render2d/src) · [3D](../../crates/rnkit-render3d/src) · [셰이더](../../crates/rnkit-shader/src) | `gpu`, `render`, `sprites`, `model`, `shader` |
 | 움직임과 표현 | [2D 물리](../../crates/rnkit-physics2d/src) · [3D 물리](../../crates/rnkit-physics3d/src) · [애니메이션](../../crates/rnkit-game-animation/src) · [오디오](../../crates/rnkit-game-audio/src) · [UI](../../crates/rnkit-game-ui/src) · [파티클](../../crates/rnkit-particles/src) | `physics2d`, `physics3d`, `animation`, `audio`, `ui`, `particles` |
-| 데이터와 게임 규칙 | [에셋](../../crates/rnkit-game-assets/src) · [길 찾기](../../crates/rnkit-game-navigation/src) · [AI](../../crates/rnkit-game-ai/src) · [네트워크](../../crates/rnkit-game-net/src) · [저장](../../crates/rnkit-game-save/src) · [검사](../../crates/rnkit-game-inspect/src) | `assets`, `navigation`, `ai`, `net`, `save`, `inspect` |
+| 데이터와 게임 규칙 | [에셋](../../crates/rnkit-game-assets/src) · [길 찾기](../../crates/rnkit-game-navigation/src) · [AI](../../crates/rnkit-game-ai/src) · [저장](../../crates/rnkit-game-save/src) · [검사](../../crates/rnkit-game-inspect/src) | `assets`, `navigation`, `ai`, `save`, `inspect` |
 | 별도 제작 도구 | [Studio](../../tools/rnkit-studio/src) · [빌드](../../tools/rnkit-game-build/src) · [에셋 변환](../../tools/rnkit-asset-compiler/src) · [프로파일러](../../tools/rnkit-game-profiler/src) · [셰이더 변환](../../tools/rnkit-shader-compiler/src) | [명령행 도구](../../tools/rnkit/src/game)에서 호출 |
 
 앱은 Cargo에서 `rnkit-game` 하나를 추가하고 Rust에서 `rnkit_game`을 가져온다. 예를 들어 이 저장소의 `examples/<앱>`에서 RNKit 내장 2D 뷰와 소리를 함께 쓸 때는 다음과 같이 설정한다.
@@ -108,7 +107,7 @@ rnkit-game = { path = "../../crates/rnkit-game", default-features = false, featu
 | 5. 콘텐츠 | 번들·에셋 캐시·이미지 스트리밍, [GLB 로더와 클립 선택](studio.ko.md#3d-모델과-애니메이션), 애니메이션 전환·이벤트·루트 이동, 스테레오 믹서와 스트리밍, [씬 음원·청취자와 Studio 미리보기](audio.ko.md#씬-음원과-청취자), [장애물에 따른 감쇠와 필터](audio.ko.md#벽과-문-뒤에서-들리는-소리), [잔향 구역](audio.ko.md#방과-동굴의-울림), [씬 전환과 에셋 교체](studio.ko.md#여러-씬을-만들고-넘어가기), [트윈](studio.ko.md#코드-없이-움직이는-물체-만들기), [애니메이션 상태와 혼합, 부위별 동작](studio.ko.md#상황에-맞춰-애니메이션-바꾸기) | 모바일 출력 장치 전환 검증 |
 | 6. Studio | 씬 트리·선택·변환·프리팹·이력·저장·복구·별도 재생 월드. [2D 창](screenshots/studio-2d.webp)·[3D 창](screenshots/studio-3d.webp)·[GLB 클립 선택](screenshots/studio-model-3d.webp)·[오디오 속성](screenshots/studio-audio.webp)·[2D 음향 범위](screenshots/studio-audio-2d.webp)·[3D 음향 범위](screenshots/studio-audio-3d.webp) · [프로젝트 속성 편집](screenshots/studio-components.webp) · [Windows 호스트](../../tools/rnkit-studio/hosts/windows) | macOS 창과 단축키, 로그인한 Windows 창과 버튼·컴포넌트 저장을 검증했다. Windows의 물리 입력 지연, 전환 중 종료 원인, 복수 화면·장시간 편집 검증이 남아 있다 |
 | 7. 게임 제작 | 그리드·표면 경로 탐색과 흐름장, [2D 타일 벽 우회와 막힌 지점 표시](studio.ko.md#2d-순찰이-벽을-돌아가게-만들기), [3D 고정 바닥의 벽 우회](studio.ko.md#3d에서-벽을-피해-순찰하기), [경사로·계단·여러 층, 사다리와 점프](studio.ko.md#경사로-계단과-여러-층을-오가기), 행동 트리와 [문장으로 쓰는 적의 행동](studio.ko.md#적의-행동을-문장으로-정하기), [씬 파티클과 HUD](gameplay.ko.md), [스크롤 목록](gameplay.ko.md#긴-목록을-스크롤하기), [여러 줄 글자](gameplay.ko.md#여러-줄-글자), 다중 터치·키 포커스, [Studio에서 순찰·추적 설정과 시점별 확인](studio.ko.md#씬에서-순찰-경로-만들기) | 기기별 복합 화면 검증 |
-| 8. 네트워크·계측 | 서버 틱·순서 보장·예측·보정, [유실된 입력 되살리기](networking.ko.md#유실된-입력을-되살리고-밀린-입력을-따라잡기), [한 명령으로 두 창 실행](networking.ko.md#로컬-서버와-게임-창을-한-번에-열기), [로컬 클라이언트와 프로젝트 서버](results/local-multiplayer-mac.json), [암호화 접속·로그인·계정별 저장](networking.ko.md#인터넷으로-함께-하기), Studio에서 게임의 구간별 CPU 기록과 비교, [동일한 고정 틱 입력으로 테스트와 패키지 측정](quality.ko.md#같은-입력으로-게임-테스트와-프로파일링) | 공인 인터넷·모바일 전환·운영 규모와 보안 검토. Windows의 화면 표시 시각과 Android 기기의 GPU 시간축 |
+| 8. 계측 | Studio에서 게임의 구간별 CPU 기록과 비교, [동일한 고정 틱 입력으로 테스트와 패키지 측정](quality.ko.md#같은-입력으로-게임-테스트와-프로파일링). 서버와 멀티플레이는 2027-01-02에 뺐다. 엔진은 게임 화면을 만드는 쪽이고, 서버는 개발자가 원하는 것을 쓴다 | 어느 서버에나 연결하는 기능. Windows의 화면 표시 시각과 Android 기기의 GPU 시간축 |
 | 9. 최적화 | 셰이더 변환, 계측과 [Mac 실제 표시 시각](timing.ko.md), [CPU·GPU·화면의 같은 시간축과 반응 설정](quality.ko.md#입력이-화면에-보이기까지), 캡처·빌드 도구, [씬·HUD CPU 비용과 설정 진단](quality.ko.md#10-9단계-개발자-진단과-패키지) | 실제 폰과 Windows 하드웨어에서 프레임 예산 및 반복 해제 검증 |
 
 실행 창에서 내장 도형을 편집하고 미리보는 범위와, 사용자의 임의 Rust 컴포넌트·셰이더·네트워크 코드까지 Studio에서 그대로 실행하는 범위는 다르다. 프로젝트의 미등록 컴포넌트는 문서에 남기고 미리보기 생략 수를 표시한다. `--with-game`으로 프로젝트를 연결하면 문서를 저장하기 전에도 해당 게임의 로더와 규칙을 실행한다. Rust 소스 변경은 다시 컴파일해야 한다.

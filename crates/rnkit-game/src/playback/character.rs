@@ -96,6 +96,10 @@ pub(super) fn register(registry: &mut ComponentRegistry) {
 
 /// How far the player looks around in this tick, in points of the mouse.
 #[derive(Default, Resource)]
+#[cfg_attr(
+    not(any(feature = "physics2d", feature = "physics3d")),
+    allow(dead_code)
+)]
 pub(super) struct Look(pub(super) Vec2);
 
 #[derive(Default, Resource)]

@@ -36,7 +36,6 @@ pub struct Scenery;
 #[derive(Component)]
 pub enum Actor {
     Player,
-    Rival,
     Enemy(usize),
     Platform(usize),
     Obstacle(Vec2),
@@ -533,20 +532,11 @@ fn overlay(c: &mut Commands, b: &Board, studio: &Studio) {
     }
     let actions = [
         if studio.editing { "PLAY" } else { "EDIT" },
-        if studio.online {
-            "RACE"
-        } else if flat {
-            "3D >"
-        } else {
-            "2D >"
-        },
+        if flat { "3D >" } else { "2D >" },
         if studio.editing { "LOAD" } else { "RESET" },
         if studio.editing { "TUNE" } else { "II" },
     ];
     for (i, name) in actions.iter().enumerate() {
-        if studio.online && (i == 0 || i == 3) {
-            continue;
-        }
         let r = layout.actions[i];
         let color = if i < 2 { MINT } else { CREAM };
         let back = if i == 0 && studio.editing {
@@ -761,17 +751,12 @@ pub fn rebuild(
         }
         grove(&mut c, b, &palette, &player);
     }
-    if studio.online {
-        let e = palette.block(&mut c, Vec3::ZERO, vec3(0.64, 0.84, 0.64), MINT);
-        c.entity(e).insert(Actor::Rival);
-    }
 }
 
 pub fn animate(
     session: Res<Session<Board>>,
     studio: Res<Studio>,
     time: Res<Time>,
-    race: Option<Res<crate::online::Race>>,
     mut actors: Query<(&Actor, &mut Transform, &mut Visibility, Option<&mut Sprite>)>,
 ) {
     let b = &session.game;
@@ -791,15 +776,6 @@ pub fn animate(
     };
     for (a, mut tr, mut visibility, sprite) in &mut actors {
         let visible = match *a {
-            Actor::Rival => {
-                if let Some((pos, _)) = race.as_ref().and_then(|r| r.snapshot).and_then(|s| s.rival)
-                {
-                    tr.translation = location(pos, 0.42, 0.);
-                    true
-                } else {
-                    false
-                }
-            }
             Actor::Player => {
                 let pos = if !fixed && b.phase == Phase::Running && !session.paused() {
                     b.previous.lerp(b.player, session.alpha())
@@ -858,16 +834,10 @@ pub fn animate(
             }
             Actor::Obstacle(pos) => {
                 // Orthographic camera looks from +Z. Hide the canopy while it
-                // is between the camera and either player.
+                // is between the camera and the player.
                 let behind =
                     |p: Vec2| (p.x - pos.x).abs() < 0.8 && (0.4..2.05).contains(&(pos.y - p.y));
-                !behind(b.player)
-                    && !b.enemies.iter().any(|e| behind(e.pos))
-                    && !race
-                        .as_ref()
-                        .and_then(|r| r.snapshot)
-                        .and_then(|s| s.rival)
-                        .is_some_and(|(p, _)| behind(p))
+                !behind(b.player) && !b.enemies.iter().any(|e| behind(e.pos))
             }
             Actor::Swing(i) => {
                 if b.strike > 30 {
@@ -948,7 +918,6 @@ pub fn hud(
     studio: Res<Studio>,
     ctrl: Res<Controls>,
     frames: Res<Frames>,
-    race: Option<Res<crate::online::Race>>,
     mut labels: Query<(&Label, &mut Text2d)>,
     mut cache: Local<HudCache>,
 ) {
@@ -989,22 +958,7 @@ pub fn hud(
             Phase::Running => "",
         }
     };
-    let message = if let Some(net) = race.as_ref() {
-        match net.snapshot {
-            None => "LOCAL RACE   /   Waiting for the server",
-            Some(s) if s.rival.is_none() => "LOCAL RACE   /   Waiting for player two",
-            Some(s) => [
-                "RIVAL   0 / 7",
-                "RIVAL   1 / 7",
-                "RIVAL   2 / 7",
-                "RIVAL   3 / 7",
-                "RIVAL   4 / 7",
-                "RIVAL   5 / 7",
-                "RIVAL   6 / 7",
-                "RIVAL   7 / 7",
-            ][s.rival.unwrap().1.min(7) as usize],
-        }
-    } else if studio.editing {
+    let message = if studio.editing {
         ""
     } else if studio.layout.rails {
         if b.mode == Mode::Harbor {
@@ -1030,8 +984,8 @@ pub fn hud(
         "W A S D  MOVE    SPACE  DASH    J  STRIKE    TAB  GAME    F2  STUDIO    F5  REPLAY"
     };
     // Replace the control hints during play, so even a short phone screen
-    // keeps the entire level visible. Preserve online and editor messages.
-    let footer_stats = !studio.editing && !studio.online;
+    // keeps the entire level visible. Preserve editor messages.
+    let footer_stats = !studio.editing;
     let stats = if footer_stats {
         Label::Message
     } else {

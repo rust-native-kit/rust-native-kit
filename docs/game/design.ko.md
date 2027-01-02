@@ -13,7 +13,6 @@
 - [Studio 사용법](studio.ko.md) — 프로젝트 만들기, 편집, 재생, 복구와 빌드
 - [콘텐츠와 Studio](content.ko.md) — 문서와 ID, 프리팹, 편집 이력, 에셋 변환, 게임 시스템 간 연결, 온라인과 복구
 - [게임 제작 기능](gameplay.ko.md) — 지형 길찾기, 행동 트리, 파티클 및 게임 UI
-- [서버와 클라이언트](networking.ko.md) — 입력 순서, 예측과 보정, 동기화 주기, 전송과 검증 범위
 - [기준 게임별 설계](showcases.ko.md) — 공용 기능과 장르별 규칙, 조작과 클리어 판정
 - [성능과 제품 판정](quality.ko.md) — 주사율별 목표, 시간 측정 구간, 반복 종료, 네 가지 콘텐츠와 도구 검증
 
@@ -90,7 +89,6 @@ crates/
 ├── rnkit-game-assets
 ├── rnkit-game-navigation
 ├── rnkit-game-ai
-├── rnkit-game-net
 ├── rnkit-game-save
 │
 └── rnkit-game-inspect

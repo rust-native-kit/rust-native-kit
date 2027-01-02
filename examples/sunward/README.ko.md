@@ -166,14 +166,13 @@ cargo test --locked --profile play -p rnkit-gallery --features sfx --lib sound::
 
 다음 명령은 저장소 최상위 폴더에서 실행한다.
 
-- `target/debug/rnkit game test`는 렌더러를 빼고 시계, 맵, 충돌, 전투, 리플레이와 로컬 대전을 검사한다. `--full`을 붙이면 편집기, Rapier 2D·3D 등 모든 기능을 켜고 워크스페이스 테스트를 실행한다. 두 명령 모두 실제 기기에서 실행하는 그래픽 검사와 별도로 쓴다.
+- `target/debug/rnkit game test`는 렌더러를 빼고 시계, 맵, 충돌, 전투, 리플레이를 검사한다. `--full`을 붙이면 편집기, Rapier 2D·3D 등 모든 기능을 켜고 워크스페이스 테스트를 실행한다. 두 명령 모두 실제 기기에서 실행하는 그래픽 검사와 별도로 쓴다.
 - `target/debug/rnkit game test --vendor`는 SDK에서 직접 수정한 세 패키지의 원래 단위 테스트를 실행한다. `--full --vendor`를 함께 쓰면 이 검사 후 게임 워크스페이스도 검사한다. 외부 패키지의 개발용 의존성은 [별도 워크스페이스](vendor/Cargo.toml)에서 관리한다. 현재 컴퓨터에서 지원하는 백엔드의 검사만 실행된다.
 - `target/debug/rnkit game test --project my-world`로 내 프로젝트의 저장된 맵과 규칙을 검사한다. Studio 프로젝트는 설정값 범위를 확인하고, 3D에서는 시작점과 연결되지 않은 조각의 좌표도 알려준다. 두 맵에 각각 최대 600틱 분량의 입력을 보내 이동과 재시작을 확인한다. 통과해도 직접 제작한 맵의 모든 점프와 전투가 가능하다는 보장은 없다. Studio 없는 작은 예제는 해당 렌더러를 컴파일한 뒤 이동과 초기화 테스트를 실행한다.
 - 프레임 측정은 `target/debug/rnkit game profile --rounds 5`로 실행한다. 각 게임에서 60프레임 워밍업 후 180프레임씩 다섯 번 측정한다. 두 게임의 화면, 회차별 `report.json`, 프레임 단위의 `frames.csv`, 전체 표본을 모은 `summary.json`은 `game/target/captures/`에 남는다. `--render-stats`를 붙이면 지원되는 렌더 패스의 진단값도 기록한다.
 - 화면 주사율이 다른 기기에서 같은 구간을 비교하려면 `game profile --fixed-step`을 쓴다. 화면 한 프레임마다 게임을 정확히 한 틱씩 진행하고 실제 시간으로 화면 간격을 잰다. 이때 플레이 속도는 디스플레이에 따라 달라지므로 실제 플레이를 측정할 때는 옵션을 뺀다. 두 방식은 결과의 `timing`에서 구별할 수 있다.
 - `game profile --project my-world --fixed-step`은 생성한 Studio 프로젝트의 코드와 맵에 같은 예제 입력을 보낸다. 기기에 남아 있는 저장본이 있으면 앱에 포함된 맵보다 먼저 읽는다. 회차별 `game_ticks`, `phase`, `score`, `player_position`으로 같은 지점을 비교한다.
 - 모바일은 `target/debug/rnkit game profile --target android` 또는 `target/debug/rnkit game profile --target ios-sim`을 사용한다. `ANDROID_SERIAL`이나 `IOS_SIMULATOR`로 기기를 지정할 수 있다. 앱을 설치하고 재시작하므로 현재 편집 내용을 먼저 저장한다. 측정 중에는 앱을 화면에 띄워 둔다. 실행할 때마다 `game/target/captures/<플랫폼>/` 아래에 폴더를 만든다.
-- 로컬 대전은 첫 터미널에서 `target/debug/rnkit game server`를 실행한 후 다른 두 터미널에서 각각 `target/debug/rnkit game demo --race --seat 1`, `target/debug/rnkit game demo --race --seat 2`를 실행한다. 동일 PC의 UDP 31972에서 동작하는 2인 테스트다.
 - Windows용 Studio 패키지에서는 압축을 풀고 `check-windows.cmd`를 실행하면 두 장면을 세 번씩 실행한 뒤 결과 폴더를 연다.
 - 기본 맵 측정 후 `python3 game/verify_profiles.py game/target/captures`로 두 장면의 표본 수, 화면 크기, 시간 분포와 합계를 검사한다. 이 오프라인 검사에는 Python과 Pillow가 필요하다. PNG를 열어 항구의 노을과 숲의 녹색 지형도 검사한다. 기본 아트나 입력 녹화를 바꾸면 색상과 위치 기준을 다시 정한다.
 - 모바일의 실행별 폴더도 인수로 추가할 수 있다. `--fixed-step`으로 측정한 폴더끼리는 240틱 시점의 좌표, 점수, 체력, 게임 단계를 대조하고 3D 대시 장면에 흰색 캐릭터가 보이는지 확인한다. 실시간 모드에서는 각 기기가 같은 프레임 수를 표시하는 동안 다른 수의 틱을 진행할 수 있어 좌표를 대조하지 않는다.

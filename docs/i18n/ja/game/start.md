@@ -1,4 +1,4 @@
-<!-- english: 047db96bfa63 -->
+<!-- english: 7757ee49d301 -->
 # 最初のゲーム
 
 Rust 1.97.1 以降が必要です。Mac では Xcode を、Windows では Visual Studio の C++ ビルドツールをインストールしてください。
@@ -15,7 +15,6 @@ Rust 1.97.1 以降が必要です。Mac では Xcode を、Windows では Visual
 | `rnkit game init walk --dimension 3d --player --landscape` | 上の内容に、丘、草、湖を追加 |
 | `rnkit game init hop --player` | 横スクロール。キャラクターは走り、ジャンプし、ダッシュする |
 | `rnkit game init hop --player --tiles` | 上と同じ。床は、自分で塗れるタイル |
-| `rnkit game init room --multiplayer` | 2 人のプレイヤー、共通のルール、サーバー |
 | `rnkit game init empty` | 図形が 1 つあるだけの、まっさらな状態 |
 
 `--player` に `--touch` を加えると、画面上にスティックとボタンが付きます。`--hz 120` を加えると、ルールの計算が毎秒 60 回から 120 回に増えます。

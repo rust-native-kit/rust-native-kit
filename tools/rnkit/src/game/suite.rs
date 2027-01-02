@@ -12,7 +12,6 @@ const HEADLESS: &[&str] = &[
     "rnkit-game-save",
     "rnkit-game-inspect",
     "rnkit-game-assets",
-    "rnkit-game-net",
     "rnkit-game-audio",
     "rnkit-game-animation",
     "rnkit-game-navigation",
@@ -52,7 +51,7 @@ fn engine(root: &Path, full: bool) -> Command {
         c.args([
             "--no-default-features",
             "--features",
-            "rnkit-game/shader,rnkit-game/physics2d,rnkit-game/physics3d,rnkit-game/net",
+            "rnkit-game/shader,rnkit-game/physics2d,rnkit-game/physics3d",
         ]);
     }
     c
@@ -191,25 +190,6 @@ pub(super) fn project(
             .unwrap_or_else(|| root.join("levels"));
         test.env("RNKIT_TEST_LEVELS", levels);
     } else {
-        // The generated application's default workspace member is the game
-        // so cargo run stays unambiguous. Include its shared rules in tests.
-        if root.join("game.json").is_file()
-            && root.join("server/Cargo.toml").is_file()
-            && root.join("rules/Cargo.toml").is_file()
-            && std::fs::read_to_string(root.join("Cargo.toml"))
-                .ok()
-                .and_then(|v| v.parse::<toml_edit::DocumentMut>().ok())
-                .and_then(|m| {
-                    m.get("workspace")?.get("members")?.as_array().map(|a| {
-                        ["server", "rules"]
-                            .iter()
-                            .all(|n| a.iter().any(|i| i.as_str() == Some(n)))
-                    })
-                })
-                .unwrap_or(false)
-        {
-            test.arg("--workspace");
-        }
         if full {
             test.arg("--all-features");
         } else {
@@ -295,12 +275,7 @@ mod tests {
             .lines()
             .filter_map(|s| s.split_whitespace().next())
             .collect::<std::collections::BTreeSet<_>>();
-        for p in [
-            "bevy_rapier2d",
-            "bevy_rapier3d",
-            "rnkit-game-net",
-            "rnkit-studio",
-        ] {
+        for p in ["bevy_rapier2d", "bevy_rapier3d", "rnkit-studio"] {
             assert!(deps.contains(p), "{p}");
         }
         for p in [

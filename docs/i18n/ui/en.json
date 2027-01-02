@@ -15,7 +15,6 @@
     "Screens, dialogue and items": "Screens, dialogue and items",
     "Opponents and ways": "Opponents and ways",
     "Saves": "Saves",
-    "Playing together": "Playing together",
     "To the players": "To the players",
     "Release a game": "Release a game",
     "Speed": "Speed",
@@ -151,7 +150,7 @@
     "code": [
       "Write the rules in Rust",
       "A game is a struct with an update. It is called 60 or 120 times a second of game time, however fast the screen is, so a jump is the same on every device.",
-      "The same rules run without a window. That is how tests play your levels, and how a server runs a match.",
+      "The same rules run without a window. That is how tests play your levels.",
       "Read how a game is put together"
     ],
     "partsTitle": "What you don’t have to build",
@@ -187,10 +186,6 @@
       [
         "Saves",
         "Checked save files with a backup, migrations, and time that passed while the game was closed."
-      ],
-      [
-        "Playing together",
-        "Prediction, catching up after a bad connection, and encrypted rooms on a server."
       ]
     ],
     "endTitle": "A character that walks and jumps, in two commands",
@@ -234,7 +229,7 @@
     ],
     "out": [
       "One project, every build",
-      "The same scenes and rules become an app for each system, and a server that runs them without a window.",
+      "The same scenes and rules become an app for each system.",
       "Release a game"
     ]
   }

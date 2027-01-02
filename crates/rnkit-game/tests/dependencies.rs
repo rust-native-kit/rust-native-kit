@@ -1,4 +1,4 @@
-//! Keep the server, dimension-specific games and tools independently selectable.
+//! Keep dimension-specific games and tools independently selectable.
 //! Check resolved normal dependencies. Counting optional entries in Cargo.lock
 //! would include features never compiled into the selected application.
 use std::{collections::BTreeSet, path::Path, process::Command};
@@ -103,9 +103,6 @@ fn game_features_do_not_pull_in_other_renderers_or_authoring_tools() {
             ("bevy_remote", false),
             ("bevy_dev_tools", false),
             ("bevy_seedling", false),
-            ("rnkit-game-net", false),
-            ("lightyear_transport", false),
-            ("lightyear_messages", false),
             ("bevy_rapier2d", false),
             ("bevy_rapier3d", false),
         ] {
@@ -156,7 +153,7 @@ fn audio_uses_one_backend_and_is_an_opt_in_dependency() {
         "audio",
         "2d,native,audio",
         "3d,window,audio",
-        "default,audio,physics2d,physics3d,net-lightyear,shader",
+        "default,audio,physics2d,physics3d,shader",
     ] {
         let deps = packages("rnkit-game", host);
         if host == "audio" {
@@ -228,35 +225,6 @@ fn physics_dimensions_remain_independent_from_window_and_rendering() {
         assert_eq!(deps.contains("bevy_rapier3d"), three);
         for pkg in ["rnkit-game-host", "wgpu", "bevy_render", "bevy_winit"] {
             assert!(!deps.contains(pkg), "{pkg} was enabled by {features}");
-        }
-    }
-}
-
-#[test]
-fn server_simulation_needs_neither_a_renderer_nor_a_specific_transport() {
-    for (features, adapter) in [("net", false), ("net-lightyear", true)] {
-        let deps = packages("rnkit-game", features);
-        assert!(deps.contains("rnkit-game-net"));
-        for package in [
-            "lightyear_messages",
-            "lightyear_transport",
-            "lightyear_connection",
-        ] {
-            assert_eq!(deps.contains(package), adapter);
-        }
-        for package in [
-            "wgpu",
-            "bevy_render",
-            "bevy_winit",
-            "rust-native-kit",
-            "lightyear_netcode",
-            "lightyear_udp",
-            "rnkit-game-host",
-        ] {
-            assert!(
-                !deps.contains(package),
-                "{package} was pulled into {features}"
-            );
         }
     }
 }

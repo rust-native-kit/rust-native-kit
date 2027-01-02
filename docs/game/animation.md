@@ -26,7 +26,7 @@ fn hits(player: &ScenePlayer) -> usize {
 }
 ```
 
-States follow the game clock. A test and a server see the same moments as the screen.
+States follow the game clock. A test sees the same moments as the screen.
 
 **Body parts** let the arms attack while the legs run. Choose the bone where the part begins.
 

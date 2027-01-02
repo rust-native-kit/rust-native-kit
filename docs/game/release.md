@@ -53,7 +53,7 @@ Check expensive things on a server of your own.
 | Windows with Direct3D 12 | Games, Studio, packages |
 | iPhone 17 | Games alone and inside an app, 60 and 120 pictures a second |
 | Android | In the emulator only. Not on a phone yet. |
-| Linux | Servers and tools. No package for players. |
+| Linux | Tools and tests. No package for players. |
 | Web | Not supported |
 
 These are written and compile, and have not been tried for real: vibration of a controller, and purchases and leaderboards of a game in a store. There is no package for ads yet.

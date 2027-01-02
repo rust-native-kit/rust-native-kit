@@ -3,7 +3,6 @@ pub use sunward_rules as model;
 mod editor;
 mod layout;
 use layout::{Hit, Layout};
-mod online;
 mod profile;
 #[cfg(feature = "sfx")]
 mod sound;
@@ -61,7 +60,6 @@ struct Studio {
     inspector: Option<usize>,
     pipelines_ready: bool,
     profile: Option<profile::Playback>,
-    online: bool,
     embedded: bool,
     layout: Layout,
     focus: Option<Vec2>,
@@ -112,7 +110,6 @@ impl Studio {
             inspector: None,
             pipelines_ready: false,
             profile: None,
-            online: false,
             embedded: false,
             layout: Layout::new(vec2(960., 540.), MOBILE, false, None),
             focus: None,
@@ -140,7 +137,6 @@ impl Studio {
     fn board(&self, mode: Mode) -> Board {
         if let Some(playback) = self.profile
             && !self.editing
-            && !self.online
         {
             let level = if playback.authored {
                 self.docs[mode as usize].level().clone()
@@ -235,18 +231,6 @@ fn command(
     ) {
         ctrl.input = default();
     }
-    if studio.online {
-        if studio.profile.is_some() {
-            // The server still validates these actions and computes every state.
-            ctrl.input.direction = Vec2::X;
-        }
-        ctrl.remote = true;
-        ctrl.paused = false;
-        if click == Some(Hit::Reset) {
-            ctrl.input.reset = true
-        }
-        return;
-    }
     if keys.just_pressed(Tab) || click == Some(Hit::Switch) {
         let mode = session.game.mode.toggle();
         studio.focus = None;
@@ -324,16 +308,7 @@ pub fn install_with_levels(app: &mut App, mode: Mode, folder: PathBuf) {
     if studio.editing && std::env::args().any(|a| a == "--inspect") {
         studio.inspector = Some(0);
     }
-    studio.online = std::env::args().any(|a| a == "--race");
-    studio.profile = profile::install(app, !studio.online && !studio.editing);
-    let mode = if studio.online {
-        studio.editing = false;
-        studio.docs[Mode::Grove as usize] = Document::new(Mode::Grove.level());
-        online::install(app).expect("bind a local race socket");
-        Mode::Grove
-    } else {
-        mode
-    };
+    studio.profile = profile::install(app, !studio.editing);
     host::mount(app, studio.board(mode))
         .insert_resource(ClearColor(Color::srgb_u8(23, 46, 77)))
         .insert_resource(studio)
@@ -352,21 +327,7 @@ pub fn install_with_levels(app: &mut App, mode: Mode, folder: PathBuf) {
         );
 }
 pub fn run() -> AppExit {
-    let mut app = host::window_with("RNKit   /   Sunward", |window| {
-        // A fully occluded second Metal window may stop presenting indefinitely.
-        // Place the two local clients apart before creating their swapchains.
-        if std::env::args().any(|a| a == "--race")
-            && let Ok(seat) = std::env::var("RNKIT_SEAT")
-            && matches!(seat.as_str(), "1" | "2")
-        {
-            window.title.push_str(&format!("   /   Player {seat}"));
-            window.resolution.set(620., 388.);
-            window.position = bevy::window::WindowPosition::At(IVec2::new(
-                if seat == "1" { 12 } else { 652 },
-                125,
-            ));
-        }
-    });
+    let mut app = host::window("RNKit   /   Sunward");
     let mode = if std::env::args().any(|a| a == "--3d") {
         Mode::Grove
     } else {

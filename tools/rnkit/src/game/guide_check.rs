@@ -14,13 +14,15 @@ fn add_button(dir: &Path) -> Result<()> {
     let path = dir.join("scenes/main.scene");
     let mut scene: Value = serde_json::from_slice(&fs::read(&path)?)?;
     assert_eq!(scene["next_id"], 2);
-    let mut node = server::document("Guide", "rectangle")["nodes"]["3"].take();
-    node["name"] = json!("Interact");
-    let widget = &mut node["components"]["rnkit.widget"];
-    widget["kind"] = json!("button");
-    widget["label"] = json!("Start");
-    widget["action"] = json!(2);
-    scene["nodes"]["2"] = node;
+    scene["nodes"]["2"] = json!({
+        "name":"Interact","components":{"rnkit.widget":{
+            "kind":"button","label":"Start","action":2,
+            "enabled":true,"layer":1,"anchor":[0.5,0],"pivot":[0.5,0],
+            "offset":[0,16],"stretch":[0,0],"size":[272,42],"children":"overlay",
+            "padding":0,"gap":8,"clip":true,"fill":[24,32,46],"accent":[66,199,180],
+            "text_color":[243,249,255],"font_size":15,"opacity":1,"radius":8,"value":1
+        }}
+    });
     scene["next_id"] = json!(3);
     fs::write(path, serde_json::to_vec_pretty(&scene)?)?;
     Ok(())

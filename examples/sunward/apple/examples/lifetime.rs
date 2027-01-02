@@ -7,8 +7,8 @@ mod mac {
     use objc2_app_kit::{NSApplication, NSEvent, NSEventType, NSView};
     use objc2_quartz_core::CAMetalLayer;
     use rnkit_gallery::model::{Board, Mode};
-    use rnkit_game::{Session, native::frame_clock};
     use rnkit_game::apple::game_view;
+    use rnkit_game::{Session, native::frame_clock};
     use rust_native::{macos::NativeExt, prelude::*};
     use std::alloc::{GlobalAlloc, Layout, System};
     use std::sync::atomic::{AtomicUsize as Count, Ordering::Relaxed};

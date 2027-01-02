@@ -17,16 +17,9 @@ workspace = true
 [dependencies]
 rnkit-game-inspect.workspace = true
 serde_json = "1"
-rnkit-game-net = { workspace = true, optional = true, features = ["lightyear"] }
 
 [features]
-net-test = ["dep:rnkit-game-net"]
 native-test = ["dep:native-game", "dep:rust-native-kit", "dep:objc2", "dep:objc2-app-kit"]
-
-[[bin]]
-name = "rnkit-net-profiler"
-path = "src/bin/net.rs"
-required-features = ["net-test"]
 
 [[bin]]
 name = "rnkit-view-profiler"

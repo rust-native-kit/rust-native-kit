@@ -8,8 +8,7 @@ use rnkit_game::{
     story::{BagView, Book, Progress, TalkBox},
 };
 
-__ROOM_MODULE__pub struct ProjectScene {
-__ROOM_FIELD__
+pub struct ProjectScene {
     /// The scenes of `assets.json` and the one being played.
     pub levels: Levels,
     pub player: ScenePlayer,
@@ -53,7 +52,7 @@ impl ProjectScene {
             eprintln!("This scene has audio. Enable it with --features scene-audio.");
         }
         Ok(Self {
-__ROOM_INIT__            levels,
+            levels,
             player,
             book,
             progress: Progress::default(),
@@ -78,7 +77,7 @@ __ROOM_INIT__            levels,
         let bag = BagView::find(&mut player, &self.book)?;
         #[cfg(feature = "scene-audio")]
         {
-            // Tests and servers never prepare sounds, so there is nothing to play.
+            // Tests never prepare sounds, so there is nothing to play.
             self.sounds = if self.clips.is_empty() {
                 SceneSounds::default()
             } else {
@@ -149,10 +148,10 @@ impl GameScene for ProjectScene {
 
     fn counters(&self, values: &mut rnkit_game::inspect::Counters) {
         self.player.write_counters(self.camera, values);
-__ROOM_COUNTERS__    }
+    }
 
     fn update(&mut self, ctx: &mut GameContext<Self>) {
-__ROOM_STEP__        self.player.step_context(ctx);
+        self.player.step_context(ctx);
         if let Some(talk) = &mut self.talk {
             let interact = ctx.actions.pressed(Action::INTERACT)
                 || self.player.ui().actions().pressed(Action::INTERACT);
@@ -181,7 +180,16 @@ __ROOM_STEP__        self.player.step_context(ctx);
                 eprintln!("{error}");
             }
         }
-__LEVEL_STEP__        #[cfg(feature = "scene-audio")]
+        // Entered a body with a Level exit.
+        if let Some((_, exit)) = self.player.level_exit() {
+            self.curtain.close(&exit.level, exit.change());
+        }
+        if let Some(level) = self.curtain.step(Self::TICK_RATE)
+            && let Err(error) = self.open_level(&level)
+        {
+            eprintln!("Cannot open level {level}. {error}");
+        }
+        #[cfg(feature = "scene-audio")]
         if let Some(audio) = ctx.audio() {
             // The next tick resumes any updates deferred by a full queue.
             let _ = self.sounds.sync(&self.player, audio);
@@ -220,9 +228,8 @@ pub fn run() -> AppExit {
     let pacing = rnkit_game::host::Pacing::Responsive;
     let mut app = rnkit_game::host::window_paced(env!("CARGO_PKG_NAME"), pacing, |window| {
         if desktop { window.visible = false; }
-__ROOM_WINDOW__
     });
-__ROOM_PREVIEW__    SceneRunner::new(scene).mount(&mut app);
+    SceneRunner::new(scene).mount(&mut app);
     // Keep the authored initial pose until the first pipelines have settled.
     // Only the standalone window is hidden. RNKit screens own their loading UI.
     rnkit_game::host::warm_up(&mut app, std::time::Duration::from_secs(15), desktop);

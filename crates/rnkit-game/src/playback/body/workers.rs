@@ -53,7 +53,7 @@ fn team() -> Option<&'static Team> {
     })
     .as_ref()
 }
-/// For worlds that step while the team is busy, as the rooms of a server do.
+/// For worlds that step while the team is busy, as several tests do.
 fn singles() -> &'static [Team] {
     static SINGLES: OnceLock<Vec<Team>> = OnceLock::new();
     SINGLES.get_or_init(|| {

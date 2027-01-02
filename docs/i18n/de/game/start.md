@@ -1,4 +1,4 @@
-<!-- english: 047db96bfa63 -->
+<!-- english: 7757ee49d301 -->
 # Dein erstes Spiel
 
 Du brauchst Rust ab Version 1.97.1. Auf einem Mac kommt Xcode dazu, unter Windows die C++ Build Tools von Visual Studio.
@@ -15,7 +15,6 @@ Beim ersten Start wird die Engine kompiliert, das dauert ein paar Minuten. Danac
 | `rnkit game init walk --dimension 3d --player --landscape` | Dasselbe mit Hügeln, Gras und einem See |
 | `rnkit game init hop --player` | Eine Seitenansicht mit einer Figur, die läuft, springt und dasht |
 | `rnkit game init hop --player --tiles` | Dasselbe auf einem Boden aus Kacheln, die du selbst malst |
-| `rnkit game init room --multiplayer` | Zwei Spieler, gemeinsame Regeln und einen Server |
 | `rnkit game init empty` | Nur eine Form, alles Weitere entscheidest du |
 
 Mit `--touch` zusätzlich zu `--player` bekommst du einen Stick und Buttons auf dem Bildschirm. Mit `--hz 120` laufen die Regeln 120-mal statt 60-mal pro Sekunde.

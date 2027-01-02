@@ -1,4 +1,4 @@
-<!-- english: 26d7ece91307 -->
+<!-- english: 59cc792cdb06 -->
 # Animación
 
 ## Estados
@@ -17,7 +17,7 @@ Añade **Animator** a un modelo o a un sprite. Un estado reproduce un clip del m
 
 %%code 1%%
 
-Los estados siguen el reloj del juego. Una prueba y un servidor ven los mismos momentos que la pantalla.
+Los estados siguen el reloj del juego. Una prueba ve los mismos momentos que la pantalla.
 
 **Body parts** permite que los brazos ataquen mientras las piernas corren. Elige el hueso donde empieza la parte.
 

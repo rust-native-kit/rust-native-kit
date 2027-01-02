@@ -520,17 +520,36 @@ fn picture(kind: Kind, width: u16, height: u16) -> impl View {
                 }
                 round(d, AMBER, 16., 46., 9., 14., 3.);
             }
-            Kind::TwoPlayers => {
-                back(d, color(31, 43, 56));
-                floor(d, color(52, 70, 90), color(52, 70, 90));
-                round(d, BLUE, 36., 32., 14., 30., 7.);
-                round(d, AMBER, 72., 32., 14., 30., 7.);
-            }
             Kind::Empty => {
+                let (base, grid) = (color(35, 38, 46), color(60, 67, 80));
+                back(d, base);
+                floor(d, base, grid);
+                area(
+                    d,
+                    color(120, 130, 148),
+                    &[(60., 24.), (74., 31.), (60., 38.), (46., 31.)],
+                );
+                area(
+                    d,
+                    color(92, 101, 118),
+                    &[(46., 31.), (60., 38.), (60., 55.), (46., 48.)],
+                );
+                area(
+                    d,
+                    color(74, 82, 98),
+                    &[(74., 31.), (60., 38.), (60., 55.), (74., 48.)],
+                );
+            }
+            Kind::Empty2d => {
+                let grid = color(50, 56, 67);
                 back(d, color(35, 38, 46));
-                floor(d, color(35, 38, 46), color(60, 67, 80));
-                line(d, MUTED, (60., 37.), (60., 53.));
-                line(d, MUTED, (52., 45.), (68., 45.));
+                for i in 1..6 {
+                    line(d, grid, (i as f32 * 20., 0.), (i as f32 * 20., 80.));
+                }
+                for i in 1..4 {
+                    line(d, grid, (0., i as f32 * 20.), (120., i as f32 * 20.));
+                }
+                round(d, color(104, 114, 132), 49., 29., 22., 22., 2.);
             }
         }
     });

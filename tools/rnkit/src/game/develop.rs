@@ -1,6 +1,6 @@
 //! The CLI must stay lightweight for ordinary RNKit apps. Ask the SDK
 //! tool to read the scene using the same typed loader as the runtime.
-use super::{Kit, project::game_root, resolve_lock, server};
+use super::{Kit, project::game_root, resolve_lock};
 use anyhow::{Context, Result, ensure};
 use clap::Args;
 use std::{
@@ -14,24 +14,10 @@ pub(super) struct Run {
     /// Trusted game directory, game.json or Cargo.toml.
     #[arg(long, default_value = ".")]
     project: PathBuf,
-    /// Join the local development server on port 7777 or the supplied port.
-    #[arg(long,conflicts_with="build_only",num_args=0..=1,default_missing_value="7777",value_parser=clap::value_parser!(u16).range(1..))]
-    connect: Option<u16>,
-    /// Play on an online server, such as play.example.com:7777.
-    #[arg(long, conflicts_with_all=["connect","pair","build_only"])]
-    server: Option<String>,
-    /// Fingerprint that the server prints. Leave it out for a certificate of a public authority.
-    #[arg(long, requires = "server")]
-    key: Option<String>,
-    /// Start this project's local server and two game windows. Closing either ends the session.
-    #[arg(long, conflicts_with_all=["connect","build_only"])]
-    pair: bool,
-    #[command(flatten)]
-    settings: super::pair::Settings,
     /// Build the same executable without opening a window.
     #[arg(long)]
     build_only: bool,
-    /// Pass everything after -- to your game unchanged (window A in a pair).
+    /// Pass everything after -- to your game unchanged.
     #[arg(last = true, conflicts_with = "build_only", value_name = "GAME_ARGS")]
     game_args: Vec<std::ffi::OsString>,
 }
@@ -225,24 +211,10 @@ pub(super) fn test(kit: Option<PathBuf>, root: &Path, command: &mut Command) -> 
     Ok(())
 }
 
-pub(super) fn build_game(kit: Option<PathBuf>, root: &Path) -> Result<PathBuf> {
-    let plan = Plan::read(kit, root, true)?;
-    super::pair::binary(
-        plan.command(root, true),
-        &root.join("Cargo.toml"),
-        Some(&plan.binary),
-    )
-}
-
 impl Run {
-    pub(super) fn from_demo(project: PathBuf, connect: Option<u16>) -> Self {
+    pub(super) fn from_demo(project: PathBuf) -> Self {
         Self {
             project,
-            connect,
-            server: None,
-            key: None,
-            pair: false,
-            settings: Default::default(),
             build_only: false,
             game_args: Vec::new(),
         }
@@ -256,26 +228,11 @@ impl Run {
                 )
             })?
             .canonicalize()?;
-        if self.pair {
-            return super::pair::Session::build(&root, kit, &self.settings)?
-                .run(None, &self.game_args);
-        }
         resolve_lock(&root)?;
         let plan = Plan::read(kit, &root, !self.build_only)?;
         let mut cargo = plan.command(&root, self.build_only);
         if !self.game_args.is_empty() {
             cargo.arg("--").args(&self.game_args);
-        }
-        if let Some(port) = self.connect {
-            server::connect(&mut cargo, &root, port)?;
-        }
-        if let Some(address) = &self.server {
-            server::server_manifest(&root)?;
-            cargo.env("RNKIT_GAME_SERVER", address);
-            cargo.env(
-                "RNKIT_GAME_SERVER_KEY",
-                self.key.as_deref().unwrap_or_default(),
-            );
         }
         if !cargo
             .status()
@@ -314,7 +271,7 @@ mod tests {
         fs::write(p.join("game.json"), "{}")?;
         let src = r#"
         [dependencies]
-        rnkit-game = { path="sdk",default-features=false,features=["net"] }
+        rnkit-game = { path="sdk",default-features=false,features=["audio-data"] }
         [features]
         default=["scene-window","scene-ui","scene-audio","scene-physics3d","rules"]
         scene-window=["rnkit-game/window","rnkit-game/3d"]
@@ -324,7 +281,7 @@ mod tests {
         assert_eq!(simulation_defaults(p)?, ["scene-physics3d", "rules"]);
         for invalid in [
             src.replace("false", "true"),
-            src.replace("\"net\"", "\"window\""),
+            src.replace("\"audio-data\"", "\"window\""),
             src.replace("rnkit-game/window", "rnkit-game/2d"),
             src.replace("\"rules\"", "\"dep:custom\""),
         ] {

@@ -19,7 +19,6 @@ The first run compiles the engine, which takes some minutes. After that only you
 | `rnkit game init walk --dimension 3d --player --landscape` | The same with hills, grass and a lake |
 | `rnkit game init hop --player` | A side view with a character that runs, jumps and dashes |
 | `rnkit game init hop --player --tiles` | The same on a floor of tiles that you paint |
-| `rnkit game init room --multiplayer` | Two players, shared rules and a server |
 | `rnkit game init empty` | One shape, and nothing decided |
 
 Add `--touch` to `--player` for a stick and buttons on the screen. Add `--hz 120` to compute the rules 120 times a second instead of 60.

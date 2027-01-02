@@ -9,11 +9,12 @@ release.
 
 - `rnkit-game` is new: an engine for 2D and 3D games in a window, in an app and
   on phones. It has scenes, physics, animation, sound, particles, effects,
-  navigation, AI, saves, touch controls, controllers and networking.
+  navigation, AI, saves, touch controls and controllers.
 - `rnkit game` makes, edits, checks, measures and packages a game. RNKit Studio
   is a visual editor for Mac and Windows. The CLI installs the tools it needs
   the first time.
-- `rnkit-game-online` runs rooms of a game on a server.
+- `rnkit studio` opens Studio from any folder, with a list of your projects and
+  six ways to begin a new one.
 - `rnkit-scores` is new: leaderboards and achievements of Game Center and
   Google Play Games.
 - `rnkit_store::updates` reports purchases that finish later.

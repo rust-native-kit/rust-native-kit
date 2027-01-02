@@ -115,8 +115,8 @@ pub enum Kind {
     Landscape,
     Platformer,
     Tiles,
-    TwoPlayers,
     Empty,
+    Empty2d,
 }
 impl Kind {
     pub const ALL: [Self; 6] = [
@@ -124,8 +124,8 @@ impl Kind {
         Self::Landscape,
         Self::Platformer,
         Self::Tiles,
-        Self::TwoPlayers,
         Self::Empty,
+        Self::Empty2d,
     ];
     pub const fn title(self) -> &'static str {
         match self {
@@ -133,8 +133,8 @@ impl Kind {
             Self::Landscape => "3D landscape",
             Self::Platformer => "2D platformer",
             Self::Tiles => "2D tiles",
-            Self::TwoPlayers => "Two players",
-            Self::Empty => "Empty",
+            Self::Empty => "Empty 3D",
+            Self::Empty2d => "Empty 2D",
         }
     }
     pub const fn detail(self) -> &'static str {
@@ -143,13 +143,13 @@ impl Kind {
             Self::Landscape => "Hills, grass and a lake",
             Self::Platformer => "Runs, jumps and dashes",
             Self::Tiles => "A floor that you paint",
-            Self::TwoPlayers => "Shared rules and a server",
-            Self::Empty => "One shape, nothing decided",
+            Self::Empty => "One shape on a ground, under a sky",
+            Self::Empty2d => "One shape, nothing decided",
         }
     }
     /// Whether a stick and buttons for phones make sense.
     pub const fn touch(self) -> bool {
-        !matches!(self, Self::TwoPlayers | Self::Empty)
+        !matches!(self, Self::Empty | Self::Empty2d)
     }
     fn flags(self) -> &'static [&'static str] {
         match self {
@@ -157,8 +157,8 @@ impl Kind {
             Self::Landscape => &["--dimension", "3d", "--player", "--landscape"],
             Self::Platformer => &["--dimension", "2d", "--player"],
             Self::Tiles => &["--dimension", "2d", "--player", "--tiles"],
-            Self::TwoPlayers => &["--dimension", "3d", "--multiplayer"],
             Self::Empty => &["--dimension", "3d"],
+            Self::Empty2d => &["--dimension", "2d"],
         }
     }
 }
@@ -167,9 +167,6 @@ impl Kind {
 /// the files, and a project that says nothing counts as an ordinary character.
 pub fn kind_of(project: &Path, dimension: &str) -> Kind {
     const ENOUGH: u64 = 8 << 20;
-    if project.join("server/Cargo.toml").is_file() {
-        return Kind::TwoPlayers;
-    }
     let scene = project.join("scenes/main.scene");
     let small = fs::metadata(&scene).is_ok_and(|file| file.len() <= ENOUGH);
     let text = if small {
@@ -180,7 +177,8 @@ pub fn kind_of(project: &Path, dimension: &str) -> Kind {
     let has = |component: &str| text.contains(&format!("\"rnkit.{component}\""));
     match dimension {
         "2d" if has("tilemap") || has("tile_map") => Kind::Tiles,
-        "2d" => Kind::Platformer,
+        "2d" if text.is_empty() || has("character") => Kind::Platformer,
+        "2d" => Kind::Empty2d,
         _ if has("terrain") => Kind::Landscape,
         _ if text.is_empty() || has("character") => Kind::Character,
         _ => Kind::Empty,

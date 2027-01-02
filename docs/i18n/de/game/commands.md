@@ -1,13 +1,13 @@
-<!-- english: 54981f272333 -->
+<!-- english: a39b5c599d8e -->
 # Befehle
 
 Alle Befehle beginnen mit `rnkit game`. In einem Projektordner gelten sie für dieses Projekt, sonst gibst du es mit `--project PATH` an. Alle Optionen zeigt `--help`.
 
 | Befehl | Was er tut |
 | --- | --- |
-| `init NAME` | Legt ein Projekt an. `--dimension 3d`, `--player`, `--touch`, `--tiles`, `--landscape`, `--multiplayer`, `--hz 120` |
+| `init NAME` | Legt ein Projekt an. `--dimension 3d`, `--player`, `--touch`, `--tiles`, `--landscape`, `--hz 120` |
 | `add` | Fügt die Engine zu einer App hinzu |
-| `run` | Spielt die gespeicherte Szene. `--pair` startet zwei Spieler und einen Server. |
+| `run` | Spielt die gespeicherte Szene |
 | `studio` | Öffnet den Editor. `--with-game` bindet deinen Rust-Code ein, `--check` prüft die Szene ohne Fenster. |
 | `level NAME` | Fügt eine Szene hinzu. `--from main` kopiert eine vorhandene, ohne Namen werden alle aufgelistet. |
 | `test` | Führt die Tests aus. `--input-script FILE` spielt aufgezeichnete Eingaben ab. |
@@ -15,7 +15,6 @@ Alle Befehle beginnen mit `rnkit game`. In einem Projektordner gelten sie für d
 | `build` | Baut eine App. `--target macos`, `windows`, `ios`, `ios-sim`, `android` |
 | `profile` | Misst die Frames |
 | `report` | Zeigt und vergleicht Messungen |
-| `server` | Startet den Server eines Mehrspieler-Projekts |
 | `sync` | Aktualisiert `Cargo.lock` nach einer Änderung in `Cargo.toml` |
 | `import` | Liest eine Karte aus Tiled oder LDtk ein |
 | `tiles` | Schreibt eine große Kachelebene als Datei, die stückweise geladen wird |

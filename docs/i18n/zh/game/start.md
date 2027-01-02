@@ -1,4 +1,4 @@
-<!-- english: 047db96bfa63 -->
+<!-- english: 7757ee49d301 -->
 # 第一个游戏
 
 先准备好 Rust 1.97.1 或更高版本。Mac 上还要安装 Xcode，Windows 上还要安装 Visual Studio 的 C++ 生成工具。
@@ -15,7 +15,6 @@
 | `rnkit game init walk --dimension 3d --player --landscape` | 同上，另有山丘、草地和湖泊 |
 | `rnkit game init hop --player` | 横版视角，角色能跑、跳和冲刺 |
 | `rnkit game init hop --player --tiles` | 同上，地面由你绘制的瓦片组成 |
-| `rnkit game init room --multiplayer` | 两名玩家、共享的规则和一台服务器 |
 | `rnkit game init empty` | 只有一个形状，其余全由你决定 |
 
 `--player` 可以再配上 `--touch`，在屏幕上显示摇杆和按钮。规则默认每秒计算 60 次，加上 `--hz 120` 就是 120 次。

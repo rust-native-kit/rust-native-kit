@@ -1,13 +1,13 @@
-<!-- english: 54981f272333 -->
+<!-- english: a39b5c599d8e -->
 # Comandos
 
 Todos começam com `rnkit game`. Na pasta de um projeto, eles já usam esse projeto. Fora dela, passe `--project PATH`. Acrescente `--help` para ver todas as opções.
 
 | Comando | O que faz |
 | --- | --- |
-| `init NAME` | Cria um projeto. `--dimension 3d`, `--player`, `--touch`, `--tiles`, `--landscape`, `--multiplayer`, `--hz 120` |
+| `init NAME` | Cria um projeto. `--dimension 3d`, `--player`, `--touch`, `--tiles`, `--landscape`, `--hz 120` |
 | `add` | Adiciona a engine a um app |
-| `run` | Roda a cena salva. `--pair` abre um servidor e dois jogadores. |
+| `run` | Roda a cena salva |
 | `studio` | Abre o editor. `--with-game` inclui o seu código Rust, `--check` verifica a cena sem janela. |
 | `level NAME` | Adiciona uma cena. `--from main` copia uma; sem nome, lista todas. |
 | `test` | Roda os testes. `--input-script FILE` reproduz comandos gravados do jogador. |
@@ -15,7 +15,6 @@ Todos começam com `rnkit game`. Na pasta de um projeto, eles já usam esse proj
 | `build` | Gera um app. `--target macos`, `windows`, `ios`, `ios-sim`, `android` |
 | `profile` | Mede os quadros |
 | `report` | Mostra e compara medições |
-| `server` | Inicia o servidor de um projeto multiplayer |
 | `sync` | Atualiza `Cargo.lock` depois de uma mudança em `Cargo.toml` |
 | `import` | Lê um mapa do Tiled ou do LDtk |
 | `tiles` | Grava uma camada grande de tiles em um arquivo lido aos poucos |

@@ -1,4 +1,4 @@
-<!-- english: 047db96bfa63 -->
+<!-- english: 7757ee49d301 -->
 # Ваша первая игра
 
 Нужен Rust 1.97.1 или новее. На Mac установите Xcode, на Windows — инструменты сборки C++ из Visual Studio.
@@ -15,7 +15,6 @@
 | `rnkit game init walk --dimension 3d --player --landscape` | То же самое с холмами, травой и озером |
 | `rnkit game init hop --player` | Вид сбоку и персонаж, который бегает, прыгает и делает рывок |
 | `rnkit game init hop --player --tiles` | То же самое на полу из тайлов, который вы рисуете сами |
-| `rnkit game init room --multiplayer` | Два игрока, общие правила и сервер |
 | `rnkit game init empty` | Одна фигура, остальное за вами |
 
 Вместе с `--player` можно указать `--touch`, и на экране появятся стик и кнопки. С `--hz 120` правила вычисляются 120 раз в секунду, а не 60.

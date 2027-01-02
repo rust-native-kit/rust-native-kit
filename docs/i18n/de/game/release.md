@@ -1,4 +1,4 @@
-<!-- english: ec291bbbf936 -->
+<!-- english: 1632ca011254 -->
 # Spiel veröffentlichen
 
 %%code 1%%
@@ -42,7 +42,7 @@ Game Center und Google Play Games sind unter [Bestenlisten und Erfolge](/guide/s
 | Windows mit Direct3D 12 | Spiele, Studio, Pakete |
 | iPhone 17 | Spiele, eigenständig und in einer App, mit 60 und 120 FPS |
 | Android | Nur im Emulator, noch nicht auf einem Telefon |
-| Linux | Server und Werkzeuge. Kein Paket für Spieler. |
+| Linux | Werkzeuge und Tests. Kein Paket für Spieler. |
 | Web | Nicht unterstützt |
 
 Einiges ist geschrieben und kompiliert, wurde aber noch nicht unter echten Bedingungen getestet: die Vibration von Controllern sowie Käufe und Bestenlisten eines Spiels im Store. Ein Paket für Werbung gibt es noch nicht.

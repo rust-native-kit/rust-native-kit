@@ -1,4 +1,4 @@
-<!-- english: 26d7ece91307 -->
+<!-- english: 59cc792cdb06 -->
 # Animação
 
 ## Estados
@@ -17,7 +17,7 @@ Adicione **Animator** a um modelo ou a um sprite. Um estado toca um clipe do mod
 
 %%code 1%%
 
-Os estados seguem o relógio do jogo, então um teste ou um servidor passam pelos mesmos momentos que a tela.
+Os estados seguem o relógio do jogo, então um teste passa pelos mesmos momentos que a tela.
 
 **Body parts** permite que os braços ataquem enquanto as pernas correm. Escolha o osso onde essa parte começa.
 

@@ -102,30 +102,7 @@ pub(super) struct Capture {
     cpu: Frames,
     results: Vec<serde_json::Value>,
     slowest_warmup: f32,
-    peer_frames: u32,
-    waiting_since: Instant,
     distributions: BTreeMap<(&'static str, u32, u32, &'static str), Distribution>,
-}
-impl Capture {
-    pub(super) fn warming_up(&self) -> bool {
-        self.frame < WARMUP
-    }
-}
-
-// A slow shader compile in either window can outlast the server's three
-// second input timeout. Register clients only after their own warmup, then
-// hold both at the starting line until each has seen a peer.
-fn sample_race(frame: u32, paired: bool, waited_seconds: u64) -> Result<bool, &'static str> {
-    if paired || !(WARMUP..240).contains(&frame) {
-        return Ok(true);
-    }
-    if frame > WARMUP {
-        return Err("Lost the second race client during capture");
-    }
-    if waited_seconds >= 30 {
-        return Err("Timed out waiting for the second race client after warmup");
-    }
-    Ok(false)
 }
 struct Request {
     out: PathBuf,
@@ -263,8 +240,6 @@ pub fn install(app: &mut App, replay: bool) -> Option<Playback> {
         cpu: default(),
         results: vec![],
         slowest_warmup: 0.,
-        peer_frames: 0,
-        waiting_since: Instant::now(),
         distributions: default(),
     })
     .add_systems(First, |mut capture: ResMut<Capture>| {
@@ -279,7 +254,6 @@ struct Metrics<'w, 's> {
     window: Query<'w, 's, &'static Window, With<PrimaryWindow>>,
     entities: Query<'w, 's, Entity>,
     diagnostics: Option<Res<'w, DiagnosticsStore>>,
-    race: Option<Res<'w, crate::online::Race>>,
     time: Res<'w, Time<Real>>,
     redraw: MessageWriter<'w, RequestRedraw>,
 }
@@ -292,26 +266,6 @@ fn capture(
     mut metrics: Metrics,
 ) {
     let elapsed = cap.start.elapsed();
-    let rival = metrics
-        .race
-        .as_ref()
-        .and_then(|r| r.snapshot)
-        .and_then(|s| s.rival);
-    if studio.online {
-        match sample_race(
-            cap.frame,
-            rival.is_some(),
-            cap.waiting_since.elapsed().as_secs(),
-        ) {
-            Ok(true) => {}
-            Ok(false) => return,
-            Err(message) => {
-                eprintln!("{message}");
-                exit.write(AppExit::error());
-                return;
-            }
-        }
-    }
     cap.frame += 1;
     let frame = (cap.frame - 1) % 263 + 1;
     let scene = (cap.frame - 1) / 263;
@@ -326,15 +280,12 @@ fn capture(
         // clocks here instead, so that a pause cannot shift one trace column.
         cap.intervals.record(metrics.time.delta());
         cap.cpu.record(elapsed);
-        cap.peer_frames += u32::from(rival.is_some());
     }
     let mode = session.game.mode.name();
     match frame {
         WARMUP => {
-            cap.waiting_since = Instant::now();
             cap.intervals = default();
             cap.cpu = default();
-            cap.peer_frames = 0;
         }
         240 => {
             let mut passes = BTreeMap::new();
@@ -360,13 +311,7 @@ fn capture(
                 "{mode} round {} frame interval p50/p95/p99 ms {interval:?}, main schedule {cpu:?}",
                 scene / 2 + 1
             );
-            let kind = if studio.editing {
-                "editor"
-            } else if studio.online {
-                "race"
-            } else {
-                "replay"
-            };
+            let kind = if studio.editing { "editor" } else { "replay" };
             let playback = studio.profile.unwrap_or_default();
             let timing = if playback.fixed {
                 "tick_per_frame"
@@ -392,9 +337,6 @@ fn capture(
                 "samples":cap.intervals.len(),"frame_ms_p50_p95_p99":interval,
                 "over_60hz":cap.intervals.over_budget(60),"over_30hz":cap.intervals.over_budget(30),
                 "main_schedule_ms_p50_p95_p99":cpu,"render_pass_rolling_mean_ms":passes,
-                "rival_score":rival.map(|(_,score)|score),
-                "frames_with_rival":cap.peer_frames,
-                "rival_position":rival.map(|(p,_)|p.to_array()),
                 "player_position":session.game.player.to_array(),
                 "entities":metrics.entities.iter().len(),"mode":kind,
                 "timing":timing,"maps":maps,"phase":format!("{:?}",session.game.phase),
@@ -419,7 +361,7 @@ fn capture(
                 .extend_from_slice(cap.intervals.samples_us());
             samples.schedule.extend_from_slice(cap.cpu.samples_us());
             cap.results.push(row);
-            if scene + 1 >= cap.rounds * 2 || studio.online {
+            if scene + 1 >= cap.rounds * 2 {
                 let mut summaries = vec![];
                 for (&(name, w, h, run), samples) in &mut cap.distributions {
                     let mut row = samples.summary();
@@ -444,7 +386,7 @@ fn capture(
             c.spawn(Screenshot::primary_window())
                 .observe(save_to_disk(cap.out.join(format!("{mode}.png"))));
         }
-        263 if scene + 1 >= cap.rounds * 2 || studio.online => {
+        263 if scene + 1 >= cap.rounds * 2 => {
             fs::write(cap.out.join("complete"), b"ok\n").expect("finish captures");
             exit.write(AppExit::Success);
         }
@@ -461,16 +403,6 @@ fn capture(
 mod tests {
     use super::*;
 
-    #[test]
-    fn race_starts_after_warmup_and_rejects_missing_peer_samples() {
-        assert_eq!(sample_race(59, false, 40), Ok(true));
-        assert_eq!(sample_race(60, false, 29), Ok(false));
-        assert!(sample_race(60, false, 30).is_err());
-        assert_eq!(sample_race(60, true, 2), Ok(true));
-        assert!(sample_race(61, false, 0).is_err());
-        assert!(sample_race(239, false, 0).is_err());
-        assert_eq!(sample_race(240, false, 1), Ok(true));
-    }
     #[test]
     fn mobile_measurement_requests_are_bounded_and_consumed_once() {
         let dir = tempfile::tempdir().unwrap();

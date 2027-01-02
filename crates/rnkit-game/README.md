@@ -2,7 +2,7 @@
 
 An engine for 2D and 3D games in Rust. A game runs in a window of its own, in a
 view of a [Rust Native Kit](https://crates.io/crates/rust-native-kit) app, or
-on a server without a screen. It is built on [Bevy](https://bevy.org) and
+without a screen in a test. It is built on [Bevy](https://bevy.org) and
 [Rapier](https://rapier.rs).
 
 The guide is at [rnkit.dev/game](https://rnkit.dev/game/).
@@ -66,9 +66,8 @@ fn scene() -> SceneResult<SceneDocument> {
 | `native` | The view for a Rust Native Kit app. On by default. |
 | `physics2d`, `physics3d` | Bodies, joints, characters and vehicles |
 | `audio` | Sound effects, music and voices |
-| `net`, `net-online` | Play together, and encrypted rooms on a server |
 
-Without default features the rules of a game run on a server.
+Without default features the rules of a game run without a window, as tests need them.
 
 ## What has been tried
 

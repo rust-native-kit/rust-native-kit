@@ -746,7 +746,7 @@ target/debug/rnkit game test --project ../walk --headless --check walk
 target/debug/rnkit game studio --project ../walk --with-game
 ```
 
-`--dimension 2d`로 생성하면 횡스크롤 이동, 점프, 대시를 바로 시험할 수 있다. `--player --tiles`를 함께 쓰면 [마우스로 고치는 바닥](tiles.ko.md)이 깔린다. 기본 생성 명령은 기존의 단일 도형을 유지한다. `--multiplayer`는 두 클라이언트가 같은 규칙을 사용하는 별도 프로젝트이므로 `--player`와 함께 지정할 수 없다.
+`--dimension 2d`로 생성하면 횡스크롤 이동, 점프, 대시를 바로 시험할 수 있다. `--player --tiles`를 함께 쓰면 [마우스로 고치는 바닥](tiles.ko.md)이 깔린다. 기본 생성 명령은 기존의 단일 도형을 유지한다.
 
 1. 기존 씬에서는 **2D** 또는 **3D**를 선택한 뒤 **Create → Add player and floor**를 누른다. 현재 화면 중심을 기준으로 플레이어와 발판이 생긴다. **Undo** 한 번으로 둘 다 되돌린다. 그림이나 모델이 이미 있으면 **Make player from selection**으로 로컬 조작을 붙인다. 이 명령은 속도 트랙을 제거한다. 원래의 속도와 자세는 **Undo**로 복구한다.
 2. **Play**에서 A/D 또는 방향키로 걷고 Space로 점프한다. 3D는 WASD, 2D 횡스크롤은 J 또는 왼쪽 Shift로 대시한다. **Pause**에서 플레이어를 고르면 **Live values**에 현재 속도, 접지 상태, 점프와 착지 틱이 보인다. **Step**은 한 틱 진행하고 **Stop**은 편집 시점으로 돌아간다. 프로젝트 Rust 로직까지 확인하려면 신뢰하는 코드에서 `--with-game`과 **Run game**을 쓴다.

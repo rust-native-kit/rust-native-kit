@@ -1,4 +1,4 @@
-<!-- english: ec291bbbf936 -->
+<!-- english: 1632ca011254 -->
 # Publier un jeu
 
 %%code 1%%
@@ -42,7 +42,7 @@ Pour les achats de valeur, faites la vérification sur votre propre serveur.
 | Windows avec Direct3D 12 | Jeux, Studio, paquets |
 | iPhone 17 | Jeux seuls et dans une app, 60 et 120 images par seconde |
 | Android | Dans l’émulateur seulement. Pas encore sur un téléphone. |
-| Linux | Serveurs et outils. Aucun paquet pour les joueurs. |
+| Linux | Outils et tests. Aucun paquet pour les joueurs. |
 | Web | Non pris en charge |
 
 Les éléments suivants sont écrits et compilent, mais n’ont pas été testés en conditions réelles : la vibration d’une manette, ainsi que les achats et les classements d’un jeu dans un store. Il n’y a pas encore de paquet pour la publicité.

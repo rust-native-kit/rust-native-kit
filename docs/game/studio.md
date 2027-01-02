@@ -3,6 +3,7 @@
 Studio is the editor. It runs on macOS and Windows.
 
 ```sh
+rnkit studio                    # your projects, or a new one
 rnkit game studio               # the scene
 rnkit game studio --with-game   # and the Rust code of the project
 ```

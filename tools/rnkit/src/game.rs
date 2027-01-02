@@ -7,12 +7,10 @@ mod guide_check;
 mod kit;
 mod level;
 mod lifetime;
-mod pair;
 mod profile;
 mod project;
 mod replay;
 mod report;
-mod server;
 mod suite;
 mod sync;
 mod trace;
@@ -74,8 +72,6 @@ enum Action {
         #[arg(long)]
         run: bool,
     },
-    /// Run the current project server or, outside a game, the sample server.
-    Server(server::Server),
     /// List Studio tile layers, or export one as a seekable .rntiles file.
     Tiles(TilesArgs),
     /// Convert an orthogonal Tiled JSON layer or LDtk IntGrid into a map.
@@ -100,7 +96,7 @@ struct InitArgs {
     #[arg(long,value_parser=["60","120"],conflicts_with="with_studio")]
     hz: Option<String>,
     /// Start with an editable player, floor, physics and follow camera.
-    #[arg(long, conflicts_with_all = ["multiplayer", "with_studio"])]
+    #[arg(long, conflicts_with = "with_studio")]
     player: bool,
     /// Give --player an editable analog stick and touch buttons.
     #[arg(long, requires = "player")]
@@ -111,9 +107,6 @@ struct InitArgs {
     /// Replace the 3D --player floor with hills, grass and a lake.
     #[arg(long, requires = "player", conflicts_with = "tiles")]
     landscape: bool,
-    /// Add shared rules, a headless server and loopback clients for this scene.
-    #[arg(long, conflicts_with = "with_studio")]
-    multiplayer: bool,
     /// Copy the legacy sample maps, games and their dedicated editor.
     #[arg(long)]
     with_studio: bool,
@@ -126,15 +119,6 @@ struct DemoArgs {
     project: Option<PathBuf>,
     #[arg(long)]
     dimension: Option<Dimension>,
-    /// Join this project's loopback server. Defaults to port 7777.
-    #[arg(long,requires="project",conflicts_with_all=["race","sfx","dimension"],num_args=0..=1,default_missing_value="7777",value_parser=clap::value_parser!(u16).range(1..))]
-    connect: Option<u16>,
-    /// Connect to the local two-player sample server.
-    #[arg(long)]
-    race: bool,
-    /// Open a smaller local race window for player one or two.
-    #[arg(long, requires = "race", value_parser=clap::value_parser!(u8).range(1..=2))]
-    seat: Option<u8>,
     /// Enable synthesized game effects.
     #[arg(long)]
     sfx: bool,
@@ -343,15 +327,13 @@ impl Options {
         if let Action::Demo(DemoArgs {
             project: Some(ref path),
             dimension: None,
-            connect,
-            race: false,
             sfx: false,
             ..
         }) = self.action
             && let Some(root) = project::game_root(path)
             && develop::standard(&root)
         {
-            return develop::Run::from_demo(root, connect).execute(self.kit_path);
+            return develop::Run::from_demo(root).execute(self.kit_path);
         }
         if let Action::Level(ref level) = self.action {
             return level.run();
@@ -361,18 +343,12 @@ impl Options {
         {
             return args.run(self.kit_path);
         }
-        if let Action::Server(ref server) = self.action
-            && let Some(project) = server.project.as_ref()
-        {
-            return server.run(project);
-        }
         if let Action::Init(InitArgs {
             directory,
             player,
             touch,
             tiles,
             landscape,
-            multiplayer,
             dimension,
             with_studio,
             hz,
@@ -389,8 +365,6 @@ impl Options {
                         tiles,
                         land: landscape,
                     }
-                } else if multiplayer {
-                    Template::Multiplayer
                 } else if with_studio {
                     Template::Sample
                 } else {
@@ -583,10 +557,7 @@ impl Options {
             );
             if matches!(
                 self.action,
-                Action::Studio(_)
-                    | Action::Profile(_)
-                    | Action::Demo(DemoArgs { race: true, .. })
-                    | Action::Demo(DemoArgs { sfx: true, .. })
+                Action::Studio(_) | Action::Profile(_) | Action::Demo(DemoArgs { sfx: true, .. })
             ) {
                 ensure!(
                     path.join("src/editor.rs").is_file(),
@@ -617,19 +588,9 @@ impl Options {
         if let Action::Lifetime(check) = self.action {
             return check.run(&sdk, cargo);
         }
-        if let Action::Demo(DemoArgs {
-            connect: Some(port),
-            ..
-        }) = &self.action
-        {
-            server::connect(&mut cargo, &sdk, *port)?;
-        }
         cargo.args(["run", "--locked"]);
         match self.action {
             Action::Init(_) => unreachable!(),
-            Action::Server(_) => {
-                cargo.args(["-p", "sunward-rules"]);
-            }
             Action::Build { target, run, .. } => return build(&sdk, target, run),
             Action::Test(_) | Action::Tiles(_) | Action::Import(_) => unreachable!(),
             action => {
@@ -725,14 +686,6 @@ impl Options {
                         cargo.arg("--studio");
                     }
                     Action::Demo(DemoArgs {
-                        race: true, seat, ..
-                    }) => {
-                        if let Some(seat) = seat {
-                            cargo.env("RNKIT_SEAT", seat.to_string());
-                        }
-                        cargo.arg("--race");
-                    }
-                    Action::Demo(DemoArgs {
                         dimension: Some(Dimension::Deep),
                         ..
                     }) => {
@@ -789,7 +742,6 @@ enum Template {
         tiles: bool,
         land: bool,
     },
-    Multiplayer,
     Sample,
 }
 
@@ -809,7 +761,6 @@ fn init(kit: &Kit, dir: &Path, dimension: Dimension, template: Template, hz: u32
         "A landscape needs a 3D scene. Use --player --landscape --dimension 3d."
     );
     let with_studio = template == Template::Sample;
-    let multiplayer = template == Template::Multiplayer;
     let name = dir
         .file_name()
         .and_then(|s| s.to_str())
@@ -832,8 +783,6 @@ fn init(kit: &Kit, dir: &Path, dimension: Dimension, template: Template, hz: u32
     };
     let features = if with_studio {
         r#""window", "2d", "3d""#
-    } else if multiplayer {
-        r#""net-online""#
     } else {
         ""
     };
@@ -874,14 +823,9 @@ strip = "debuginfo"
 codegen-units = 16
 "#
     );
-    if multiplayer {
-        manifest=manifest.replacen("[workspace]", "[workspace]\nmembers = [\"rules\", \"server\"]\ndefault-members = [\".\"]\nresolver = \"3\"",1)
-            .replacen("[dependencies]", &format!("[dependencies]\ngame-rules = {{ path = \"rules\", package = \"{name}-rules\" }}"),1);
-    }
     if !with_studio {
         return project::Starter {
             kit,
-            net_sdk: multiplayer.then_some(sdk_source.as_str()),
             template,
             name,
             library: &entry,
@@ -958,7 +902,7 @@ sfx = ["rnkit-game/audio"]
 "#,
             dep("crates/rnkit-game-scene")
         ));
-        // Keep gameplay code local. Tweaking gravity, AI or the server should
+        // Keep gameplay code local. Tweaking gravity or AI should
         // never mean editing the shared SDK or affecting a sibling game.
         files.push((
             "rules/Cargo.toml",
@@ -976,8 +920,6 @@ rnkit-game = {{ {sdk_source}, default-features = false }}
         ));
         for file in [
             "rules/src/lib.rs",
-            "rules/src/main.rs",
-            "rules/src/race.rs",
             "rules/assets/harbor.json",
             "rules/assets/grove.json",
         ] {
@@ -991,7 +933,6 @@ rnkit-game = {{ {sdk_source}, default-features = false }}
             "src/view.rs",
             "src/sound.rs",
             "src/strip.rs",
-            "src/online.rs",
             "src/profile.rs",
             "src/pip.gltf",
         ] {
@@ -1061,11 +1002,9 @@ mod tests {
     #[test]
     fn game_run_defaults_to_the_project_and_allows_a_custom_port() {
         let cli = || Options::augment_args(clap::Command::new("game"));
-        let m = cli()
-            .try_get_matches_from(["game", "run", "--connect"])
-            .unwrap();
+        let m = cli().try_get_matches_from(["game", "run"]).unwrap();
         let forwarded = cli()
-            .try_get_matches_from(["game", "run", "--", "--level", "test scene", "--connect"])
+            .try_get_matches_from(["game", "run", "--", "--level", "test scene", "--seed"])
             .unwrap();
         assert_eq!(
             forwarded
@@ -1075,7 +1014,7 @@ mod tests {
                 .unwrap()
                 .map(|a| a.to_string_lossy())
                 .collect::<Vec<_>>(),
-            ["--level", "test scene", "--connect"]
+            ["--level", "test scene", "--seed"]
         );
         assert!(
             cli()
@@ -1084,16 +1023,10 @@ mod tests {
         );
         let opts = m.subcommand_matches("run").unwrap();
         assert_eq!(opts.get_one::<PathBuf>("project").unwrap(), Path::new("."));
-        assert_eq!(opts.get_one::<u16>("connect"), Some(&7777));
         assert!(
             cli()
-                .try_get_matches_from(["game", "run", "--connect", "9123", "--project", "my game"])
+                .try_get_matches_from(["game", "run", "--project", "my game"])
                 .is_ok()
-        );
-        assert!(
-            cli()
-                .try_get_matches_from(["game", "run", "--connect", "--build-only"])
-                .is_err()
         );
     }
     #[test]
@@ -1202,13 +1135,11 @@ mod tests {
     #[test]
     fn editable_player_is_opt_in_and_keeps_only_its_world_enabled() -> Result<()> {
         let cli = || Options::augment_args(clap::Command::new("game"));
-        for conflict in ["--multiplayer", "--with-studio"] {
-            assert!(
-                cli()
-                    .try_get_matches_from(["game", "init", "sample", "--player", conflict])
-                    .is_err()
-            );
-        }
+        assert!(
+            cli()
+                .try_get_matches_from(["game", "init", "sample", "--player", "--with-studio"])
+                .is_err()
+        );
         assert!(
             cli()
                 .try_get_matches_from(["game", "init", "sample", "--player", "--hz", "120"])

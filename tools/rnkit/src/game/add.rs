@@ -10,7 +10,7 @@ pub(super) struct Add {
     /// A Cargo package directory or its Cargo.toml (including a workspace member).
     #[arg(long, default_value = ".")]
     project: PathBuf,
-    /// An RNKit view, a standalone window, or a headless simulation.
+    /// An RNKit view, a standalone window, or the rules without a window.
     #[arg(long, value_enum, default_value = "native")]
     host: Host,
     #[arg(long, value_enum, default_value = "2d")]
@@ -21,9 +21,6 @@ pub(super) struct Add {
     /// Include the native output mixer.
     #[arg(long)]
     audio: bool,
-    /// Add multiplayer simulation, optionally with Lightyear channels.
-    #[arg(long,value_enum,num_args=0..=1,default_missing_value="core")]
-    net: Option<Network>,
     /// Show the dependency and patch edits without writing either manifest.
     #[arg(long)]
     dry_run: bool,
@@ -32,12 +29,7 @@ pub(super) struct Add {
 enum Host {
     Native,
     Window,
-    Server,
-}
-#[derive(Clone, Copy, ValueEnum, PartialEq)]
-enum Network {
-    Core,
-    Lightyear,
+    Headless,
 }
 #[derive(Clone, Copy, ValueEnum, PartialEq)]
 enum Dimensions {
@@ -237,11 +229,11 @@ impl Add {
         match self.host {
             Host::Native => all.push("native"),
             Host::Window => all.push("window"),
-            Host::Server => ensure!(!self.audio, "headless servers do not use an output device"),
+            Host::Headless => ensure!(!self.audio, "rules without a window have no output device"),
         }
         let flat = self.dimension != Dimensions::Deep;
         let deep = self.dimension != Dimensions::Flat;
-        if self.host != Host::Server {
+        if self.host != Host::Headless {
             if flat {
                 all.push("2d");
             }
@@ -257,13 +249,6 @@ impl Add {
         }
         if self.audio {
             all.push("audio");
-        }
-        if let Some(network) = self.net {
-            all.push(if network == Network::Lightyear {
-                "net-lightyear"
-            } else {
-                "net"
-            });
         }
         Ok(all)
     }
@@ -320,7 +305,7 @@ impl Add {
             if let Some(sdk) = &sdk {
                 verify_source(base, game, "rnkit-game", sdk)?;
             }
-            if self.host == Host::Server {
+            if self.host == Host::Headless {
                 let rendered = |item: &Item| {
                     item.get("features")
                         .and_then(Item::as_array)
@@ -338,7 +323,7 @@ impl Add {
                     || child(&package.doc, &["dependencies", "rnkit-game"]).is_some_and(rendered)
                 {
                     eprintln!(
-                        "Keeping the existing rnkit-game features. Use a separate server package to exclude rendering and device output."
+                        "Keeping the existing rnkit-game features. Use a separate package to exclude rendering and device output."
                     );
                 }
             }
@@ -382,7 +367,7 @@ impl Add {
                 }
             }
         }
-        if self.host != Host::Server
+        if self.host != Host::Headless
             && let Some(kit) = sources
         {
             let root = parent.as_mut().unwrap_or(&mut package);
@@ -514,7 +499,6 @@ mod tests {
             host: Host::Native,
             physics: false,
             audio: false,
-            net: None,
             dry_run: false,
         }
     }
@@ -572,7 +556,6 @@ mod tests {
         assert_eq!(dep["workspace"].as_bool(), Some(true));
         assert!(dep.get("path").is_none());
         assert!(!file.doc.contains_key("patch"));
-        assert!(!file.original.contains("net-lightyear"));
         let file = Manifest::read(&parent).unwrap();
         assert_eq!(file.doc["patch"]["crates-io"].as_table().unwrap().len(), 4);
     }
@@ -610,18 +593,16 @@ mod tests {
         );
     }
     #[test]
-    fn server_has_no_patches_or_renderer() {
+    fn headless_rules_have_no_patches_or_renderer() {
         let dir = tempfile::tempdir().unwrap();
         project(dir.path());
-        let mut server = add(dir.path());
-        server.host = Host::Server;
-        server.dimension = Dimensions::Both;
-        server.physics = true;
-        server.net = Some(Network::Lightyear);
-        server.run(Some(kit())).unwrap();
+        let mut rules = add(dir.path());
+        rules.host = Host::Headless;
+        rules.dimension = Dimensions::Both;
+        rules.physics = true;
+        rules.run(Some(kit())).unwrap();
         let file = Manifest::read(&dir.path().join("Cargo.toml")).unwrap();
         assert!(!file.doc.contains_key("patch"));
-        assert!(file.original.contains("net-lightyear"));
         assert!(!file.original.contains("\"native\""));
         assert!(file.original.contains("physics2d") && file.original.contains("physics3d"));
     }

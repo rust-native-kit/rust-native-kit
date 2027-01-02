@@ -70,7 +70,6 @@ To install on a physical iPhone or iPad, supply a matching `IOS_BUNDLE_ID`, `IOS
 | [Native](src/native.rs) and [Apple](apple/src/lib.rs) | A canvas helper is available through `native`. The Apple adapter renders into a retained NSView or UIView on the owning UI thread. Each mounted view has its own FrameDriver. The [Android adapter](android/src/lib.rs) renders into a TextureView with a dedicated render thread per game. The Windows example runs in a standalone window. |
 | [Audio](gallery/src/sound.rs) | Seedling and Firewheel synthesize short effects once the device rate is available. |
 
-For a local race start `game server` and then `game demo --race --seat 1` and `game demo --race --seat 2` in separate terminals. The server listens on loopback UDP port 31972 and simulates two separate runs of Mint Grove. A missing input stream becomes neutral after 250 ms and a peer expires after three seconds. The prototype has no remote multiplayer service, matchmaking or rollback prediction.
 
 ## Android embedded demo
 

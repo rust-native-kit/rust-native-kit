@@ -48,10 +48,8 @@ unsafe_code = "forbid"
 unused_must_use = "deny"
 
 [workspace.dependencies]
-rnkit-game-net = { version = "0.4.4", path = "crates/rnkit-game-net" }
 rnkit-game-audio = { version = "0.4.4", path = "crates/rnkit-game-audio" }
 rnkit-shader = { version = "0.4.4", path = "crates/rnkit-shader" }
-rnkit-game-online = { version = "0.4.4", path = "crates/rnkit-game-online" }
 rnkit-game-save = { version = "0.4.4", path = "crates/rnkit-game-save" }
 rnkit-game-story = { version = "0.4.4", path = "crates/rnkit-game-story" }
 rnkit-game-generate = { version = "0.4.4", path = "crates/rnkit-game-generate" }

@@ -216,10 +216,13 @@ mod tests {
         assert!(kit.patches()?.is_empty() && kit.folder().is_err());
         let here = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let kit = Kit::find(Some(here))?;
-        assert!(
-            kit.source("rnkit-studio")?
-                .ends_with("tools/rnkit-studio\"")
-        );
+        // The separator and the quotes depend on the system.
+        let path = kit.source("rnkit-studio")?;
+        let parts: Vec<_> = path
+            .split(['/', '\\', '"', '\''])
+            .filter(|p| !p.is_empty())
+            .collect();
+        assert!(parts.ends_with(&["tools", "rnkit-studio"]), "{path}");
         assert_eq!(kit.patches()?.lines().count(), 5);
         Ok(())
     }
@@ -244,7 +247,7 @@ mod tests {
         let home = tempfile::tempdir()?;
         for (name, dimension, template) in [
             ("flat", Dimension::Flat, Template::Single),
-            ("room", Dimension::Deep, Template::Multiplayer),
+            ("deep", Dimension::Deep, Template::Single),
             (
                 "walk",
                 Dimension::Flat,

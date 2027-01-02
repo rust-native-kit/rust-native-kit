@@ -15,7 +15,6 @@
     "Screens, dialogue and items": "Telas, diálogos e itens",
     "Opponents and ways": "Inimigos e pathfinding",
     "Saves": "Saves",
-    "Playing together": "Multiplayer",
     "To the players": "Lançamento",
     "Release a game": "Publicar um jogo",
     "Speed": "Desempenho",
@@ -151,7 +150,7 @@
     "code": [
       "Escreva as regras em Rust",
       "Um jogo é uma struct com um update, chamado 60 ou 120 vezes por segundo de jogo, seja qual for a taxa de atualização da tela. Por isso um pulo é igual em qualquer dispositivo.",
-      "As mesmas regras rodam sem janela. É assim que os testes jogam as suas fases e que um servidor conduz uma partida.",
+      "As mesmas regras rodam sem janela. É assim que os testes jogam as suas fases.",
       "Entenda como um jogo funciona"
     ],
     "partsTitle": "O que já vem pronto",
@@ -187,10 +186,6 @@
       [
         "Saves",
         "Arquivos verificados e com backup, migrações e o tempo que se passou com o jogo fechado."
-      ],
-      [
-        "Multiplayer",
-        "Predição, ressincronização depois de uma conexão ruim e salas criptografadas em um servidor."
       ]
     ],
     "endTitle": "Um personagem que anda e pula, em dois comandos",
@@ -234,7 +229,7 @@
     ],
     "out": [
       "Um projeto para todas as builds",
-      "As mesmas cenas e regras viram um app para cada sistema e também um servidor que roda sem janela.",
+      "As mesmas cenas e regras viram um app para cada sistema.",
       "Publicar um jogo"
     ]
   }

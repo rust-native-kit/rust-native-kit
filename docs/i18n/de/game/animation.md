@@ -1,4 +1,4 @@
-<!-- english: 26d7ece91307 -->
+<!-- english: 59cc792cdb06 -->
 # Animation
 
 ## Zustände
@@ -17,7 +17,7 @@ Gib einem Modell oder Sprite einen **Animator**. Jeder Zustand spielt einen Clip
 
 %%code 1%%
 
-Zustände laufen nach der Spieluhr. Tests und Server erleben dieselben Zeitpunkte wie der Bildschirm.
+Zustände laufen nach der Spieluhr. Tests erleben dieselben Zeitpunkte wie der Bildschirm.
 
 Mit **Body parts** greifen die Arme an, während die Beine weiterlaufen. Du wählst den Knochen, an dem der Körperteil beginnt.
 

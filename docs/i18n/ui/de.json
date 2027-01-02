@@ -15,7 +15,6 @@
     "Screens, dialogue and items": "Menüs, Dialoge und Gegenstände",
     "Opponents and ways": "Gegner und Wegfindung",
     "Saves": "Spielstände",
-    "Playing together": "Mehrspieler",
     "To the players": "Veröffentlichen",
     "Release a game": "Spiel veröffentlichen",
     "Speed": "Performance",
@@ -151,7 +150,7 @@
     "code": [
       "Schreib die Regeln in Rust",
       "Ein Spiel ist ein Struct mit einer Update-Methode. Sie läuft 60- oder 120-mal pro Sekunde Spielzeit, egal wie schnell der Bildschirm ist. Ein Sprung ist deshalb auf jedem Gerät gleich hoch.",
-      "Dieselben Regeln laufen auch ganz ohne Fenster. So spielen Tests deine Level durch, und so leitet ein Server eine Partie.",
+      "Dieselben Regeln laufen auch ganz ohne Fenster. So spielen Tests deine Level durch.",
       "Wie ein Spiel aufgebaut ist"
     ],
     "partsTitle": "Was du nicht selbst bauen musst",
@@ -187,10 +186,6 @@
       [
         "Spielstände",
         "Geprüfte Dateien mit Backup, Migrationen für neue Versionen und Zeit, die auch bei geschlossenem Spiel vergeht."
-      ],
-      [
-        "Mehrspieler",
-        "Eigene Bewegungen ohne Verzögerung, Aufholen nach einer schlechten Verbindung und verschlüsselte Räume auf einem Server."
       ]
     ],
     "endTitle": "Zwei Befehle, und deine Figur läuft und springt",
@@ -234,7 +229,7 @@
     ],
     "out": [
       "Ein Projekt für alle Builds",
-      "Aus denselben Szenen und Regeln entsteht für jedes System eine App und dazu ein Server, der ohne Fenster läuft.",
+      "Aus denselben Szenen und Regeln entsteht für jedes System eine App.",
       "Spiel veröffentlichen"
     ]
   }

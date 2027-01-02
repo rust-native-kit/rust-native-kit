@@ -2,6 +2,7 @@
 //! install a solver. The Rapier plugin for standalone games remains separate.
 #[cfg(any(feature = "physics2d", feature = "physics3d"))]
 use super::character::CameraTracks;
+#[cfg(any(feature = "physics2d", feature = "physics3d"))]
 use super::{cutscene, talker, vehicle};
 /// The scene has a vehicle.
 #[derive(Resource)]

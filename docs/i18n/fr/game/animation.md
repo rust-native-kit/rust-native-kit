@@ -1,4 +1,4 @@
-<!-- english: 26d7ece91307 -->
+<!-- english: 59cc792cdb06 -->
 # Animation
 
 ## États
@@ -17,7 +17,7 @@ Ajoutez **Animator** à un modèle ou à un sprite. Un état joue un clip du mod
 
 %%code 1%%
 
-Les états suivent l’horloge du jeu : un test et un serveur voient donc les mêmes instants que l’écran.
+Les états suivent l’horloge du jeu : un test voit donc les mêmes instants que l’écran.
 
 **Body parts** permet aux bras d’attaquer pendant que les jambes courent. Choisissez l’os où commence la partie.
 
