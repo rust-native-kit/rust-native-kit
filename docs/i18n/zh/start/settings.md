@@ -19,7 +19,7 @@ RNKit 在 iOS 构建中默认设置 [`CADisableMinimumFrameDurationOnPhone`](htt
 
 %%code 2%%
 
-`config` 输出 JSON。`doctor` 检查元数据、图标、所选宿主目录、Android 启动器声明和 Web 模板，还会报告这台电脑上的构建工具、签名证书和已配对的手机。宿主适配器会调用 `config --target <name> --out-dir <build-directory>`，在专用的生成目录中准备文件。不要把它指向源码目录。对于没有标记且不为空的目录，CLI 会拒绝使用。
+`config` 输出 JSON。`doctor` 检查元数据、图标、所选宿主目录、Android 启动器声明和 Web 模板，还会报告这台电脑上的构建工具、签名证书和已配对的手机。构建宿主时，会调用 `config --target <name> --out-dir <build-directory>`，把文件生成到专用的目录。不要把它指向源码目录。如果目录不为空，又没有 RNKit 的标记，CLI 会拒绝使用。
 
 | 宿主 | 与构建的结合方式 |
 | --- | --- |
@@ -29,7 +29,7 @@ RNKit 在 iOS 构建中默认设置 [`CADisableMinimumFrameDurationOnPhone`](htt
 | Windows | MSBuild 编译生成的标题和 scheme 列表，并包含可选的 ICO。这是未打包的宿主，在用户电脑上注册协议由安装程序负责。 |
 | Web | 构建脚本在宿主模板的副本中，把标题、manifest 链接和可选图标插入到 `<!-- rnkit:head -->` 处。通过 HTTP 提供 `target/counter-web` 即可。原生 scheme 注册不适用于这个示例。 |
 
-平台宿主的文件始终归你所有。构建时会用 `Cargo.toml` 中的设置覆盖相应内容，但从不写入这些文件。新项目可以[把收到的 URL 路由](../guide/navigation.md#opening-a-linked-screen)到保留着的标签页。计数器配置示例单独注册它的 scheme，与路由演示无关。其他宿主项目需要自行接入构建阶段。
+平台宿主的文件始终归你所有。构建时会用 `Cargo.toml` 中的设置覆盖相应内容，但从不写入这些文件。新项目可以根据收到的 URL [打开对应的标签页](../guide/navigation.md#opening-a-linked-screen)，标签页原来的状态会保留。计数器配置示例单独注册它的 scheme，与路由演示无关。其他宿主项目需要自行接入构建阶段。
 
 ## 标识符和版本
 
@@ -37,7 +37,7 @@ RNKit 在 iOS 构建中默认设置 [`CADisableMinimumFrameDurationOnPhone`](htt
 
 `id` 是应用在所有商店中的标识，第一次上传之后就不能更改。它的各段只能包含字母和数字，因为其他字符并不是在所有平台上都能使用。`ios.id`、`macos.id` 和 `android.id` 可以在单个平台上替换它。Windows 的[标识](release-app.md#windows)来自 Partner Center。
 
-设置了 `build` 之后，包的版本和这个数字会写进每个平台的应用。如果这两项都不设置，仍以 `hosts` 中的值为准，所以已有的应用不会改变。
+设置了 `build` 之后，包的版本和这个数字会写进每个平台的应用。两项都不设置时，仍以 `hosts` 中的值为准，已有的应用不受影响。
 
 更改标识符会变成另一个应用：它与旧应用并存，也看不到旧应用的数据。
 
@@ -105,6 +105,6 @@ Play Console 会显示 Google 签名所用密钥的指纹。带有 `id_suffix` �
 
 宽和高必须是正数，最大 65,535，上下限包含端点。每个字段都可以省略。所有尺寸指的都是内容区域，单位是点或 DIP，不包括原生边框和标题栏。操作系统可能有自己的限制。用 `environment().size()` 可以得到实际尺寸。在 Windows 上，固定大小的窗口也不能由用户最大化。
 
-新应用的初始设置是 `size = [960, 640]` 和 `min_size = [360, 480]`。没有明确设置大小时，AppKit 会在显示之前测量一次根视图，并在屏幕可见范围内把最初 400 × 280 的内容区域放大。之后的变化不会影响用户的窗口大小。WinUI 使用系统的默认大小，除非设置的大小或限制要求调整。限制值会按当前显示器换算。移动端和浏览器宿主会忽略这个表。
+新应用的初始设置是 `size = [960, 640]` 和 `min_size = [360, 480]`。没有设置大小时，AppKit 从 400 × 280 的内容区域开始，在显示之前测量一次根视图，需要时放大，但不超出屏幕的可见范围。之后的变化不会影响用户的窗口大小。WinUI 使用系统的默认大小，除非设置的大小或限制要求调整。限制值会按当前显示器换算。移动端和浏览器宿主会忽略这个表。
 
 用 CLI 构建才能应用这些设置。`rnkit init` 只写入一次入口文件。要在旧应用中使用这项功能，请从 [macOS 入口](../../tools/rnkit-build/templates/hosts/macos/entry.rs)合并改动，Windows 则需要合并 [Rust 入口](../../tools/rnkit-build/templates/hosts/windows/entry.rs)和它的 [C# 宿主](../../tools/rnkit-build/templates/hosts/windows/Program.cs)。请保留你自己的启动和激活逻辑。自定义宿主仍可以使用以前的 `macos::run` 和 `windows::mount_window`。

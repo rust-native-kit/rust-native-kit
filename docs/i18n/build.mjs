@@ -89,7 +89,10 @@ function finish(words, from, page, language) {
   // Pages of the site are in the folder of the language. Files are not.
   const local = (path) => (/^\/(?!.*\.(webp|png|jpg|svg|txt)$)/.test(path) ? `/${language}${path}` : path)
   text = text.replace(/\]\((\/[^)\s]*)\)/g, (_, path) => `](${local(path)})`)
-  text = text.replace(/^---\n[\s\S]*?\n---\n/, (front) => front.replace(/(link: )(\/\S*)/g, (_, key, path) => key + local(path)))
+  text = text.replace(/^---\n[\s\S]*?\n---\n/, (front) => front
+    .replace(/(link: )(\/\S*)/g, (_, key, path) => key + local(path))
+    // A colon in a sentence would begin a new key.
+    .replace(/^([ -]*\w+: )(?!["'])(.*(?:: |:$| #).*)$/gm, (_, key, value) => key + JSON.stringify(value)))
   return text.replace(/^%%code (\d+)%%$/gm, (_, number) => from.code[number - 1])
 }
 

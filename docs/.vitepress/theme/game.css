@@ -116,11 +116,13 @@ html.game .switch:hover { border-color: var(--g-blade); color: var(--g-blade); }
   .gh-parts ul { grid-template-columns: 1fr; }
   .gh-hero-text { padding-top: 320px; }
   .gh-copy { width: 100%; justify-content: space-between; gap: 10px; }
-  .gh-copy code { font-size: 13px; }
+  .gh-copy code { font-size: clamp(11px, 3.3vw, 13px); white-space: nowrap; }
+  .gh-copy { padding: 0 14px; }
 }
 
 /* Letters of East Asia are wider and taller. Long words need more room. */
-:is(.gh, .vp-doc):lang(ko), .gh:lang(ko) :is(h1, h2, p, span, dt) { word-break: keep-all; overflow-wrap: anywhere; }
+body:lang(ko) { word-break: keep-all; overflow-wrap: break-word; }
+.VPHero :is(.text, .tagline) { text-wrap: balance; }
 .gh:is(:lang(ko), :lang(ja), :lang(zh)) h1 { font-size: clamp(36px, 6.4vw, 92px); line-height: 1.14; letter-spacing: -0.02em; }
 .gh:is(:lang(ko), :lang(ja), :lang(zh)) h2 { line-height: 1.25; letter-spacing: -0.01em; }
 .gh:is(:lang(de), :lang(ru), :lang(fr), :lang(es), :lang(pt)) h1 { font-size: clamp(36px, 6.4vw, 92px); line-height: 1; }

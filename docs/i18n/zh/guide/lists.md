@@ -3,11 +3,11 @@
 
 很长的列表，在增删行或改变行高时也能保持阅读位置。
 
-[历史记录示例](../../examples/counter/src/lib.rs)把一个有 100,000 条消息的列表放在绑定了状态的输入框旁边。列表拥有这些记录，并维护一个由唯一 `u64` 键组成的索引。各平台在需要显示某一行时才请求它。返回 String 或静态字符串切片时，直接写入回收的原生标签；返回 View 时，则得到一棵由交互控件组成的树。渲染函数可能运行不止一次，并且在构建期间不能改动列表数据。
+[历史记录示例](../../examples/counter/src/lib.rs)把一个有 100,000 条消息的列表放在绑定了状态的输入框旁边。列表拥有这些记录，并维护一个由唯一 `u64` 键组成的索引。某一行要显示时，平台才会请求它。渲染函数返回 String 或静态字符串切片时，文字直接写进回收的原生标签；返回 View 时，就可以放入交互控件。渲染函数可能对同一行运行多次，运行期间不能改动列表数据。
 
 %%code 1%%
 
-接收新消息时使用 `.follow_end(Follow::WhenAtEnd)`。用户发送草稿时，调用 `handle.append_with_follow([message], Follow::Always)?`，即使正停留在对话中间，也会滚动到新消息。原生适配器收到的是一次插入和它的目标偏移。下一次普通的 `append` 仍遵循列表原来的策略。默认值 `Follow::Never` 保持当前偏移不变。
+接收新消息时使用 `.follow_end(Follow::WhenAtEnd)`。用户发送草稿时，调用 `handle.append_with_follow([message], Follow::Always)?`，即使正停留在对话中间，也会滚动到新消息。插入和滚动会一次性交给原生适配器。下一次普通的 `append` 仍遵循列表原来的策略。默认值 `Follow::Never` 保持当前偏移不变。
 
 视口默认为 300 × 192 个逻辑单位，初始尺寸用 `.min_width()` 和 `.min_height()` 设置。行高从 48 开始。在 `.key(...)` 和 `.render(...)` 之间加上 `.row_height(76)`，可以改变已有记录和新插入记录的初始行高。`set_height(key, height)` 用于应用稍后才得到的测量值。句柄持有的是弱引用。初始键可能重复时，用 `try_render` 把它当作错误处理。
 
@@ -35,13 +35,13 @@ iOS 和 Android 有这个手势。桌面和浏览器没有，也不会调用 `lo
 
 %%code 3%%
 
-键在整个列表中必须唯一，标题也算在内。`.into_node()` 让两种行具有同一个类型。标题会随各行一起滚走，不会停在列表顶部。
+键在整个列表中必须唯一，标题也算在内。`.into_node()` 让两种行具有同一个类型。标题会跟着各行滚动，不会吸附在顶部。
 
 自定义列表适配器的作者请注意：`Change::Append.follow` 现在携带 `Follow`。请在应用各行的同一次更新中处理 `Never`、`WhenAtEnd` 和 `Always`。对于 `WhenAtEnd`，要使用插入之前的视口位置。
 
 插入时保持迭代器的顺序。参照的键不存在，或者新键重复时，整个操作失败。把记录移动到它现在的位置，不会发送原生更新。在两端插入时，使用对应的分页操作。
 
-默认情况下，第一条可见记录及其内部的偏移保持在视图中。移动这条记录时，视图会跟着它。删除它之后，它后面的一条会出现在顶部，但不会超出列表两端。如果想固定滚动偏移，设置 `.preserve_scroll_position(false)`。只有明确启用，并且视口原本就在末尾时，追加才会跟随到末尾。需要长期保留的修改请放在模型中，因为原生回收可能丢弃单元格的局部状态。参见[编辑场景](../../scripts/layout/README.md#edit-rows-in-place)。
+默认情况下，第一条可见记录会保持在原来的位置。如果移动了这条记录，视图会跟着它走；如果删除了它，后面的一条会顶上来，除非已经到了列表两端。如果想固定滚动偏移，设置 `.preserve_scroll_position(false)`。追加内容时默认不会滚到末尾。只有启用了跟随，并且本来就停在末尾，才会跟着滚动。需要长期保留的修改请放在模型中，因为原生回收可能丢弃单元格的局部状态。参见[编辑场景](../../scripts/layout/README.md#edit-rows-in-place)。
 
 | 目标平台 | 适配器 | 运行示例或检查 |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ iOS 和 Android 有这个手势。桌面和浏览器没有，也不会调用 `lo
 | Windows | ScrollViewer 中的 WinUI ItemsRepeater | 在交互式桌面上用 `--history --check` 运行 WinUI 示例。 |
 | Web | 带有可回收 DOM 窗口的浏览器滚动容器 | 打开[历史记录界面](http://127.0.0.1:4173/#history)。浏览器测试会检查输入法组字和反复销毁。 |
 
-Apple 平台的构建通过 Cargo 编译 Swift 集合适配器。Android 示例在两种变体中都包含工具包的 Kotlin 适配器和 RecyclerView。Windows 会先在调度器上安装 C# repeater 工厂，再挂载由 Rust 创建的界面。这些列表使用原生视图的方式。另一种使用打包命令的宿主不能传递 Rust 的行闭包。
+Apple 平台的构建通过 Cargo 编译 Swift 集合适配器。Android 示例在两种变体中都包含工具包的 Kotlin 适配器和 RecyclerView。Windows 会先在调度器上安装 C# repeater 工厂，再挂载由 Rust 创建的界面。列表只能用在原生视图由 Rust 创建的宿主上。另一种传递打包命令的宿主，无法传递 Rust 的行闭包。
 
 通用约定用 `cargo test --locked -p rnkit-list` 检查，Rust 数据操作用 `cargo run --locked --release -p rnkit-list --example measure` 测量。在 macOS 上，`RNKIT_MEASURE=1 cargo run --locked --release -p counter-native --example appkit_history` 比较通过句柄同步写入标签和直接调用 AppKit 的耗时。两种计时都不包含推迟的绘制。Grow 操作模拟延迟的高度变化。下载和解码的检查见[网络图片](images.md#network-images)。设备上的帧时间需要另外测量。
 
@@ -62,7 +62,7 @@ Apple 平台的构建通过 Cargo 编译 Swift 集合适配器。Android 示例�
 %%code 4%%
 
 - 摆放、滚动和回收由平台控制。宿主为每个请求的单元格挂载一棵独立的组件树。平台可能把视口之外的单元格保留在缓存中。
-- 行解除绑定后，局部的 `state` 和 `updater()` 就会失效。需要长期保留的选中状态，请用记录的稳定键保存在界面上。`model_by` 的条目会随根视图一直保留，所以对很大的信息流要谨慎使用。如果共享的值可以随最后一个使用者一起消失，请使用 `scoped_model_by`。
+- 行被回收后，局部的 `state` 和 `updater()` 就失效了。选中状态这类需要长期保留的内容，请保存在界面上，用记录的稳定键来对应。`model_by` 的条目会随根视图一直保留，所以对很大的信息流要谨慎使用。如果共享的值可以随最后一个使用者一起消失，请使用 `scoped_model_by`。
 - 经常变化的字段请使用响应式属性，它们会更新现有控件。`handle.replace(key, value)` 会在该项已经显示时重建它的内容。插入记录也可能让系统重新请求可见的行。行高是明确指定的，内容的测量大小改变时请调用 `set_height`。
 - 运行示例的方法：`RNKIT_CARDS=1 cargo run --locked -p counter-native --example appkit_history`、iOS 启动参数 `-cards`、Android 的 `--es screen cards`、WinUI 的 `--cards --check`，或者 [Web 示例](http://127.0.0.1:4173/#cards)。Android 的调试探测支持 `--cards`。
 - 生命周期、状态和销毁用 `cargo test --locked -p rust-native-kit --test rows` 检查。在 macOS 上，`RNKIT_CARDS=1 RNKIT_MEASURE=1 cargo run --locked --release -p counter-native --example appkit_history` 分别测量直接写入标签、更新状态和替换整行的耗时。这些都是 UI 线程上的同步开销，布局和显示在批次之间进行。

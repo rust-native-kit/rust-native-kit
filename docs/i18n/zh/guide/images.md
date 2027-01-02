@@ -9,9 +9,9 @@
 
 %%code 2%%
 
-两处的拼写、大小写和正斜杠必须完全一致。路径要放在 `assets/` 下。构建会拒绝隐藏的路径、符号链接、重复的输出和超过 16 MiB 的文件，并检查 PNG、JPEG、GIF 和 WebP 的文件签名。能否解码取决于宿主，为了通用，优先使用静态 PNG 或 JPEG。通过签名检查并不保证图片有效。资源缺失或无法读取时，运行时会让预留的区域空着。
+两处的拼写、大小写和正斜杠必须完全一致。路径要放在 `assets/` 下。构建会拒绝隐藏的路径、符号链接、重复的输出和超过 16 MiB 的文件，并检查 PNG、JPEG、GIF 和 WebP 的文件签名。能否解码取决于宿主，想在各平台通用，请优先使用静态的 PNG 或 JPEG。签名检查通过，也不代表图片一定有效。资源缺失或无法读取时，运行时会让预留的区域空着。
 
-RNKit 把列出的文件以可移植的名称复制到 `rnkit-images/`。图片组件按需解码，并共享解码结果，直到条目被淘汰、内存紧张或明确清空缓存。原生应用使用打包的资源，不需要网络权限。Web 构建把图片与 Wasm 分开存放，所以要从同一个源提供整个站点，包括 `rnkit-images/`。资源名称由路径得出。如果同一路径下的文件内容换了，请让缓存重新验证，或者使用带版本的文件名。浏览器第一次访问图片时，必须能连上网站。
+RNKit 把列出的文件以可移植的名称复制到 `rnkit-images/`。图片在显示时才解码，解码结果会缓存共享，直到被淘汰、内存紧张或你主动清空缓存。原生应用使用打包的资源，不需要网络权限。Web 构建把图片与 Wasm 分开存放，所以要从同一个源提供整个站点，包括 `rnkit-images/`。资源名称由路径得出。如果同一路径下的文件内容换了，请让缓存重新验证，或者使用带版本的文件名。浏览器第一次访问图片时，必须能连上网站。
 
 检查发布包，以及在多个宿主上测试同一个界面的方法，见[离线图片检查](../../scripts/pictures/README.md)。
 
@@ -43,8 +43,8 @@ RNKit 把列出的文件以可移植的名称复制到 `rnkit-images/`。图片�
 
 - 在 Android 上，应用需要使用网络的权限：在 Cargo.toml 的 `[package.metadata.rnkit.permissions]` 下写 `internet = true`，见[权限](permissions.md)。带 Android 宿主的新应用已经有这一行。没有它，所有网络图片都会失败，日志会指出缺少的那一行。
 - 公开的静态图片请提供完整的 HTTPS URL。如果宿主策略允许，开发时也可以使用 `127.0.0.1` 和 `localhost` 上的 HTTP。浏览器支持 blob URL，跨源获取需要 CORS 许可。这个 API 不支持自定义请求头。内容会变化时，请使用带版本的 URL。
-- [Rust 图片池](../../crates/rnkit-image/src/pool.rs)在每个 UI 线程上，按 URL、目标像素尺寸和适配方式共享正在进行的下载和解码。最后一个绑定移除时，会请求取消。迟到的结果不会更新已回收的单元格。原生列表可能为预取的行或刚刚可见的行保留绑定。
-- 默认的解码缓存在每个 UI 线程上最多保存 32 MiB 和 256 个条目。HTTP 条目采用明确的 `max-age`，上限五分钟，并排除 `private`、`no-cache` 和 `no-store`。正在使用的控件、临时的解码缓冲区和 HTTP 缓存会另外占用内存。Apple 和 Android 配置了 64 MiB 的 HTTP 磁盘缓存，Windows 和浏览器使用系统的 HTTP 缓存。能否跨启动复用，取决于服务器的响应头和宿主策略。
+- [Rust 图片池](../../crates/rnkit-image/src/pool.rs)在每个 UI 线程上，按 URL、目标像素尺寸和适配方式共享正在进行的下载和解码。不再有控件使用某张图片时，就取消它的请求。迟到的结果不会写进已经回收的单元格。原生列表可能为预取的行或刚刚可见的行保留绑定。
+- 默认的解码缓存在每个 UI 线程上最多保存 32 MiB 和 256 个条目。HTTP 图片按响应中的 `max-age` 缓存，最长五分钟，并排除 `private`、`no-cache` 和 `no-store`。正在使用的控件、临时的解码缓冲区和 HTTP 缓存会另外占用内存。Apple 和 Android 配置了 64 MiB 的 HTTP 磁盘缓存，Windows 和浏览器使用系统的 HTTP 缓存。能否跨启动复用，取决于服务器的响应头和宿主策略。
 - Apple 使用 ImageIO 缩略图，Android 使用 ImageDecoder 或降采样的 BitmapFactory，WinUI 使用 Windows Imaging Component。浏览器把异步的 ImageBitmap 绘制到设备尺寸的画布上，然后释放位图，期间可能会临时以完整分辨率解码原图。原图很大时，请提供缩略图尺寸的资源。
 - 自定义 Android 宿主需要加入 [RnkitImages.kt](../../platforms/android/rnkit-android/kotlin/dev/rnkit/RnkitImages.kt)、`android.permission.INTERNET` 和 `com.squareup.okhttp3:okhttp:4.12.0`。自定义 WinUI 宿主需要加入 [RnkitImage.cs](../../platforms/windows/rnkit-windows/RnkitImage.cs)，并在挂载之前于调度器上调用 `RnkitImage.Install(module, window)`；使用列表时，还要调用 `RnkitList.Install(module)`。在这两个系统上，示例使用由 Rust 创建控件的方式。
 

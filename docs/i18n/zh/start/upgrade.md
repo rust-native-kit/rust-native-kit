@@ -9,7 +9,7 @@ Rust Native Kit 0.4 可以让应用的原生项目保持最新，并明确了 AP
 
 %%code 1%%
 
-`rnkit upgrade` 会升级应用。应用通过路径引用的同一 Git 仓库中的 crate，连同它们所属的工作区，也会一起升级。`"0.3"` 这样的版本要求会变成 `"0.4"`，`">=0.3, <0.5"` 这样的范围保持不变。`rnkit upgrade --check` 只列出文件，不写入任何内容。
+`rnkit upgrade` 会升级应用。如果应用通过路径引用了同一个 Git 仓库里的 crate，这些 crate 和它们所属的工作区也会一起升级。`"0.3"` 这样的版本要求会变成 `"0.4"`，`">=0.3, <0.5"` 这样的范围保持不变。`rnkit upgrade --check` 只列出文件，不写入任何内容。
 
 这条命令总是升级到最新版本。要准确复现 0.4.0，请用 `cargo install rnkit --version '=0.4.0' --locked` 安装对应的 CLI。然后在已有的 `[workspace.dependencies]` 表中，修改应用用到的下列各包的版本，并保留 `canvas` 之类的 feature。
 
@@ -23,11 +23,11 @@ Rust Native Kit 0.4 可以让应用的原生项目保持最新，并明确了 AP
 
 `hosts` 中的文件属于你的应用。`rnkit upgrade` 会合并工具包在这些文件创建之后所做的改动，同时保留你的修改。提交之前，请像检查其他合并一样检查结果。如果你和工具包改了相同的行，文件保持原样，命令会打印它还缺少什么。你写在相同代码旁边的注释会保留，不算冲突。
 
-`rnkit upgrade --check` 和 `rnkit doctor` 会列出落后的文件，不写入任何内容。用更早的 CLI 升级到 0.4 时，过程会在这一步之前结束，所以请再运行一次 `rnkit upgrade`。
+`rnkit upgrade --check` 和 `rnkit doctor` 会列出落后的文件，不写入任何内容。用旧版 CLI 升级到 0.4 时，不会执行这一步，所以请再运行一次 `rnkit upgrade`。
 
 ## 使用本地路径的应用
 
-使用本地路径的应用跟随源码目录。请更新路径或源码，并重新构建其中的 CLI。如果应用是在 0.1.7 之前生成的，升级时请检查[原生宿主的改动](../guide/layout#window-and-page-bounds)，它们涉及旋转和全屏延伸的内容。
+这类应用的版本由源码目录决定。升级时，请更新源码或路径，并重新构建其中的 CLI。如果应用是在 0.1.7 之前生成的，升级时请检查[原生宿主的改动](../guide/layout#window-and-page-bounds)，它们涉及旋转和全屏延伸的内容。
 
 ## 从 0.3 迁移
 
@@ -60,7 +60,7 @@ Rust Native Kit 0.4 可以让应用的原生项目保持最新，并明确了 AP
 | 页脚应该留在键盘后面 | 在最外层的 stack 上设置 `.keyboard_overlay(|| true)`。如果根视图在受支持的移动宿主上要缩到键盘上方，就不要设置。 |
 | 可滚动的面板需要在列表上方显示拖动条 | 选择一个[指定大小的面板](../guide/dialogs#choose-the-mobile-sheet-size-and-surface)，并调用 `.floating_grabber(tint)`。原来的 `.grabber(bool)` 仍然可用。 |
 
-自定义渲染器要把 `SheetOptions::grabber` 改为 `Option<SheetGrabber>`，取值为 `Hidden`、`System` 或 `Floating { tint }`。匹配曲线时要处理 `Curve::Bezier`。新增的布局和装饰字段，在合适的地方可以用 `..Default::default()` 填充。需要等所有同级视图就绪的工作，请推迟到 `Renderer::finish_updates`。最后，在编译的界面和重新加载的界面上都运行一遍[中断检查](../transition-testing)。
+自定义渲染器要把 `SheetOptions::grabber` 改为 `Option<SheetGrabber>`，取值为 `Hidden`、`System` 或 `Floating { tint }`。匹配曲线时要处理 `Curve::Bezier`。新增的布局和装饰字段，在合适的地方可以用 `..Default::default()` 填充。有些工作要等所有同级视图都就绪，请推迟到 `Renderer::finish_updates`。最后，在编译的界面和重新加载的界面上都运行一遍[中断检查](../transition-testing)。
 
 ## 商店版本和 OTA
 

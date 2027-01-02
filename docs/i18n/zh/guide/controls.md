@@ -9,7 +9,7 @@
 
 %%code 1%%
 
-带背景、边框、渐变或阴影的按钮，标题两侧各留 16 个单位，上下各留 10 个单位。用 `.padding(...)` 可以修改，用 `.padding(0)` 可以去掉。某个方向设置了准确尺寸时，该方向不留白。
+带背景、边框、渐变或阴影的按钮，标题两侧各留 16 个单位，上下各留 10 个单位。用 `.padding(...)` 可以修改，用 `.padding(0)` 可以去掉。哪个方向设置了准确尺寸，哪个方向就不留白。
 
 开关、滑块和进度条需要有形状才能看见。所有平台都使用同一种中性灰的样式，颜色用 `.tint(...)` 修改。
 
@@ -61,7 +61,7 @@ iOS 的开关比例是固定的，所以可能比 44 × 24 略窄或略矮。
 
 %%code 6%%
 
-- `.on_press` 处理原生的激活，包括键盘和无障碍操作。手指移动开始滚动时，按下状态会取消，不会触发激活。用 `.enabled(false)` 或 `.enabled(move || can_open.get())` 禁用按钮。
+- `.on_press` 处理原生的激活，包括键盘和无障碍操作。按住后手指移动、变成滚动时，按下状态会取消，也不会触发操作。用 `.enabled(false)` 或 `.enabled(move || can_open.get())` 禁用按钮。
 - `.on_interaction` 是可选的。按下、悬停或焦点状态改变时，它会报告 `PressState`。可以用它让其他东西随按下一起动，真正的操作仍写在 `.on_press` 里。
 - 按钮里不能再放按钮、输入框或滚动视图，否则挂载时会 panic，隔着组件也一样。如果卡片上要有单独的收藏按钮，请在 `stack!` 中把两者作为同级视图放置。
 - AppKit 和 UIKit 使用按钮的子类。Android 使用可点击、可聚焦的 FrameLayout，无障碍类别为按钮。WinUI 使用带自定义 Content 的 Button。浏览器挂载 `<button>`，其中的子元素带有 inert。[示例](../../examples/counter/src/press.rs)和[运行时测试](../../crates/rust-native-kit/tests/button_content.rs)涵盖了内容、颜色和名称。
@@ -70,7 +70,7 @@ iOS 的开关比例是固定的，所以可能比 44 × 24 略窄或略矮。
 
 ## 自定义外观和 Web 样式
 
-`.background`、`.foreground` 和 `.radius` 可以接收一个值，也可以接收读取状态的闭包，前提是控件支持该属性。圆角作用于明确设置的背景。一个合并的绘制绑定负责更新现有的表面，结果不变时跳过。固定样式不需要订阅状态。参见[绘制测试](../../crates/rust-native-kit/tests/appearance.rs)。平台特有的行为请使用平台选项。直接宿主还可以用 [with_native 和 bind_native](../native/index.md) 取得原生对象。
+`.background`、`.foreground` 和 `.radius` 可以接收一个值，也可以接收读取状态的闭包，前提是控件支持该属性。圆角作用于明确设置的背景。这些属性合并成一次绘制更新，结果没有变化就跳过。固定样式不需要订阅状态。参见[绘制测试](../../crates/rust-native-kit/tests/appearance.rs)。平台特有的行为请使用平台选项。直接宿主还可以用 [with_native 和 bind_native](../native/index.md) 取得原生对象。
 
 在实现了 `SizeExt` 的视图上，`.web(...)` 直接操作实际的元素。其他目标平台只对闭包做类型检查，不执行它的内容。静态的 `.class`、`.attr` 和 `.css` 分别用于追加 class、设置可信的字符串属性和设置内联 CSS 属性。`.class_if` 用于一个带条件的 class，`.attr_by` 用于字符串属性，`.css_by` 用于由状态决定的内联样式。绑定的值各自独立更新。每个内联属性只应由一处负责，因为之后的原生绘制可能再次写入它。
 
