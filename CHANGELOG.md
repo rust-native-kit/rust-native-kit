@@ -5,6 +5,12 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
+## 0.4.9 - unreleased
+
+- A build on a computer without `wasm-pack` or the Rust target of the platform
+  says so first, with the command that installs it. It stopped at
+  `cannot run wasm-pack` or `can't find crate for core`.
+
 ## 0.4.8 - 2027-01-02
 
 - On a Mac a long `text` without any size or style wraps too. It still pushed the

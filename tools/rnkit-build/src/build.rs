@@ -289,6 +289,8 @@ impl Build {
         if let Some(host) = target.other_host() {
             anyhow::bail!("{} requires {host}", target.name());
         }
+        let triples = project.rust_targets(target, self.ios_device);
+        crate::tools::require(&build.root, target, &triples)?;
         let _hosts = crate::locks::manifest(&build.root, false)?;
         let _output = crate::locks::host(&build.root, target)?;
         if target != Target::Web {

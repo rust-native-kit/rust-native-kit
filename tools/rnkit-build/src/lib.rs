@@ -2,6 +2,7 @@
 //! build tools, independent of the application runtime and target SDKs.
 mod android;
 mod assistant;
+mod tools;
 pub use android::{
     AndroidAbi, GRADLE_VERSION, NDK_VERSION, android_environment, android_home,
     gradle_distributions, gradle_executable, java_home,
@@ -84,7 +85,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Target {
     Ios,
