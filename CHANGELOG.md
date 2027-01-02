@@ -14,6 +14,9 @@ release.
 - Android hides what is typed into a field with `.secret()`. It was readable.
 - On Android a switch shows its knob on a white page, `.tint` colors a slider
   and a progress bar, and an image with `ImageFit::Cover` stays in its frame.
+- A `select`, `date_picker` and `time_picker` take `.padding`, and `Color::rgba`
+  makes a color with alpha.
+- The hint of a text field on a Mac is as faint as on the other platforms.
 - `rnkit dev web` and `rnkit run web` also open at `localhost`.
 
 ## 0.4.6 - 2027-01-02
