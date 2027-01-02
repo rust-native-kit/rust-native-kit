@@ -35,6 +35,72 @@ private final class Toggle: NSButton {
         NSBezierPath(ovalIn: NSRect(x: x, y: box.minY + 2, width: 20, height: 20)).fill()
     }
 }
+/// AppKit has no color for its activity indicator. With one, the same eight
+/// spokes are drawn here. Without, the one of the system stays.
+private final class Ring: NSView {
+    private var system: NSProgressIndicator?
+    private let large: Bool
+    private var turn = 0
+    private var timer: Timer?
+    var tint: NSColor? {
+        didSet {
+            system?.stopAnimation(nil)
+            system?.removeFromSuperview()
+            system = nil
+            needsDisplay = true
+            run()
+        }
+    }
+    init(large: Bool) {
+        self.large = large
+        super.init(frame: .zero)
+        let ring = NSProgressIndicator(frame: .zero)
+        ring.style = .spinning
+        ring.isIndeterminate = true
+        ring.controlSize = large ? .regular : .small
+        ring.startAnimation(nil)
+        ring.autoresizingMask = [.width, .height]
+        addSubview(ring)
+        system = ring
+        // The box speaks for what is in it.
+        ring.setAccessibilityElement(false)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.busyIndicator)
+    }
+    required init?(coder: NSCoder) { fatalError("Use programmatic initialization") }
+    override var intrinsicContentSize: NSSize { NSSize(width: large ? 32 : 16, height: large ? 32 : 16) }
+    override func viewDidMoveToWindow() { run() }
+    /// Turns only on the screen, and slower for people who asked for less motion.
+    private func run() {
+        timer?.invalidate()
+        timer = nil
+        guard tint != nil, window != nil else { return }
+        let step = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0.3 : 0.1
+        let next = Timer(timeInterval: step, repeats: true) { [weak self] timer in
+            guard let self else { return timer.invalidate() }
+            self.turn = (self.turn + 1) % 8
+            self.needsDisplay = true
+        }
+        RunLoop.main.add(next, forMode: .common)
+        timer = next
+    }
+    override func draw(_ dirtyRect: NSRect) {
+        guard let tint else { return }
+        let side = min(bounds.width, bounds.height)
+        let middle = NSPoint(x: bounds.midX, y: bounds.midY)
+        for spoke in 0..<8 {
+            let angle = CGFloat.pi / 2 - CGFloat(spoke) * .pi / 4
+            let line = NSBezierPath()
+            line.move(to: NSPoint(x: middle.x + cos(angle) * side * 0.22, y: middle.y + sin(angle) * side * 0.22))
+            line.line(to: NSPoint(x: middle.x + cos(angle) * side * 0.43, y: middle.y + sin(angle) * side * 0.43))
+            line.lineWidth = side * 0.1
+            line.lineCapStyle = .round
+            let age = (turn - spoke + 8) % 8
+            tint.withAlphaComponent(1 - CGFloat(age) * 0.11).setStroke()
+            line.stroke()
+        }
+    }
+}
 private final class TrackCell: NSSliderCell {
     var tint = Look.rgb(Look.on)
     override var knobThickness: CGFloat { Look.knob }
@@ -154,11 +220,7 @@ private final class LevelOwner: NSObject {
             view = slider
         case 3...7: view = makeChoice(kind)
         case 8:
-            let ring = NSProgressIndicator(frame: .zero)
-            ring.style = .spinning
-            ring.isIndeterminate = true
-            ring.controlSize = high == 0 ? .small : .regular
-            ring.startAnimation(nil)
+            let ring = Ring(large: high != 0)
             view = ring
         default:
             let bar = Bar(frame: .zero)
@@ -218,6 +280,7 @@ private final class LevelOwner: NSObject {
         #if os(macOS)
         (control as? Toggle)?.tint = color
         (control as? Bar)?.tint = color
+        (control as? Ring)?.tint = color
         if let slider = control as? NSSlider {
             (slider.cell as? TrackCell)?.tint = color
             slider.needsDisplay = true
