@@ -1,0 +1,145 @@
+use rust_native::prelude::*;
+use std::time::Duration;
+
+const INK: Color = Color::rgb(24, 27, 33);
+const BLUE: Color = Color::rgb(47, 85, 230);
+const SOFT: Color = Color::rgb(236, 240, 252);
+const LINE: Color = Color::rgb(210, 214, 222);
+
+/// Four pages of ordinary parts. Each stays for six seconds.
+#[screen]
+pub fn app() -> impl View {
+    let page = state(|| 0_u32);
+    on_appear(move || {
+        task(async move {
+            while page.get() < 9 {
+                sleep(Duration::from_secs(6)).await;
+                page.update(|p| *p = (*p + 1) % 4);
+            }
+        });
+    });
+    col! {
+        switch_view(move || page.get(), |page| match page {
+            0 => words().into_node(),
+            1 => controls().into_node(),
+            2 => fields().into_node(),
+            _ => boxes().into_node(),
+        }).fill_width(),
+        spacer(),
+    }
+    .padding(20)
+    .fill()
+    .background(Color::WHITE)
+}
+
+fn title(words: &'static str) -> Text {
+    text(words).font_size(22).font_weight(FontWeight::Bold).foreground(INK)
+}
+
+fn words() -> impl View {
+    col! {
+        title("1 Words"),
+        text("Size 12 The quick brown fox").font_size(12).foreground(INK),
+        text("Size 17 The quick brown fox").font_size(17).foreground(INK),
+        text("Size 28 The quick").font_size(28).foreground(INK),
+        text("Semibold 17").font_size(17).font_weight(FontWeight::Semibold).foreground(INK),
+        text("한글 글꼴과 줄 높이를 봅니다").font_size(17).foreground(INK),
+        text("A longer paragraph goes on below the edge of the screen. It wraps at words, and every line has the same height.")
+            .font_size(15).foreground(INK).text_align(TextAlign::Start).fill_width(),
+        text("Centered text in two lines, because it does not fit into one line here")
+            .font_size(15).foreground(INK).text_align(TextAlign::Center).fill_width(),
+        text("One line only, and the rest of this sentence ends with three dots")
+            .font_size(15).foreground(INK).text_align(TextAlign::Start).lines(1).ellipsis().fill_width(),
+        col! { text("Painted").font_size(17).foreground(Color::WHITE) }.background(BLUE).radius(8).padding(10),
+    }
+    .gap(12).align(Align::Start).fill_width()
+}
+
+#[component]
+fn controls() -> impl View {
+    let on = state(|| true);
+    let level = state(|| 60_u16);
+    let pick = state(|| 1_usize);
+    let day = state(|| device::Date { year: 2027, month: 1, day: 2 });
+    let at = state(|| (9_u8, 41_u8));
+    col! {
+        title("2 Controls"),
+        row! {
+            button("Plain").foreground(BLUE),
+            button("Filled").background(BLUE).foreground(Color::WHITE).radius(10),
+            button("Border").border(1, LINE).radius(10).foreground(INK),
+        }.gap(10),
+        row! {
+            button(row! { icon("assets/arrow-left.png").size(18), text("Back") }.gap(6)).background(SOFT).foreground(BLUE).radius(10),
+            button("Off").background(BLUE).foreground(Color::WHITE).radius(10).enabled(false),
+            button(icon("assets/house-on.png")).label("Home").foreground(BLUE),
+        }.gap(10),
+        row! { switch("On").value(on), switch("Off").initial(false), switch("Tint").value(on).tint(BLUE) }.gap(14),
+        slider("Level").range(0..=100).value(level).width(260),
+        slider("Level").range(0..=100).value(level).tint(BLUE).width(260),
+        progress("Level").max(100).value(move || level.get()).width(260),
+        row! { spinner(), spinner().large(), spinner().tint(BLUE) }.gap(16),
+        checkbox("I agree").value(on),
+        row! { radio("Small", 0, pick), radio("Large", 1, pick) }.gap(16),
+        select("City", ["Kyoto", "Paris"], pick),
+        select("City", ["Kyoto", "Paris"], pick).border(1, LINE).radius(10).padding_x(10).width(200),
+        row! { date_picker("Day", day), time_picker("At", at) }.gap(12),
+    }
+    .gap(13).align(Align::Start).fill_width()
+}
+
+#[component]
+fn fields() -> impl View {
+    let empty = state(String::new);
+    let name = state(|| "Mina".to_owned());
+    let secret = state(|| "password".to_owned());
+    let notes = state(|| "First line\nSecond line".to_owned());
+    let boxed = |f: TextField| f.padding_x(12).height(44).border(1, LINE).radius(10).background(Color::WHITE).fill_width();
+    col! {
+        title("3 Fields"),
+        text_field().value(name),
+        text_field().placeholder("Plain placeholder").value(empty),
+        boxed(text_field().placeholder("Placeholder").value(empty)),
+        boxed(text_field().value(name).foreground(BLUE)),
+        boxed(text_field().secret().value(secret)),
+        boxed(text_field().value(name).font_size(22)),
+        text_area().value(notes).padding(12).border(1, LINE).radius(10).height(110).fill_width(),
+    }
+    .gap(14).align(Align::Start).fill_width()
+}
+
+fn boxes() -> impl View {
+    let tile = |w: u16, h: u16, color: Color| col! {}.dimensions(w, h).background(color).radius(8);
+    col! {
+        title("4 Boxes"),
+        row! { tile(50, 50, BLUE), tile(50, 30, INK), tile(50, 40, SOFT) }.gap(10),
+        row! { tile(50, 30, BLUE), spacer(), tile(50, 30, INK) }.fill_width(),
+        row! {
+            col! { text("1").foreground(Color::WHITE) }.padding(8).background(BLUE).grow(1),
+            col! { text("2").foreground(Color::WHITE) }.padding(8).background(INK).grow(2),
+        }.gap(8).fill_width(),
+        row! {
+            col! { text("Border").foreground(INK) }.padding(16).border(2, BLUE).radius(14),
+            col! { text("Shadow").foreground(INK) }.padding(16).radius(14).background(Color::WHITE)
+                .shadow(Color::rgb(0, 0, 0).with_alpha(90), 12, 0, 4),
+            col! { text("Lifted").foreground(INK) }.padding(16).radius(14).background(Color::WHITE).elevation(6),
+        }.gap(16),
+        row! {
+            col! {}.dimensions(90, 60).radius(14).gradient(LinearGradient::new(Color::rgb(255, 120, 90), BLUE)),
+            col! {}.dimensions(90, 60).radius_edges(24, 4, 24, 4).background(BLUE),
+            tile(60, 60, BLUE).opacity(0.4),
+        }.gap(14),
+        row! {
+            image("assets/logo.png").dimensions(90, 60).fit(ImageFit::Cover).radius(12),
+            image("assets/logo.png").dimensions(90, 60).fit(ImageFit::Contain).background(SOFT),
+            tile(40, 40, INK).rotation(20.),
+            tile(40, 40, INK).scale(0.7),
+        }.gap(14),
+        stack! {
+            tile(200, 70, SOFT),
+            text("Over").foreground(BLUE),
+        },
+        col! { tile(160, 60, BLUE).offset_x(40.) }.dimensions(120, 50).radius(16).background(SOFT).clip(),
+    }
+    .gap(16).align(Align::Start).fill_width()
+}
