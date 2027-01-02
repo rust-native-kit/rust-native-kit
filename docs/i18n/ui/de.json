@@ -217,15 +217,21 @@
     "speedText": "Gemessen bei 1920 × 1080 mit hohen Einstellungen. Beides läuft gleichzeitig, deshalb zählt der längere Balken. Auf anderen Geräten ergeben sich andere Werte; dein eigenes Spiel misst du mit `rnkit game profile`.",
     "app": [
       "Ein Spiel mitten in einer App",
-      "Das Spiel ist hier eine View der App, direkt neben Text und Buttons. Der Button schickt dem Spiel einen Befehl. Tippst du auf den Boden, meldet das Spiel es der App. Probier beides aus.",
+      "Die App eines Cafés, während der Kaffee entsteht. Das Spiel ist eine View auf dem Screen und meldet der App jeden Stern. Alles andere sind gewöhnliche Buttons und Texte des Systems. Kipp das Brett mit der Maus oder dem Finger.",
       "So kommt ein Spiel in eine App"
     ],
     "demo": [
-      "Meine Insel",
-      "Angehobene Blöcke",
-      "Hügel anheben",
-      "Einstellungen",
-      "Freunde"
+      "In 4 Minuten fertig",
+      "Flat White, Buttercroissant",
+      [
+        "Angenommen",
+        "In Arbeit",
+        "Abholen"
+      ],
+      "3 Sterne, Cookie gratis",
+      "Cookie geht aufs Haus",
+      "Noch einmal",
+      "Prenzlauer Berg"
     ],
     "out": [
       "Ein Projekt für alle Builds",

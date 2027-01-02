@@ -169,7 +169,9 @@ export function light(canvas: HTMLCanvasElement, lamp: Lamp, ready: () => void, 
       if (since) rate(Math.round((count * 1000) / (now - since)))
       ;[count, since] = [0, now]
     }
-    const wide = w > h
+    // Next to the words on a wide page, and below them on a narrow one.
+    const wide = w > 700
+    const aside = Math.max(0.16, Math.min(0.5, 1.02 - (w / h) * 0.5))
     const outer = columns(mul(corner, mul(ry(turn * 0.11 + x), rx(y * 0.6))))
     const inner = columns(mul(corner, mul(ry(x * 0.6 - turn * 0.19), rx(0.5 + turn * 0.07 + y * 0.3))))
     const core = columns(mul(corner, mul(ry(turn * 0.31 + x * 1.3 + 0.6), rx(1.1 - turn * 0.13))))
@@ -187,7 +189,7 @@ export function light(canvas: HTMLCanvasElement, lamp: Lamp, ready: () => void, 
       gl!.uniformMatrix3fv(pass!.B, false, inner)
       gl!.uniformMatrix3fv(pass!.D, false, core)
       gl!.uniform3f(pass!.W, tinted.r, tinted.g, tinted.b)
-      gl!.uniform3f(pass!.C, wide ? 0.16 : 0, wide ? 0.06 : 0.3, wide ? 2.95 : 1.9 * Math.min(1, w / h / 0.46))
+      gl!.uniform3f(pass!.C, wide ? aside : 0, wide ? 0.06 : 0.3, wide ? Math.min(2.95, 1.15 + w / h) : 1.9 * Math.min(1, w / h / 0.46))
       gl!.uniform1f(pass!.S, calm.matches ? 0 : Math.floor(clock * 60) % 64)
       gl!.drawArrays(gl!.TRIANGLES, 0, 3)
     }

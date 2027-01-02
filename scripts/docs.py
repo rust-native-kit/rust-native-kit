@@ -39,8 +39,9 @@ def context(key, items="", lets="", each=False, fails=False):
     CONTEXT[key] = {"items": items, "lets": lets, "each": each, "fails": fails}
 
 
-context("game/index.md#2", "enum Order { Raise }\nstruct Island;\nimpl Island { fn new() -> Self { Self } }\n"
-        "impl GameScene for Island { type Command = Order; type Event = u32; fn update(&mut self, _: &mut GameContext<Self>) {} }\n")
+context("game/index.md#2", "use rust_native::prelude::*;\nstruct Marble;\nimpl Marble { fn new() -> Self { Self } }\n"
+        "impl GameScene for Marble { type Command = (); type Event = u32; fn update(&mut self, _: &mut GameContext<Self>) {} }\n"
+        "fn progress() -> impl View { text(\"\") }\nfn coupon(_: State<u32>) -> impl View { text(\"\") }\n")
 context("guide/api-functions.md#2", "struct Profile { name: String }\nasync fn load_profile(_: u32) -> Result<Profile, String> { Err(String::new()) }\n")
 context("guide/api-functions.md#5", "mod api { use super::*; #[api] pub async fn observe_unread(changed: Callback<u64>) -> Result<(), String> { Ok(()) } }\n")
 context("guide/av.md#1", fails=True)

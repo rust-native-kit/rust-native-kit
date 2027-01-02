@@ -217,15 +217,21 @@
     "speedText": "Measured at 1920 × 1080 with high settings. Both sides work at the same time, so the longer bar decides. Other devices give other numbers. `rnkit game profile` measures your own game.",
     "app": [
       "Put a game inside an app",
-      "The game here is one view of an app, next to its text and buttons. The button sends the game a command. Press the ground, and the game tells the app. Try both.",
+      "A café app, while the coffee is being made. The game is one view on the screen, and tells the app about every star. The rest is ordinary buttons and text of the system. Tilt the board with the pointer or a finger.",
       "How to add a game to an app"
     ],
     "demo": [
-      "My island",
-      "Blocks raised",
-      "Raise the hill",
-      "Settings",
-      "Friends"
+      "Ready in 4 minutes",
+      "Flat white, butter croissant",
+      [
+        "Received",
+        "Making",
+        "Pick up"
+      ],
+      "3 stars for a free cookie",
+      "The cookie is on us",
+      "Play again",
+      "Yeonnam"
     ],
     "out": [
       "One project, every build",
