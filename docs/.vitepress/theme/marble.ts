@@ -1,6 +1,7 @@
-// A marble on a board that tilts, as the game in the app of the page. Light,
-// shadows and the marble are computed for every pixel. When nobody plays, the
-// marble finds its own way to the stars.
+// A marble on a board that tilts, as the game in the app of the page. The board
+// is a mesh. Its shadows never change, so they are drawn once into a texture,
+// and a picture costs next to nothing. When nobody plays, the marble finds its
+// own way to the stars.
 type Point = [number, number]
 type Wall = [number, number, number, number] // middle and half size
 const HALF = 5 // of the board, which has 5 by 5 rooms of 2 by 2
@@ -20,52 +21,164 @@ const RIM: Wall[] = [
   [-HALF - 0.3, 0, 0.3, HALF + 0.6], [HALF + 0.3, 0, 0.3, HALF + 0.6]
 ]
 
-const SOURCE = `precision highp float;
-uniform vec2 R;uniform vec2 K;uniform vec3 B;uniform mat3 Q;uniform vec4 G[3];uniform vec4 W[${WALLS.length}];uniform float T;
-const float H=.62;
+const TOP = 0.62 // of the walls
+const WIDE = 12 // what the baked texture covers
+const SHADOWS = 768
+const f = (n: number) => n.toFixed(4)
+
+const COMMON = `precision highp float;
+const vec3 L=vec3(-.3992,.8679,-.2951);
 float box(vec2 p,vec4 w){vec2 q=abs(p-w.xy)-w.zw;return length(max(q,0.))+min(max(q.x,q.y),0.);}
-float plan(vec2 p){float d=-(max(abs(p.x),abs(p.y))-5.);for(int i=0;i<${WALLS.length};i++)d=min(d,box(p,W[i])-.02);return d;}
-float walls(vec3 p){float d=plan(p.xz)+.05;float o=max(abs(p.x),abs(p.z))-5.6;d=max(d,-(-o)-99.);vec2 q=vec2(d,p.y-H+.05);
-  float w=length(max(q,0.))+min(max(q.x,q.y),0.)-.05;vec2 e=vec2(length(max(abs(p.xz)-5.35,0.))-.25,p.y-H);return max(w,length(max(e,0.))+min(max(e.x,e.y),0.));}
-float star(vec2 p,float r){const vec2 a=vec2(.809016994,-.587785252),b=vec2(-.809016994,-.587785252);p.x=abs(p.x);p-=2.*max(dot(a,p),0.)*a;p-=2.*max(dot(b,p),0.)*b;p.x=abs(p.x);p.y-=r;
-  const float rf=.5;vec2 ba=rf*vec2(.587785252,.809016994)-vec2(0.,1.);float h=clamp(dot(p,ba)/dot(ba,ba),0.,r);return length(p-ba*h)*sign(p.y*ba.x-p.x*ba.y);}
-float gold(vec3 p){float d=9.;for(int i=0;i<3;i++){if(G[i].w<.01)continue;vec3 q=p-vec3(G[i].x,.50+G[i].z,G[i].y);float c=cos(.45*sin(T+float(i)*2.)),s=sin(.45*sin(T+float(i)*2.));q.xz=vec2(c*q.x-s*q.z,s*q.x+c*q.z);q.yz=vec2(.42*q.y-.9075*q.z,.9075*q.y+.42*q.z);
-  float e=star(q.xy/G[i].w,.56)*G[i].w;vec2 w=vec2(e+.06,abs(q.z)-.05);d=min(d,length(max(w,0.))+min(max(w.x,w.y),0.)-.05);}return d*.8;}
-float base(vec3 p){vec3 q=abs(p-vec3(0.,-.32,0.))-vec3(5.45,.17,5.45);return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-.15;}
-float map(vec3 p){return min(min(walls(p),p.y+.0),gold(p));}
-float solid(vec3 p){return min(min(walls(p),gold(p)),base(p));}
-vec3 nor(vec3 p){vec2 e=vec2(1.,-1.)*.002;return normalize(e.xyy*solid(p+e.xyy)+e.yyx*solid(p+e.yyx)+e.yxy*solid(p+e.yxy)+e.xxx*solid(p+e.xxx));}
-float ball(vec3 o,vec3 d){vec3 q=o-B;float b=dot(q,d),c=dot(q,q)-${(BALL * BALL).toFixed(4)},h=b*b-c;return h<0.?-1.:-b-sqrt(h);}
-const vec3 L=normalize(vec3(-.46,1.,-.34));
-float shade(vec3 o){float s=1.,t=.04;for(int i=0;i<20;i++){vec3 p=o+L*t;if(p.y>1.3)break;float h=min(walls(p),gold(p));s=min(s,.5+.5*h/(.09*t));if(s<0.)break;t+=clamp(h,.035,.28);}
-  vec3 q=B-o;float a=dot(q,L);if(a>0.){float d=length(q-L*a);s=min(s,smoothstep(-.07,.13,d-${BALL.toFixed(2)}+.02));}s=max(s,0.);return s*s*(3.-2.*s);}
-float near(vec3 p,vec3 n){float a=0.,k=.55;for(int i=1;i<=4;i++){float h=.11*float(i);a+=(h-min(solid(p+n*h),h))*k;k*=.72;}float b=length(B-p);a+=.16*pow(${BALL.toFixed(2)}/max(b,${BALL.toFixed(2)}),4.)*max(dot(n,(B-p)/b)+.3,0.);return clamp(1.-1.5*a,0.,1.);}
-vec3 room(vec3 d){float u=d.y*.5+.5;vec3 c=mix(vec3(.30,.27,.25),vec3(.80,.85,.92),u);vec2 q=d.xz/max(d.y,.05);
-  float w=smoothstep(.05,.0,max(abs(q.x+.55)-.42,abs(q.y+.35)-.62))*step(.05,d.y);return c+vec3(1.,.96,.88)*w*3.6+vec3(1.,.9,.8)*smoothstep(.85,1.,dot(d,normalize(vec3(.8,.25,.55))))*.5;}
-vec3 paint(vec3 p,vec3 n,vec3 d,out float shiny){shiny=.04;
-  if(gold(p)<.01){shiny=.75;return vec3(1.,.58,.13);}
-  if(walls(p)<.01)return vec3(.80,.735,.635);
-  if(p.y>-.02)return mix(vec3(.0135,.0560,.0420),vec3(.0165,.0650,.0490),step(.5,fract((floor(p.x*.5+.5)+floor(p.z*.5+.5))*.5)));
-  return vec3(.74,.665,.56);}
-vec3 lit(vec3 p,vec3 n,vec3 d,bool full){float m;vec3 c=paint(p,n,d,m);float s=full?shade(p+n*.012):.8,a=full?near(p,n):.9;
-  vec3 k=c*(vec3(1.,.945,.86)*1.55*s*max(dot(n,L),0.)+vec3(.40,.44,.50)*a*(.62+.38*n.y)+vec3(.5,.42,.34)*a*max(-n.y*.5+.3,0.)*.4);
-  vec3 r=reflect(d,n);float f=m+(1.-m)*pow(1.-max(dot(n,-d),0.),5.)*(m>.5?1.:p.y<.02?.10:.35);vec3 e=room(r)*a;return m>.5?k*.25+c*e*1.25:k+e*f*(p.y<.02&&walls(p)>.01?0.:.55);}
-float walk(vec3 o,vec3 d,float far){float t=0.;
-  float a=(1.35-o.y)/d.y;if(o.y>1.35){if(d.y>=0.)return far;t=a;}
-  for(int i=0;i<64;i++){vec3 p=o+d*t;if(t>far||p.y<-.8)return far;float h=solid(p);if(h<.0016)return t;t+=h*.93;if(p.y>1.5&&d.y>0.)return far;}return t;}
-vec3 scene(vec2 f){vec2 u=(f*2.-R)/min(R.x,R.y);vec3 o=vec3(0.,24.,9.6),z=normalize(vec3(0.,-.25,.18)-o),x=normalize(cross(z,vec3(0.,0.,-1.))),y=cross(x,z);
-  vec3 d=normalize(u.x*x+u.y*y+3.72*z);vec3 wo=o,wd=d;o=o*Q;d=d*Q;
-  float b=ball(o,d),t=walk(o,d,60.);
-  if(b>0.&&b<t){vec3 p=o+d*b,n=normalize(p-B),r=reflect(d,n);float q=walk(p+n*.01,r,9.);vec3 e=q<9.?lit(p+n*.01+r*q,nor(p+n*.01+r*q),r,false):room(r);
-    float s=shade(p+n*.02);vec3 c=vec3(.56,.035,.018);float fr=.05+.95*pow(1.-max(dot(n,-d),0.),5.);
-    vec3 k=c*(vec3(1.,.945,.86)*1.7*mix(.35,1.,s)*max(dot(n,L),0.)+vec3(.55,.62,.72)*(.5+.5*n.y)+vec3(.05,.16,.12)*max(-n.y,0.));
-    return k+e*fr*.9+vec3(1.,.97,.9)*pow(max(dot(r,L),0.),260.)*5.*s;}
-  if(t<60.){vec3 p=o+d*t;return lit(p,nor(p),d,true);}
-  // The table below
-  float g=(-1.05-wo.y)/wd.y;vec3 p=wo+wd*g;vec2 w=p.xz-vec2(.30,.34);float s=smoothstep(.1,1.25,length(max(abs(w)-4.9,0.))),c=smoothstep(-.2,.55,length(max(abs(p.xz)-5.35,0.)));
-  return -vec3(mix(.80,1.,s)*mix(.80,1.,c));}
-vec3 show(vec3 c){if(c.x<0.)return pow(vec3(246.,243.,238.)/255.,vec3(1.))*mix(vec3(1.),vec3(1.-(1.+c.x)*1.,1.-(1.+c.x)*1.06,1.-(1.+c.x)*1.16),1.);c*=.86;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.,1.),vec3(1./2.2));}
-void main(){vec2 f=gl_FragCoord.xy;gl_FragColor=vec4((show(scene(f+vec2(-.25,.25)))+show(scene(f+vec2(.25,-.25))))*.5,1.);}`
+`
+// Once: sunlight and dimness of the floor, and how far the next wall is.
+const BAKE = `${COMMON}uniform vec4 W[${WALLS.length}];
+float plan(vec2 p){float d=5.-max(abs(p.x),abs(p.y));for(int i=0;i<${WALLS.length};i++)d=min(d,box(p,W[i]));return d;}
+void main(){vec2 p=(gl_FragCoord.xy/${f(SHADOWS)}-.5)*${f(WIDE)};float s=1.,d=plan(p);
+  for(int i=1;i<=48;i++){float y=float(i)/48.*${f(TOP)};vec2 q=p+L.xz/L.y*y;s=min(s,.5+plan(q)/(.05+.26*y));}
+  s=clamp(s,0.,1.);float a=1.-.42*exp(-max(d,0.)*4.2)-.16*exp(-max(d,0.)*1.3);
+  gl_FragColor=vec4(s*s*(3.-2.*s),a,clamp(d*.5,0.,1.),1.);}`
+
+const VERTEX = `attribute vec3 p;attribute vec3 n;attribute float m;
+uniform mat4 C;uniform mat3 M;uniform vec3 O;varying vec3 P;varying vec3 N;varying float K;
+void main(){P=M*p+O;N=M*n;K=m;gl_Position=C*vec4(P,1.);}`
+// Materials: 0 wood, 1 floor, 2 gold, 3 steel, 4 the page under the board.
+const PAINT = `${COMMON}uniform sampler2D S;uniform vec3 E;uniform vec3 B;uniform vec4 G[3];varying vec3 P;varying vec3 N;varying float K;
+vec3 baked(vec2 p){return texture2D(S,p/${f(WIDE)}+.5).xyz;}
+float noise(vec2 p){vec2 i=floor(p),u=fract(p);u*=u*(3.-2.*u);vec4 h=fract(sin(vec4(0.,1.,57.,58.)+dot(i,vec2(1.,57.)))*43758.5453);return mix(mix(h.x,h.y,u.x),mix(h.z,h.w,u.x),u.y);}
+float star(vec2 p){const vec2 a=vec2(.809017,-.587785),b=vec2(-.809017,-.587785);p.x=abs(p.x);p-=2.*max(dot(a,p),0.)*a;p-=2.*max(dot(b,p),0.)*b;p.x=abs(p.x);p.y-=.5;
+  vec2 c=.5*vec2(.587785,.809017)-vec2(0.,1.);float h=clamp(dot(p,c)/dot(c,c),0.,.5);return length(p-c*h)*sign(p.y*c.x-p.x*c.y);}
+float marbleShade(vec3 p){vec3 q=B-p;float a=dot(q,L);return a<0.?1.:smoothstep(-.10,.14,length(q-L*a)-${f(BALL)}+.02);}
+vec3 room(vec3 d){float u=d.y*.5+.5;vec3 c=mix(vec3(.20,.18,.16),vec3(.66,.72,.80),u*u);vec2 q=d.xz/max(d.y,.05);
+  float w=smoothstep(.08,0.,max(abs(q.x+.62)-.40,abs(q.y+.42)-.58))*step(.05,d.y)*(1.-.75*smoothstep(.035,.02,min(abs(q.x+.62),abs(q.y+.42))));
+  return c+vec3(1.,.96,.9)*w*4.2+vec3(1.,.86,.7)*smoothstep(.80,1.,dot(d,normalize(vec3(.8,.3,.5))))*.7;}
+vec3 wood(vec3 p,vec3 n){vec2 q=abs(n.x)>.7?p.zy:p.xz;float along=step(abs(p.z),abs(p.x))*step(4.9,abs(p.x));q=mix(q,q.yx,along);
+  float g=noise(vec2(q.x*1.1,q.y*9.)+noise(q*.7)*2.)*.6+noise(vec2(q.x*3.,q.y*46.))*.4;return mix(vec3(.50,.285,.135),vec3(.70,.455,.245),g);}
+vec3 cloth(vec2 p){return vec3(.0125,.0640,.0455)*(.86+.28*noise(p*34.));}
+vec3 under(vec2 p){vec3 k=baked(p);return cloth(p)*(vec3(1.,.95,.87)*1.6*k.x*L.y+vec3(.42,.46,.52)*k.y);}
+vec3 show(vec3 c){c*=.86;c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14);return pow(clamp(c,0.,1.),vec3(1./2.2));}
+void main(){
+  if(K>3.5){vec2 w=P.xz-vec2(.34,.40);float s=smoothstep(-.1,1.5,length(max(abs(w)-4.9,0.))),c=smoothstep(-.1,.6,length(max(abs(P.xz)-5.3,0.)));
+    float v=1.-mix(.74,1.,s)*mix(.72,1.,c);gl_FragColor=vec4(vec3(246.,243.,238.)/255.*(1.-v*vec3(1.,1.08,1.18)),1.);return;}
+  vec3 n=normalize(N),v=normalize(P-E),r=reflect(v,n),c;float f=pow(1.-max(dot(n,-v),0.),5.);
+  if(K>2.5){
+    // Walk through the baked distances to see walls and floor in the steel.
+    vec3 e=room(r);float flat_=max(length(r.xz),.001),end=r.y<-.01?-P.y/r.y:3.,t=.04;bool wall=false;
+    for(int i=0;i<12;i++){vec3 q=P+r*t;if(t>end||q.y>${f(TOP)})break;float d=baked(q.xz).z*2.;if(d<.015){wall=true;break;}t+=max(d,.03)/flat_;}
+    vec3 q=P+r*min(t,end);
+    if(wall)e=mix(vec3(.30,.17,.085),vec3(.62,.40,.22),clamp(q.y/${f(TOP)},0.,1.));
+    else if(r.y<-.01){float own=smoothstep(.1,1.1,length(q.xz-B.xz));e=under(q.xz)*mix(.25,1.,own)*1.5;}
+    c=e*mix(vec3(.80,.82,.85),vec3(1.),f)+vec3(1.,.97,.9)*pow(max(dot(r,L),0.),420.)*9.;
+  }else if(K>1.5){
+    c=vec3(1.,.56,.11)*(vec3(1.,.95,.87)*1.5*max(dot(n,L),0.)*.55+room(r)*.95)+vec3(1.,.9,.7)*pow(max(dot(r,L),0.),60.)*1.2;
+  }else{
+    float m=marbleShade(P),far=length(B-P),near=1.-.5*pow(${f(BALL)}/max(far,${f(BALL)}),3.)*max(dot(n,(B-P)/far)+.35,0.);
+    if(K>.5){vec3 k=baked(P.xz);float s=min(k.x,m);
+      for(int i=0;i<3;i++){vec2 q=P.xz-G[i].xy-vec2(.46,.34)*(.42+G[i].z);s=min(s,G[i].w<.02?1.:smoothstep(-.05,.09,star(vec2(q.x,-q.y)/G[i].w)*G[i].w));}
+      c=cloth(P.xz)*(vec3(1.,.95,.87)*1.6*s*L.y+vec3(.42,.46,.52)*k.y*near);
+    }else{
+      float s=m,l=max(dot(n,L),0.);
+      if(n.y<.7&&l>0.)for(int i=1;i<=6;i++){float t=float(i)*.14;vec3 q=P+n*.04+L*t;if(q.y>${f(TOP)})break;s=min(s,smoothstep(0.,.08,baked(q.xz).z*2.));}
+      float a=mix(mix(.48,1.,smoothstep(-.05,${f(TOP)},P.y)),1.,max(n.y,0.));vec3 w=wood(P,n);
+      c=w*(vec3(1.,.95,.87)*1.75*s*l+vec3(.44,.47,.52)*a*near*(.66+.34*n.y))+room(r)*(.02+.22*f)*a+vec3(1.,.95,.85)*pow(max(dot(r,L),0.),36.)*.10*s;}
+  }
+  gl_FragColor=vec4(show(c),1.);}`
+
+type Loop = { x: number; z: number; nx: number; nz: number }[]
+/** A rectangle with round corners, seen from above. */
+function rounded(x: number, z: number, w: number, h: number, r: number, steps: number): Loop {
+  const loop: Loop = []
+  for (const [i, [sx, sz]] of [[1, 1], [-1, 1], [-1, -1], [1, -1]].entries())
+    for (let k = 0; k <= steps; k++) {
+      const a = (i + k / steps) * Math.PI * 0.5
+      const [nx, nz] = [Math.cos(a), Math.sin(a)]
+      loop.push({ x: x + sx * (w - r) + nx * r, z: z + sz * (h - r) + nz * r, nx, nz })
+    }
+  return loop
+}
+
+/** All that stands still, and one star and one ball to be placed. */
+function shapes() {
+  const data: number[] = []
+  const index: number[] = []
+  const point = (x: number, y: number, z: number, nx: number, ny: number, nz: number, m: number) => data.push(x, y, z, nx, ny, nz, m) / 7 - 1
+  const quad = (a: number, b: number, c: number, d: number) => index.push(a, b, c, a, c, d)
+  /** The side of a loop with a soft edge at the top. `side` is -1 for a hole. */
+  const side = (loop: Loop, low: number, side: number, bevel: number) => {
+    const rows = [[low, 0, 0], ...[0, 1, 2, 3, 4].map((k) => {
+      const a = (k / 4) * Math.PI * 0.5
+      return [TOP - bevel + bevel * Math.sin(a), bevel * (1 - Math.cos(a)), a]
+    })].map(([y, inset, a]) => loop.map((p) => point(p.x - p.nx * inset * side, y, p.z - p.nz * inset * side, p.nx * Math.cos(a) * side, Math.sin(a), p.nz * Math.cos(a) * side, 0)))
+    for (let r = 1; r < rows.length; r++) loop.forEach((_, i) => quad(rows[r - 1][i], rows[r - 1][(i + 1) % loop.length], rows[r][(i + 1) % loop.length], rows[r][i]))
+    return rows[rows.length - 1]
+  }
+  const parts: [number, number][] = []
+  const part = (make: () => void) => {
+    const from = index.length
+    make()
+    parts.push([from, index.length - from])
+  }
+  part(() => {
+    const floor = [[-5.1, -5.1], [5.1, -5.1], [5.1, 5.1], [-5.1, 5.1]].map(([x, z]) => point(x, 0, z, 0, 1, 0, 1))
+    quad(floor[0], floor[1], floor[2], floor[3])
+    const outer = side(rounded(0, 0, 5.6, 5.6, 0.55, 10), -0.5, 1, 0.08)
+    const inner = side(rounded(0, 0, 5, 5, 0.1, 10), 0, -1, 0.05)
+    outer.forEach((_, i) => quad(outer[i], outer[(i + 1) % outer.length], inner[(i + 1) % inner.length], inner[i]))
+    for (const [x, z, w, h] of WALLS) {
+      const top = side(rounded(x, z, w, h, 0.07, 3), 0, 1, 0.045)
+      for (let i = 2; i < top.length; i++) index.push(top[0], top[i - 1], top[i])
+    }
+  })
+  part(() => {
+    const rim = Array.from({ length: 10 }, (_, i) => {
+      const [a, r] = [(i * Math.PI) / 5, i % 2 ? 0.27 : 0.56]
+      return [Math.sin(a) * r, Math.cos(a) * r]
+    })
+    for (const front of [1, -1])
+      rim.forEach(([x, y], i) => {
+        const [x2, y2] = rim[(i + 1) % 10]
+        const [cx, cy, cz] = [y * 0.17 - y2 * 0.17, x2 * 0.17 - x * 0.17, x * y2 - y * x2]
+        const way = Math.sign(cz)
+        const size = Math.hypot(cx, cy, cz) * way
+        const normal = [cx / size, cy / size, (cz / size) * front] as const
+        index.push(point(0, 0, 0.17 * front, ...normal, 2), point(x, y, 0, ...normal, 2), point(x2, y2, 0, ...normal, 2))
+      })
+  })
+  part(() => {
+    const [rows, around] = [24, 40]
+    const first = data.length / 7
+    for (let r = 0; r <= rows; r++)
+      for (let k = 0; k <= around; k++) {
+        const [a, b] = [(r / rows) * Math.PI, (k / around) * Math.PI * 2]
+        const [x, y, z] = [Math.sin(a) * Math.cos(b), Math.cos(a), Math.sin(a) * Math.sin(b)]
+        point(x * BALL, y * BALL, z * BALL, x, y, z, 3)
+      }
+    for (let r = 0; r < rows; r++)
+      for (let k = 0; k < around; k++) {
+        const at = first + r * (around + 1) + k
+        quad(at, at + 1, at + around + 2, at + around + 1)
+      }
+  })
+  part(() => {
+    const page = [[-9, -9], [9, -9], [9, 9], [-9, 9]].map(([x, z]) => point(x, -1.05, z, 0, 1, 0, 4))
+    quad(page[0], page[1], page[2], page[3])
+  })
+  return { data: new Float32Array(data), index: new Uint16Array(index), parts }
+}
+
+/** The camera looks down at the board from the side of the player. */
+const EYE = [0, 24, 9.6]
+const ZOOM = 3.94
+function camera(width: number, height: number) {
+  const unit = (v: number[]) => v.map((n) => n / Math.hypot(...v))
+  const cross = (a: number[], b: number[]) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+  const z = unit([-EYE[0], -0.25 - EYE[1], 0.18 - EYE[2]])
+  const x = unit(cross(z, [0, 0, -1]))
+  const y = cross(x, z)
+  const [near, far, small] = [12, 42, Math.min(width, height)]
+  const row = (v: number[], k: number, add = 0) => [...v.map((n) => n * k), -(v[0] * EYE[0] + v[1] * EYE[1] + v[2] * EYE[2]) * k + add]
+  return [row(x, (ZOOM * small) / width), row(y, (ZOOM * small) / height), row(z, (far + near) / (far - near), (-2 * far * near) / (far - near)), row(z, 1)]
+}
+const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 
 export interface Marble {
   again(): void
@@ -73,27 +186,61 @@ export interface Marble {
 }
 
 export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => void): Marble | undefined {
-  const gl = canvas.getContext('webgl', { antialias: false, alpha: false })
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: false })
   if (!gl) return
-  const program = gl.createProgram()!
-  for (const [kind, text] of [[gl.VERTEX_SHADER, 'attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}'], [gl.FRAGMENT_SHADER, SOURCE]] as const) {
-    const shader = gl.createShader(kind)!
-    gl.shaderSource(shader, text)
-    gl.compileShader(shader)
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(shader))
-    gl.attachShader(program, shader)
+  const build = (vertex: string, fragment: string) => {
+    const program = gl.createProgram()!
+    for (const [kind, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
+      const shader = gl.createShader(kind)!
+      gl.shaderSource(shader, text)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) console.error(gl.getShaderInfoLog(shader))
+      gl.attachShader(program, shader)
+    }
+    ;['p', 'n', 'm'].forEach((name, i) => gl.bindAttribLocation(program, i, name))
+    gl.linkProgram(program)
+    return gl.getProgramParameter(program, gl.LINK_STATUS) ? program : undefined
   }
-  gl.bindAttribLocation(program, 0, 'p')
-  gl.linkProgram(program)
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return
-  gl.useProgram(program)
+  const bake = build('attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}', BAKE)
+  const paint = build(VERTEX, PAINT)
+  if (!bake || !paint) return
+
+  const sheet = gl.createTexture()
+  gl.bindTexture(gl.TEXTURE_2D, sheet)
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, SHADOWS, SHADOWS, 0, gl.RGBA, gl.UNSIGNED_BYTE, null)
+  for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
+    gl.texParameteri(gl.TEXTURE_2D, key, value)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, gl.createFramebuffer())
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sheet, 0)
+  gl.viewport(0, 0, SHADOWS, SHADOWS)
+  gl.useProgram(bake)
+  gl.uniform4fv(gl.getUniformLocation(bake, 'W'), WALLS.flat())
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
   gl.enableVertexAttribArray(0)
   gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-  const at = (name: string) => gl.getUniformLocation(program, name)
-  const [uR, uB, uQ, uG, uT] = ['R', 'B', 'Q', 'G', 'T'].map(at)
-  gl.uniform4fv(at('W'), WALLS.flat())
+  gl.drawArrays(gl.TRIANGLES, 0, 3)
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null)
+
+  const { data, index, parts } = shapes()
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW)
+  for (const [i, size, at] of [[0, 3, 0], [1, 3, 12], [2, 1, 24]]) {
+    gl.enableVertexAttribArray(i)
+    gl.vertexAttribPointer(i, size, gl.FLOAT, false, 28, at)
+  }
+  gl.useProgram(paint)
+  gl.enable(gl.DEPTH_TEST)
+  gl.clearColor(246 / 255, 243 / 255, 238 / 255, 1)
+  const at = (name: string) => gl.getUniformLocation(paint, name)
+  const [uC, uM, uO, uE, uB, uG] = ['C', 'M', 'O', 'E', 'B', 'G'].map(at)
+  const show = (part: number, turn: number[], x = 0, y = 0, z = 0) => {
+    gl.uniformMatrix3fv(uM, false, turn)
+    gl.uniform3f(uO, x, y, z)
+    gl.drawElements(gl.TRIANGLES, parts[part][1], gl.UNSIGNED_SHORT, parts[part][0] * 2)
+  }
 
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const ball = { x: START[0], y: START[1], vx: 0, vy: 0 }
@@ -186,17 +333,35 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
     if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h]
     const [a, b] = [tilt[1] * 0.13, -tilt[0] * 0.13]
     const [ca, sa, cb, sb] = [Math.cos(a), Math.sin(a), Math.cos(b), Math.sin(b)]
+    // Around x, then around z. Columns, as WebGL wants them.
+    const q = [cb, ca * sb, sa * sb, -sb, ca * cb, sa * cb, 0, -sa, ca]
+    const rows = camera(w, h)
+    const view = (q: number[]) => {
+      const all = [0, 1, 2].flatMap((c) => rows.map((r) => r[0] * q[c * 3] + r[1] * q[c * 3 + 1] + r[2] * q[c * 3 + 2]))
+      gl!.uniformMatrix4fv(uC, false, [...all, ...rows.map((r) => r[3])])
+    }
     gl!.viewport(0, 0, w, h)
-    gl!.uniform2f(uR, w, h)
+    gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT)
     gl!.uniform3f(uB, ball.x, BALL, ball.y)
-    // Around x, then around z. Columns for WebGL.
-    gl!.uniformMatrix3fv(uQ, false, [cb, ca * sb, sa * sb, -sb, ca * cb, sa * cb, 0, -sa, ca])
-    gl!.uniform1f(uT, turn)
-    gl!.uniform4fv(uG, STARS.flatMap(([x, y], i) => {
+    gl!.uniform3fv(uE, [0, 1, 2].map((c) => q[c * 3] * EYE[0] + q[c * 3 + 1] * EYE[1] + q[c * 3 + 2] * EYE[2]))
+    const stars = STARS.map(([x, y], i) => {
       const t = taken[i]
       return [x, y, t ? t * 2.6 : Math.sin(turn * 1.7 + i) * 0.05, t ? Math.max(0, 1 - t * 2.4) : 1]
-    }))
-    gl!.drawArrays(gl!.TRIANGLES, 0, 3)
+    })
+    gl!.uniform4fv(uG, stars.flat())
+    view(IDENTITY)
+    show(3, IDENTITY)
+    view(q)
+    show(0, IDENTITY)
+    show(2, IDENTITY, ball.x, BALL, ball.y)
+    stars.forEach(([x, y, up, size], i) => {
+      if (size < 0.02) return
+      // It leans back to face the player, and sways.
+      const sway = 0.45 * Math.sin(turn + i * 2)
+      const [c, s] = [Math.cos(sway) * size, Math.sin(sway) * size]
+      const [lean, back] = [0.42, 0.9075]
+      show(1, [c, s * back, -s * lean, 0, lean * size, -back * size, s, c * back, c * lean], x, 0.5 + up, y)
+    })
     if (!calm.matches || hand) next()
   }
   const next = () => {

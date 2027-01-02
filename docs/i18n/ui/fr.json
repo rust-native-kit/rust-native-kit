@@ -194,7 +194,6 @@
       ]
     ],
     "endTitle": "Un personnage qui marche et saute, en deux commandes",
-    "drawn": "Cet aperçu est dessiné par votre navigateur, pas par le moteur.",
     "speedTitle": "Les performances en chiffres",
     "speedLink": "Tous les chiffres, et comment les reproduire",
     "speed": [
@@ -225,7 +224,13 @@
       "3 étoiles et le cookie est offert",
       "Le cookie est pour nous",
       "Rejouer",
-      "Canal Saint-Martin"
+      "Canal Saint-Martin",
+      [
+        "Accueil",
+        "Carte",
+        "Commandes",
+        "Compte"
+      ]
     ],
     "out": [
       "Un seul projet pour tous les builds",

@@ -26,13 +26,25 @@ const lit = ref(false)
 const stars = ref(0)
 let game: Marble | undefined
 const star = 'M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.05 1.1-6.5-4.7-4.6 6.5-.95z'
+const icons = [
+  'M4 10.8 12 4.200l8 6.600V19a1.2 1.2 0 0 1-1.2 1.200h-4.300v-5.700h-5v5.700H5.200A1.2 1.2 0 0 1 4 19z',
+  'M6 4v6.500a2.7 2.7 0 0 0 5.4 0V4M8.7 4v16M17.8 20v-6.300M17.8 13.700c-2.2 0-3.2-1.8-3.2-4.6 0-3 1.3-5.1 3.2-5.100z',
+  'M4.5 9h12.700v5.300a5 5 0 0 1-5 5H9.500a5 5 0 0 1-5-5zM17.2 10.600h1.100a2.4 2.4 0 0 1 0 4.800h-1.200M8.5 3.300c-.9 1.1.9 1.8 0 3M13 3.300c-.9 1.1.9 1.8 0 3',
+  'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.200c.6-3.7 3.7-5.7 7.5-5.700s6.9 2 7.5 5.7'
+]
 const builds = [['Mac', 'macos'], ['Windows', 'windows'], ['iPhone, iPad', 'ios'], ['Android', 'android']]
 const stop: (() => void)[] = []
 onMounted(() => {
   const end = light(scene.value!, () => (lit.value = true))
   if (end) stop.push(end)
-  game = marble(ground.value!, (n) => (stars.value = n))
-  if (game) stop.push(game.stop)
+  const near = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return
+    near.disconnect()
+    game = marble(ground.value!, (n) => (stars.value = n))
+    if (game) stop.push(game.stop)
+  }, { rootMargin: '600px' })
+  near.observe(ground.value!)
+  stop.push(() => near.disconnect())
   stop.push(clock(jump.value!))
 })
 onBeforeUnmount(() => stop.forEach((end) => end()))
@@ -50,7 +62,6 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
           <button type="button" class="gh-copy" @click="copy"><code>{{ command }}</code><span aria-live="polite">{{ copied ? say.copied : say.copy }}</span></button>
         </div>
       </div>
-      <small>{{ say.drawn }}</small>
     </header>
 
     <section class="gh-studio">
@@ -82,12 +93,21 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
         <div class="gh-snippet vp-doc"><slot name="app" /></div>
       </div>
       <div class="phone">
+        <i class="keys" aria-hidden="true"></i>
         <div class="screen">
           <div class="sys" aria-hidden="true">
             <b>9:41</b><i></i>
-            <svg viewBox="0 0 68 14" fill="currentColor"><rect y="8.5" width="3" height="4.500" rx=".8" /><rect x="4.700" y="6" width="3" height="7" rx=".8" /><rect x="9.400" y="3.500" width="3" height="9.500" rx=".8" /><rect x="14.100" y="1" width="3" height="12" rx=".8" /><path d="M29.500 3.200c2.300 0 4.400.9 6 2.400l1.200-1.300A10.400 10.400 0 0 0 29.500 1.400c-2.800 0-5.300 1.100-7.200 2.900l1.200 1.300a8.600 8.600 0 0 1 6-2.400zm0 3.900c1.300 0 2.500.5 3.400 1.300l1.200-1.300a6.700 6.700 0 0 0-9.200 0l1.200 1.300a5 5 0 0 1 3.400-1.300zm0 3.700-1.900 0 1.900 2.100 1.900-2.100z" /><rect x="42.500" y="1.500" width="21" height="11" rx="3.300" fill="none" stroke="currentColor" stroke-opacity=".4" /><rect x="44" y="3" width="18" height="8" rx="2" /><path d="M65 5v4c.8-.3 1.300-1.100 1.300-2S65.800 5.300 65 5z" fill-opacity=".5" /></svg>
+            <svg viewBox="0 0 78 14" fill="currentColor">
+              <rect y="8" width="3.2" height="4.5" rx="1" /><rect x="5" y="5.8" width="3.2" height="6.7" rx="1" /><rect x="10" y="3.4" width="3.2" height="9.1" rx="1" /><rect x="15" y="1" width="3.2" height="11.5" rx="1" />
+              <g fill="none" stroke="currentColor" stroke-width="2"><path d="M25.4 5.100a10.4 10.4 0 0 1 14.2 0" /><path d="M28.1 8a6.5 6.5 0 0 1 8.8 0" /></g><path d="M32.5 12.700l-2.3-2.400a3.4 3.4 0 0 1 4.6 0z" />
+              <rect x="47.5" y="1" width="25" height="12" rx="3.8" fill="none" stroke="currentColor" stroke-opacity=".38" /><rect x="49.2" y="2.7" width="21.6" height="8.6" rx="2.3" /><path d="M74 5v4c.9-.3 1.5-1.1 1.5-2S74.9 5.3 74 5z" fill-opacity=".45" />
+            </svg>
           </div>
-          <p class="shop">{{ say.demo[6] }}</p>
+          <div class="head" aria-hidden="true">
+            <span><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg></span>
+            <b>{{ say.demo[6] }}</b>
+            <span><svg viewBox="0 0 24 24" class="dots"><circle cx="5.5" cy="12" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="18.5" cy="12" r="1.7" /></svg></span>
+          </div>
           <p class="when">{{ say.demo[0] }}</p>
           <p class="what">{{ say.demo[1] }}</p>
           <ol><li v-for="(name, i) in say.demo[2]" :key="name" :class="{ past: i === 0, now: i === 1 }">{{ name }}</li></ol>
@@ -98,10 +118,7 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
             <button v-if="stars === 3" type="button" @click="game?.again()">{{ say.demo[5] }}</button>
           </div>
           <div class="tabs" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.500V19a1 1 0 0 1-1 1h-4.500v-5.500h-5V20H5a1 1 0 0 1-1-1z" /></svg>
-            <svg viewBox="0 0 24 24"><path d="M6 4v7a2.500 2.500 0 0 0 5 0V4M8.500 4v16M17.500 20v-6.500M17.500 13.500c-2 0-3-1.800-3-4.500 0-3 1.300-5 3-5z" /></svg>
-            <svg viewBox="0 0 24 24" class="here"><path d="M5 9h12v5.500A4.500 4.500 0 0 1 12.500 19h-3A4.500 4.500 0 0 1 5 14.500zM17 10.500h1.200a2.300 2.300 0 0 1 0 4.600H17M8.500 3.500c-.8 1 .8 1.700 0 2.900M12.500 3.500c-.8 1 .8 1.700 0 2.900" /></svg>
-            <svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20c.6-3.700 3.700-5.500 7.500-5.500s6.900 1.800 7.500 5.500" /></svg>
+            <span v-for="(name, i) in say.demo[7]" :key="name" :class="{ here: i === 2 }"><svg viewBox="0 0 24 24"><path :d="icons[i]" /></svg>{{ name }}</span>
           </div>
         </div>
       </div>

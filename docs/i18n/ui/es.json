@@ -194,7 +194,6 @@
       ]
     ],
     "endTitle": "Un personaje que camina y salta, en dos comandos",
-    "drawn": "Esta vista previa la dibuja tu navegador, no el motor.",
     "speedTitle": "Rendimiento en cifras",
     "speedLink": "Todas las cifras y cómo reproducirlas",
     "speed": [
@@ -225,7 +224,13 @@
       "3 estrellas, galleta gratis",
       "Tienes una galleta gratis",
       "Jugar otra vez",
-      "Malasaña"
+      "Malasaña",
+      [
+        "Inicio",
+        "Carta",
+        "Pedidos",
+        "Cuenta"
+      ]
     ],
     "out": [
       "Un proyecto para todas las compilaciones",

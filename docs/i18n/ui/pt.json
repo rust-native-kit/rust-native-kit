@@ -194,7 +194,6 @@
       ]
     ],
     "endTitle": "Um personagem que anda e pula, em dois comandos",
-    "drawn": "Esta prévia é desenhada pelo navegador, não pela engine.",
     "speedTitle": "Desempenho medido",
     "speedLink": "Veja todos os números e como repetir os testes",
     "speed": [
@@ -225,7 +224,13 @@
       "3 estrelas, cookie grátis",
       "Você ganhou um cookie",
       "Jogar de novo",
-      "Vila Madalena"
+      "Vila Madalena",
+      [
+        "Início",
+        "Cardápio",
+        "Pedidos",
+        "Conta"
+      ]
     ],
     "out": [
       "Um projeto para todas as builds",

@@ -194,7 +194,6 @@
       ]
     ],
     "endTitle": "Zwei Befehle, und deine Figur läuft und springt",
-    "drawn": "Diese Vorschau zeichnet dein Browser, nicht die Engine.",
     "speedTitle": "So schnell läuft es",
     "speedLink": "Alle Messwerte, auch zum Nachmessen",
     "speed": [
@@ -225,7 +224,13 @@
       "3 Sterne, Cookie gratis",
       "Cookie geht aufs Haus",
       "Noch einmal",
-      "Prenzlauer Berg"
+      "Prenzlauer Berg",
+      [
+        "Start",
+        "Karte",
+        "Bestellungen",
+        "Konto"
+      ]
     ],
     "out": [
       "Ein Projekt für alle Builds",

@@ -194,7 +194,6 @@
       ]
     ],
     "endTitle": "A character that walks and jumps, in two commands",
-    "drawn": "This preview is drawn by your browser, not by the engine.",
     "speedTitle": "How fast it is",
     "speedLink": "All numbers and how to repeat them",
     "speed": [
@@ -225,7 +224,13 @@
       "3 stars for a free cookie",
       "The cookie is on us",
       "Play again",
-      "Yeonnam"
+      "Yeonnam",
+      [
+        "Home",
+        "Menu",
+        "Orders",
+        "Account"
+      ]
     ],
     "out": [
       "One project, every build",
