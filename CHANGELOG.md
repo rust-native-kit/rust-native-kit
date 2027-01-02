@@ -5,7 +5,7 @@ is the one of `rust-native-kit` and `rnkit`. A release publishes those and the
 packages that changed, so the other packages keep the version of their last
 release.
 
-## 0.4.5 - unreleased
+## 0.4.5 - 2027-01-02
 
 - `rnkit_game::net` has the parts for playing together with a server in any
   language: `Link` connects over WebSocket, UDP or anything on Tokio, `Peers`
