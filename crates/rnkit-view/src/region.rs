@@ -17,10 +17,16 @@ pub enum Selection {
 pub struct Selector(
     Box<dyn FnMut() -> Selection>,
     pub Option<Box<dyn Fn() -> rnkit_animation::Transition>>,
+    /// The branch is a screen of its own.
+    pub(crate) bool,
 );
 impl Selector {
     pub fn select(&mut self) -> Selection {
         self.0()
+    }
+    #[doc(hidden)]
+    pub fn is_screen(&self) -> bool {
+        self.2
     }
 }
 
@@ -58,6 +64,7 @@ pub fn switch_view<K: PartialEq + Clone + 'static, V: View>(
                 Selection::Replace(Box::new(move || build(next).into_node()))
             }),
             None,
+            false,
         ),
     }
 }
@@ -125,6 +132,7 @@ impl View for Conditional {
                     Selection::Replace(Box::new(move || build()))
                 }),
                 None,
+                false,
             ),
         }
         .into_node()

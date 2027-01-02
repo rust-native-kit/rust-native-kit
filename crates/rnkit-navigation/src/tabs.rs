@@ -366,6 +366,7 @@ impl<K: Eq + Clone + 'static> View for Tabs<K> {
             initial: self.initial,
             selection,
             links,
+            inset: false,
         };
         self.attributes
             .native

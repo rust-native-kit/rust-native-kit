@@ -88,8 +88,33 @@ impl Environment {
     pub fn text_scale(self) -> f32 {
         self.text_scale.get()
     }
+    /// The room that the bars of the system and cutouts take. A screen that
+    /// reads this while it opens gets no padding for them on its own.
     pub fn safe_area(self) -> SafeArea {
+        crate::screen::take_edges();
         self.safe_area.get()
+    }
+    pub(crate) fn clear_of_bars(
+        self,
+        [top, bottom, horizontal]: [bool; 3],
+        p: &mut rnkit_layout::Insets,
+    ) {
+        let safe = self.safe_area.get();
+        if top {
+            p.top = p.top.max(safe.top.ceil() as u16);
+        }
+        if bottom {
+            p.bottom = p.bottom.max(safe.bottom.ceil() as u16);
+        }
+        if horizontal {
+            let (start, end) = if self.right_to_left() {
+                (safe.right, safe.left)
+            } else {
+                (safe.left, safe.right)
+            };
+            p.start = p.start.max(start.ceil() as u16);
+            p.end = p.end.max(end.ceil() as u16);
+        }
     }
     /// First separating display feature, or the first crease if none separate.
     /// No allocation is needed to read a single fold.
@@ -270,6 +295,10 @@ impl WindowContext {
             epoch: Cell::default(),
             wake: Rc::downgrade(wake),
         }))
+    }
+    /// Whether the host tells about its window at all.
+    pub(crate) fn known(&self) -> bool {
+        self.0.source.borrow().is_some() || self.0.guard.borrow().is_some()
     }
     pub fn replace(&self, source: Option<WindowSource>) {
         let p = &self.0;

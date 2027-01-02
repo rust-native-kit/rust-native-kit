@@ -82,6 +82,10 @@ impl Tracks {
     pub(crate) fn has_fields(&self) -> bool {
         !self.fields.is_empty() || self.handle.is_some_and(|h| h.has_tracks())
     }
+    pub(crate) fn moves(&self, property: Property) -> bool {
+        // A handle may move anything.
+        self.handle.is_some() || self.fields.iter().any(|f| f.property == property)
+    }
     pub(crate) fn handle(&mut self) -> rnkit_animation::ViewHandle {
         *self
             .handle

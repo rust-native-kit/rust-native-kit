@@ -253,6 +253,7 @@ fn default_label(label: &UILabel) {
     }
     label.setAdjustsFontForContentSizeCategory(true);
     label.setTextAlignment(NSTextAlignment::Center);
+    label.setNumberOfLines(0);
 }
 
 /// UIStackView distributes *all* remaining main-axis space to its arranged

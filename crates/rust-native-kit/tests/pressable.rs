@@ -130,7 +130,8 @@ fn reconnect_drops_transient_state_and_rejects_the_previous_host() {
     assert_eq!((bytes[0], bytes[21]), (14, 1));
     assert_eq!(hosts.interaction(first, id, Down).unwrap().len(), 1);
     let (second, snapshot) = hosts.reconnect(first).unwrap();
-    assert_eq!(snapshot, initial);
+    // Hooks are equal only to themselves, and the faint look is one.
+    assert_eq!(format!("{snapshot:?}"), format!("{initial:?}"));
     assert_eq!(reports.borrow().last(), Some(&PressState::default()));
     assert!(hosts.interaction(first, id, Down).is_none());
     assert!(hosts.press(first, id).is_none());

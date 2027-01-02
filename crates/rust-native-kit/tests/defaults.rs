@@ -1,0 +1,137 @@
+//! What a view does when the app says nothing about it.
+use rnkit_renderer::{ContentLayout, Motion};
+use rnkit_test::{Control, TestRenderer};
+use rust_native::{Insets, Runtime, WindowMetrics, WindowSource, prelude::*};
+
+fn phone() -> WindowSource {
+    let mut metrics = WindowMetrics::default();
+    metrics.safe_area.top = 62.;
+    metrics.safe_area.bottom = 34.;
+    WindowSource::new(move |send| {
+        send(metrics);
+    })
+}
+
+fn open(view: impl View) -> Runtime<TestRenderer> {
+    let mut ui = Runtime::new(TestRenderer::default());
+    ui.mount_in(view, Some(phone()));
+    ui
+}
+
+fn padding(control: &Control) -> Insets {
+    control
+        .hooks
+        .iter()
+        .find_map(|hook| hook.get::<ContentLayout>())
+        .map_or(Insets::all(control.layout.padding), |c| c.padding)
+}
+
+fn edges(ui: &Runtime<TestRenderer>) -> Vec<(u16, u16)> {
+    ui.renderer()
+        .controls()
+        .iter()
+        .map(padding)
+        .map(|p| (p.top, p.bottom))
+        .collect()
+}
+
+#[test]
+fn a_screen_keeps_its_words_clear_of_the_clock() {
+    assert_eq!(edges(&open(col! { text("Hi") })), [(62, 34), (0, 0)]);
+    // The larger of the two counts, as with safe_area.
+    let ui = open(col! { text("Hi") }.padding(40).gap(8));
+    assert_eq!(edges(&ui)[0], (62, 40));
+    let content = ui.renderer().controls()[0].hooks[0]
+        .get::<ContentLayout>()
+        .copied()
+        .unwrap();
+    assert_eq!((content.gap, content.padding.start), (8, 40));
+}
+
+#[test]
+fn a_screen_that_places_itself_is_left_alone() {
+    #[component]
+    fn bar() -> impl View {
+        row! { text("Bar") }.safe_bottom()
+    }
+    assert_eq!(edges(&open(col! { text("Hi"), bar() }))[0], (0, 0));
+    assert_eq!(edges(&open(col! { text("Hi") }.edge_to_edge()))[0], (0, 0));
+    #[component]
+    fn by_hand() -> impl View {
+        let window = environment();
+        text(move || format!("{}", window.safe_area().top))
+    }
+    assert_eq!(edges(&open(col! { by_hand() }))[0], (0, 0));
+}
+
+#[test]
+fn layers_that_fill_the_screen_reach_its_edges() {
+    let ui = open(stack! { col! { text("Back") }.fill(), col! { text("Front") }.fill() });
+    assert_eq!(edges(&ui), [(0, 0), (62, 34), (0, 0), (62, 34), (0, 0)]);
+    assert_eq!(edges(&open(stack! { text("Hi") }))[0], (62, 34));
+    let ui = open(scroll_view(col! { text("Long") }));
+    assert_eq!(edges(&ui), [(0, 0), (62, 34), (0, 0)]);
+}
+
+#[screen]
+fn branches() -> impl View {
+    let own = state(|| false);
+    switch_view(
+        move || own.get(),
+        move |mine| {
+            let view = col! { text("Hi"), button("turn").on_press(move || own.set(true)) };
+            if mine { view.edge_to_edge() } else { view }
+        },
+    )
+}
+
+#[test]
+fn the_branches_of_a_screen_decide_for_themselves() {
+    let mut ui = open(branches());
+    assert_eq!(edges(&ui)[1], (62, 34));
+    let turn = ui.renderer().buttons("turn").next().unwrap();
+    ui.press(turn);
+    assert_eq!(edges(&ui)[1], (0, 0));
+}
+
+fn opacity(ui: &Runtime<TestRenderer>) -> Option<f32> {
+    ui.renderer().controls().iter().find_map(|control| {
+        control
+            .hooks
+            .iter()
+            .find_map(|hook| hook.get::<Motion>().map(|motion| motion.target))
+    })
+}
+
+#[test]
+fn a_button_that_is_off_looks_faint() {
+    assert_eq!(opacity(&open(button("Send"))), None);
+    assert_eq!(opacity(&open(button("Send").enabled(false))), Some(0.4));
+    assert_eq!(opacity(&open(button("Send").enabled(|| true))), Some(1.));
+    // An app that says how it looks gets exactly that.
+    let own = button("Send")
+        .enabled(false)
+        .disabled(|s| s.background(Color::WHITE));
+    assert_eq!(opacity(&open(own)), None);
+}
+
+#[test]
+fn words_take_a_background_of_their_own() {
+    let ui = open(row! { text("New").background(Color::WHITE).padding(6).radius(8) });
+    let controls = ui.renderer().controls();
+    assert_eq!(controls.len(), 3);
+    assert_eq!(padding(&controls[1]), Insets::all(6));
+    assert_eq!(ui.renderer().labels(), ["New"]);
+    // Without one there is no box around them.
+    assert_eq!(open(row! { text("New") }).renderer().controls().len(), 2);
+}
+
+#[test]
+fn words_wrap_until_the_app_counts_lines() {
+    let style = TextStyle::new();
+    assert_eq!(style.limit, 0);
+    assert_eq!(style.lines(1).limit, 1);
+    assert_eq!(style.ellipsis().limit, 1);
+    assert_eq!(style.lines(0).ellipsis().limit, 0);
+    assert_eq!(style.ellipsis().lines(3).limit, 3);
+}

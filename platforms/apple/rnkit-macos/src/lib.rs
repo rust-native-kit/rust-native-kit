@@ -14,9 +14,9 @@ mod tools;
 pub use application::Application;
 use objc2::{DowncastTarget, MainThreadOnly, Message, rc::Retained, runtime::ProtocolObject};
 use objc2_app_kit::{
-    NSApplication, NSBackingStoreType, NSButton, NSControl, NSFont, NSLayoutAttribute, NSStackView,
-    NSTextAlignment, NSTextField, NSUserInterfaceLayoutOrientation as Orientation, NSView,
-    NSWindow, NSWindowStyleMask,
+    NSApplication, NSBackingStoreType, NSButton, NSControl, NSLayoutAttribute, NSStackView,
+    NSTextField, NSUserInterfaceLayoutOrientation as Orientation, NSView, NSWindow,
+    NSWindowStyleMask,
 };
 use objc2_foundation::{MainThreadMarker, NSPoint, NSRect, NSSize, NSString, ns_string};
 use rnkit_apple::ActionTarget;
@@ -325,6 +325,12 @@ impl Control {
                 stack.setOrientation(orientation);
                 stack.setAlignment(alignment);
                 stack.setDetachesHiddenViews(false);
+                // A wide stack pulls its content to the far edge with 250. That is
+                // more than an overlay or a button with content has against it.
+                use objc2_app_kit::NSLayoutConstraintOrientation as Side;
+                for axis in [Side::Horizontal, Side::Vertical] {
+                    stack.setHuggingPriority_forOrientation(0.5, axis);
+                }
                 Self::Stack(stack)
             }
             Kind::Text => {
@@ -337,8 +343,14 @@ impl Control {
                 } else {
                     NSTextField::labelWithString(ns_string!(""), mtm)
                 };
-                text.setFont(Some(&NSFont::systemFontOfSize(17.)));
-                text.setAlignment(NSTextAlignment::Center);
+                // SAFETY: A live label on the main thread. It gets the style of
+                // words without one, which wrap.
+                unsafe {
+                    rnkit_swift::typography(
+                        std::ptr::from_ref(&*text).cast_mut().cast(),
+                        rnkit_renderer::TextStyle::default().wire(),
+                    )
+                };
                 text.setTextColor(Some(&objc2_app_kit::NSColor::textColor()));
                 Self::Label(text)
             }
@@ -711,19 +723,39 @@ impl AppKit {
                         c.setActive(true);
                         self.fills.insert(id, (parent, c));
                     }
+                    use objc2_app_kit::NSLayoutConstraintOrientation as Axis;
+                    let (main, cross) = if vertical {
+                        (Axis::Vertical, Axis::Horizontal)
+                    } else {
+                        (Axis::Horizontal, Axis::Vertical)
+                    };
+                    if let Control::Stack(inner) = &control {
+                        // It stays as large as its content. The free space is
+                        // for the siblings that grow.
+                        if layout.grow == 0 {
+                            inner.setHuggingPriority_forOrientation(250., main);
+                        }
+                        let fills = if vertical {
+                            layout.fill_width
+                        } else {
+                            layout.fill_height
+                        };
+                        if !fills {
+                            inner.setHuggingPriority_forOrientation(250., cross);
+                        }
+                    }
                     if layout.grow > 0 {
                         if let Control::Stack(inner) = &control {
                             // AppKit also hugs the internal spacing of an
                             // NSStackView. Its default of 250 collapses empty
                             // spacers even after lowering NSView's intrinsic
                             // hugging, stretching an unrelated sibling.
-                            use objc2_app_kit::NSLayoutConstraintOrientation as Axis;
-                            let main = if vertical {
-                                Axis::Vertical
-                            } else {
-                                Axis::Horizontal
-                            };
                             inner.setHuggingPriority_forOrientation(1., main);
+                        }
+                        // Here the pull is wanted: it gives the free space to this
+                        // child.
+                        if stack.huggingPriorityForOrientation(main) < 1. {
+                            stack.setHuggingPriority_forOrientation(250., main);
                         }
                         self.groups
                             .attach(parent, view, layout.grow, stack.orientation(), false);

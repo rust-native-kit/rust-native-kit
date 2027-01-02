@@ -122,6 +122,7 @@ impl<R: Renderer> Runtime<R> {
             viewport,
             ..
         } = **slot;
+        let screen = slot.selector.is_screen();
         let old = slot.child.take().filter(|id| self.scopes.contains_key(id));
         let transition = slot
             .motion
@@ -146,23 +147,32 @@ impl<R: Renderer> Runtime<R> {
             name: "<region>",
             kind: Boundary::Component,
             build: Box::new(move |_| {
-                let child = build();
+                let mut child = build();
                 if viewport {
-                    super::viewport(child)
-                } else {
-                    child
+                    child = super::viewport(child);
                 }
+                if screen {
+                    child = rnkit_view::inside_safe_area(child);
+                }
+                child
             }),
         };
         let result = catch_unwind(AssertUnwindSafe(|| {
-            self.attach(
-                node,
-                super::Owner::Region(owner, id),
-                Some(parent),
-                viewport.then(|| (rnkit_view::Alignment::Center, Default::default(), None)),
-                in_action,
-                appeared,
-            )
+            let attach = || {
+                self.attach(
+                    node,
+                    super::Owner::Region(owner, id),
+                    Some(parent),
+                    viewport.then(|| (rnkit_view::Alignment::Center, Default::default(), None)),
+                    in_action,
+                    appeared,
+                )
+            };
+            if screen {
+                rnkit_view::open_screen(attach)
+            } else {
+                attach()
+            }
         }));
         if let Err(payload) = result {
             if let Some(child) = self.region_child(id).take() {

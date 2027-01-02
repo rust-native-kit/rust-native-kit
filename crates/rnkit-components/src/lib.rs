@@ -61,6 +61,11 @@ impl Text {
         self.attributes.foreground = Some(color.into_color());
         self
     }
+    /// Space around the words, inside a background or border.
+    pub fn padding(mut self, value: impl IntoLength) -> Self {
+        self.attributes.pad(value);
+        self
+    }
 }
 /// Accept a constant label style or a calculation tracked like the title.
 pub trait IntoTextStyle {
@@ -144,8 +149,12 @@ impl SizeExt for Text {
         &mut self.attributes
     }
 }
+impl SurfaceExt for Text {}
+impl DecorationExt for Text {}
+impl PaddingExt for Text {}
 impl View for Text {
     fn into_node(mut self) -> Node {
+        let frame = self.attributes.surface();
         let styled = self.style.is_some();
         if let Some(style) = self.style {
             let hook = match style {
@@ -161,9 +170,17 @@ impl View for Text {
                 .native
                 .insert(usize::from(styled), NativeHook::Once(Hook::new(font)));
         }
-        Node::Text {
+        let text = Node::Text {
             value: self.value,
             attributes: self.attributes,
+        };
+        match frame {
+            Some(attributes) => Node::Overlay {
+                children: vec![Layer::from(text)],
+                alignment: Alignment::Center,
+                attributes,
+            },
+            None => text,
         }
     }
 }
@@ -238,6 +255,8 @@ impl Button {
         self.attributes = rnkit_view::ButtonStyle::apply(self.attributes, style);
         self
     }
+    /// A button that is off looks faint. `disabled` or an `opacity` of your own
+    /// takes the place of that.
     pub fn enabled(mut self, enabled: impl IntoEnabled) -> Self {
         self.enabled = enabled.into_enabled();
         self
@@ -268,6 +287,9 @@ impl DecorationExt for Button {}
 impl PaddingExt for Button {}
 impl View for Button {
     fn into_node(mut self) -> Node {
+        if !matches!(self.enabled, Prop::Fixed(true)) {
+            self.attributes.dim_when_disabled();
+        }
         let title = match self.face {
             Face::View(content) => {
                 return PressParts {

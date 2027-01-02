@@ -68,6 +68,7 @@ fn edit(calls: Rc<Cell<usize>>) -> impl View {
         detail(value,calls),
         button(move || if value.with(String::is_empty) {"write"} else {"done"})
             .enabled(move || value.with(String::is_empty))
+            .disabled(|s| s)
             .on_press(move || value.set("abc".into())),
         button("reset").on_press(move || value.update(String::clear)),
     }

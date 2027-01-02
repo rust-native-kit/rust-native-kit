@@ -357,7 +357,11 @@ impl<R: Renderer> Runtime<R> {
             },
         };
         // A list row shares the parent's models and has its own intrinsic size.
-        let node = if top_level { viewport(node) } else { node };
+        let node = if top_level {
+            rnkit_view::inside_safe_area(viewport(node))
+        } else {
+            node
+        };
         #[cfg(all(feature = "live", debug_assertions, not(rnkit_vm_guest)))]
         let node = if top_level
             && self
@@ -399,9 +403,11 @@ impl<R: Renderer> Runtime<R> {
     fn mount_node(&mut self, node: Node) -> ScopeId {
         let mut appeared = Vec::new();
         let result = catch_unwind(AssertUnwindSafe(|| {
-            self.models
-                .clone()
-                .build(|| self.attach(node, Owner::Root, None, None, false, &mut appeared));
+            self.models.clone().build(|| {
+                rnkit_view::open_screen(|| {
+                    self.attach(node, Owner::Root, None, None, false, &mut appeared)
+                })
+            });
             for id in appeared {
                 self.scopes[&id].lifecycle.appear();
             }

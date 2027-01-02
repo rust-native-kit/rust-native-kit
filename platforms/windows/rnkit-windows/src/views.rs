@@ -1418,6 +1418,7 @@ impl Views {
                 let text = TextBlock::new()?;
                 text.SetFontSize(17.0)?;
                 text.SetTextAlignment(TextAlignment::Center)?;
+                text.SetTextWrapping(rnkit_windows_sdk::Microsoft::UI::Xaml::TextWrapping::Wrap)?;
                 let element: FrameworkElement = text.cast()?;
                 if layout.min_height > 0 || layout.grow > 0 || layout.fill_height {
                     // WinUI TextBlock has no VerticalContentAlignment. Let a

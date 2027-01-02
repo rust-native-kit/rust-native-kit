@@ -624,7 +624,7 @@ public sealed class WinUIViews : IDisposable
             14 => ActionButton(id, (layout[4] & 1) != 0),
             12 => Viewport(id, BinaryPrimitives.ReadUInt16LittleEndian(layout[4..])),
             10 => new Grid { Padding = new Thickness(BinaryPrimitives.ReadUInt16LittleEndian(layout[6..])) },
-            3 => new TextBlock { FontSize = 17, TextAlignment = TextAlignment.Center },
+            3 => new TextBlock { FontSize = 17, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap },
             4 => new Button { Tag = id },
             20 => new TextBox { Tag = id, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalContentAlignment = VerticalAlignment.Top },
             9 => new TextBox { Tag = id, VerticalContentAlignment = VerticalAlignment.Center },

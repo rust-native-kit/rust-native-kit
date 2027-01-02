@@ -1180,7 +1180,6 @@ impl Inner {
                 let text = TextView::new_context(env, context);
                 crate::typography::plain(text);
                 text.set_gravity(Gravity::CENTER);
-                text.set_max_lines(1);
                 Native::Text(text.global())
             }
             Kind::TextField(ref hint) | Kind::TextArea(ref hint) | Kind::SecretField(ref hint) => {

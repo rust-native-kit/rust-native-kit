@@ -69,6 +69,7 @@ pub struct Attributes {
     pub allocated: [bool; 2],
     #[doc(hidden)]
     pub intrinsic: bool,
+    pub(crate) edge_to_edge: bool,
     pub foreground: Option<Prop<Color>>,
     pub(crate) background: Option<Prop<Color>>,
     pub(crate) radius: Option<Prop<u16>>,
@@ -394,6 +395,14 @@ pub trait SizeExt: View + Sized {
 /// Background decoration on containers and buttons. The button keeps its
 /// platform input, keyboard and accessibility behavior.
 pub trait SurfaceExt: SizeExt {
+    /// Let the content of this screen reach under the clock and the other bars
+    /// of the system. Use it on the outer container of the screen.
+    #[must_use]
+    fn edge_to_edge(mut self) -> Self {
+        crate::screen::take_edges();
+        self.attributes().edge_to_edge = true;
+        self
+    }
     #[must_use]
     fn background(mut self, value: impl IntoColor) -> Self {
         self.attributes().background = Some(value.into_color());
@@ -451,6 +460,8 @@ pub struct PageContent {
     pub roots: Vec<crate::Node>,
     pub selection: Option<PageSelection>,
     pub links: Option<PageLinks>,
+    /// No container around the pages keeps them clear of the bars.
+    pub inset: bool,
 }
 
 pub use rnkit_core::{PageVisit, VisitKind};

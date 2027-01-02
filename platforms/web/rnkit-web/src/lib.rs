@@ -522,7 +522,7 @@ impl Dom {
             Kind::Stack(Axis::Horizontal) => ("div", "display:flex;align-items:center"),
             Kind::Text => (
                 "span",
-                "display:block;text-align:center;align-content:safe center;white-space:nowrap;overflow:hidden;font-size:1.0625rem;font-variant-numeric:tabular-nums",
+                "display:block;text-align:center;align-content:safe center;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1.0625rem;font-variant-numeric:tabular-nums",
             ),
             Kind::Pressable { .. } => (
                 "button",

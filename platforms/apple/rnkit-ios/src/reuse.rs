@@ -48,7 +48,6 @@ impl Overrides {
                     };
                 }
                 super::default_label(label);
-                label.setNumberOfLines(1);
                 label.setLineBreakMode(NSLineBreakMode::ByTruncatingTail);
             }
             (Some(Format::Stack(_)), Control::Stack(stack)) => {

@@ -280,6 +280,24 @@ impl ButtonStyle {
 }
 
 impl Attributes {
+    /// A button that is off looks faint, unless the app says how it looks or
+    /// sets its opacity.
+    #[doc(hidden)]
+    pub fn dim_when_disabled(&mut self) {
+        let styled = self.native.iter().any(|hook| match hook {
+            NativeHook::ButtonRules(rules) => rules
+                .variants
+                .iter()
+                .any(|(when, _)| *when == When::Disabled),
+            NativeHook::Motion(tracks) => tracks.moves(rnkit_animation::Property::Opacity),
+            _ => false,
+        });
+        if !styled {
+            let attributes = std::mem::take(self);
+            *self = ButtonStyle(attributes).disabled(|s| s.opacity(0.4)).0;
+        }
+    }
+
     /// Some adapters need to reserve a transform container before layout.
     #[doc(hidden)]
     pub fn has_motion(&self) -> bool {

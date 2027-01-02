@@ -39,6 +39,9 @@ pub struct TextStyle {
     /// Placement of the line block within a taller label.
     pub vertical: rnkit_layout::Position,
     pub truncate: bool,
+    /// Whether the app chose the number of lines.
+    #[doc(hidden)]
+    pub counted: bool,
 }
 
 /// The face of a text and the space in it, apart from its size and weight.
@@ -94,10 +97,11 @@ impl TextStyle {
         Self {
             size: 17,
             weight: FontWeight::Regular,
-            limit: 1,
+            limit: 0,
             alignment: TextAlign::Center,
             vertical: rnkit_layout::Position::Center,
             truncate: false,
+            counted: false,
         }
     }
     /// Logical font size before applying the platform text scale.
@@ -112,14 +116,21 @@ impl TextStyle {
     pub const fn bold(self) -> Self {
         self.font_weight(FontWeight::Bold)
     }
-    /// Maximum visible lines. Use zero for unconstrained wrapping.
+    /// Maximum visible lines. Zero, which is the default, wraps as often as it
+    /// takes.
     pub const fn lines(mut self, limit: u16) -> Self {
         self.limit = limit;
+        self.counted = true;
         self
     }
-    /// Truncate at the logical end when a line limit is reached.
+    /// End with three dots where the lines are used up. That is one line, unless
+    /// `lines` says more.
     pub const fn ellipsis(mut self) -> Self {
         self.truncate = true;
+        // Words that wrap as they like have no end to put the dots at.
+        if !self.counted {
+            self.limit = 1;
+        }
         self
     }
     pub const fn text_align(mut self, alignment: TextAlign) -> Self {

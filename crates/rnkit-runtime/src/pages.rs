@@ -34,6 +34,7 @@ struct Deck {
     selection: Option<rnkit_view::PageSelection>,
     transition: Option<rnkit_view::Environment>,
     links: Option<PageLinks>,
+    inset: bool,
 }
 impl Deck {
     fn visible(&self) -> Option<ViewId> {
@@ -143,6 +144,7 @@ impl<R: Renderer> Runtime<R> {
             selection,
             transition,
             links,
+            inset,
         } = pages;
         if let Some(binding) = &selection {
             binding.slot.set(Some(id))
@@ -150,7 +152,7 @@ impl<R: Renderer> Runtime<R> {
         // Even a bare stack created before the window exists must read this
         // window's accessibility settings at the time of each navigation.
         let transition = transition.then(|| self.models.build(rnkit_view::environment));
-        let frame = frame.map(|frame| self.make_shell(owner, id, frame));
+        let frame = frame.map(|frame| self.make_shell(owner, id, frame, inset));
         self.pages_mut().decks.insert(
             id,
             Deck {
@@ -162,6 +164,7 @@ impl<R: Renderer> Runtime<R> {
                 selection,
                 transition,
                 links,
+                inset,
                 tabs: roots
                     .into_iter()
                     .map(|root| Tab {
@@ -176,7 +179,13 @@ impl<R: Renderer> Runtime<R> {
         self.activate_tab(id, initial);
     }
 
-    fn make_shell(&mut self, owner: ScopeId, deck: ViewId, frame: rnkit_view::PageFrame) -> Frame {
+    fn make_shell(
+        &mut self,
+        owner: ScopeId,
+        deck: ViewId,
+        frame: rnkit_view::PageFrame,
+        inset: bool,
+    ) -> Frame {
         let shell = self.ids.view();
         self.pages_mut().inherit(shell, Some(deck));
         self.routes.inherit_layer(shell, Some(deck));
@@ -186,8 +195,12 @@ impl<R: Renderer> Runtime<R> {
         self.stats.created += 1;
         let slot = PageSlot::default();
         let mut appeared = Vec::new();
+        let mut content = (frame.shell)(slot.clone());
+        if inset {
+            content = rnkit_view::inside_safe_area(content);
+        }
         self.attach(
-            (frame.shell)(slot.clone()),
+            content,
             super::Owner::Scope(owner),
             Some(shell),
             Some((Alignment::Center, Default::default(), None)),
@@ -449,18 +462,29 @@ impl<R: Renderer> Runtime<R> {
             "a page must be a screen"
         );
         let deck = location.deck;
-        let owner = self.pages().decks[&deck].owner;
+        let d = &self.pages().decks[&deck];
+        let owner = d.owner;
+        // A page next to a tab bar lies inside the container around both.
+        let alone = d.inset && (d.frame.is_none() || location.covers);
+        let node = super::viewport(node);
         let id = self.ids.view();
         self.pages_mut().opening = Some((id, location));
         let mounted = catch_unwind(AssertUnwindSafe(|| {
-            self.attach(
-                super::viewport(node),
-                super::Owner::Scope(owner),
-                Some(deck),
-                None,
-                false,
-                appeared,
-            );
+            let mut attach = |node| {
+                self.attach(
+                    node,
+                    super::Owner::Scope(owner),
+                    Some(deck),
+                    None,
+                    false,
+                    appeared,
+                )
+            };
+            if alone {
+                rnkit_view::open_screen(|| attach(rnkit_view::inside_safe_area(node)))
+            } else {
+                attach(node)
+            }
         }));
         if let Err(payload) = mounted {
             self.pages_mut().opening = None;

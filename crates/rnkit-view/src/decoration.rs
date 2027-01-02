@@ -111,6 +111,7 @@ struct SafePadding {
 
 impl SafePadding {
     fn of(attrs: &mut Attributes) -> &mut Self {
+        crate::screen::take_edges();
         attrs
             .layers
             .get_or_insert_with(Default::default)
@@ -124,22 +125,9 @@ impl SafePadding {
     }
 
     fn apply(&self, p: &mut Insets) {
-        let safe = self.window.safe_area();
-        if self.top {
-            p.top = p.top.max(safe.top.ceil() as u16);
-        }
-        if self.bottom {
-            p.bottom = p.bottom.max(safe.bottom.ceil() as u16);
-        }
-        if self.horizontal {
-            let (start, end) = if self.window.right_to_left() {
-                (safe.right, safe.left)
-            } else {
-                (safe.left, safe.right)
-            };
-            p.start = p.start.max(start.ceil() as u16);
-            p.end = p.end.max(end.ceil() as u16);
-        }
+        crate::screen::take_edges();
+        self.window
+            .clear_of_bars([self.top, self.bottom, self.horizontal], p);
     }
 }
 
@@ -147,6 +135,10 @@ impl SafePadding {
 pub trait PaddingExt: SurfaceExt {
     /// Keep content inside the window's safe area on all edges. Use on
     /// the outer container, once per edge. Backgrounds stay edge to edge.
+    ///
+    /// The outermost container of a screen does this on its own, as long as
+    /// nothing in that screen uses this or another `safe_` method, reads
+    /// `environment().safe_area()` or is `edge_to_edge`.
     fn safe_area(self) -> Self {
         self.safe_top().safe_bottom().safe_horizontal()
     }
