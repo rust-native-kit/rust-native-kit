@@ -210,7 +210,7 @@
     "speedText": "Gemessen bei 1920 × 1080 mit hohen Einstellungen. Beides läuft gleichzeitig, deshalb zählt der längere Balken. Auf anderen Geräten ergeben sich andere Werte; dein eigenes Spiel misst du mit `rnkit game profile`.",
     "app": [
       "Ein Spiel mitten in einer App",
-      "Die App eines Cafés, während der Kaffee entsteht. Das Spiel ist eine View auf dem Screen und meldet der App jeden Stern. Alles andere sind gewöhnliche Buttons und Texte des Systems. Kipp das Brett mit der Maus oder dem Finger.",
+      "Die App eines Cafés, während der Kaffee entsteht. Das Spiel ist eine View auf dem Screen und meldet der App jeden Stern. Alles andere sind gewöhnliche Buttons und Texte des Systems.",
       "So kommt ein Spiel in eine App"
     ],
     "demo": [

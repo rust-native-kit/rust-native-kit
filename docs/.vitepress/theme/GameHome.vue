@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { clock } from './clock'
 import { light } from './light'
 import { useWords } from './words'
-import { marble, type Marble } from './marble'
+import { marble } from './marble'
 
 const { words, root } = useWords()
 const say = computed(() => words.value.home)
@@ -24,7 +24,6 @@ async function copy() {
 const [scene, ground, jump] = [ref<HTMLCanvasElement>(), ref<HTMLCanvasElement>(), ref<HTMLCanvasElement>()]
 const lit = ref(false)
 const stars = ref(0)
-let game: Marble | undefined
 const star = 'M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.05 1.1-6.5-4.7-4.6 6.5-.95z'
 const icons = [
   'M4 10.8 12 4.200l8 6.600V19a1.2 1.2 0 0 1-1.2 1.200h-4.300v-5.700h-5v5.700H5.200A1.2 1.2 0 0 1 4 19z',
@@ -40,8 +39,8 @@ onMounted(() => {
   const near = new IntersectionObserver(([entry]) => {
     if (!entry.isIntersecting) return
     near.disconnect()
-    game = marble(ground.value!, (n) => (stars.value = n))
-    if (game) stop.push(game.stop)
+    const end = marble(ground.value!, (n) => (stars.value = n))
+    if (end) stop.push(end)
   }, { rootMargin: '600px' })
   near.observe(ground.value!)
   stop.push(() => near.disconnect())
@@ -114,8 +113,8 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
           <canvas ref="ground" role="img" :aria-label="say.demo[3]"></canvas>
           <div class="coupon" :class="{ won: stars === 3 }">
             <span class="stars" aria-hidden="true"><svg v-for="n in 3" :key="n" viewBox="0 0 24 24" :class="{ got: stars >= n }"><path :d="star" /></svg></span>
-            <span aria-live="polite">{{ stars === 3 ? say.demo[4] : say.demo[3] }}</span>
-            <button v-if="stars === 3" type="button" @click="game?.again()">{{ say.demo[5] }}</button>
+            <span>{{ stars === 3 ? say.demo[4] : say.demo[3] }}</span>
+            <b v-if="stars === 3">{{ say.demo[5] }}</b>
           </div>
           <div class="tabs" aria-hidden="true">
             <span v-for="(name, i) in say.demo[7]" :key="name" :class="{ here: i === 2 }"><svg viewBox="0 0 24 24"><path :d="icons[i]" /></svg>{{ name }}</span>

@@ -210,7 +210,7 @@
     "speedText": "Medido em 1920 × 1080 com qualidade alta. As duas tarefas rodam ao mesmo tempo, então quem decide é a barra mais longa. Os valores mudam de um dispositivo para outro; meça o seu jogo com `rnkit game profile`.",
     "app": [
       "Um jogo dentro de um app",
-      "O app de uma cafeteria, enquanto o café fica pronto. O jogo é uma view da tela e avisa o app a cada estrela. O resto são botões e textos comuns do sistema. Incline o tabuleiro com o mouse ou o dedo.",
+      "O app de uma cafeteria, enquanto o café fica pronto. O jogo é uma view da tela e avisa o app a cada estrela. O resto são botões e textos comuns do sistema.",
       "Como colocar um jogo em um app"
     ],
     "demo": [

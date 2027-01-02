@@ -108,7 +108,7 @@ html.game .VPNavBar .divider { padding-left: 0 !important; }
 .gh-app .gh-snippet div[class*='language-'] { background: var(--g-night); }
 
 /* A phone with the screen of a café: a band of metal, black glass, the screen */
-.phone { position: relative; justify-self: center; box-sizing: border-box; width: 376px; aspect-ratio: 376 / 788; padding: 13px; border-radius: 67px; background: #000;
+.phone { pointer-events: none; position: relative; justify-self: center; box-sizing: border-box; width: 376px; aspect-ratio: 376 / 788; padding: 13px; border-radius: 67px; background: #000;
   box-shadow: inset 0 0 0 1px #2a2b2e, inset 0 0 0 1.5px #a8a9ad, inset 0 0 0 4px #57585c, inset 0 0 0 4.7px #17181a, 0 2px 3px rgba(0, 0, 0, 0.5), 0 34px 60px -14px rgba(0, 0, 0, 0.6), 0 70px 120px -30px rgba(0, 0, 0, 0.7); }
 /* Light along the metal */
 .phone::before { content: ''; position: absolute; inset: 1px; border-radius: 66px; padding: 3px; pointer-events: none;
@@ -140,14 +140,13 @@ html.game .VPNavBar .divider { padding-left: 0 !important; }
 .screen li.past::before { background: #1f5a47; }
 .screen li.now { color: #1f5a47; font-weight: 600; }
 .screen li.now::before { background: linear-gradient(90deg, #1f5a47 58%, #ddd6cb 58%); }
-.screen canvas { flex: 1; min-height: 0; width: 100%; cursor: grab; touch-action: pan-y; }
+.screen canvas { flex: 1; min-height: 0; width: 100%; }
 .coupon { flex: none; display: flex; align-items: center; gap: 11px; height: 56px; margin: 0 16px; padding: 0 16px; border-radius: 20px; background: #fff; font-size: 14px; font-weight: 500; line-height: 1.25; transition: background 0.35s, color 0.35s; }
 .coupon.won { background: #1f5a47; color: #fff; }
 .coupon .stars { display: flex; gap: 1px; flex: none; }
 .coupon svg { width: 21px; height: 21px; fill: #ece6dc; transition: fill 0.25s, transform 0.45s cubic-bezier(0.2, 0.9, 0.3, 1); transform: scale(0.88); }
 .coupon svg.got { fill: #f0a92e; transform: none; }
-.coupon button { margin-left: auto; flex: none; height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.17); color: #fff; font-size: 13px; font-weight: 600; }
-.coupon button:hover { background: rgba(255, 255, 255, 0.26); }
+.coupon b { margin-left: auto; flex: none; height: 32px; line-height: 32px; padding: 0 12px; border-radius: 16px; background: rgba(255, 255, 255, 0.17); color: #fff; font-size: 13px; font-weight: 600; }
 .tabs { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); height: 58px; margin: 12px 16px 0; padding: 4px; border-radius: 31px; background: #fdfcfa; box-shadow: 0 5px 18px rgba(70, 50, 20, 0.11), inset 0 0 0 0.5px rgba(70, 50, 20, 0.08); }
 .tabs span { display: grid; align-content: center; justify-items: center; gap: 2px; border-radius: 27px; color: #5f574e; font-size: 10px; font-weight: 500; line-height: 1.1; white-space: nowrap; }
 .tabs .here { background: #ece8e0; color: #1f5a47; font-weight: 600; }

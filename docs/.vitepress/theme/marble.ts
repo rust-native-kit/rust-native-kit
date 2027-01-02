@@ -1,7 +1,6 @@
 // A marble on a board that tilts, as the game in the app of the page. The board
 // is a mesh. Its shadows never change, so they are drawn once into a texture,
-// and a picture costs next to nothing. When nobody plays, the marble finds its
-// own way to the stars.
+// and a picture costs next to nothing. The marble finds its own way to the stars.
 type Point = [number, number]
 type Wall = [number, number, number, number] // middle and half size
 const HALF = 5 // of the board, which has 5 by 5 rooms of 2 by 2
@@ -180,12 +179,8 @@ function camera(width: number, height: number) {
 }
 const IDENTITY = [1, 0, 0, 0, 1, 0, 0, 0, 1]
 
-export interface Marble {
-  again(): void
-  stop(): void
-}
-
-export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => void): Marble | undefined {
+/** Play until the returned function is called. */
+export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => void): (() => void) | undefined {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: false })
   if (!gl) return
   const build = (vertex: string, fragment: string) => {
@@ -246,8 +241,7 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
   const ball = { x: START[0], y: START[1], vx: 0, vy: 0 }
   const taken = [0, 0, 0] // seconds since each star was taken
   let tilt: Point = [0, 0]
-  let hand: Point | undefined
-  let [frame, last, seen, free, done, turn, scale, slow] = [0, 0, false, 0, 0, 0, Math.min(devicePixelRatio, 2), 0]
+  let [frame, last, seen, done, turn, scale, slow] = [0, 0, false, 0, 0, Math.min(devicePixelRatio, 2), 0]
 
   /** The next room on the shortest way to a star that is left. */
   function ahead(): Point | undefined {
@@ -275,11 +269,8 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
   }
   function step(dt: number) {
     let want: Point = [0, 0]
-    if (hand) want = hand
-    else if (free <= 0) {
-      const goal = ahead()
-      if (goal) want = [(goal[0] - ball.x) * 0.55 - ball.vx * 0.3, (goal[1] - ball.y) * 0.55 - ball.vy * 0.3]
-    }
+    const goal = ahead()
+    if (goal) want = [(goal[0] - ball.x) * 0.55 - ball.vx * 0.3, (goal[1] - ball.y) * 0.55 - ball.vy * 0.3]
     const size = Math.hypot(...want)
     if (size > 1) want = [want[0] / size, want[1] / size]
     tilt = [tilt[0] + (want[0] - tilt[0]) * (1 - Math.exp(-dt * 9)), tilt[1] + (want[1] - tilt[1]) * (1 - Math.exp(-dt * 9))]
@@ -309,7 +300,7 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
       }
     })
     if (taken.every(Boolean)) done += dt
-    if (done > 5 && !hand && free <= 0) again()
+    if (done > 5) again()
   }
   function again() {
     Object.assign(ball, { x: START[0], y: START[1], vx: 0, vy: 0 })
@@ -324,8 +315,7 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
     slow = now - last > 24 ? slow + 1 : Math.max(0, slow - 0.5)
     last = now
     if (slow > 24 && scale > 1) [scale, slow] = [Math.max(1, scale * 0.8), 0]
-    if (!calm.matches || hand) {
-      free -= dt
+    if (!calm.matches) {
       turn += dt * 1.1
       for (let n = 0; n < 8; n++) step(dt / 8)
     }
@@ -362,7 +352,7 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
       const [lean, back] = [0.42, 0.9075]
       show(1, [c, s * back, -s * lean, 0, lean * size, -back * size, s, c * back, c * lean], x, 0.5 + up, y)
     })
-    if (!calm.matches || hand) next()
+    if (!calm.matches) next()
   }
   const next = () => {
     if (!frame && seen && !document.hidden) frame = requestAnimationFrame(draw)
@@ -371,24 +361,6 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
     last = 0
     next()
   }
-  const lean = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect()
-    const limit = (v: number) => Math.max(-1, Math.min(1, v * 2.6))
-    hand = [limit((e.clientX - r.left) / r.width - 0.5), limit((e.clientY - r.top) / r.height - 0.5)]
-    wake()
-  }
-  const hold = (e: PointerEvent) => {
-    canvas.setPointerCapture(e.pointerId)
-    lean(e)
-  }
-  const over = (e: PointerEvent) => {
-    if (e.pointerType === 'mouse' || e.buttons) lean(e)
-  }
-  const drop = (e: PointerEvent) => {
-    if (e.type === 'pointerup' && e.pointerType === 'mouse') return
-    hand = undefined
-    free = 1.6
-  }
   const watch = new IntersectionObserver(([entry]) => {
     seen = entry.isIntersecting
     wake()
@@ -396,18 +368,12 @@ export function marble(canvas: HTMLCanvasElement, collected: (stars: number) => 
   watch.observe(canvas)
   const size = new ResizeObserver(wake)
   size.observe(canvas)
-  canvas.addEventListener('pointerdown', hold)
-  canvas.addEventListener('pointermove', over)
-  for (const name of ['pointerup', 'pointercancel', 'pointerleave'] as const) canvas.addEventListener(name, drop)
   document.addEventListener('visibilitychange', wake)
-  return {
-    again,
-    stop() {
-      cancelAnimationFrame(frame)
-      watch.disconnect()
-      size.disconnect()
-      document.removeEventListener('visibilitychange', wake)
-      gl.getExtension('WEBGL_lose_context')?.loseContext()
-    }
+  return () => {
+    cancelAnimationFrame(frame)
+    watch.disconnect()
+    size.disconnect()
+    document.removeEventListener('visibilitychange', wake)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
 }

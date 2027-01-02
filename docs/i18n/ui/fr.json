@@ -210,7 +210,7 @@
     "speedText": "Mesuré en 1920 × 1080, réglages élevés. Les deux tâches avancent en même temps : c’est donc la barre la plus longue qui compte. Les valeurs varient selon l’appareil ; mesurez votre propre jeu avec `rnkit game profile`.",
     "app": [
       "Un jeu à l’intérieur d’une app",
-      "L’app d’un café, pendant que la commande se prépare. Le jeu est une vue de l’écran et signale chaque étoile à l’app. Le reste, ce sont des boutons et du texte ordinaires du système. Inclinez le plateau à la souris ou au doigt.",
+      "L’app d’un café, pendant que la commande se prépare. Le jeu est une vue de l’écran et signale chaque étoile à l’app. Le reste, ce sont des boutons et du texte ordinaires du système.",
       "Ajouter un jeu à une app"
     ],
     "demo": [
