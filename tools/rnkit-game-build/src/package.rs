@@ -358,7 +358,15 @@ fn execute(command: &mut Command) -> Result<()> {
     Ok(())
 }
 fn cargo() -> Command {
-    Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+    let mut command = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
+    if cfg!(all(target_os = "macos", target_arch = "x86_64"))
+        && env::var_os("MACOSX_DEPLOYMENT_TARGET").is_none()
+    {
+        // Rust links for 10.12 by itself, where Swift is no part of the system.
+        // A game that uses native views would end as soon as it starts.
+        command.env("MACOSX_DEPLOYMENT_TARGET", "10.15");
+    }
+    command
 }
 fn metadata(dir: &Path) -> Result<Metadata> {
     let out = cargo()
