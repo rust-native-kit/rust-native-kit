@@ -33,6 +33,14 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Command {
+    /// Open RNKit Studio to choose a game or make a new one.
+    Studio {
+        /// The folder of a game. Without it Studio shows your projects.
+        project: Option<PathBuf>,
+        /// Local Rust Native Kit checkout to build Studio from.
+        #[arg(long)]
+        kit_path: Option<PathBuf>,
+    },
     /// Create a game or run the local RNKit game SDK.
     Game(game::Options),
     /// Build, sign and verify application updates locally.
@@ -398,6 +406,7 @@ fn find_app(manifest: PathBuf) -> PathBuf {
 fn run(cli: Cli) -> Result<()> {
     let read_project = || Project::read(&cli.manifest_path);
     match cli.command {
+        Command::Studio { project, kit_path } => game::studio(project, kit_path)?,
         Command::Game(options) => options.execute()?,
         Command::Ota(options) => options.execute(&cli.manifest_path)?,
         Command::Api(options) => options.execute(&cli.manifest_path)?,

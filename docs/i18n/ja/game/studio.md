@@ -1,4 +1,4 @@
-<!-- english: cafdd897b0db -->
+<!-- english: fe30b4b62744 -->
 # Studio
 
 Studio はエディタです。macOS と Windows で動きます。
@@ -17,9 +17,9 @@ Studio はエディタです。macOS と Windows で動きます。
 - **Frame selected** は、選んだオブジェクトが見えるように表示を合わせます。
 - <kbd>⌘K</kbd> または <kbd>Ctrl K</kbd> で、すべてのコマンドを名前で探せます。
 
-Unity のキーと Blender のキーの両方を使えます。画面上部で選んでください。
+キー割り当ては 2 種類あり、画面上部で選びます。**W E R** はキーごとにツールを選び、**G R S** は押した瞬間に操作が始まります。
 
-| | Unity のキー | Blender のキー |
+| | W E R | G R S |
 | --- | --- | --- |
 | 移動、回転、拡大縮小 | W、E、R | G、R、S |
 | 選んだオブジェクトを表示 | F | テンキーの小数点 |
@@ -27,7 +27,7 @@ Unity のキーと Blender のキーの両方を使えます。画面上部で�
 | コピー | ⌘D、Ctrl D | Shift D |
 | 再生 | ⌘P、Ctrl P | Space |
 
-Blender 式の入力も、いつもどおりに使えます。`G X 2` と打って Return を押すと、X 軸に沿って 2 だけ動きます。
+数値も入力できます。`G X 2` と打って Return を押すと、X 軸に沿って 2 だけ動きます。
 
 ## Play と Run game
 

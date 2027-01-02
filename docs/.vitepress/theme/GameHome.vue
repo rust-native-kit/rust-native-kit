@@ -8,9 +8,13 @@ import { world } from './world'
 const { words, root } = useWords()
 const say = computed(() => words.value.home)
 const pages = ['characters', 'physics', 'graphics', 'animation', 'sound', 'story', 'ai', 'saves', 'multiplayer']
+// Milliseconds of both sides, which work at the same time.
+const speed = [[6.4, 12.2], [11.6, 8.4], [3.7, 9.1], [4.0, 9.4]]
 const colors = ['#ffdcb0', '#ff9d6e', '#ff8fa3', '#8fc1ff', '#7be0bd', '#ffffff']
 const lamp = reactive({ color: colors[0], brightness: 1, spin: 1 })
 const rate = ref(0)
+// A command stands between backticks.
+const pieces = (text: string) => text.split('`')
 
 const command = 'cargo install rnkit --locked'
 const copied = ref(false)
@@ -90,6 +94,20 @@ onBeforeUnmount(() => stop.forEach((end) => end()))
       <h2>{{ say.partsTitle }}</h2>
       <div class="columns">
         <p v-for="(page, i) in pages" :key="page"><a :href="`${root}/game/${page}`">{{ say.parts[i][0] }}</a> {{ say.parts[i][1] }}</p>
+      </div>
+    </section>
+
+    <section class="gh-speed">
+      <h2>{{ say.speedTitle }}</h2>
+      <p><template v-for="(piece, i) in pieces(say.speedText)" :key="i"><code v-if="i % 2">{{ piece }}</code><template v-else>{{ piece }}</template></template> <a :href="`${root}/game/performance`">{{ say.speedLink }}</a></p>
+      <div class="chart" role="img" :aria-label="say.speed.map((n: string, i: number) => `${n}: ${speed[i].join(' / ')} ms`).join(', ')">
+        <div class="key"><span>{{ say.bars[0] }}</span><span class="cpu">{{ say.bars[1] }}</span><span class="gpu">{{ say.bars[2] }}</span></div>
+        <div v-for="([cpu, gpu], i) in speed" :key="i" class="row">
+          <span>{{ say.speed[i] }}</span>
+          <div><i class="cpu" :style="{ width: `${(cpu / 16.7) * 100}%` }"></i><b>{{ cpu.toFixed(1) }}</b></div>
+          <div><i class="gpu" :style="{ width: `${(gpu / 16.7) * 100}%` }"></i><b>{{ gpu.toFixed(1) }}</b></div>
+        </div>
+        <div class="limit"><span>16.7 ms, 60 fps</span></div>
       </div>
     </section>
 

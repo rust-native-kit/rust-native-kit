@@ -1,4 +1,4 @@
-<!-- english: cafdd897b0db -->
+<!-- english: fe30b4b62744 -->
 # Studio
 
 Studio est l’éditeur. Il tourne sous macOS et Windows.
@@ -17,9 +17,9 @@ Au milieu, la vue utilise le même rendu que votre jeu : ce que vous voyez est 
 - **Frame selected** cadre la vue sur l’objet choisi.
 - <kbd>⌘K</kbd> ou <kbd>Ctrl K</kbd> trouve chaque commande par son nom.
 
-Vous avez le choix entre les raccourcis d’Unity et ceux de Blender, à sélectionner en haut.
+Il existe deux jeux de raccourcis, à choisir en haut : avec **W E R**, chaque touche sélectionne un outil ; avec **G R S**, la modification commence dès l’appui.
 
-| | Raccourcis Unity | Raccourcis Blender |
+| | W E R | G R S |
 | --- | --- | --- |
 | Déplacer, tourner, redimensionner | W, E, R | G, R, S |
 | Montrer l’objet choisi | F | Le point du pavé numérique |
@@ -27,7 +27,7 @@ Vous avez le choix entre les raccourcis d’Unity et ceux de Blender, à sélect
 | Copier | ⌘D, Ctrl D | Maj D |
 | Jouer | ⌘P, Ctrl P | Espace |
 
-La saisie numérique de Blender fonctionne comme prévu : `G X 2` et Entrée déplacent l’objet de deux unités le long de X.
+Vous pouvez aussi saisir des nombres : `G X 2` et Entrée déplacent l’objet de deux unités le long de X.
 
 ## Jouer et exécuter
 

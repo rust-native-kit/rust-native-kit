@@ -186,6 +186,23 @@ impl Studio {
     }
 }
 
+/// Studio with the list of projects, or with the one that is named.
+pub(super) fn start(project: Option<PathBuf>, path: Option<PathBuf>) -> Result<()> {
+    let kit = Kit::find(path)?;
+    let mut studio = kit.tool("rnkit-studio", &["--profile", "play"])?;
+    // Studio makes projects with this same program.
+    studio.env("RNKIT_CLI", std::env::current_exe()?);
+    match project {
+        Some(dir) => studio.arg("--project").arg(std::path::absolute(dir)?),
+        None => studio.arg("--start"),
+    };
+    ensure!(
+        studio.status().context("launch RNKit Studio")?.success(),
+        "Studio exited with an error"
+    );
+    Ok(())
+}
+
 pub(super) struct Starter<'a> {
     pub kit: &'a Kit,
     pub name: &'a str,

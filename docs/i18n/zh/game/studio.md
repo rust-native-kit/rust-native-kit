@@ -1,4 +1,4 @@
-<!-- english: cafdd897b0db -->
+<!-- english: fe30b4b62744 -->
 # Studio
 
 Studio 是引擎的编辑器，可以在 macOS 和 Windows 上运行。
@@ -17,9 +17,9 @@ Studio 是引擎的编辑器，可以在 macOS 和 Windows 上运行。
 - **Frame selected** 会把所选对象移到视图中央。
 - <kbd>⌘K</kbd> 或 <kbd>Ctrl K</kbd> 可以按名称查找所有命令。
 
-Unity 和 Blender 的快捷键都有，在顶部选择即可。
+快捷键有两套，在顶部选择：**W E R** 用按键切换工具，**G R S** 按下就直接开始变换。
 
-| | Unity 快捷键 | Blender 快捷键 |
+| | W E R | G R S |
 | --- | --- | --- |
 | 移动、旋转、缩放 | W、E、R | G、R、S |
 | 显示所选对象 | F | 数字键盘上的小数点 |
@@ -27,7 +27,7 @@ Unity 和 Blender 的快捷键都有，在顶部选择即可。
 | 复制 | ⌘D、Ctrl D | Shift D |
 | 运行 | ⌘P、Ctrl P | 空格键 |
 
-Blender 的输入方式同样适用：输入 `G X 2` 再按回车，就会沿 X 轴移动 2。
+也可以输入数字：键入 `G X 2` 再按回车，就会沿 X 轴移动 2。
 
 ## 试玩和运行
 

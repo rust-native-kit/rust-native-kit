@@ -67,7 +67,7 @@ impl Sequence {
                 19 if s.tool == Tool::Scale => Key(14, "e", blank),
                 20 if s.tool == Tool::Rotate => Key(12, "q", blank),
                 21 if s.tool == Tool::Pan => Key(13, "w", blank),
-                22 if s.tool == Tool::Move => Button("Blender"),
+                22 if s.tool == Tool::Move => Button("G R S"),
                 23 => Key(5, "g", blank),
                 24 if active => Key(7, "x", blank),
                 25 if active => Key(19, "2", blank),
@@ -121,7 +121,7 @@ impl Sequence {
                 46 if exists("Rewind") => Button("Rewind"),
                 47 if s.state == Playback::Paused && s.tick == 0 => Button("Advance one tick"),
                 48 if s.state == Playback::Paused && s.tick == 1 => Button("Stop"),
-                49 if s.state == Playback::Editing => Button("Unity"),
+                49 if s.state == Playback::Editing => Button("W E R"),
                 50 => Key(35, "p", cmd),
                 51 if s.state == Playback::Playing => Key(35, "P", cmd | shift),
                 52 if s.state == Playback::Paused => {
@@ -175,7 +175,7 @@ impl Sequence {
                     Key(6, "Z", cmd | shift)
                 }
                 85 if !s.dirty && s.tree.len() == 8 && s.tree.iter().any(|n| n.name == "gx7") => {
-                    Button("Blender")
+                    Button("G R S")
                 }
                 86 if s.form.is_some() => Key(45, "n", blank),
                 87 if !exists("Apply changes") => Key(120, "\u{f705}", blank),

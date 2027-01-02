@@ -12,6 +12,10 @@ pub(crate) struct Options {
     /// A project directory, Cargo.toml, game.json, .scene or .prefab file.
     #[arg(long, default_value = ".")]
     project: PathBuf,
+    /// Choose a project in the window, or make a new one.
+    #[cfg(all(any(windows, target_os = "macos"), feature = "desktop"))]
+    #[arg(long, conflicts_with_all = ["check", "create", "recover", "import_assets", "build_host"])]
+    pub(crate) start: bool,
     /// Initial camera.
     #[arg(long,value_parser=["2d","3d"])]
     dimension: Option<String>,
@@ -62,6 +66,7 @@ impl Options {
         for (on, flag) in [
             #[cfg(feature = "project-runtime")]
             (self.play, "--play"),
+            (self.start, "--start"),
             (self.create, "--create"),
             (self.recover, "--recover"),
             (self.import_assets, "--import-assets"),
@@ -72,6 +77,17 @@ impl Options {
         }
         Ok(args)
     }
+}
+
+/// The editor for a project that was chosen in the window.
+#[cfg(all(any(windows, target_os = "macos"), feature = "desktop"))]
+pub(crate) fn editor(dir: &std::path::Path) -> Result<Editor> {
+    let options = Options::try_parse_from([
+        std::ffi::OsStr::new("studio"),
+        "--project".as_ref(),
+        dir.as_ref(),
+    ])?;
+    prepare(options)?.ok_or_else(|| anyhow::anyhow!("Cannot open {}", dir.display()))
 }
 
 pub(crate) fn prepare(opt: Options) -> Result<Option<Editor>> {

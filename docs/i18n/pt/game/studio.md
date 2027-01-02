@@ -1,4 +1,4 @@
-<!-- english: cafdd897b0db -->
+<!-- english: fe30b4b62744 -->
 # Studio
 
 O Studio é o editor. Ele roda no macOS e no Windows.
@@ -17,9 +17,9 @@ No meio fica a mesma view que o seu jogo usa, então o que você vê é o que o 
 - **Frame selected** enquadra o objeto selecionado.
 - <kbd>⌘K</kbd> ou <kbd>Ctrl K</kbd> encontra qualquer comando pelo nome.
 
-Você pode usar os atalhos do Unity ou os do Blender. A escolha fica no topo.
+Há dois conjuntos de atalhos, escolhidos no topo: em **W E R** cada tecla seleciona uma ferramenta, e em **G R S** a mudança começa assim que você aperta a tecla.
 
-| | Atalhos do Unity | Atalhos do Blender |
+| | W E R | G R S |
 | --- | --- | --- |
 | Mover, girar, mudar a escala | W, E, R | G, R, S |
 | Enquadrar o objeto selecionado | F | O ponto do teclado numérico |
@@ -27,7 +27,7 @@ Você pode usar os atalhos do Unity ou os do Blender. A escolha fica no topo.
 | Copiar | ⌘D, Ctrl D | Shift D |
 | Play | ⌘P, Ctrl P | Espaço |
 
-As sequências do Blender funcionam como lá: `G X 2` e Return move o objeto duas unidades em X.
+Você também pode digitar números: `G X 2` e Return move o objeto duas unidades em X.
 
 ## Play e Run game
 

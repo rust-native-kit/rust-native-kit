@@ -1,4 +1,4 @@
-<!-- english: cafdd897b0db -->
+<!-- english: fe30b4b62744 -->
 # Studio
 
 Studio ist der Editor der Engine. Er läuft unter macOS und Windows.
@@ -17,9 +17,9 @@ In der Mitte siehst du dieselbe View, die auch dein Spiel benutzt, also genau da
 - **Frame selected** holt das ausgewählte Objekt ins Bild.
 - Mit <kbd>⌘K</kbd> oder <kbd>Ctrl K</kbd> findest du jeden Befehl über seinen Namen.
 
-Du kannst mit der Tastenbelegung von Unity oder von Blender arbeiten. Umgeschaltet wird oben.
+Es gibt zwei Tastenbelegungen, umgeschaltet wird oben: Bei **W E R** wählt jede Taste ein Werkzeug, bei **G R S** beginnt die Änderung sofort mit dem Tastendruck.
 
-| | Wie in Unity | Wie in Blender |
+| | W E R | G R S |
 | --- | --- | --- |
 | Verschieben, drehen, skalieren | W, E, R | G, R, S |
 | Ausgewähltes Objekt zeigen | F | Punkt auf dem Ziffernblock |
@@ -27,7 +27,7 @@ Du kannst mit der Tastenbelegung von Unity oder von Blender arbeiten. Umgeschalt
 | Kopieren | ⌘D, Ctrl D | Shift D |
 | Abspielen | ⌘P, Ctrl P | Leertaste |
 
-Auch Eingaben wie in Blender funktionieren: `G X 2` und die Eingabetaste verschieben das Objekt um zwei entlang der X-Achse.
+Auch Zahlen kannst du eingeben: `G X 2` und die Eingabetaste verschieben das Objekt um zwei entlang der X-Achse.
 
 ## Abspielen und ausführen
 

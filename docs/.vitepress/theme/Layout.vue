@@ -21,17 +21,21 @@ function dress() {
   const list = document.documentElement.classList
   list.toggle('game', game.value)
   list.toggle('dark', game.value || isDark.value)
+  // The name at the top leads to the first page of its own section.
+  document.querySelector('.VPNavBarTitle a')?.setAttribute('href', game.value ? `${root.value}/game/` : `${root.value}/`)
 }
 onMounted(() => {
-  watch([game, isDark], () => nextTick(dress), { immediate: true })
+  watch([game, isDark, root], () => nextTick(dress), { immediate: true })
 })
 </script>
 
 <template>
   <DefaultTheme.Layout>
+    <template #nav-bar-title-after>
+      <b v-if="game" class="game-brand">RNKit Game</b>
+    </template>
     <template #nav-bar-content-before>
       <nav v-if="game" class="game-links" :aria-label="say.nav">
-        <a class="game-brand" :href="`${root}/game/`">RNKit Game</a>
         <a v-for="l in links" :key="l.link" :href="l.link" :class="{ on: route.path.startsWith(l.link) }">{{ l.text }}</a>
       </nav>
     </template>

@@ -35,6 +35,16 @@ fn main() -> Result<()> {
         any(target_os = "macos", windows)
     ))]
     anyhow::ensure!(!options.play, "Use rnkit game studio --with-game --play");
+    #[cfg(all(
+        feature = "desktop",
+        target_os = "macos",
+        not(feature = "project-runtime")
+    ))]
+    if options.start {
+        return macos_launch::run(false, false, options.window_args()?, || {
+            ui::run_start(launch::editor)
+        });
+    }
     #[cfg(all(feature = "desktop", target_os = "macos"))]
     if !options.check {
         return macos_launch::run(

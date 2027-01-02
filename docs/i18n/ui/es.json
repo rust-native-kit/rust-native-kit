@@ -205,6 +205,20 @@
       "Giro",
       "Arrastra la escena para girarla",
       "Esta vista previa la dibuja tu navegador, no el motor."
-    ]
+    ],
+    "speedTitle": "Rendimiento en cifras",
+    "speedLink": "Todas las cifras y cómo reproducirlas",
+    "speed": [
+      "10 000 objetos con sol y sombras",
+      "3000 cajas que caen",
+      "64 lámparas sobre 1200 objetos",
+      "Una escena pequeña con cielo y metal"
+    ],
+    "bars": [
+      "Milisegundos por fotograma",
+      "Reglas y preparación",
+      "Gráficos"
+    ],
+    "speedText": "Medido a 1920 × 1080 con calidad alta. Ambas tareas avanzan a la vez, así que manda la barra más larga. Los valores cambian según el dispositivo; mide tu propio juego con `rnkit game profile`."
   }
 }

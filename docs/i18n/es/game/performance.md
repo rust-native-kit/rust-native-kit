@@ -1,4 +1,4 @@
-<!-- english: c546d87a69ca -->
+<!-- english: ad4d8df8e736 -->
 # Rendimiento
 
 ## Mide tu juego
@@ -12,6 +12,26 @@ Mide en el dispositivo que te importa. Los gráficos de un equipo rápido dicen 
 También puedes registrar tus propios valores, que aparecerán en todos los informes:
 
 %%code 2%%
+
+## Nuestras cifras
+
+Medido a 1920 × 1080 con High. La CPU y la GPU trabajan a la vez, así que manda la más lenta. Los valores cambian según el dispositivo.
+
+| Escena | CPU | GPU | Fotogramas por segundo |
+| --- | ---: | ---: | ---: |
+| 10 000 objetos con sol y sombras | 6.4 ms | 12.2 ms | 84 |
+| 3000 cajas que caen unas sobre otras | 11.6 ms | 8.4 ms | 87 |
+| 64 lámparas sin sombras sobre 1200 objetos | 3.7 ms | 9.1 ms | 114 |
+| Unos 100 objetos con cielo, sombras y metal | 4.0 ms | 9.4 ms | 111 |
+
+En un iPhone, con colinas cubiertas de hierba, un lago y un personaje:
+
+| Ajuste | Fotogramas por segundo |
+| --- | ---: |
+| Tal como viene | 60, sin un solo fotograma tardío en 1409 |
+| Con 120 solicitados y la resolución elegida automáticamente | 118 |
+
+A 120, el teléfono se calienta en menos de dos minutos y el sistema lo frena, así que los juegos empiezan con 60.
 
 ## Si va lento
 

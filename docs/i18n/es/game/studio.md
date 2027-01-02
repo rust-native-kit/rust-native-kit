@@ -1,4 +1,4 @@
-<!-- english: cafdd897b0db -->
+<!-- english: fe30b4b62744 -->
 # Studio
 
 Studio es el editor. Funciona en macOS y Windows.
@@ -17,9 +17,9 @@ La vista central es la misma que usa tu juego, así que lo que ves ahí es lo qu
 - **Frame selected** encuadra el objeto elegido.
 - <kbd>⌘K</kbd> o <kbd>Ctrl K</kbd> encuentra cualquier comando por su nombre.
 
-Puedes trabajar con los atajos de Unity o con los de Blender. Se eligen arriba.
+Hay dos juegos de atajos y se eligen arriba: con **W E R** cada tecla selecciona una herramienta, y con **G R S** el cambio empieza al pulsar la tecla.
 
-| | Teclas de Unity | Teclas de Blender |
+| | W E R | G R S |
 | --- | --- | --- |
 | Mover, girar, escalar | W, E, R | G, R, S |
 | Mostrar el objeto elegido | F | El punto del teclado numérico |
@@ -27,7 +27,7 @@ Puedes trabajar con los atajos de Unity o con los de Blender. Se eligen arriba.
 | Copiar | ⌘D, Ctrl D | Mayús D |
 | Play | ⌘P, Ctrl P | Espacio |
 
-Los comandos de Blender funcionan como esperas: con `G X 2` e Intro mueves el objeto dos unidades en X.
+También puedes escribir números: con `G X 2` e Intro mueves el objeto dos unidades en X.
 
 ## Play y Run game
 

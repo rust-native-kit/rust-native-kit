@@ -19,9 +19,9 @@ The middle is the same view that your game uses, so the picture is the picture o
 - **Frame selected** brings the chosen object into view.
 - <kbd>⌘K</kbd> or <kbd>Ctrl K</kbd> finds every command by name.
 
-The keys of Unity and of Blender are both there. Choose at the top.
+There are two sets of keys. Choose at the top: **W E R** has a key for each tool, and **G R S** starts a change right away.
 
-| | Unity keys | Blender keys |
+| | W E R | G R S |
 | --- | --- | --- |
 | Move, turn, scale | W, E, R | G, R, S |
 | Show the chosen object | F | The point of the number pad |
@@ -29,7 +29,7 @@ The keys of Unity and of Blender are both there. Choose at the top.
 | Copy | ⌘D, Ctrl D | Shift D |
 | Play | ⌘P, Ctrl P | Space |
 
-Blender input works as you expect: `G X 2` and Return moves by two along X.
+Numbers work too: `G X 2` and Return moves by two along X.
 
 ## Play and run
 

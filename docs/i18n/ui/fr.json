@@ -205,6 +205,20 @@
       "Rotation",
       "Faites glisser la scène pour la tourner",
       "Cet aperçu est dessiné par votre navigateur, pas par le moteur."
-    ]
+    ],
+    "speedTitle": "Les performances en chiffres",
+    "speedLink": "Tous les chiffres, et comment les reproduire",
+    "speed": [
+      "10 000 objets avec soleil et ombres",
+      "3 000 caisses qui tombent",
+      "64 lampes au-dessus de 1 200 objets",
+      "Une petite scène avec ciel et métal"
+    ],
+    "bars": [
+      "Millisecondes par image",
+      "Règles et préparation",
+      "Graphismes"
+    ],
+    "speedText": "Mesuré en 1920 × 1080, réglages élevés. Les deux tâches avancent en même temps : c’est donc la barre la plus longue qui compte. Les valeurs varient selon l’appareil ; mesurez votre propre jeu avec `rnkit game profile`."
   }
 }

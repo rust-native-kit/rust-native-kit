@@ -205,6 +205,20 @@
       "Turning",
       "Drag the scene to turn it",
       "This preview is drawn by your browser, not by the engine."
-    ]
+    ],
+    "speedTitle": "How fast it is",
+    "speedLink": "All numbers and how to repeat them",
+    "speed": [
+      "10,000 objects with sun and shadows",
+      "3,000 falling boxes",
+      "64 lamps over 1,200 objects",
+      "A small scene with sky and metal"
+    ],
+    "bars": [
+      "Milliseconds for one picture",
+      "Rules and preparation",
+      "Graphics"
+    ],
+    "speedText": "Measured at 1920 × 1080 with high settings. Both sides work at the same time, so the longer bar decides. Other devices give other numbers. `rnkit game profile` measures your own game."
   }
 }

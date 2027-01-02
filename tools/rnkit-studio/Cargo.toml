@@ -40,8 +40,8 @@ objc2 = "0.6"
 rnkit-platform.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString", "NSUserDefaults"], optional = true }
-objc2-app-kit = { version = "0.3.2", optional = true, default-features = false, features = ["NSApplication","NSEvent","NSWindow","NSGraphicsContext","NSView","NSButton","NSTextField","NSTextView","NSTextInputClient","NSControl"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["NSString", "NSURL", "NSUserDefaults"], optional = true }
+objc2-app-kit = { version = "0.3.2", optional = true, default-features = false, features = ["NSApplication","NSEvent","NSOpenPanel","NSPanel","NSResponder","NSSavePanel","NSWindow","NSGraphicsContext","NSView","NSButton","NSTextField","NSTextView","NSTextInputClient","NSControl"] }
 
 [target.'cfg(windows)'.dependencies]
 rnkit-build.workspace = true

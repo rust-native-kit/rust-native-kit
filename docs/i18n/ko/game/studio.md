@@ -1,4 +1,4 @@
-<!-- english: cafdd897b0db -->
+<!-- english: fe30b4b62744 -->
 # Studio
 
 Studio는 편집기입니다. macOS와 Windows에서 돌아갑니다.
@@ -17,9 +17,9 @@ Studio는 편집기입니다. macOS와 Windows에서 돌아갑니다.
 - **Frame selected**는 고른 오브젝트가 보이도록 화면을 맞춥니다.
 - <kbd>⌘K</kbd> 또는 <kbd>Ctrl K</kbd>로 모든 명령을 이름으로 찾습니다.
 
-Unity 키와 Blender 키가 모두 있습니다. 위쪽에서 고르세요.
+단축키는 두 가지입니다. 위쪽에서 고르세요. **W E R**은 키마다 도구를 고르고, **G R S**는 누르는 즉시 바꾸기를 시작합니다.
 
-| | Unity 키 | Blender 키 |
+| | W E R | G R S |
 | --- | --- | --- |
 | 이동, 회전, 크기 | W, E, R | G, R, S |
 | 고른 오브젝트 보기 | F | 숫자 키패드의 점 |
@@ -27,7 +27,7 @@ Unity 키와 Blender 키가 모두 있습니다. 위쪽에서 고르세요.
 | 복사 | ⌘D, Ctrl D | Shift D |
 | 플레이 | ⌘P, Ctrl P | Space |
 
-Blender 방식의 입력도 그대로 됩니다. `G X 2`를 치고 Return을 누르면 X축으로 2만큼 움직입니다.
+숫자도 입력할 수 있습니다. `G X 2`를 치고 Return을 누르면 X축으로 2만큼 움직입니다.
 
 ## 플레이와 실행
 

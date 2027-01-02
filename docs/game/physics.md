@@ -33,13 +33,15 @@ fn landed_hard(player: &ScenePlayer, ball: NodeId) -> bool {
 
 ## The shape that collides
 
-| Shape | For |
-| --- | --- |
-| Box | Most things |
-| Ball | Small and many |
-| Cylinder | Barrels, columns |
-| Hull of the model | Rocks, furniture |
-| Every triangle | Fixed ground with caves and bowls |
+| Shape | For | Time for 400 objects |
+| --- | --- | ---: |
+| Box | Most things | 0.55 ms |
+| Ball | Small and many | 0.66 ms |
+| Cylinder | Barrels, columns | 1.60 ms |
+| Hull of the model | Rocks, furniture | 3.32 ms |
+| Every triangle | Fixed ground with caves and bowls | |
+
+The times are the median of one step at 60 Hz, with the objects on a bumpy floor of 8,192 triangles.
 
 **Auto fit** follows a shape or a picture. For a table or a car, add children with a **Collider**. They become part of the nearest body above them.
 

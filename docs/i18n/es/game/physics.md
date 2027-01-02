@@ -1,4 +1,4 @@
-<!-- english: 9eb37b6e4b52 -->
+<!-- english: 64e5f4b8a283 -->
 # Física
 
 Añade **Rigid body** a un objeto.
@@ -19,13 +19,15 @@ Añade **Rigid body** a un objeto.
 
 ## Formas de colisión
 
-| Forma | Para |
-| --- | --- |
-| **Box** | La mayoría de las cosas |
-| **Ball** | Cosas pequeñas y numerosas |
-| **Cylinder** | Barriles, columnas |
-| **Hull of the model** | Rocas, muebles |
-| **Every triangle** | Suelo fijo con cuevas y hondonadas |
+| Forma | Para | Tiempo con 400 objetos |
+| --- | --- | ---: |
+| **Box** | La mayoría de las cosas | 0.55 ms |
+| **Ball** | Cosas pequeñas y numerosas | 0.66 ms |
+| **Cylinder** | Barriles, columnas | 1.60 ms |
+| **Hull of the model** | Rocas, muebles | 3.32 ms |
+| **Every triangle** | Suelo fijo con cuevas y hondonadas | |
+
+Los tiempos son la mediana de un paso a 60 Hz, con los objetos sobre un suelo irregular de 8192 triángulos.
 
 **Auto fit** se ajusta a una forma o a una imagen. Para una mesa o un coche, añade hijos con un **Collider**. Pasan a formar parte del cuerpo más cercano por encima de ellos.
 

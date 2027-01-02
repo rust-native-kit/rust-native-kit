@@ -54,6 +54,9 @@ mod references;
 #[cfg(feature = "window-check")]
 #[path = "ui/runtime_check.rs"]
 mod runtime_check;
+#[cfg_attr(feature = "project-runtime", allow(dead_code))]
+#[path = "ui/start.rs"]
+mod start;
 #[path = "ui/story.rs"]
 mod story;
 #[path = "ui/terrain.rs"]
@@ -171,6 +174,23 @@ fn run_with(
             ..Default::default()
         },
         move || workspace(editor, initial, check, factory, play),
+    )
+    .map_err(|e| anyhow::anyhow!("Open Studio window ({e:?})"))?;
+    Ok(())
+}
+
+/// Studio without a project.
+#[cfg(target_os = "macos")]
+#[cfg_attr(feature = "project-runtime", allow(dead_code))]
+pub fn run_start(load: start::Open) -> Result<()> {
+    rust_native::macos::run_with_window(
+        "RNKit Studio",
+        rust_native::WindowOptions {
+            size: Some((1420, 864)),
+            min_size: Some((880, 620)),
+            ..Default::default()
+        },
+        move || start::window(load),
     )
     .map_err(|e| anyhow::anyhow!("Open Studio window ({e:?})"))?;
     Ok(())

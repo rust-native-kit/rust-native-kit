@@ -205,6 +205,20 @@
       "Giro",
       "Arraste a cena para girar",
       "Esta prévia é desenhada pelo navegador, não pela engine."
-    ]
+    ],
+    "speedTitle": "Desempenho medido",
+    "speedLink": "Veja todos os números e como repetir os testes",
+    "speed": [
+      "10.000 objetos com sol e sombras",
+      "3.000 caixas caindo",
+      "64 lâmpadas sobre 1.200 objetos",
+      "Uma cena pequena com céu e metal"
+    ],
+    "bars": [
+      "Milissegundos por quadro",
+      "Regras e preparação",
+      "Gráficos"
+    ],
+    "speedText": "Medido em 1920 × 1080 com qualidade alta. As duas tarefas rodam ao mesmo tempo, então quem decide é a barra mais longa. Os valores mudam de um dispositivo para outro; meça o seu jogo com `rnkit game profile`."
   }
 }

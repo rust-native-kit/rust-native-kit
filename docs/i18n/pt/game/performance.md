@@ -1,4 +1,4 @@
-<!-- english: c546d87a69ca -->
+<!-- english: ad4d8df8e736 -->
 # Desempenho
 
 ## Meça seu jogo
@@ -12,6 +12,26 @@ Meça no dispositivo em que o jogo vai rodar. A GPU de um computador rápido diz
 Dê nome a uma medida sua, e ela aparece em todos os relatórios:
 
 %%code 2%%
+
+## Nossos números
+
+Medido em 1920 × 1080 com High. A CPU e a GPU trabalham ao mesmo tempo, então quem define a taxa de quadros é a mais lenta. Os valores mudam de um dispositivo para outro.
+
+| Cena | CPU | GPU | Quadros por segundo |
+| --- | ---: | ---: | ---: |
+| 10.000 objetos com sol e sombras | 6,4 ms | 12,2 ms | 84 |
+| 3.000 caixas que caem umas sobre as outras | 11,6 ms | 8,4 ms | 87 |
+| 64 lâmpadas sem sombras sobre 1.200 objetos | 3,7 ms | 9,1 ms | 114 |
+| Cerca de 100 objetos com céu, sombras e metal | 4,0 ms | 9,4 ms | 111 |
+
+Em um iPhone, com colinas gramadas, um lago e um personagem:
+
+| Configuração | Quadros por segundo |
+| --- | ---: |
+| Padrão | 60, sem nenhum quadro atrasado em 1.409 |
+| Meta de 120, resolução automática | 118 |
+
+A 120, o celular esquenta em menos de dois minutos e o sistema reduz o desempenho. Por isso o padrão é 60.
 
 ## Se estiver lento
 

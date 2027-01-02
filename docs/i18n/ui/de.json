@@ -205,6 +205,20 @@
       "Drehung",
       "Zieh an der Szene, um sie zu drehen",
       "Diese Vorschau zeichnet dein Browser, nicht die Engine."
-    ]
+    ],
+    "speedTitle": "So schnell läuft es",
+    "speedLink": "Alle Messwerte, auch zum Nachmessen",
+    "speed": [
+      "10.000 Objekte mit Sonne und Schatten",
+      "3.000 fallende Kisten",
+      "64 Lampen über 1.200 Objekten",
+      "Eine kleine Szene mit Himmel und Metall"
+    ],
+    "bars": [
+      "Millisekunden pro Bild",
+      "Regeln und Vorbereitung",
+      "Grafik"
+    ],
+    "speedText": "Gemessen bei 1920 × 1080 mit hohen Einstellungen. Beides läuft gleichzeitig, deshalb zählt der längere Balken. Auf anderen Geräten ergeben sich andere Werte; dein eigenes Spiel misst du mit `rnkit game profile`."
   }
 }

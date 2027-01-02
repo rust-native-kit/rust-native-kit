@@ -754,6 +754,10 @@ impl Options {
         Ok(())
     }
 }
+/// `rnkit studio`, which works in any folder.
+pub fn studio(project: Option<PathBuf>, kit: Option<PathBuf>) -> Result<()> {
+    project::start(project, kit)
+}
 // A shared, lower-case identifier for Apple and Android. Escape punctuation,
 // upper-case letters and the escape byte so two projects never share saves.
 fn application_id(name: &str) -> String {

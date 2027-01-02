@@ -53,6 +53,20 @@ pub(super) fn bind_tip(
     });
 }
 
+/// Ask for a folder. None when the person changes their mind.
+#[cfg(target_os = "macos")]
+pub(super) fn pick_folder() -> Option<std::path::PathBuf> {
+    use objc2_app_kit::{NSModalResponseOK, NSOpenPanel};
+    let panel = NSOpenPanel::openPanel(objc2_foundation::MainThreadMarker::new()?);
+    panel.setCanChooseDirectories(true);
+    panel.setCanChooseFiles(false);
+    panel.setMessage(Some(&NSString::from_str("Choose the folder of a game")));
+    if panel.runModal() != NSModalResponseOK {
+        return None;
+    }
+    panel.URL()?.path().map(|path| path.to_string().into())
+}
+
 #[cfg(windows)]
 fn preference(key: &str) -> Option<std::path::PathBuf> {
     let root = std::env::var_os("LOCALAPPDATA")?;
