@@ -3,7 +3,6 @@
 use rnkit_game::{
     bevy::math::{Vec3, vec3},
     prelude::*,
-    scene::*,
 };
 
 struct Stage {

@@ -8,7 +8,6 @@ fn packages(root: &str, features: &str) -> BTreeSet<String> {
     cmd.current_dir(env!("CARGO_MANIFEST_DIR")).args([
         "tree",
         "--locked",
-        "--offline",
         "-p",
         root,
         "--no-default-features",

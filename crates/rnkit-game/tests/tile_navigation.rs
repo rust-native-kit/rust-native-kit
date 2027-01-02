@@ -2,7 +2,6 @@
 use rnkit_game::{
     bevy::math::{Quat, vec2, vec3},
     prelude::*,
-    scene::*,
 };
 
 #[test]
